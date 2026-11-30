@@ -1,0 +1,24 @@
+{
+  "formato": "msound-perfil-arreglo",
+  "version": 1,
+  "modelo": "FALTA: nombre exacto del modelo",
+  "fabricante": "FALTA",
+  "fuente": "FALTA: documento o archivo del fabricante (nombre, versión y fecha)",
+  "elemento": {
+    "altura_m": "FALTA: alto de la cara frontal de un elemento, en metros",
+    "retroceso_centro_acustico_m": "FALTA: distancia del centro acústico detrás de la cara frontal, en metros",
+    "bisagra": "FALTA: escribe \"delantera\" si los elementos giran sobre la arista delantera"
+  },
+  "angulos_permitidos_grados": "FALTA: lista de ángulos entre elementos que permite el herraje, p. ej. [0, 1, 2]",
+  "nivel_eje": {
+    "valor_db": "FALTA",
+    "distancia_m": "FALTA",
+    "escala": "FALTA: \"relativa\" o \"calibrada\"",
+    "condicion": "FALTA: señal, preset, ganancia y tensión con que se midió"
+  },
+  "latencia_s": "FALTA: latencia del DSP del elemento, en segundos",
+  "directividad": {
+    "referencia_fase": "FALTA: punto y tiempo cero respecto a los que se da la fase",
+    "bandas": "FALTA: lista de bandas; cada una con frecuencia_hz y curvas horizontal y vertical (angulos_grados, ganancia_db, fase_grados), normalizadas a 0 dB y 0° en el eje"
+  }
+}
