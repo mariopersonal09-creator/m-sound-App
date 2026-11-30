@@ -1,0 +1,3 @@
+# Los archivos patrón deben conservarse byte a byte (sin conversión de saltos de línea).
+tests/golden/* -text
+* text=auto eol=lf

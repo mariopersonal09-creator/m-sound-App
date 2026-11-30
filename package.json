@@ -1,0 +1,19 @@
+{
+  "name": "msound-app",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Software gratuito de simulación acústica en 3D M Sound — núcleo de cálculo y pruebas",
+  "type": "module",
+  "license": "UNLICENSED",
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "typecheck": "tsc --noEmit",
+    "extraer": "node tools/extraer_prototipo.mjs",
+    "golden": "node tools/generar_golden.mjs"
+  },
+  "devDependencies": {
+    "typescript": "7.0.2",
+    "vitest": "5.1.2"
+  }
+}
