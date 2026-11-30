@@ -1,0 +1,14 @@
+/* Estilos propios de la página del arreglo vertical (se suman a estilos.css). */
+:root {
+  /* Mismo par validado en la Etapa 3 (dataviz, fondo #0D1520): A continua, B discontinua. */
+  --serie-a: #3b8cf5;
+  --serie-b: #c8832a;
+}
+a { color: var(--cian); }
+.lienzo { display: block; width: 100%; height: 320px; border-radius: 8px; background: #0d1520; }
+.trazo { display: inline-block; width: 22px; height: 0; border-top: 2px solid; }
+.trazo.serie-a { border-color: var(--serie-a); }
+.trazo.serie-b { border-color: var(--serie-b); border-top-style: dashed; }
+table.editable input.angulos { min-width: 170px; }
+td.mejor { font-weight: 600; }
+code { font-size: 13px; }

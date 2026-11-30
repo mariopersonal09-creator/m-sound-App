@@ -17,6 +17,9 @@ import {
 import type { Procedencia } from "./resultado.ts";
 import { ErrorDeEntrada, exigirFinito, exigirPositivo } from "./validacion.ts";
 
+/** Número con coma decimal, como se escribe en Colombia. */
+const es = (x: number) => String(x).replace(".", ",");
+
 export interface PlanoVertical {
   /** Punto en planta por donde pasa el plano (z no se usa), m. */
   origen: { x: number; y: number };
@@ -121,7 +124,7 @@ export function perfilFrenteFondo(
     caidaFrenteFondo: niveles[0] - niveles[niveles.length - 1],
     procedencia: procedenciaArreglo(fuentes, modo, [
       describirEspectro(espectro),
-      `Perfil a ${linea.alturaOido} m de altura de oído, de ${linea.desde} a ${linea.hasta} m en la dirección del arreglo.`,
+      `Perfil a ${es(linea.alturaOido)} m de altura de oído, de ${es(linea.desde)} a ${es(linea.hasta)} m en la dirección del arreglo.`,
     ]),
   };
 }

@@ -22,6 +22,9 @@ import { describirEspectro, mapaArreglo, type FuenteArreglo, type MapaArreglo } 
 import { procedencia, type Procedencia } from "./resultado.ts";
 import { ErrorDeEntrada, exigirFinito } from "./validacion.ts";
 
+/** Número con coma decimal, como se escribe en Colombia. */
+const es = (x: number) => String(x).replace(".", ",");
+
 export interface Rango {
   /** dB */
   minimo: number;
@@ -145,10 +148,10 @@ export function compararMapas(a: MapaArreglo, b: MapaArreglo, rango: Rango): Com
   const ra = resumenUniformidad(a, rango), rb = resumenUniformidad(b, rango);
   const m = a.malla;
   const condiciones = [
-    `Audiencia: x de ${m.xMin} a ${m.xMax} m, y de ${m.yMin} a ${m.yMax} m, paso ${m.paso} m, oído a ${m.alturaOido} m.`,
+    `Audiencia: x de ${es(m.xMin)} a ${es(m.xMax)} m, y de ${es(m.yMin)} a ${es(m.yMax)} m, paso ${es(m.paso)} m, oído a ${es(m.alturaOido)} m.`,
     describirEspectro(a.espectro),
     `Suma: ${NOMBRE_MODO[a.modo]}.`,
-    `Rango de nivel: de ${rango.minimo} a ${rango.maximo} dB.`,
+    `Rango de nivel: de ${es(rango.minimo)} a ${es(rango.maximo)} dB.`,
   ];
   return {
     a: ra, b: rb, condiciones,

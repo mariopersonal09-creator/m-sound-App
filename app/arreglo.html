@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>M Sound · Arreglo vertical</title>
+<link rel="stylesheet" href="./estilos.css">
+<link rel="stylesheet" href="./arreglo.css">
+</head>
+<body>
+<header class="cabecera">
+  <p class="marca">M<span>-SOUND</span></p>
+  <h1>Arreglo vertical (line array) genérico</h1>
+  <p class="sub">Etapa 4 · Compara dos configuraciones con la misma audiencia, banda y excitación. <a href="./index.html">← Volver a las calculadoras</a></p>
+</header>
+
+<main>
+  <section class="tarjeta ancha" aria-labelledby="t-config">
+    <h2 id="t-config">Configuraciones A y B</h2>
+    <p class="aviso">Elementos <strong>sintéticos</strong> (línea continua): no representan a ningún modelo comercial. Faltan los datos del fabricante; ver <code>docs/perfil_comercial_faltantes.md</code>.</p>
+    <div class="tabla-desplazable">
+      <table class="editable" id="a-config">
+        <thead><tr><th>Arreglo</th><th>Altura de colgado (m)</th><th>Inclinación del 1.er elemento (°)</th><th>Ángulos entre elementos (°)</th><th>Elementos</th></tr></thead>
+        <tbody>
+          <tr data-arreglo="A"><th scope="row">A</th>
+            <td><input aria-label="A altura de colgado" data-k="z" type="number" step="any" value="7"></td>
+            <td><input aria-label="A inclinación del primer elemento" data-k="incl" type="number" step="any" value="-6"></td>
+            <td><input aria-label="A ángulos entre elementos" data-k="angulos" type="text" value="0 0 0 0 0 0 0" class="angulos"></td>
+            <td data-k="n">8</td></tr>
+          <tr data-arreglo="B"><th scope="row">B</th>
+            <td><input aria-label="B altura de colgado" data-k="z" type="number" step="any" value="7"></td>
+            <td><input aria-label="B inclinación del primer elemento" data-k="incl" type="number" step="any" value="-2"></td>
+            <td><input aria-label="B ángulos entre elementos" data-k="angulos" type="text" value="1 1 2 3 4 6 8" class="angulos"></td>
+            <td data-k="n">8</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="sub">Ángulos separados por espacios, de arriba hacia abajo; decimales con punto o coma (p. ej. <code>0 1 2,5</code>). Hay un elemento más que ángulos. Los dos arreglos cuelgan en x = 0, y = 0 y apuntan hacia +y.</p>
+    <h3>Elemento, suma y espectro (comunes a A y B)</h3>
+    <div class="fila-controles">
+      <label>Altura de un elemento (m)<input id="a-h" type="number" step="any" value="0.35"></label>
+      <label>Retroceso del centro acústico (m)<input id="a-ret" type="number" step="any" value="0"></label>
+      <label>Apertura horizontal (°)<input id="a-ah" type="number" step="any" value="100"></label>
+      <label>Velocidad del sonido (m/s)<input id="a-c" type="number" step="any" value="343"></label>
+      <label>Tipo de suma<select id="a-modo">
+        <option value="coherente">Coherente (misma señal)</option>
+        <option value="incoherente">Incoherente (señales independientes)</option>
+      </select></label>
+      <label>Banda (tercio de octava, centro exacto)<select id="a-banda"></select></label>
+      <label>Excitación<select id="a-exc">
+        <option value="rosa">Ruido rosa (igual energía por octava)</option>
+        <option value="blanca">Ruido blanco (igual energía por hercio)</option>
+      </select></label>
+    </div>
+    <h3>Audiencia (plana)</h3>
+    <div class="fila-controles">
+      <label>x mín (m)<input id="a-xmin" type="number" step="any" value="-10"></label>
+      <label>x máx (m)<input id="a-xmax" type="number" step="any" value="10"></label>
+      <label>Frente: y mín (m)<input id="a-ymin" type="number" step="any" value="3"></label>
+      <label>Fondo: y máx (m)<input id="a-ymax" type="number" step="any" value="30"></label>
+      <label>Paso (m)<input id="a-paso" type="number" step="any" value="0.5"></label>
+      <label>Altura de oído (m)<input id="a-oido" type="number" step="any" value="1.2"></label>
+      <label>Rango aceptable: mínimo (dB)<input id="a-rmin" type="number" step="any" value="-30"></label>
+      <label>Rango aceptable: máximo (dB)<input id="a-rmax" type="number" step="any" value="0"></label>
+    </div>
+    <div id="a-config-salida" aria-live="polite"></div>
+  </section>
+
+  <section class="tarjeta ancha" aria-labelledby="t-ab">
+    <h2 id="t-ab">Comparación A/B en la audiencia</h2>
+    <div id="a-ab-salida" aria-live="polite"></div>
+  </section>
+
+  <section class="tarjeta ancha" aria-labelledby="t-perfil">
+    <h2 id="t-perfil">Perfil del frente al fondo (x = 0, altura de oído)</h2>
+    <div class="leyenda" aria-hidden="true">
+      <span class="leyenda-item"><span class="trazo serie-a"></span>A</span>
+      <span class="leyenda-item"><span class="trazo serie-b"></span>B</span>
+    </div>
+    <div class="lienzo-caja">
+      <canvas id="a-perfil" class="lienzo" role="img" aria-label="Perfil de nivel del frente al fondo"></canvas>
+      <div id="a-perfil-emergente" class="emergente" hidden></div>
+    </div>
+    <div id="a-perfil-salida" aria-live="polite"></div>
+  </section>
+
+  <section class="tarjeta ancha" aria-labelledby="t-corte">
+    <h2 id="t-corte">Corte vertical</h2>
+    <div class="fila-controles">
+      <label>Arreglo que se dibuja<select id="a-ver-corte">
+        <option value="A">A</option>
+        <option value="B">B</option>
+      </select></label>
+    </div>
+    <div class="lienzo-caja">
+      <canvas id="a-corte" class="lienzo" role="img" aria-label="Corte vertical del nivel"></canvas>
+      <div id="a-corte-emergente" class="emergente" hidden></div>
+    </div>
+    <p class="sub">Vista de lado: el arreglo a la izquierda y el público hacia la derecha. La línea discontinua es la audiencia a la altura de oído.</p>
+    <div id="a-corte-salida" aria-live="polite"></div>
+  </section>
+
+  <section class="tarjeta ancha" aria-labelledby="t-planta">
+    <h2 id="t-planta">Mapa en planta</h2>
+    <div class="fila-controles">
+      <label>Arreglo que se dibuja<select id="a-ver-planta">
+        <option value="A">A</option>
+        <option value="B">B</option>
+      </select></label>
+    </div>
+    <div class="lienzo-caja">
+      <canvas id="a-planta" class="lienzo" role="img" aria-label="Mapa de nivel en planta"></canvas>
+      <div id="a-planta-emergente" class="emergente" hidden></div>
+    </div>
+    <div id="a-planta-salida" aria-live="polite"></div>
+  </section>
+</main>
+
+<footer class="pie">
+  <p>Los cálculos están en <code>core/arreglo.ts</code>, <code>core/elemento.ts</code>, <code>core/motor_arreglo.ts</code>, <code>core/corte.ts</code> y <code>core/uniformidad.ts</code>, con pruebas. Esta página solo los muestra.</p>
+</footer>
+<script type="module" src="./dist/app/arreglo.js"></script>
+</body>
+</html>

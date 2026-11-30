@@ -16,6 +16,9 @@ import { gananciaPolar, type Polar } from "./polar.ts";
 import { procedencia, type Procedencia } from "./resultado.ts";
 import { ErrorDeEntrada, exigirFinito, exigirPositivo } from "./validacion.ts";
 
+/** Número con coma decimal, como se escribe en Colombia. */
+const es = (x: number) => String(x).replace(".", ",");
+
 /** Factor de directividad ya resuelto para un ángulo: solo falta la frecuencia. */
 export type FactorPorFrecuencia = (f: number) => Complejo;
 
@@ -48,7 +51,7 @@ export function directividadDesdePolar(polar: Polar): Directividad {
     },
     procedencia: procedencia(polar.procedencia.origen, polar.procedencia.escala, [
       ...polar.procedencia.supuestos,
-      `Polar de ${polar.frecuencia} Hz aplicada igual a todas las frecuencias; solo magnitud (fase de directividad nula).`,
+      `Polar de ${es(polar.frecuencia)} Hz aplicada igual a todas las frecuencias; solo magnitud (fase de directividad nula).`,
     ]),
   };
 }
@@ -61,7 +64,7 @@ export function directividadLinea(altura: number, horizontal: Polar): Directivid
   exigirPositivo(altura, "Altura de la línea (m)");
   if (!horizontal) throw new ErrorDeEntrada("Directividad", "Directividad de línea: falta la polar horizontal.");
   return {
-    nombre: `Línea continua de ${altura} m (sintética)`,
+    nombre: `Línea continua de ${es(altura)} m (sintética)`,
     independienteDeFrecuencia: false,
     preparar(azimut, elevacion, c) {
       exigirFinito(elevacion, "Elevación (rad)");
@@ -73,7 +76,7 @@ export function directividadLinea(altura: number, horizontal: Polar): Directivid
     },
     procedencia: procedencia("modelo_ideal", "relativa", [
       "Elemento sintético: no representa a ninguna caja real.",
-      `Vertical: línea continua uniforme de ${altura} m en campo lejano, D = sen(x)/x con x = π·H·f·sen(el)/c.`,
+      `Vertical: línea continua uniforme de ${es(altura)} m en campo lejano, D = sen(x)/x con x = π·H·f·sen(el)/c.`,
       `Horizontal: ${horizontal.nombre}, igual en todas las frecuencias.`,
       "Modelo separable: D = Dh·Dv. La fase de directividad es 0 o π (signo de sen(x)/x).",
     ]),

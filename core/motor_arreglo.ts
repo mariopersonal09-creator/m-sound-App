@@ -21,6 +21,9 @@ import type { Espectro, MapaVarias } from "./mapa_multi.ts";
 import { procedencia, type Escala, type Procedencia } from "./resultado.ts";
 import { ErrorDeEntrada, exigirFinito, exigirNoNegativo, exigirPositivo } from "./validacion.ts";
 
+/** Número con coma decimal, como se escribe en Colombia. */
+const es = (x: number) => String(x).replace(".", ",");
+
 /** Límite de trabajo: puntos × frecuencias × elementos. */
 export const MAXIMO_EVALUACIONES_ARREGLO = 60_000_000;
 
@@ -135,7 +138,7 @@ export function exigirEspectro(e: Espectro): Espectro {
 
 export function describirEspectro(e: Espectro): string {
   return e.tipo === "frecuencia"
-    ? `Frecuencia única: ${e.frecuencia} Hz (sin promediar por banda).`
+    ? `Frecuencia única: ${es(e.frecuencia)} Hz (sin promediar por banda).`
     : `Banda ${Math.round(e.banda.inferior)}–${Math.round(e.banda.superior)} Hz; excitación: ${NOMBRE_EXCITACION[e.excitacion]} (la eliges tú).`;
 }
 
@@ -224,7 +227,7 @@ export function mapaArreglo(
     frecuencia: espectro.tipo === "frecuencia" ? espectro.frecuencia : espectro.banda.centro,
     procedencia: procedenciaArreglo(fuentes, modo, [
       describirEspectro(espectro),
-      `Público plano a ${malla.alturaOido} m de altura de oído.`,
+      `Público plano a ${es(malla.alturaOido)} m de altura de oído.`,
       "Los nulos totales (−∞ dB) no cuentan como mínimo del mapa.",
     ]),
   };
