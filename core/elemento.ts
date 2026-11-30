@@ -31,6 +31,12 @@ export interface Directividad {
    * velocidad del sonido c (m/s). Lo que no depende de f se calcula una sola vez.
    */
   preparar(azimut: number, elevacion: number, c: number): FactorPorFrecuencia;
+  /**
+   * Tamaño del elemento que hace variar su directividad con la frecuencia (m). Para la línea
+   * continua es su altura H: fuera del eje, el lóbulo cambia cada c/H hercios. El motor lo usa
+   * para tomar suficientes frecuencias por banda. 0 u omitido si no cambia con f.
+   */
+  tamano?: number;
   procedencia: Procedencia;
 }
 
@@ -66,6 +72,7 @@ export function directividadLinea(altura: number, horizontal: Polar): Directivid
   return {
     nombre: `Línea continua de ${es(altura)} m (sintética)`,
     independienteDeFrecuencia: false,
+    tamano: altura,
     preparar(azimut, elevacion, c) {
       exigirFinito(elevacion, "Elevación (rad)");
       exigirPositivo(c, "Velocidad del sonido (m/s)");

@@ -63,7 +63,7 @@ describe("corte vertical", () => {
   it("rechaza mallas inválidas", () => {
     const fuentes = fuentesDeArreglo(cfg(1), { ...basicas, directividad: directividadDesdePolar(omni) });
     expect(() => corteVertical(fuentes, corte({ paso: 0 }), f1k, "coherente")).toThrow(ErrorDeEntrada);
-    expect(() => corteVertical(fuentes, corte({ uMax: 0 }), f1k, "coherente")).toThrow(/mayor que el mínimo/);
+    expect(() => corteVertical(fuentes, corte({ uMax: 0 }), f1k, "coherente")).toThrow(/el final debe ser mayor que el inicio/);
     expect(() => corteVertical(fuentes, corte({ uMax: 2000, zMax: 2000, paso: 1 }), f1k, "coherente")).toThrow(/supera el máximo/);
   });
 });

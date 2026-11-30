@@ -15,7 +15,7 @@ import { angulosDesdeCaja, type Orientacion } from "./cobertura.ts";
 import { VELOCIDAD_SONIDO_DEFECTO } from "./constantes.ts";
 import type { Directividad, FactorPorFrecuencia } from "./elemento.ts";
 import { exigirPunto, type Punto3D } from "./geometria.ts";
-import { exigirModo, nivelDesdeCuadratica, puntosParaBanda, type ModoSuma } from "./interferencia.ts";
+import { exigirModo, nivelDesdeCuadratica, type ModoSuma } from "./interferencia.ts";
 import { puntosDeMalla, type Malla } from "./mapa.ts";
 import type { Espectro, MapaVarias } from "./mapa_multi.ts";
 import { procedencia, type Escala, type Procedencia } from "./resultado.ts";
@@ -54,6 +54,8 @@ export interface Trayecto {
   faseInicial: number;
   distancia: number;
   directividad: FactorPorFrecuencia;
+  /** Tamaño del elemento / c (s): cuánto cambia su directividad con la frecuencia. 0 si no cambia. */
+  escalaDirectividad: number;
 }
 
 export function exigirFuentesArreglo(fuentes: FuenteArreglo[]): FuenteArreglo[] {
@@ -91,6 +93,7 @@ function trayectosSinValidar(fuentes: FuenteArreglo[], punto: Punto3D, c: number
       faseInicial: f.fasePropia + (f.polaridadInvertida ? Math.PI : 0),
       distancia: a.distancia,
       directividad: f.directividad.preparar(a.azimut, a.elevacion, c),
+      escalaDirectividad: (f.directividad.tamano ?? 0) / c,
     });
   }
   return ts;
@@ -124,9 +127,30 @@ export function cuadraticaArreglo(ts: Trayecto[], f: number, modo: ModoSuma): nu
 }
 
 
+/**
+ * Frecuencias por banda: 16 por cada «diente» de lo que cambia dentro de la banda, entre 16 y 8192.
+ * - Coherente: cambian la suma de los elementos (dispersión de llegadas, como en la sección 10)
+ *   y la directividad de cada uno (tamaño/c). Escala = dispersión + tamaño/c.
+ * - Incoherente: la fase no importa; solo cambia la directividad. Escala = tamaño/c.
+ * Con una directividad que no cambia con f (tamaño 0) da lo mismo que puntosParaBanda.
+ */
+export function puntosBandaArreglo(b: BandaFrecuencia, dispersionLlegadas: number, escalaDirectividad: number, modo: ModoSuma): number {
+  const escala = (modo === "coherente" ? dispersionLlegadas : 0) + escalaDirectividad;
+  return Math.min(8192, Math.max(16, Math.ceil(16 * (b.superior - b.inferior) * escala)));
+}
+
+function puntosDeTrayectos(b: BandaFrecuencia, ts: Trayecto[], modo: ModoSuma): number {
+  let minimo = Infinity, maximo = -Infinity, escala = 0;
+  for (const t of ts) {
+    minimo = Math.min(minimo, t.llegada); maximo = Math.max(maximo, t.llegada);
+    escala = Math.max(escala, t.escalaDirectividad);
+  }
+  return puntosBandaArreglo(b, maximo - minimo, escala, modo);
+}
+
 /** |P|² en una banda: se resuelve cada frecuencia y se promedia la energía con la excitación. */
 export function cuadraticaArregloEnBanda(ts: Trayecto[], b: BandaFrecuencia, modo: ModoSuma, excitacion: Excitacion): number {
-  return promedioEnBanda(b, excitacion, puntosParaBanda(b, ts), f => cuadraticaArreglo(ts, f, modo));
+  return promedioEnBanda(b, excitacion, puntosDeTrayectos(b, ts, modo), f => cuadraticaArreglo(ts, f, modo));
 }
 
 export function exigirEspectro(e: Espectro): Espectro {
@@ -164,9 +188,28 @@ export interface NivelesEnPuntos {
   evaluaciones: number;
 }
 
+/** Qué cálculo pide los puntos, para que el mensaje del límite de trabajo diga qué cambiar. */
+export interface ContextoDelLimite {
+  /** Nombre del cálculo: «Malla», «Corte», «Perfil»… */
+  campo: string;
+  /** Qué puede cambiar la persona para bajar el trabajo. */
+  consejo: string;
+  /**
+   * Límite de evaluaciones para este cálculo. Por defecto MAXIMO_EVALUACIONES_ARREGLO. Una
+   * página interactiva puede pedir uno menor para no congelarse.
+   */
+  maximo?: number;
+}
+
+const LIMITE_MALLA: ContextoDelLimite = {
+  campo: "Malla",
+  consejo: "Aumenta el paso de la malla, usa menos elementos o una banda más grave.",
+};
+
 /** Nivel en cada punto. Se usa en el mapa en planta, el corte vertical y el perfil. */
 export function nivelesEnPuntos(
   fuentes: FuenteArreglo[], puntos: Punto3D[], espectro: Espectro, modo: ModoSuma, c = VELOCIDAD_SONIDO_DEFECTO,
+  limite: ContextoDelLimite = LIMITE_MALLA,
 ): NivelesEnPuntos {
   exigirFuentesArreglo(fuentes);
   exigirEspectro(espectro);
@@ -177,19 +220,19 @@ export function nivelesEnPuntos(
   let evaluaciones = 0;
   puntos.forEach((p, i) => {
     exigirPunto(p, `Punto ${i + 1}`);
-    let minimo = Infinity, maximo = -Infinity;
+    let minimo = Infinity, maximo = -Infinity, escala = 0;
     for (const f of fuentes) {
       const t = Math.hypot(p.x - f.posicion.x, p.y - f.posicion.y, p.z - f.posicion.z) / c + f.retardo;
       minimo = Math.min(minimo, t); maximo = Math.max(maximo, t);
+      escala = Math.max(escala, (f.directividad.tamano ?? 0) / c);
     }
-    const porPunto = espectro.tipo === "frecuencia"
-      ? 1
-      : puntosParaBanda(espectro.banda, [{ llegada: minimo }, { llegada: maximo }] as Trayecto[]);
+    const porPunto = espectro.tipo === "frecuencia" ? 1 : puntosBandaArreglo(espectro.banda, maximo - minimo, escala, modo);
     evaluaciones += porPunto * fuentes.length;
   });
-  if (evaluaciones > MAXIMO_EVALUACIONES_ARREGLO) {
-    throw new ErrorDeEntrada("Malla",
-      `Malla: el cálculo necesita ${evaluaciones.toLocaleString("es-CO")} evaluaciones y el máximo es ${MAXIMO_EVALUACIONES_ARREGLO.toLocaleString("es-CO")}. Aumenta el paso, usa menos elementos o una sola frecuencia.`);
+  const maximo = limite.maximo ?? MAXIMO_EVALUACIONES_ARREGLO;
+  if (evaluaciones > maximo) {
+    throw new ErrorDeEntrada(limite.campo,
+      `${limite.campo}: el cálculo necesita ${evaluaciones.toLocaleString("es-CO")} evaluaciones y el máximo es ${maximo.toLocaleString("es-CO")}. ${limite.consejo}`);
   }
   // 2.ª pasada: cada punto se calcula y se descarta; no se guardan los recorridos.
   const niveles = new Float64Array(puntos.length);
@@ -208,20 +251,22 @@ export interface MapaArreglo extends MapaVarias {
   malla: Malla;
 }
 
+/** Menor y mayor nivel finito. Si no hay ninguno (todo nulo o sin dato), los dos son NaN. */
 function extremos(niveles: Float64Array): { minimo: number; maximo: number } {
   let minimo = Infinity, maximo = -Infinity;
   for (const n of niveles) if (Number.isFinite(n)) { minimo = Math.min(minimo, n); maximo = Math.max(maximo, n); }
-  return { minimo, maximo };
+  return minimo === Infinity ? { minimo: Number.NaN, maximo: Number.NaN } : { minimo, maximo };
 }
 
 /** Mapa en planta (a la altura de oído) del arreglo. */
 export function mapaArreglo(
   fuentes: FuenteArreglo[], malla: Malla, espectro: Espectro, modo: ModoSuma, c = VELOCIDAD_SONIDO_DEFECTO,
+  maximoEvaluaciones?: number,
 ): MapaArreglo {
   const { xs, ys } = puntosDeMalla(malla);
   const puntos: Punto3D[] = [];
   for (let j = 0; j < ys.length; j++) for (let i = 0; i < xs.length; i++) puntos.push({ x: xs[i], y: ys[j], z: malla.alturaOido });
-  const { niveles } = nivelesEnPuntos(fuentes, puntos, espectro, modo, c);
+  const { niveles } = nivelesEnPuntos(fuentes, puntos, espectro, modo, c, { ...LIMITE_MALLA, maximo: maximoEvaluaciones });
   return {
     xs, ys, niveles, ...extremos(niveles), malla: { ...malla }, modo, espectro,
     frecuencia: espectro.tipo === "frecuencia" ? espectro.frecuencia : espectro.banda.centro,

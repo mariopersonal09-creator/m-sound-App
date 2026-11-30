@@ -11,11 +11,14 @@
 // Cada banda debe estar normalizada al eje: G = 0 dB y φ = 0° en 0°. Entre ángulos se
 // interpola linealmente; fuera de los datos se mantiene el extremo. Entre bandas se interpola
 // linealmente en log(f) la ganancia (dB) y la fase (grados); fuera de ellas se usa la extrema.
+// La fase se interpola por el camino más corto (diferencia envuelta a ±180°): de 170° a −170°
+// pasa por 180°. Las muestras vecinas deben diferir menos de 180°.
 
 import type { ConfiguracionArreglo } from "./arreglo.ts";
 import type { Complejo } from "./complejo.ts";
 import type { Directividad } from "./elemento.ts";
 import type { Punto3D } from "./geometria.ts";
+import type { OpcionesElementos } from "./motor_arreglo.ts";
 import { procedencia, type Escala } from "./resultado.ts";
 import { ErrorDeEntrada } from "./validacion.ts";
 
@@ -66,14 +69,24 @@ const esFalta = (v: unknown) => v === null || v === undefined || (typeof v === "
 
 /** Lee el texto JSON de un perfil y dice qué falta o qué está mal. No lanza por datos faltantes. */
 export function leerPerfilArreglo(texto: string): LecturaPerfil {
-  let datos: Record<string, unknown>;
+  let datos: unknown;
   try {
     datos = JSON.parse(texto);
   } catch {
     return { faltantes: [], errores: ["El archivo no es JSON válido."] };
   }
+  return leerPerfilDatos(datos);
+}
+
+/**
+ * Igual que leerPerfilArreglo, pero sobre un objeto ya leído. Se usa también para comprobar un
+ * perfil antes de convertirlo, sin pasar por JSON (que convertiría un NaN en null y lo haría
+ * parecer un dato faltante).
+ */
+export function leerPerfilDatos(datos: unknown): LecturaPerfil {
   const faltantes: string[] = [], errores: string[] = [];
-  const obtener = (ruta: string): unknown => ruta.split(".").reduce<unknown>((o, k) => (o && typeof o === "object" ? (o as Record<string, unknown>)[k] : undefined), datos);
+  const raiz = (datos ?? {}) as Record<string, unknown>;
+  const obtener = (ruta: string): unknown => ruta.split(".").reduce<unknown>((o, k) => (o && typeof o === "object" ? (o as Record<string, unknown>)[k] : undefined), raiz);
   const texto_ = (ruta: string) => {
     const v = obtener(ruta);
     if (esFalta(v)) faltantes.push(ruta);
@@ -87,8 +100,8 @@ export function leerPerfilArreglo(texto: string): LecturaPerfil {
     else if (noNegativo && v < 0) errores.push(`${ruta}: no puede ser negativo.`);
   };
 
-  if (datos?.formato !== FORMATO_PERFIL) errores.push(`formato: debe ser "${FORMATO_PERFIL}".`);
-  if (datos?.version !== VERSION_PERFIL) errores.push(`version: este programa lee la versión ${VERSION_PERFIL}.`);
+  if (raiz.formato !== FORMATO_PERFIL) errores.push(`formato: debe ser "${FORMATO_PERFIL}".`);
+  if (raiz.version !== VERSION_PERFIL) errores.push(`version: este programa lee la versión ${VERSION_PERFIL}.`);
   texto_("modelo"); texto_("fabricante"); texto_("fuente");
   numero("elemento.altura_m", true);
   numero("elemento.retroceso_centro_acustico_m", false, true);
@@ -114,17 +127,18 @@ export function leerPerfilArreglo(texto: string): LecturaPerfil {
   const bandas = obtener("directividad.bandas");
   if (esFalta(bandas)) faltantes.push("directividad.bandas");
   else if (!Array.isArray(bandas) || bandas.length === 0) errores.push("directividad.bandas: hace falta al menos una banda.");
-  else validarBandas(bandas as BandaPerfil[], errores);
+  else validarBandas(bandas as BandaPerfil[], errores, faltantes);
 
   const completo = faltantes.length === 0 && errores.length === 0;
-  return { ...(completo ? { perfil: datos as unknown as PerfilArreglo } : {}), faltantes, errores };
+  return { ...(completo ? { perfil: datos as PerfilArreglo } : {}), faltantes, errores };
 }
 
-function validarBandas(bandas: BandaPerfil[], errores: string[]): void {
+function validarBandas(bandas: BandaPerfil[], errores: string[], faltantes: string[]): void {
   let anterior = 0;
   bandas.forEach((b, i) => {
     const ruta = `directividad.bandas[${i}]`;
-    if (typeof b?.frecuencia_hz !== "number" || !(b.frecuencia_hz > anterior)) {
+    if (esFalta(b?.frecuencia_hz)) { faltantes.push(`${ruta}.frecuencia_hz`); return; }
+    if (typeof b.frecuencia_hz !== "number" || !(b.frecuencia_hz > anterior)) {
       errores.push(`${ruta}.frecuencia_hz: las frecuencias deben ser positivas y crecientes.`);
       return;
     }
@@ -132,7 +146,12 @@ function validarBandas(bandas: BandaPerfil[], errores: string[]): void {
     for (const [plano, limite] of [["horizontal", 180], ["vertical", 90]] as const) {
       const c = b[plano];
       const r = `${ruta}.${plano}`;
-      const n = c?.angulos_grados?.length;
+      if (esFalta(c)) { faltantes.push(r); continue; }
+      // Un «FALTA» dentro de una curva es un dato que falta, no un error.
+      const listas = ["angulos_grados", "ganancia_db", "fase_grados"] as const;
+      const vacias = listas.filter(k => esFalta(c[k]) || (Array.isArray(c[k]) && c[k].some(esFalta)));
+      if (vacias.length) { vacias.forEach(k => faltantes.push(`${r}.${k}`)); continue; }
+      const n = c.angulos_grados?.length;
       if (!n || n < 2 || c.ganancia_db?.length !== n || c.fase_grados?.length !== n) {
         errores.push(`${r}: hacen falta al menos 2 ángulos, cada uno con ganancia y fase.`);
         continue;
@@ -143,25 +162,48 @@ function validarBandas(bandas: BandaPerfil[], errores: string[]): void {
         errores.push(`${r}: ángulos crecientes, sin repetir, dentro de ±${limite}°.`);
         continue;
       }
-      const g0 = interpolar(c.angulos_grados, c.ganancia_db, 0), f0 = interpolar(c.angulos_grados, c.fase_grados, 0);
+      const g0 = interpolar(c.angulos_grados, c.ganancia_db, 0), f0 = interpolarFase(c.angulos_grados, c.fase_grados, 0);
       if (Math.abs(g0) > 1e-9 || Math.abs(f0) > 1e-9) errores.push(`${r}: debe estar normalizada al eje (0 dB y 0° en 0°).`);
     }
   });
 }
 
-/** Interpolación lineal; fuera de los datos se mantiene el extremo. */
-function interpolar(xs: number[], ys: number[], x: number): number {
+/** Busca el tramo [xs[i−1], xs[i]] que contiene x. Fuera de los datos devuelve el extremo. */
+function tramo(xs: number[], x: number): { i: number; t: number } | { extremo: number } {
   const n = xs.length;
-  if (x <= xs[0]) return ys[0];
-  if (x >= xs[n - 1]) return ys[n - 1];
+  if (x <= xs[0]) return { extremo: 0 };
+  if (x >= xs[n - 1]) return { extremo: n - 1 };
   let i = 1;
   while (xs[i] < x) i++;
-  const t = (x - xs[i - 1]) / (xs[i] - xs[i - 1]);
-  return ys[i - 1] + t * (ys[i] - ys[i - 1]);
+  return { i, t: (x - xs[i - 1]) / (xs[i] - xs[i - 1]) };
+}
+
+/** Interpolación lineal; fuera de los datos se mantiene el extremo. */
+function interpolar(xs: number[], ys: number[], x: number): number {
+  const p = tramo(xs, x);
+  if ("extremo" in p) return ys[p.extremo];
+  return ys[p.i - 1] + p.t * (ys[p.i] - ys[p.i - 1]);
+}
+
+/** Diferencia de fase envuelta a (−180°, 180°]. */
+export function diferenciaDeFase(desde: number, hasta: number): number {
+  const d = (((hasta - desde) % 360) + 360) % 360;
+  return d > 180 ? d - 360 : d;
+}
+
+/**
+ * Interpolación de una fase (grados) por el camino más corto entre dos muestras vecinas:
+ * de 170° a −170° pasa por 180°, no por 0°. Por eso las muestras deben estar lo bastante
+ * juntas para que la fase cambie menos de 180° entre ellas.
+ */
+export function interpolarFase(xs: number[], ys: number[], x: number): number {
+  const p = tramo(xs, x);
+  if ("extremo" in p) return ys[p.extremo];
+  return ys[p.i - 1] + p.t * diferenciaDeFase(ys[p.i - 1], ys[p.i]);
 }
 
 function exigirCompleto(perfil: PerfilArreglo): PerfilArreglo {
-  const l = leerPerfilArreglo(JSON.stringify(perfil));
+  const l = leerPerfilDatos(perfil);
   if (!l.perfil) {
     throw new ErrorDeEntrada("Perfil",
       `Perfil: no se puede usar. ${[...l.faltantes.map(f => `Falta ${f}.`), ...l.errores].join(" ")}`);
@@ -177,17 +219,18 @@ export function directividadDesdePerfil(perfil: PerfilArreglo): Directividad {
   return {
     nombre: `${perfil.fabricante} ${perfil.modelo} (perfil)`,
     independienteDeFrecuencia: bandas.length === 1,
+    tamano: perfil.elemento.altura_m,
     preparar(azimut, elevacion) {
       const az = azimut * grados, el = elevacion * grados;
       const porBanda = bandas.map(b => ({
         g: interpolar(b.horizontal.angulos_grados, b.horizontal.ganancia_db, az) + interpolar(b.vertical.angulos_grados, b.vertical.ganancia_db, el),
-        f: interpolar(b.horizontal.angulos_grados, b.horizontal.fase_grados, az) + interpolar(b.vertical.angulos_grados, b.vertical.fase_grados, el),
+        f: interpolarFase(b.horizontal.angulos_grados, b.horizontal.fase_grados, az) + interpolarFase(b.vertical.angulos_grados, b.vertical.fase_grados, el),
       }));
       const logs = bandas.map(b => Math.log(b.frecuencia_hz));
       const g = porBanda.map(p => p.g), fi = porBanda.map(p => p.f);
       return (f: number): Complejo => {
         const lf = Math.log(f);
-        const ganancia = interpolar(logs, g, lf), fase = interpolar(logs, fi, lf) / grados;
+        const ganancia = interpolar(logs, g, lf), fase = interpolarFase(logs, fi, lf) / grados;
         const m = 10 ** (ganancia / 20);
         return { re: m * Math.cos(fase), im: m * Math.sin(fase) };
       };
@@ -195,7 +238,8 @@ export function directividadDesdePerfil(perfil: PerfilArreglo): Directividad {
     procedencia: procedencia("perfil_fabricante", perfil.nivel_eje.escala, [
       `Perfil de ${perfil.fabricante} ${perfil.modelo}. Fuente: ${perfil.fuente}.`,
       `Referencia de fase del perfil: ${perfil.directividad.referencia_fase}.`,
-      "Modelo separable: G = Gh + Gv y φ = φh + φv. Interpolación lineal en ángulo y en log(f).",
+      "La fase del perfil se usa tal cual, referida al centro acústico. Si el fabricante la da referida a otro punto (por ejemplo la cara frontal), el recorrido hasta el centro se contaría dos veces: revisa la referencia antes de usarlo.",
+      "Modelo separable: G = Gh + Gv y φ = φh + φv. Interpolación lineal en ángulo y en log(f); la fase, por el camino más corto entre muestras vecinas.",
       "Solo se usa la directividad relativa al eje; la respuesta en frecuencia en el eje no se modela.",
     ]),
   };
@@ -211,5 +255,21 @@ export function configuracionDesdePerfil(
     altura: perfil.elemento.altura_m,
     retrocesoCentro: perfil.elemento.retroceso_centro_acustico_m,
     angulosPermitidos: perfil.angulos_permitidos_grados.map(a => (a * Math.PI) / 180),
+  };
+}
+
+/**
+ * Opciones de los elementos según el perfil: su directividad, su nivel en el eje (con la
+ * distancia y la escala del perfil) y su latencia, igual para los `n` elementos.
+ */
+export function opcionesDesdePerfil(perfil: PerfilArreglo, n: number): OpcionesElementos {
+  exigirCompleto(perfil);
+  if (!Number.isInteger(n) || n < 1) throw new ErrorDeEntrada("Elementos", "Elementos: debe ser un entero mayor o igual que 1.");
+  return {
+    directividad: directividadDesdePerfil(perfil),
+    nivelEje: perfil.nivel_eje.valor_db,
+    distanciaReferencia: perfil.nivel_eje.distancia_m,
+    escala: perfil.nivel_eje.escala,
+    retardos: Array(n).fill(perfil.latencia_s),
   };
 }

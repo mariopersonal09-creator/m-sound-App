@@ -12,6 +12,8 @@
 //
 // Dispersión = P90 − P10 (dB): cuanto menor, más uniforme. Se compara junto con el nivel
 // mínimo, porque un sistema puede ser uniforme y a la vez débil.
+// Casos límite: si más del 10 % del área está en nulo total, P10 = −∞ y la dispersión es +∞.
+// Si todo está en nulo, no hay mínimo ni máximo finitos (NaN) y la dispersión es NaN.
 
 import { NOMBRE_EXCITACION } from "./bandas.ts";
 import { VELOCIDAD_SONIDO_DEFECTO } from "./constantes.ts";
@@ -34,8 +36,15 @@ export interface Rango {
 
 /** Percentil p (0 a 100) ponderado. Ignora los NaN; −∞ cuenta como el nivel más bajo. */
 export function percentilPonderado(valores: ArrayLike<number>, pesos: ArrayLike<number>, p: number): number {
-  exigirFinito(p, "Percentil");
-  if (p < 0 || p > 100) throw new ErrorDeEntrada("Percentil", "Percentil: debe estar entre 0 y 100.");
+  return percentilesPonderados(valores, pesos, [p])[0];
+}
+
+/** Varios percentiles a la vez: ordena los datos una sola vez. */
+export function percentilesPonderados(valores: ArrayLike<number>, pesos: ArrayLike<number>, ps: number[]): number[] {
+  for (const p of ps) {
+    exigirFinito(p, "Percentil");
+    if (p < 0 || p > 100) throw new ErrorDeEntrada("Percentil", "Percentil: debe estar entre 0 y 100.");
+  }
   if (valores.length !== pesos.length) throw new ErrorDeEntrada("Pesos", "Pesos: hace falta uno por valor.");
   const pares: [number, number][] = [];
   let total = 0;
@@ -48,13 +57,15 @@ export function percentilPonderado(valores: ArrayLike<number>, pesos: ArrayLike<
   }
   if (total === 0) throw new ErrorDeEntrada("Valores", "Valores: no hay ningún punto con nivel.");
   pares.sort((a, b) => a[0] - b[0]);
-  const objetivo = (p / 100) * total;
-  let acumulado = 0;
-  for (const [v, w] of pares) {
-    acumulado += w;
-    if (acumulado >= objetivo * (1 - 1e-12)) return v;
-  }
-  return pares[pares.length - 1][0];
+  return ps.map(p => {
+    const objetivo = (p / 100) * total;
+    let acumulado = 0;
+    for (const [v, w] of pares) {
+      acumulado += w;
+      if (acumulado >= objetivo * (1 - 1e-12)) return v;
+    }
+    return pares[pares.length - 1][0];
+  });
 }
 
 /** Ancho de la celda de cada coordenada (regla del trapecio). */
@@ -78,8 +89,9 @@ export interface ResumenUniformidad {
   p90: number;
   /** P90 − P10, dB */
   dispersion: number;
-  /** menor nivel finito, dB */
+  /** menor nivel finito, dB; NaN si todo está en nulo */
   minimo: number;
+  /** mayor nivel finito, dB; NaN si todo está en nulo */
   maximo: number;
   /** % del área con nivel dentro del rango */
   porcentajeEnRango: number;
@@ -103,11 +115,12 @@ export function resumenUniformidad(mapa: Mapa, rango: Rango): ResumenUniformidad
     minimo = Math.min(minimo, n); maximo = Math.max(maximo, n);
     if (n >= rango.minimo && n <= rango.maximo) dentro += pesos[k];
   });
-  const p10 = percentilPonderado(mapa.niveles, pesos, 10);
-  const p90 = percentilPonderado(mapa.niveles, pesos, 90);
+  const [p10, p50, p90] = percentilesPonderados(mapa.niveles, pesos, [10, 50, 90]);
+  const hayFinitos = minimo !== Infinity;
   return {
-    p10, p50: percentilPonderado(mapa.niveles, pesos, 50), p90, dispersion: p90 - p10,
-    minimo, maximo, area, rango: { ...rango },
+    p10, p50, p90, dispersion: p90 - p10, // −∞ − (−∞) = NaN; finito − (−∞) = +∞
+    minimo: hayFinitos ? minimo : Number.NaN, maximo: hayFinitos ? maximo : Number.NaN,
+    area, rango: { ...rango },
     porcentajeEnRango: (100 * dentro) / area,
     porcentajeNulos: (100 * nulos) / area,
   };

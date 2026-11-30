@@ -54,13 +54,19 @@ function exigirPlano(p: PlanoVertical): void {
   exigirFinito(p.azimut, "Plano: azimut (rad)");
 }
 
-function eje(min: number, max: number, paso: number, nombre: string): Float64Array {
-  exigirFinito(min, `${nombre} mínimo (m)`);
-  exigirFinito(max, `${nombre} máximo (m)`);
-  if (max <= min) throw new ErrorDeEntrada(nombre, `${nombre}: el máximo debe ser mayor que el mínimo.`);
+/**
+ * Valores de min a max cada `paso`. Con `incluirFinal`, si el paso no divide el tramo se añade
+ * max como último punto (el último intervalo queda más corto), para llegar siempre al final.
+ */
+function eje(min: number, max: number, paso: number, nombre: string, incluirFinal = false): Float64Array {
+  exigirFinito(min, `${nombre}, inicio (m)`);
+  exigirFinito(max, `${nombre}, final (m)`);
+  if (max <= min) throw new ErrorDeEntrada(nombre, `${nombre}: el final debe ser mayor que el inicio.`);
   const n = Math.floor((max - min) / paso + 1e-9) + 1;
   if (n > MAXIMO_PUNTOS) throw new ErrorDeEntrada(nombre, `${nombre}: demasiados puntos. Aumenta el paso.`);
-  return Float64Array.from({ length: n }, (_, i) => min + i * paso);
+  const valores = Array.from({ length: n }, (_, i) => min + i * paso);
+  if (incluirFinal && max - valores[n - 1] > 1e-9 * paso) valores.push(max);
+  return Float64Array.from(valores);
 }
 
 /** Punto 3D del plano vertical a una distancia horizontal u y una altura z. */
@@ -70,17 +76,20 @@ export function puntoDelPlano(plano: PlanoVertical, u: number, z: number): Punto
 
 export function corteVertical(
   fuentes: FuenteArreglo[], malla: MallaCorte, espectro: Espectro, modo: ModoSuma, c = VELOCIDAD_SONIDO_DEFECTO,
+  maximoEvaluaciones?: number,
 ): Corte {
   exigirPlano(malla);
   exigirPositivo(malla.paso, "Corte: paso (m)");
-  const us = eje(malla.uMin, malla.uMax, malla.paso, "Corte: distancia");
-  const zs = eje(malla.zMin, malla.zMax, malla.paso, "Corte: altura");
+  const us = eje(malla.uMin, malla.uMax, malla.paso, "Distancia del corte");
+  const zs = eje(malla.zMin, malla.zMax, malla.paso, "Altura del corte");
   if (us.length * zs.length > MAXIMO_PUNTOS) {
     throw new ErrorDeEntrada("Corte", `Corte: ${us.length * zs.length} puntos supera el máximo de ${MAXIMO_PUNTOS}. Aumenta el paso.`);
   }
   const puntos: Punto3D[] = [];
   for (const z of zs) for (const u of us) puntos.push(puntoDelPlano(malla, u, z));
-  const { niveles } = nivelesEnPuntos(fuentes, puntos, espectro, modo, c);
+  const { niveles } = nivelesEnPuntos(fuentes, puntos, espectro, modo, c, {
+    campo: "Corte", consejo: "Aumenta el paso del corte, usa menos elementos o una banda más grave.", maximo: maximoEvaluaciones,
+  });
   return {
     us, zs, niveles, ...extremosDeNiveles(niveles), malla: { ...malla, origen: { ...malla.origen } }, espectro, modo,
     procedencia: procedenciaArreglo(fuentes, modo, [
@@ -103,7 +112,10 @@ export interface LineaPerfil extends PlanoVertical {
 export interface Perfil {
   distancias: Float64Array;
   niveles: Float64Array;
-  /** nivel del primer punto − nivel del último (dB): cuánto cae del frente al fondo */
+  /**
+   * Nivel del primer punto con nivel − nivel del último (dB): cuánto cae del frente al fondo.
+   * Se saltan los puntos sin nivel (sobre un elemento). NaN si ninguno tiene nivel.
+   */
   caidaFrenteFondo: number;
   espectro: Espectro;
   modo: ModoSuma;
@@ -112,16 +124,21 @@ export interface Perfil {
 
 export function perfilFrenteFondo(
   fuentes: FuenteArreglo[], linea: LineaPerfil, espectro: Espectro, modo: ModoSuma, c = VELOCIDAD_SONIDO_DEFECTO,
+  maximoEvaluaciones?: number,
 ): Perfil {
   exigirPlano(linea);
   exigirPositivo(linea.paso, "Perfil: paso (m)");
   exigirFinito(linea.alturaOido, "Perfil: altura de oído (m)");
-  const distancias = eje(linea.desde, linea.hasta, linea.paso, "Perfil: distancia");
+  // El perfil siempre termina en `hasta`, aunque el paso no divida el tramo.
+  const distancias = eje(linea.desde, linea.hasta, linea.paso, "Distancia del perfil", true);
   const puntos = Array.from(distancias, u => puntoDelPlano(linea, u, linea.alturaOido));
-  const { niveles } = nivelesEnPuntos(fuentes, puntos, espectro, modo, c);
+  const { niveles } = nivelesEnPuntos(fuentes, puntos, espectro, modo, c, {
+    campo: "Perfil", consejo: "Aumenta el paso del perfil, usa menos elementos o una banda más grave.", maximo: maximoEvaluaciones,
+  });
+  const conNivel = Array.from(niveles).filter(n => !Number.isNaN(n));
   return {
     distancias, niveles, espectro, modo,
-    caidaFrenteFondo: niveles[0] - niveles[niveles.length - 1],
+    caidaFrenteFondo: conNivel.length ? conNivel[0] - conNivel[conNivel.length - 1] : Number.NaN,
     procedencia: procedenciaArreglo(fuentes, modo, [
       describirEspectro(espectro),
       `Perfil a ${es(linea.alturaOido)} m de altura de oído, de ${es(linea.desde)} a ${es(linea.hasta)} m en la dirección del arreglo.`,

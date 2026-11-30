@@ -11,11 +11,11 @@ import { gradosARadianes as rad } from "../core/fase.ts";
 import { NOMBRE_MODO, type ModoSuma } from "../core/interferencia.ts";
 import type { Malla } from "../core/mapa.ts";
 import type { Espectro } from "../core/mapa_multi.ts";
-import { fuentesDeArreglo, type FuenteArreglo, type MapaArreglo } from "../core/motor_arreglo.ts";
+import { fuentesDeArreglo, mapaArreglo, type FuenteArreglo, type MapaArreglo } from "../core/motor_arreglo.ts";
 import { polarGaussiana } from "../core/polar.ts";
 import { NOMBRE_ESCALA, NOMBRE_ORIGEN, type Procedencia } from "../core/resultado.ts";
-import { compararArreglos, type ComparacionAB, type Rango } from "../core/uniformidad.ts";
-import { ErrorDeEntrada } from "../core/validacion.ts";
+import { compararMapas, type ComparacionAB, type Rango } from "../core/uniformidad.ts";
+import { ErrorDeEntrada, exigirFinito, exigirPositivo } from "../core/validacion.ts";
 
 // ---------- utilidades ----------
 
@@ -24,7 +24,10 @@ const num = (id: string) => $<HTMLInputElement>(id).valueAsNumber;
 const sel = (id: string) => $<HTMLSelectElement>(id).value;
 const fmt = (n: number, d: number) =>
   (Number(n.toFixed(d)) === 0 ? 0 : n).toLocaleString("es-CO", { minimumFractionDigits: d, maximumFractionDigits: d });
-const fmtDb = (n: number, d = 1) => (Number.isFinite(n) ? `${fmt(n, d)} dB` : "nulo total");
+/** −∞ es un nulo total; NaN es «no hay dato» (por ejemplo, el mínimo de un mapa todo en nulo). */
+const fmtDb = (n: number, d = 1) => (Number.isFinite(n) ? `${fmt(n, d)} dB` : n === -Infinity ? "nulo total" : "—");
+/** Dispersión P90 − P10: +∞ si más del 10 % del área está en nulo total; NaN si todo está en nulo. */
+const fmtDispersion = (n: number) => (Number.isFinite(n) ? `${fmt(n, 1)} dB` : n === Infinity ? "∞ (más del 10 % en nulo)" : "—");
 const fmtDif = (n: number, unidad = "dB") => (Number.isFinite(n) ? `${n > 0 ? "+" : ""}${fmt(n, 1)} ${unidad}` : "—");
 const fmtHz = (f: number) => (f >= 1000 ? `${fmt(f / 1000, f >= 10000 ? 0 : 1)} kHz` : `${fmt(f, 0)} Hz`);
 
@@ -141,16 +144,20 @@ interface Escena {
 
 function leerEscena(): Escena {
   const h = num("a-h");
-  const directividad = directividadLinea(h, polarGaussiana(1000, rad(num("a-ah")), rad(40)));
+  // En la página se escribe en grados: se valida aquí para que el mensaje hable de grados, no de radianes.
+  const aperturaH = exigirPositivo(num("a-ah"), "Apertura horizontal (°)");
+  const directividad = directividadLinea(h, polarGaussiana(1000, rad(aperturaH), rad(40)));
   const opciones = { directividad, nivelEje: 0, distanciaReferencia: 1, escala: "relativa" as const };
   const cfg = {} as Escena["cfg"], elementos = {} as Escena["elementos"], fuentes = {} as Escena["fuentes"];
   for (const fila of document.querySelectorAll<HTMLTableRowElement>("#a-config tbody tr")) {
     const nombre = fila.dataset.arreglo as "A" | "B";
     const campo = (k: string) => fila.querySelector(`[data-k="${k}"]`) as HTMLInputElement;
     const angulos = leerAngulos(campo("angulos").value, `Arreglo ${nombre}: ángulos`);
+    const z = exigirFinito(campo("z").valueAsNumber, `Arreglo ${nombre}: altura de colgado (m)`);
+    const inclinacion = exigirFinito(campo("incl").valueAsNumber, `Arreglo ${nombre}: inclinación del 1.er elemento (°)`);
     cfg[nombre] = {
-      nombre, colgado: { x: 0, y: 0, z: campo("z").valueAsNumber }, azimut: 0,
-      inclinacionSuperior: rad(campo("incl").valueAsNumber), angulos: angulos.map(rad),
+      nombre, colgado: { x: 0, y: 0, z }, azimut: 0,
+      inclinacionSuperior: rad(inclinacion), angulos: angulos.map(rad),
       altura: h, retrocesoCentro: num("a-ret"),
     };
     (fila.querySelector('[data-k="n"]') as HTMLElement).textContent = String(angulos.length + 1);
@@ -183,15 +190,18 @@ function bloqueComparacion(): HTMLElement[] {
     ["P10 (el 10 % más bajo)", fmtDb(r.a.p10), fmtDb(r.b.p10), fmtDif(r.diferencia.p10)],
     ["P50 (mediana)", fmtDb(r.a.p50), fmtDb(r.b.p50), fmtDif(r.b.p50 - r.a.p50)],
     ["P90", fmtDb(r.a.p90), fmtDb(r.b.p90), fmtDif(r.diferencia.p90)],
-    ["Dispersión P90 − P10 (menos = más uniforme)", `${fmt(r.a.dispersion, 1)} dB`, `${fmt(r.b.dispersion, 1)} dB`, fmtDif(r.diferencia.dispersion)],
+    ["Dispersión P90 − P10 (menos = más uniforme)", fmtDispersion(r.a.dispersion), fmtDispersion(r.b.dispersion), fmtDif(r.diferencia.dispersion)],
     ["Nivel mínimo", fmtDb(r.a.minimo), fmtDb(r.b.minimo), fmtDif(r.diferencia.minimo)],
     ["Nivel máximo", fmtDb(r.a.maximo), fmtDb(r.b.maximo), fmtDif(r.b.maximo - r.a.maximo)],
     [`Área en el rango (${fmt(r.a.rango.minimo, 0)} a ${fmt(r.a.rango.maximo, 0)} dB)`, `${fmt(r.a.porcentajeEnRango, 1)} %`, `${fmt(r.b.porcentajeEnRango, 1)} %`, fmtDif(r.diferencia.porcentajeEnRango, "puntos")],
     ["Área en nulo total", `${fmt(r.a.porcentajeNulos, 1)} %`, `${fmt(r.b.porcentajeNulos, 1)} %`, fmtDif(r.b.porcentajeNulos - r.a.porcentajeNulos, "puntos")],
   ];
+  const comparable = Number.isFinite(r.diferencia.dispersion);
   const masUniforme = r.diferencia.dispersion < 0 ? "B" : r.diferencia.dispersion > 0 ? "A" : "ninguno";
   const resumen = el("div", undefined, "resultado");
-  resumen.append(el("p", masUniforme === "ninguno"
+  resumen.append(el("p", !comparable
+    ? "No se puede comparar la dispersión: en A o en B hay demasiada área en nulo total."
+    : masUniforme === "ninguno"
     ? "A y B tienen la misma dispersión."
     : `${masUniforme} es más uniforme: ${fmt(Math.abs(r.diferencia.dispersion), 1)} dB menos de P90 − P10. Su nivel mínimo es ${fmtDif(masUniforme === "B" ? r.diferencia.minimo : -r.diferencia.minimo)} respecto al otro.`, "grande"));
   resumen.append(tabla(["Dato (ponderado por área)", "A", "B", "B − A"], filas));
@@ -332,10 +342,21 @@ function calcularCorte(): HTMLElement[] {
   const zArriba = Math.max(...escena.elementos[nombre].map(e => e.aristaSuperior.z));
   const uAtras = Math.min(...escena.elementos[nombre].map(e => Math.min(e.aristaSuperior.y, e.aristaInferior.y, e.centro.y)));
   const uMax = escena.malla.yMax;
-  const paso = Math.max(0.05, Math.ceil((uMax / 160) * 20) / 20);
-  const c = corteVertical(fuentes, {
-    origen: { x: 0, y: 0 }, azimut: 0, uMin: Math.floor(uAtras - 1), uMax, zMin: Math.min(0, escena.malla.alturaOido - 1), zMax: Math.ceil(zArriba + 2), paso,
-  }, escena.espectro, escena.modo, escena.c);
+  const pasoInicial = Math.max(0.05, Math.ceil((uMax / 160) * 20) / 20);
+  // El paso del corte lo elige la página. Si el cálculo pasa del límite de trabajo (muchos
+  // elementos en una banda aguda), se duplica el paso hasta 4 veces y se avisa. Cada vez que
+  // se duplica, el trabajo baja a la cuarta parte.
+  let paso = pasoInicial, c: Corte | undefined;
+  for (let intento = 0; !c; intento++) {
+    try {
+      c = corteVertical(fuentes, {
+        origen: { x: 0, y: 0 }, azimut: 0, uMin: Math.floor(uAtras - 1), uMax, zMin: Math.min(0, escena.malla.alturaOido - 1), zMax: Math.ceil(zArriba + 2), paso,
+      }, escena.espectro, escena.modo, escena.c, PRESUPUESTO_ETAPA);
+    } catch (error) {
+      if (!(error instanceof ErrorDeEntrada) || error.campo !== "Corte" || intento >= 4) throw error;
+      paso *= 2;
+    }
+  }
   const referencia = Math.max(...perfiles[nombre].niveles.filter(Number.isFinite));
   corte = { corte: c, referencia, nombre };
   dibujarCorte();
@@ -343,7 +364,7 @@ function calcularCorte(): HTMLElement[] {
     `Corte vertical del arreglo ${nombre}. Colores referidos al nivel más alto en la audiencia, ${fmt(referencia, 1)} dB.`);
   return [
     leyendaRampa(referencia, "▮ elementos · ┅ audiencia"),
-    el("p", `Colores referidos al nivel más alto del perfil de ${nombre} en la audiencia (${fmtDb(referencia)}). Cerca del arreglo el nivel es mayor y se ve en el tono más claro. Paso del corte: ${fmt(paso, 2)} m.`, "sub"),
+    el("p", `Colores referidos al nivel más alto del perfil de ${nombre} en la audiencia (${fmtDb(referencia)}). Cerca del arreglo el nivel es mayor y se ve en el tono más claro. Paso del corte: ${fmt(paso, 2)} m${paso > pasoInicial ? ` (aumentado desde ${fmt(pasoInicial, 2)} m para no pasar el límite de trabajo)` : ""}. A pocos metros del arreglo el modelo de campo lejano es solo aproximado.`, "sub"),
     bloqueProcedencia(c.procedencia),
   ];
 }
@@ -450,21 +471,51 @@ function limpiarGraficos(): void {
   }
 }
 
-function calcularTodo(): void {
+/**
+ * Límite de trabajo de cada etapa en esta página: 10 millones de evaluaciones. Medido en Node,
+ * eso es de 1 a 2 s (unos 5 a 11 millones por segundo). El núcleo admite hasta 60 millones,
+ * pero con eso la página se congelaría varios segundos. La solución de fondo sería un Web Worker.
+ */
+const PRESUPUESTO_ETAPA = 10_000_000;
+
+/** Número del cálculo en curso: si cambias un dato a mitad de camino, el cálculo viejo se abandona. */
+let generacion = 0;
+/** Devuelve el control al navegador un momento, para que la página no se congele entre etapas. */
+const ceder = () => new Promise<void>(resolver => setTimeout(resolver, 0));
+
+/**
+ * Calcula por etapas (mapa A, mapa B, perfiles, planta y corte) y cede el turno entre una y
+ * otra: la página sigue respondiendo mientras tanto. Si llega un cambio nuevo, este cálculo se
+ * abandona. Todo sigue en el hilo principal: cada etapa, por separado, puede tardar algunas
+ * décimas de segundo con arreglos grandes.
+ */
+async function calcularTodo(): Promise<void> {
+  const mia = ++generacion;
+  const vigente = () => mia === generacion;
+  const estado = $("a-config-salida");
+  estado.replaceChildren(el("p", "Calculando…", "sub"));
   try {
     const e = leerEscena();
-    comparacion = compararArreglos(e.fuentes.A, e.fuentes.B, e.malla, e.espectro, e.modo, e.rango, e.c);
+    await ceder(); if (!vigente()) return;
+    const mapaA = mapaArreglo(e.fuentes.A, e.malla, e.espectro, e.modo, e.c, PRESUPUESTO_ETAPA);
+    await ceder(); if (!vigente()) return;
+    const mapaB = mapaArreglo(e.fuentes.B, e.malla, e.espectro, e.modo, e.c, PRESUPUESTO_ETAPA);
+    await ceder(); if (!vigente()) return;
     const linea = { origen: { x: 0, y: 0 }, azimut: 0, desde: e.malla.yMin, hasta: e.malla.yMax, paso: Math.min(0.25, e.malla.paso), alturaOido: e.malla.alturaOido };
-    perfiles = {
-      A: perfilFrenteFondo(e.fuentes.A, linea, e.espectro, e.modo, e.c),
-      B: perfilFrenteFondo(e.fuentes.B, linea, e.espectro, e.modo, e.c),
+    const nuevos = {
+      A: perfilFrenteFondo(e.fuentes.A, linea, e.espectro, e.modo, e.c, PRESUPUESTO_ETAPA),
+      B: perfilFrenteFondo(e.fuentes.B, linea, e.espectro, e.modo, e.c, PRESUPUESTO_ETAPA),
     };
+    if (!vigente()) return;
+    comparacion = { ...compararMapas(mapaA, mapaB, e.rango), mapaA, mapaB };
+    perfiles = nuevos;
     escena = e;
-    $("a-config-salida").replaceChildren(el("p",
+    estado.replaceChildren(el("p",
       `A: ${e.elementos.A.length} elementos, B: ${e.elementos.B.length}. Banda ${fmtHz(e.espectro.tipo === "banda" ? e.espectro.banda.centro : 0)}, suma ${NOMBRE_MODO[e.modo].toLowerCase()}.`, "sub"));
   } catch (error) {
+    if (!vigente()) return;
     limpiarGraficos();
-    $("a-config-salida").replaceChildren(mensajeDe(error));
+    estado.replaceChildren(mensajeDe(error));
     for (const id of SALIDAS) $(id).replaceChildren();
     return;
   }
@@ -477,8 +528,9 @@ function calcularTodo(): void {
     ["Nivel al fondo", fmtDb(perfiles.A.niveles[perfiles.A.niveles.length - 1]), fmtDb(perfiles.B.niveles[perfiles.B.niveles.length - 1])],
     ["Fondo − frente (+ = más fuerte al fondo)", fmtDif(-perfiles.A.caidaFrenteFondo), fmtDif(-perfiles.B.caidaFrenteFondo)],
   ]));
-  recalcularVista("a-corte-salida", calcularCorte);
   recalcularVista("a-planta-salida", calcularPlanta);
+  await ceder(); if (!vigente()) return;
+  recalcularVista("a-corte-salida", calcularCorte);
 }
 
 function recalcularVista(id: string, calcular: () => HTMLElement[]): void {
@@ -493,7 +545,7 @@ let pendiente: number | undefined;
 /** Espera a que dejes de escribir (150 ms) antes de recalcular todo. */
 function programar(): void {
   if (pendiente !== undefined) clearTimeout(pendiente);
-  pendiente = window.setTimeout(() => { pendiente = undefined; calcularTodo(); }, 150);
+  pendiente = window.setTimeout(() => { pendiente = undefined; void calcularTodo(); }, 150);
 }
 
 // ---------- arranque ----------
@@ -516,4 +568,4 @@ window.addEventListener("resize", () => { dibujarPerfil(); dibujarCorte(); dibuj
 iniciarEmergentePerfil();
 iniciarEmergenteCorte();
 iniciarEmergentePlanta();
-calcularTodo();
+void calcularTodo();
