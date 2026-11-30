@@ -43,6 +43,51 @@
     <div id="r-salida" aria-live="polite"></div>
   </section>
 
+  <section class="tarjeta ancha" aria-labelledby="t-mapa">
+    <h2 id="t-mapa">Mapa de una caja (planta)</h2>
+    <p class="aviso">Polar <strong>sintética</strong>: no representa a la DBR12 ni a ninguna caja real. Nivel relativo, una sola frecuencia.</p>
+    <h3>Caja</h3>
+    <div class="fila-controles">
+      <label>x (m)<input id="m-x" type="number" step="any" value="0"></label>
+      <label>y (m)<input id="m-y" type="number" step="any" value="0"></label>
+      <label>Altura z (m)<input id="m-z" type="number" step="any" value="3"></label>
+      <label>Giro horizontal (°)<input id="m-az" type="number" step="any" value="0"></label>
+      <label>Inclinación (°, − hacia abajo)<input id="m-el" type="number" step="any" value="-8"></label>
+    </div>
+    <h3>Polar</h3>
+    <div class="fila-controles">
+      <label>Tipo<select id="m-polar">
+        <option value="gauss">Gaussiana sintética</option>
+        <option value="omni">Omnidireccional</option>
+      </select></label>
+      <label>Frecuencia (Hz)<input id="m-f" type="number" step="any" value="1000"></label>
+      <label>Apertura horizontal −6 dB (°)<input id="m-ah" type="number" step="any" value="90"></label>
+      <label>Apertura vertical −6 dB (°)<input id="m-av" type="number" step="any" value="60"></label>
+    </div>
+    <h3>Zona de público</h3>
+    <div class="fila-controles">
+      <label>x mín (m)<input id="m-xmin" type="number" step="any" value="-12"></label>
+      <label>x máx (m)<input id="m-xmax" type="number" step="any" value="12"></label>
+      <label>y mín (m)<input id="m-ymin" type="number" step="any" value="3"></label>
+      <label>y máx (m)<input id="m-ymax" type="number" step="any" value="25"></label>
+      <label>Paso de la malla (m)<input id="m-paso" type="number" step="any" value="0.25"></label>
+      <label>Altura de oído (m)<input id="m-oido" type="number" step="any" value="1.2"></label>
+      <label>Tolerancia (dB)<input id="m-tol" type="number" step="any" value="6"></label>
+    </div>
+    <div class="lienzo-caja">
+      <canvas id="m-lienzo" role="img" aria-label="Mapa de nivel en planta"></canvas>
+      <div id="m-emergente" class="emergente" hidden></div>
+    </div>
+    <p class="sub">Vista desde arriba: el escenario queda arriba y el fondo del público abajo. El punto blanco es la caja y la línea, su eje.</p>
+    <div id="m-salida" aria-live="polite"></div>
+    <h3>Ancho de cobertura (croquis)</h3>
+    <div class="fila-controles">
+      <label>Distancia axial d (m)<input id="m-d" type="number" step="any" value="10"></label>
+      <label>Apertura total θ (°)<input id="m-theta" type="number" step="any" value="90"></label>
+    </div>
+    <div id="m-ancho-salida" aria-live="polite"></div>
+  </section>
+
   <section class="tarjeta" aria-labelledby="t-onda">
     <h2 id="t-onda">Longitud de onda</h2>
     <div class="fila-controles">

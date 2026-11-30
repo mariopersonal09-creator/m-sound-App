@@ -8,6 +8,7 @@ import { compararAntesDespues, type Fuente, type Receptor } from "../core/retard
 import { NOMBRE_ESCALA, NOMBRE_ORIGEN, type Procedencia } from "../core/resultado.ts";
 import { nivelADistancia, splDesdePresion } from "../core/spl.ts";
 import { ErrorDeEntrada } from "../core/validacion.ts";
+import { iniciarMapa } from "./mapa_vista.ts";
 
 // ---------- utilidades de interfaz ----------
 
@@ -267,6 +268,7 @@ for (const id of ["o-f", "o-c", "o-t"]) $(id).addEventListener("input", calcular
 for (const id of ["f-f", "f-dt", "f-p1", "f-p2", "f-pol"]) $(id).addEventListener("input", calcularFase);
 for (const id of ["s-p", "s-l0", "s-r0", "s-r", "s-escala"]) $(id).addEventListener("input", calcularSpl);
 
+iniciarMapa({ valor, fmt, el, pintar, bloqueProcedencia, tabla });
 calcularRetardo();
 calcularOnda();
 calcularFase();

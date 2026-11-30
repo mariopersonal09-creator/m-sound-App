@@ -59,3 +59,12 @@ table.editable input { width: 100%; min-width: 70px; }
 .procedencia ul { margin: 6px 0 0; padding-left: 18px; }
 .oculto { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 .pie { margin-top: 24px; }
+.lienzo-caja { position: relative; margin-top: 14px; }
+#m-lienzo { display: block; width: 100%; height: 300px; border-radius: 8px; background: #0d1520; }
+.emergente {
+  position: absolute; pointer-events: none; padding: 4px 8px; border-radius: 6px; font-size: 13px;
+  background: #0b0f14; border: 1px solid var(--borde); color: var(--texto); white-space: nowrap;
+}
+.leyenda { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 12px; font-size: 13px; color: var(--tenue); }
+.leyenda-item { display: inline-flex; align-items: center; gap: 6px; }
+.muestra { width: 16px; height: 12px; border-radius: 3px; display: inline-block; }
