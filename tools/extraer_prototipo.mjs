@@ -16,7 +16,10 @@ export const HTML_PATH = fileURLToPath(
 const OUT_JS = fileURLToPath(new URL("./prototipo_extraido.mjs", import.meta.url));
 const OUT_DTS = fileURLToPath(new URL("./prototipo_extraido.d.mts", import.meta.url));
 
-const NAMES = ["readWav", "fft", "spectrum", "magnitudeAt", "phaseAt", "makeWave"];
+const NAMES = [
+  "readWav", "fft", "spectrum", "magnitudeAt", "phaseAt", "makeWave",
+  "sweepBand", "makeSweep", "recoverImpulse",
+];
 
 /** Devuelve el texto completo de `function name(...) { ... }` contando llaves
  *  y saltando el contenido de cadenas ("...", '...', `...`) y comentarios. */
@@ -86,6 +89,11 @@ export function spectrum(samples: ArrayLike<number>, rate: number, reference: nu
 export function magnitudeAt(s: { real: Float64Array; imag: Float64Array }, i: number): number;
 export function phaseAt(s: { real: Float64Array; imag: Float64Array }, i: number): number;
 export function makeWave(m: { samples: ArrayLike<number>; rate: number }): Blob;
+export interface ProtoBand { low: number; high: number }
+export function sweepBand(rate: number): ProtoBand;
+export function makeSweep(rate: number, seconds: number, levelDb: number, band: ProtoBand): Float32Array;
+export function recoverImpulse(recorded: ArrayLike<number>, sweep: ArrayLike<number>, rate: number, lead: number, band: ProtoBand):
+  { samples: Float64Array; rate: number; reference: number; band: ProtoBand; live: true };
 export const PROTOTYPE_SHA256: string;
 `;
   writeFileSync(OUT_DTS, dts);

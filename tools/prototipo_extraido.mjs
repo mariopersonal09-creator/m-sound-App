@@ -125,5 +125,80 @@ function makeWave({samples, rate}) {
   return new Blob([buffer], {type:"audio/wav"});
 }
 
-export { readWav, fft, spectrum, magnitudeAt, phaseAt, makeWave };
+function sweepBand(rate) {
+  return {low: 80, high: Math.min(16000, rate * 0.4)};
+}
+
+function makeSweep(rate, seconds, levelDb, band) {
+  const samples = new Float32Array(Math.round(rate * seconds));
+  const ratio = Math.log(band.high / band.low);
+  const scale = 2 * Math.PI * band.low * seconds / ratio;
+  const gain = 10 ** (levelDb / 20);
+  const fade = Math.round(rate * 0.025);
+  for (let i = 0; i < samples.length; i++) {
+    const envelope = Math.min(1, i / fade, (samples.length - 1 - i) / fade);
+    samples[i] = gain * envelope * Math.sin(scale * Math.expm1(ratio * i / samples.length));
+  }
+  return samples;
+}
+
+function recoverImpulse(recorded, sweep, rate, lead, band) {
+  let peak = 0;
+  for (const sample of recorded) peak = Math.max(peak, Math.abs(sample));
+  if (peak >= 0.98) throw Error("La entrada llegó cerca de saturación. Baja su ganancia y repite la toma.");
+  if (peak < 0.001) throw Error("La entrada recibió muy poca señal. Revisa la conexión y el nivel del micrófono.");
+
+  const size = 2 ** Math.ceil(Math.log2(recorded.length + sweep.length - 1));
+  const signalReal = new Float64Array(size), signalImag = new Float64Array(size);
+  const sweepReal = new Float64Array(size), sweepImag = new Float64Array(size);
+  signalReal.set(recorded);
+  sweepReal.set(sweep, lead);
+  fft(signalReal, signalImag);
+  fft(sweepReal, sweepImag);
+
+  let maxPower = 0;
+  for (let i = 0; i <= size / 2; i++) {
+    maxPower = Math.max(maxPower, sweepReal[i] ** 2 + sweepImag[i] ** 2);
+  }
+  const regularizer = maxPower * 1e-7;
+  for (let i = 0; i <= size / 2; i++) {
+    const hz = i * rate / size;
+    const edge = Math.max(0, Math.min(1,
+      (hz - band.low * 0.75) / (band.low * 0.25),
+      (band.high * 1.12 - hz) / (band.high * 0.12)));
+    const weight = (0.5 - 0.5 * Math.cos(Math.PI * edge)) /
+      (sweepReal[i] ** 2 + sweepImag[i] ** 2 + regularizer);
+    const re = (signalReal[i] * sweepReal[i] + signalImag[i] * sweepImag[i]) * weight;
+    const im = (signalImag[i] * sweepReal[i] - signalReal[i] * sweepImag[i]) * weight;
+    signalReal[i] = re;
+    signalImag[i] = -im;
+    if (i > 0 && i < size / 2) {
+      signalReal[size - i] = re;
+      signalImag[size - i] = im;
+    }
+  }
+  fft(signalReal, signalImag);
+
+  const before = Math.round(rate * 0.04);
+  const after = Math.round(rate * 0.65);
+  let arrival = 0;
+  for (let i = 1; i < Math.round(rate * 0.75); i++) {
+    if (Math.abs(signalReal[i]) > Math.abs(signalReal[arrival])) arrival = i;
+  }
+  let noisePower = 0;
+  const noiseStart = size - lead;
+  const noiseEnd = size - Math.round(rate * 0.05);
+  for (let i = noiseStart; i < noiseEnd; i++) noisePower += signalReal[i] ** 2;
+  const noiseRms = Math.sqrt(noisePower / (noiseEnd - noiseStart));
+  if (Math.abs(signalReal[arrival]) <= Math.max(10 * noiseRms, 1e-10)) {
+    throw Error("El impulso no se distingue del ruido. Comprueba que el barrido salga por la caja y repite.");
+  }
+  const samples = new Float64Array(before + after);
+  for (let i = 0; i < samples.length; i++) {
+    samples[i] = signalReal[(size + arrival + i - before) % size] / size;
+  }
+  return {samples, rate, reference: before, band, live: true};
+}
+
+export { readWav, fft, spectrum, magnitudeAt, phaseAt, makeWave, sweepBand, makeSweep, recoverImpulse };
 export const PROTOTYPE_SHA256 = "eaa54057c857fdff92c66df02932ba40246a949d03b34132b8d4af92371ae2bf";
