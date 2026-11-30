@@ -1,0 +1,41 @@
+# Pendientes antes del ensayo de las DBR12
+
+## Hechos documentados
+
+- El P2 ya tiene casos de aceptación simulados. La comparación con las cajas reales y su tolerancia de aceptación están pendientes. La documentación indica que todavía no hay un flujo de grabación en la app con referencia temporal común. El prototipo centra el impulso en su pico, por lo que sus impulsos exportados de esa manera pierden las diferencias de llegada entre tomas. [Protocolo P2](../ensayo_dbr12_p2.md) · [Caso de aceptación P2](../caso_aceptacion_p2.md) · [Caso de referencia temporal P1](../caso_aceptacion_p1.md)
+- El manual Yamaha identifica las entradas, los controles LEVEL, el selector MIC/LINE para CH1, D-CONTOUR, HPF, la selección de salida y los indicadores LIMIT y PROTECTION. Para una señal de nivel de línea, el manual indica CH2 o CH1 en LINE. [Yamaha, *Serie DBR — Manual de instrucciones*, VHN5530, «Controles y conectores» y «Precauciones»](https://data.yamaha.com/es/download/files/2082560/)
+- Yamaha lista archivos CLF y EASE GLL de la serie DBR. Su publicación permite ubicar una fuente del fabricante para revisar la directividad. El contenido, la referencia y la compatibilidad del perfil específico de la DBR12 quedan por confirmar. [Yamaha, *Datos de altavoces CLF/EASE/EASE Focus/ULYSSES*](https://jp.yamaha.com/products/contents/proaudio/downloads/speaker_data.html)
+
+## Decisiones antes de salir
+
+| Decisión | Propuesta para el primer ensayo | Acuerdo o dato pendiente |
+|---|---|---|
+| Micrófono | Usar uno de medición disponible, con el mismo canal, orientación, soporte y ganancia en todas las tomas. Revisar si requiere alimentación y si hay archivo de calibración. La comparación inicial es relativa. | Modelo, alimentación, orientación y archivo de calibración si existe. |
+| Interfaz y rutas | Usar una sola interfaz capaz de grabar el micrófono y la referencia de línea simultáneamente. Definir cómo alimentar A y B con el mismo barrido y silenciar cada salida sin tocar la ganancia. Si las rutas son diferentes, comprobar la diferencia con el lazo eléctrico. | Modelo, entradas y salidas, frecuencia de muestreo, formato WAV y lista de cables. Confirmar cómo desactivar el monitoreo del retorno. |
+| Señal | Usar un barrido senoidal exponencial mono, idéntico en todas las tomas y guardado como archivo. Como punto de partida, el analizador del proyecto documenta 2 s y 80 Hz a mín(16 kHz, 0,4 × frecuencia de muestreo). Ajustar el nivel con un piloto sin recorte ni limitación de las cajas. | Archivo, frecuencias inicial y final, duración, nivel, silencio previo y tiempo para registrar la cola. [Fórmulas de M-Sound, §5](../formulas.md) |
+| Referencia común | Grabar simultáneamente retorno de línea y micrófono. Mantener la referencia antes de silenciar o de retardar B, y fijar t = 0 a partir de la emisión capturada. Confirmar la alineación con dos tomas piloto en un punto fijo y documentar qué contiene la latencia de la referencia. | Programa disponible, punto físico del retorno, índices de pistas, método para marcar el cero y método para exportar impulsos sin recentrarlos. Si solo se dispone de un canal, evaluar un reloj y disparo compartidos con repetibilidad demostrada antes de usar los tiempos. |
+| Ubicación y geometría | Verificar que se puede colocar el micrófono cerca del eje de las dos cajas, con una llegada directa separable de la primera reflexión. Reservar un punto equidistante y marcar alturas y eje de cada caja. | Lugar, receptores, punto físico que se usará para las distancias y precisión disponible. |
+| Preset y nivel | Probar ambas cajas con el mismo canal, posición de LEVEL, HPF y D-CONTOUR. Documentar el estado real de cada control y conservar la misma cadena al cambiar de A a B o a A+B. | Preset, ruta, ajustes de ganancia y prueba de limitación. |
+| Retardo para el diagnóstico | Usar una vía de procesamiento con retardo independiente para B y verificar el retardo añadido con el lazo o con la diferencia de llegada de B en el mismo punto. Mantener la referencia antes de ese retardo. | Equipo, posición en la ruta, ajuste y verificación. Si no hay una vía disponible, registrar el diagnóstico como pendiente. |
+| Análisis y repetición | Probar con una captura piloto que el programa disponible devuelve el impulso con el cero de referencia y que permite exportar la respuesta o sus datos. Para la comparación P2 se requieren los mismos puntos de frecuencia, energía y ponderación rosa. Decidir el criterio de primera llegada y de banda útil, y revisar las primeras tomas antes de fijar una tolerancia de aceptación real. | Programa, formato de exportación, resolución y criterio de identificación del directo, ventana y comparación por banda. |
+
+## Qué consultar en el manual, en la ficha o con Yamaha
+
+| Dato de la DBR12 | Dónde buscar y qué registrar |
+|---|---|
+| Entradas y nivel admisible | En el manual, «Controles y conectores», elementos 1–5, y en la ficha, columna DBR12. Registrar el conector y canal elegido, posición MIC/LINE cuando aplique, sensibilidad y máximo nivel de entrada para esa ruta, con sus unidades y condiciones. |
+| Presets y filtros | En «Controles y conectores», elementos A y B, y en la ficha. Registrar las opciones de D-CONTOUR y HPF y la posición encontrada en cada caja. Revisar LIMIT y PROTECTION, elementos 6 y 8, para interpretar lo visto en el piloto. |
+| Referencia mecánica y cobertura | En la ficha oficial, tabla de especificaciones y planos de dimensiones de la DBR12. Registrar la orientación de uso y las aperturas nominales con la condición de medición si figura. Para obtener curvas por ángulo y frecuencia, revisar CLF/GLL, el preset asociado y la referencia de fase. Una apertura nominal por eje es insuficiente para reconstruir una polar. |
+| Latencia y fase por configuración | Buscar una latencia especificada para la ruta usada y una curva de fase con su referencia. No se localizó un valor de latencia por ajuste ni una curva de fase propia en el manual y la ficha consultados. Medir las dos cajas por separado si hace falta, o consultar a Yamaha. La primera llegada registra un tiempo efectivo de la vía e incluye la cadena que se haya dejado en la referencia. |
+| Polaridad y referencia acústica | Buscar polaridad acústica y posición del punto de referencia del altavoz o explicar qué punto físico se midió. Comprobar el primer pico y la fase relativa entre los impulsos de A y B con la misma referencia. Dejar como supuesto cualquier valor que no se pueda verificar. |
+
+[Yamaha, manual VHN5530 en español](https://data.yamaha.com/es/download/files/2082560/) · [Yamaha, *DBR15/DBR12/DBR10 Technical Specifications*, VHN5580, tabla y diagrama de bloques](https://data.yamaha.com/files/download/other_assets/4/332514/VHN5580_DBR15_TS_En_B0_views.pdf)
+
+## Cómo diligenciar el registro
+
+[registro.csv](registro.csv) viene con encabezado y sin mediciones. Usa las unidades indicadas en los nombres de columna. El archivo está separado por comas. Al importarlo, selecciona coma como delimitador y conserva los IDs como texto. Para datos en formato de intercambio usa punto decimal. Una celda vacía indica un dato sin diligenciar o que no aplica a ese tipo de fila. Si un dato hace falta para interpretar el resultado, deja el motivo en `observaciones`.
+
+- **`piloto`** · Una fila por barrido piloto. **`lazo`** · Una fila por ruta eléctrica medida. **`toma`** · Una fila por WAV de A, B o A+B, incluida cada repetición. Mantén `id_sesion`, `id_bloque`, `id_receptor` y `condicion` para vincular las capturas. Registra las posiciones y los ajustes vigentes en el bloque. Usa `fuentes_activas` para distinguir A, B o A+B.
+- **`comparacion`** · Una fila por receptor y condición. Indica los IDs de las tomas escogidas, la ventana, los tiempos, el mínimo, las métricas y el archivo de resultados.
+- **`banda`** · Una fila por tercio de cada comparación. Repite los IDs del receptor y de la condición. Completa el centro, valores predicho y medido, diferencia, residuo y si se usó. Usa `observaciones` para explicar una banda omitida.
+- El tiempo de primera llegada y el de primera reflexión se anotan respecto al cero de la referencia. El índice de la referencia se anota en muestras desde el inicio del WAV. Mantén `delta_t` con signo **B − A** y el error con signo **medido − predicho**.
