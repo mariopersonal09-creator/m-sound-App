@@ -1,0 +1,35 @@
+# M Sound · núcleo y calculadoras
+
+Software gratuito de simulación acústica en 3D M Sound. Es una app web local para Windows,
+sin conexión, construida por etapas que se pueden comprobar con pruebas.
+
+## Comandos (PowerShell, dentro de esta carpeta)
+
+| Comando | Qué hace |
+|---|---|
+| `npm test` | Ejecuta todas las pruebas |
+| `npx tsc --noEmit` | Comprueba los tipos de TypeScript |
+| `npm run app` | Compila la interfaz y la abre en <http://127.0.0.1:5173> (Ctrl+C para detener) |
+| `npm run extraer` · `npm run golden` | Regeneran la copia del prototipo y los archivos patrón (ver `tests/golden/LEEME.md`) |
+
+Si PowerShell bloquea `npm`, usa `npm.cmd` en su lugar.
+
+## Estructura
+
+| Carpeta | Contenido |
+|---|---|
+| `core/` | Cálculos deterministas: WAV, FFT, espectro, longitud de onda, retardo, fase, SPL |
+| `app/` | Interfaz de las calculadoras |
+| `tests/unit/`, `tests/aceptacion/` | Pruebas (Vitest) |
+| `tests/golden/` | WAV y CSV patrón del prototipo |
+| `docs/` | Convenciones, fórmulas y caso de aceptación |
+| `tools/` | Extracción del prototipo, generación de patrones y servidor local |
+
+## Etapas
+
+- **Etapa 0:** base, archivos patrón y núcleo portado del prototipo con comportamiento idéntico.
+- **Etapa 1:** cuatro calculadoras (longitud de onda, retardo, fase y SPL), el caso de
+  10 m frente a 13,43 m y una interfaz local.
+
+Dependencias: solo de desarrollo (TypeScript y Vitest). La app no usa ninguna dependencia
+en ejecución.

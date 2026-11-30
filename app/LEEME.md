@@ -1,4 +1,12 @@
 # app/
 
-Aquí irá la interfaz web local (calculadoras, planta, inspección de tomas).
-En la Etapa 0 está vacía a propósito: primero se prueba el núcleo en `core/`.
+Interfaz web local de las calculadoras (Etapa 1).
+
+- `index.html` y `estilos.css`: la página, con la identidad M-Sound azul y negra.
+- `main.ts`: lee los campos, llama a `core/` y muestra los resultados. **No contiene
+  cálculos físicos**: todos están en `core/` y tienen pruebas.
+- `dist/`: JavaScript compilado. Se genera con `npm run build:app` y no se guarda en Git.
+
+Para abrirla, ejecuta `npm run app` desde `msound-app` y visita <http://127.0.0.1:5173>.
+Hace falta el pequeño servidor de `tools/servidor.mjs` porque los navegadores bloquean los
+módulos JavaScript cuando la página se abre con doble clic.

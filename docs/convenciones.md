@@ -25,6 +25,13 @@ Se conservan iguales para que los resultados coincidan.
 - Para igualar llegadas en un receptor se añade máx(tⱼ) − tᵢ a cada vía: la caja más
   cercana es la que recibe retardo.
 
+## Ejes de la escena (propuesta de la Etapa 1)
+
+- **x:** a lo ancho del escenario (positivo hacia la derecha mirando al público).
+- **y:** hacia el público (profundidad).
+- **z:** hacia arriba (altura).
+- Origen: el que elijas, siempre que todas las posiciones de un mismo cálculo usen el mismo.
+
 ## Convención de Fourier
 
 Se usa el exponente negativo:
