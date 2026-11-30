@@ -8,6 +8,10 @@ Interfaz web local de las calculadoras (Etapa 1).
 - `mapa_vista.ts`: dibuja en planta el mapa de una caja. Usa una escala de color
   secuencial de un solo tono, en escalones de 3 dB, y muestra un dato emergente al pasar
   el cursor.
+- `interferencias.html`, `interferencias.css` e `interferencias.ts` (Etapa 3): página de
+  interferencias entre dos cajas. Muestra la curva por frecuencia de un receptor, los
+  niveles por tercio de octava y el mapa de dos cajas. Se llega a ella desde el enlace de
+  la cabecera de `index.html`.
 - `dist/`: JavaScript compilado. Se genera con `npm run build:app` y no se guarda en Git.
 
 Para abrirla, ejecuta `npm run app` desde `msound-app` y visita <http://127.0.0.1:5173>.

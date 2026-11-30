@@ -18,7 +18,7 @@ Si PowerShell bloquea `npm`, usa `npm.cmd` en su lugar.
 
 | Carpeta | Contenido |
 |---|---|
-| `core/` | Cálculos deterministas: WAV, FFT, espectro, barrido, longitud de onda, retardo, fase, SPL, cobertura, polar y mapa |
+| `core/` | Cálculos deterministas: WAV, FFT, espectro, barrido, longitud de onda, retardo, fase, SPL, cobertura, polar, mapa, números complejos, interferencia, bandas, mapa de varias cajas y comparación |
 | `app/` | Interfaz de las calculadoras |
 | `tests/unit/`, `tests/aceptacion/` | Pruebas (Vitest) |
 | `tests/golden/` | WAV y CSV patrón del prototipo |
@@ -32,6 +32,10 @@ Si PowerShell bloquea `npm`, usa `npm.cmd` en su lugar.
   10 m frente a 13,43 m y una interfaz local.
 - **Etapa 2 (P1):** recuperación del impulso con referencia temporal común, cobertura
   geométrica, polar sintética y mapa en planta de una caja. Ver `docs/caso_aceptacion_p1.md`.
+- **Etapa 3 (P2):** suma coherente e incoherente de varias cajas, curva por frecuencia,
+  bandas de tercio de octava, mapa de dos cajas y comparación de la predicción con una
+  medición. Página `app/interferencias.html`. Ver `docs/caso_aceptacion_p2.md` y, para el
+  ensayo real pendiente, `docs/ensayo_dbr12_p2.md`.
 
 Dependencias: solo de desarrollo (TypeScript y Vitest). La app no usa ninguna dependencia
 en ejecución.
