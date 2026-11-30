@@ -5,6 +5,9 @@ Interfaz web local de las calculadoras (Etapa 1).
 - `index.html` y `estilos.css`: la página, con la identidad M-Sound azul y negra.
 - `main.ts`: lee los campos, llama a `core/` y muestra los resultados. **No contiene
   cálculos físicos**: todos están en `core/` y tienen pruebas.
+- `mapa_vista.ts`: dibuja en planta el mapa de una caja. Usa una escala de color
+  secuencial de un solo tono, en escalones de 3 dB, y muestra un dato emergente al pasar
+  el cursor.
 - `dist/`: JavaScript compilado. Se genera con `npm run build:app` y no se guarda en Git.
 
 Para abrirla, ejecuta `npm run app` desde `msound-app` y visita <http://127.0.0.1:5173>.
