@@ -18,7 +18,8 @@ Si PowerShell bloquea `npm`, usa `npm.cmd` en su lugar.
 
 | Carpeta | Contenido |
 |---|---|
-| `core/` | Cálculos deterministas: WAV, FFT, espectro, barrido, longitud de onda, retardo, fase, SPL, cobertura, polar, mapa, números complejos, interferencia, bandas, mapa de varias cajas y comparación |
+| `core/` | Cálculos deterministas: WAV, FFT, espectro, barrido, longitud de onda, retardo, fase, SPL, cobertura, polar, mapa, números complejos, interferencia, bandas, mapa de varias cajas, comparación, arreglo vertical, corte, uniformidad y perfil comercial |
+| `perfiles/` | Plantilla del perfil comercial de un arreglo (vacía: faltan los datos del fabricante) |
 | `app/` | Interfaz de las calculadoras |
 | `tests/unit/`, `tests/aceptacion/` | Pruebas (Vitest) |
 | `tests/golden/` | WAV y CSV patrón del prototipo |
@@ -36,6 +37,11 @@ Si PowerShell bloquea `npm`, usa `npm.cmd` en su lugar.
   bandas de tercio de octava, mapa de dos cajas y comparación de la predicción con una
   medición. Página `app/interferencias.html`. Ver `docs/caso_aceptacion_p2.md` y, para el
   ensayo real pendiente, `docs/ensayo_dbr12_p2.md`.
+- **Etapa 4 (P3):** arreglo vertical genérico con elementos sintéticos: geometría con
+  ángulos acumulados, directividad que cambia con la frecuencia, corte vertical, perfil del
+  frente al fondo, uniformidad P90 − P10 ponderada por área y comparación A/B. Formato de
+  perfil comercial con plantilla vacía en `perfiles/`. Página `app/arreglo.html`. Ver
+  `docs/caso_aceptacion_p3.md` y, para los datos que faltan, `docs/perfil_comercial_faltantes.md`.
 
 Dependencias: solo de desarrollo (TypeScript y Vitest). La app no usa ninguna dependencia
 en ejecución.

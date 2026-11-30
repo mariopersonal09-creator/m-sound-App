@@ -12,6 +12,10 @@ Interfaz web local de las calculadoras (Etapa 1).
   interferencias entre dos cajas. Muestra la curva por frecuencia de un receptor, los
   niveles por tercio de octava y el mapa de dos cajas. Se llega a ella desde el enlace de
   la cabecera de `index.html`.
+- `arreglo.html`, `arreglo.css` y `arreglo.ts` (Etapa 4): página del arreglo vertical
+  genérico. Compara dos configuraciones (A y B) con la misma audiencia, banda y excitación,
+  y muestra la tabla de uniformidad, el perfil del frente al fondo, el corte vertical y el
+  mapa en planta. También se llega desde la cabecera de `index.html`.
 - `dist/`: JavaScript compilado. Se genera con `npm run build:app` y no se guarda en Git.
 
 Para abrirla, ejecuta `npm run app` desde `msound-app` y visita <http://127.0.0.1:5173>.
