@@ -122,6 +122,40 @@ export function aplicarAjustes(fuentes: Fuente[], ajustes: Ajuste[]): Fuente[] {
   });
 }
 
+export interface ComparacionReceptor {
+  receptor: string;
+  antes: EvaluacionReceptor;
+  despues: EvaluacionReceptor;
+}
+
+export interface InformeRetardo {
+  alineacion: Alineacion;
+  fuentesAjustadas: Fuente[];
+  receptores: ComparacionReceptor[];
+}
+
+/**
+ * Alinea en el receptor `alinearEn` y muestra, en TODOS los receptores, cómo quedan las
+ * llegadas antes y después de aplicar ese ajuste. Es la pregunta guía del proyecto.
+ */
+export function compararAntesDespues(
+  fuentes: Fuente[], receptores: Receptor[], alinearEn: string, velocidad = VELOCIDAD_SONIDO_DEFECTO,
+): InformeRetardo {
+  const objetivo = receptores?.find(r => r.nombre === alinearEn);
+  if (!objetivo) {
+    throw new ErrorDeEntrada("Alinear en", `Alinear en: no existe el receptor «${alinearEn}».`);
+  }
+  const alineacion = alinearEnReceptor(fuentes, objetivo, velocidad);
+  const fuentesAjustadas = aplicarAjustes(fuentes, alineacion.ajustes);
+  const antes = evaluarReceptores(fuentes, receptores, velocidad);
+  const despues = evaluarReceptores(fuentesAjustadas, receptores, velocidad);
+  return {
+    alineacion,
+    fuentesAjustadas,
+    receptores: receptores.map((r, i) => ({ receptor: r.nombre, antes: antes[i], despues: despues[i] })),
+  };
+}
+
 /** Llegadas y separación entre llegadas en varios receptores (p. ej. frente, centro, fondo). */
 export function evaluarReceptores(
   fuentes: Fuente[], receptores: Receptor[], velocidad = VELOCIDAD_SONIDO_DEFECTO,

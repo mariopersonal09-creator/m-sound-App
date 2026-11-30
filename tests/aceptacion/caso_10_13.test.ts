@@ -6,7 +6,9 @@
 //   R1 en el origen: 10 m de A y 13,43 m de B.
 //   R2 en el punto medio (1,715; 0; 0): 11,715 m de cada caja.
 import { describe, expect, it } from "vitest";
-import { alinearEnReceptor, aplicarAjustes, evaluarReceptores, type Fuente, type Receptor } from "../../core/retardo.ts";
+import {
+  alinearEnReceptor, aplicarAjustes, compararAntesDespues, evaluarReceptores, type Fuente, type Receptor,
+} from "../../core/retardo.ts";
 
 const fuentes: Fuente[] = [
   { nombre: "A", posicion: { x: -10, y: 0, z: 0 } },
@@ -43,6 +45,22 @@ describe("caso 10 m frente a 13,43 m", () => {
   it("sin ajuste, R2 (equidistante) estaba alineado", () => {
     const [e2] = evaluarReceptores(fuentes, [R2]);
     expect(e2.separacion).toBeLessThan(TOL);
+  });
+});
+
+describe("informe antes/después (lo que muestra la interfaz)", () => {
+  it("alineando en R1: R1 pasa de 10 ms a 0 ms y R2 de 0 ms a 10 ms", () => {
+    const informe = compararAntesDespues(fuentes, [R1, R2], "R1");
+    const [c1, c2] = informe.receptores;
+    expect(Math.abs(c1.antes.separacion - 0.010)).toBeLessThan(TOL);
+    expect(c1.despues.separacion).toBeLessThan(TOL);
+    expect(c2.antes.separacion).toBeLessThan(TOL);
+    expect(Math.abs(c2.despues.separacion - 0.010)).toBeLessThan(TOL);
+    expect(informe.fuentesAjustadas[0].retardo).toBeCloseTo(0.010, 12);
+  });
+
+  it("rechaza un receptor de alineación que no existe", () => {
+    expect(() => compararAntesDespues(fuentes, [R1, R2], "R9")).toThrow(/no existe el receptor/);
   });
 });
 
