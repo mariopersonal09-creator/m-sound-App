@@ -1,0 +1,38 @@
+// Aceptación P4 (briefing): «Las cifras de una comparación A/B se reproducen sin IA.»
+// El asistente de la versión base no usa IA. Estas pruebas fijan las cifras de dos casos
+// con geometría INVENTADA. Se amplían en los días 32 y 33 (texto y verificación).
+import { describe, expect, it } from "vitest";
+import { ejecutarOrden } from "../../core/asistente_ejecutor.ts";
+import { caso1013, frenteCentroFondo } from "../unit/ayudas_escenario.ts";
+
+const TOL = 1e-12;
+
+describe("Aceptación P4: cifras del asistente", () => {
+  it("10 m frente a 13,43 m, alinear en R1: la caja A recibe +10 ms; R1 de 10 a 0 ms; R2 de 0 a 10 ms y B primero", () => {
+    const { respuesta } = ejecutarOrden(caso1013(), { accion: "alinear_en", receptorId: "r1", origen: "menu" });
+    expect(respuesta.recibenRetardo).toEqual(["caja-a"]);
+    expect(Math.abs(respuesta.ajustes[0].anadido - 0.01)).toBeLessThan(TOL);
+    const [r1, r2] = respuesta.filas;
+    expect(Math.abs(r1.separacionAntes - 0.01)).toBeLessThan(TOL);
+    expect(r1.separacionDespues).toBeLessThan(TOL);
+    expect(r1.primeraDespues).toBeNull();
+    expect(r2.separacionAntes).toBeLessThan(TOL);
+    expect(Math.abs(r2.separacionDespues - 0.01)).toBeLessThan(TOL);
+    expect(r2.primeraDespues).toBe("caja-b");
+  });
+
+  it("frente, centro y fondo, alinear en el centro: el refuerzo recibe 29,031 ms", () => {
+    const { respuesta } = ejecutarOrden(frenteCentroFondo(), { accion: "alinear_en", receptorId: "centro", destacar: ["frente", "fondo"], origen: "menu" });
+    const [frente, centro, fondo] = respuesta.filas;
+    expect(respuesta.recibenRetardo).toEqual(["refuerzo"]);
+    expect(respuesta.ajustes[1].anadido * 1000).toBeCloseTo(29.031, 3);
+    expect(frente.separacionAntes).toBeLessThan(TOL);
+    expect(frente.separacionDespues * 1000).toBeCloseTo(29.031, 3);
+    expect(frente.primeraDespues).toBe("principal");
+    expect(centro.separacionAntes * 1000).toBeCloseTo(29.031, 3);
+    expect(centro.primeraDespues).toBeNull();
+    expect(fondo.separacionAntes * 1000).toBeCloseTo(29.130, 3);
+    expect(fondo.separacionDespues * 1000).toBeCloseTo(0.098, 3);
+    expect(fondo.primeraDespues).toBe("refuerzo");
+  });
+});
