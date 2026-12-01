@@ -18,7 +18,7 @@ Si PowerShell bloquea `npm`, usa `npm.cmd` en su lugar.
 
 | Carpeta | Contenido |
 |---|---|
-| `core/` | Cálculos deterministas: WAV, FFT, espectro, barrido, longitud de onda, retardo, fase, SPL, cobertura, polar, mapa, números complejos, interferencia, bandas, mapa de varias cajas, comparación, arreglo vertical, corte, uniformidad, perfil comercial, escenario versionado y asistente de retardos |
+| `core/` | Cálculos deterministas: WAV, FFT, espectro, barrido, longitud de onda, retardo, fase, SPL, cobertura, polar, mapa, números complejos, interferencia, bandas, mapa de varias cajas, comparación, arreglo vertical, corte, uniformidad, perfil comercial, escenario versionado, asistente de retardos, WAV multicanal, captura con lazo y sesión de medición |
 | `perfiles/` | Plantilla del perfil comercial de un arreglo (vacía: faltan los datos del fabricante) |
 | `escenarios/` | Escenarios de ejemplo (`.msound.json`) con geometría inventada |
 | `app/` | Interfaz de las calculadoras |
@@ -52,6 +52,11 @@ Si PowerShell bloquea `npm`, usa `npm.cmd` en su lugar.
   el motor, explica supuestos, sensibilidad y mediciones sugeridas, y verifica sin IA que las
   cifras se reproducen. Página `app/asistente.html` y `node tools/reproducir_ab.mjs <archivo>`.
   Ver `docs/asistente.md` y `docs/caso_aceptacion_p4.md`.
+- **Etapa 6:** grabar tomas en la app. Barrido y micrófono con un segundo canal de lazo que
+  cancela la latencia de la interfaz y del navegador; WAV de dos canales, sesión
+  `.msound-medicion.json` y comparación de llegadas con un escenario. Página `app/medicion.html`,
+  con modo simulado. Ver `docs/medicion.md` y `docs/caso_aceptacion_p6.md` (falta la prueba
+  piloto con equipo real).
 
 Dependencias: solo de desarrollo (TypeScript y Vitest). La app no usa ninguna dependencia
 en ejecución.

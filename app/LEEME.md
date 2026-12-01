@@ -24,6 +24,10 @@ Interfaz web local de las calculadoras (Etapa 1).
   Abre un escenario, entiende la pregunta o usa el menú, muestra la tabla, la explicación, los
   supuestos y la sensibilidad, y permite aceptar, guardar y verificar sin IA. Usa
   `escenario_archivo.ts` y `escenario.css`. También se llega desde la cabecera de `index.html`.
+- `medicion.html`, `medicion.css` y `medicion.ts` (Etapa 6): graba tomas (o las simula), muestra
+  el impulso con la primera llegada, arma la sesión y compara con un escenario. `medicion_audio.ts`
+  graba con Web Audio y tiene el modo simulado; `captura_worklet.ts` copia las muestras en el hilo
+  de audio. También se llega desde la cabecera de `index.html`.
 - `dist/`: JavaScript compilado. Se genera con `npm run build:app` y no se guarda en Git.
 
 Para abrirla, ejecuta `npm run app` desde `msound-app` y visita <http://127.0.0.1:5173>.
