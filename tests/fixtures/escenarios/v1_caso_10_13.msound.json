@@ -1,0 +1,51 @@
+{
+  "formato": "msound-escenario",
+  "version": 1,
+  "id": "caso-10-13",
+  "nombre": "10 m frente a 13,43 m",
+  "descripcion": "Geometría de prueba INVENTADA del caso de aceptación de la Etapa 1. No describe una instalación real de las DBR12.",
+  "modeloCalculo": "campo_directo_v1",
+  "ambiente": {
+    "medio": "aire_homogeneo",
+    "propagacion": "campo_directo",
+    "velocidadSonido": 343,
+    "origenVelocidad": "fijada"
+  },
+  "receptores": [
+    { "id": "r1", "nombre": "R1", "posicion": { "x": 0, "y": 0, "z": 0 } },
+    { "id": "r2", "nombre": "R2", "posicion": { "x": 1.715, "y": 0, "z": 0 } }
+  ],
+  "audiencia": [],
+  "analisis": {
+    "tipo": "retardo",
+    "receptorAlineacionId": "r1",
+    "consulta": { "accion": "alinear_en", "receptorId": "r1", "origen": "menu" }
+  },
+  "variantes": {
+    "A": {
+      "nombre": "Base",
+      "fuentes": [
+        { "id": "caja-a", "nombre": "Caja A", "tipo": "puntual", "posicion": { "x": -10, "y": 0, "z": 0 }, "retardo": 0 },
+        { "id": "caja-b", "nombre": "Caja B", "tipo": "puntual", "posicion": { "x": 13.43, "y": 0, "z": 0 }, "retardo": 0 }
+      ]
+    },
+    "B": {
+      "nombre": "Alineada en R1",
+      "fuentes": [
+        { "id": "caja-a", "nombre": "Caja A", "tipo": "puntual", "posicion": { "x": -10, "y": 0, "z": 0 }, "retardo": 0.01 },
+        { "id": "caja-b", "nombre": "Caja B", "tipo": "puntual", "posicion": { "x": 13.43, "y": 0, "z": 0 }, "retardo": 0 }
+      ]
+    }
+  },
+  "recursos": { "polares": [], "perfiles": [] },
+  "procedencia": {
+    "origen": "modelo_ideal",
+    "escala": "relativa",
+    "supuestos": [
+      "Geometría de demostración inventada, no medida.",
+      "Velocidad del sonido fijada en 343 m/s.",
+      "Latencia propia de las cajas supuesta en 0 s (latencia del DSP no medida)."
+    ],
+    "referenciaTemporalComun": false
+  }
+}
