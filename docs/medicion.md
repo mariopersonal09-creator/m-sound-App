@@ -63,6 +63,16 @@ ojo; el umbral se fija después de la prueba piloto.
 | Error | Δt medido − Δt predicho. Se marca si pasa de **0,5 ms** (umbral inicial del briefing) |
 | Por bandas (P2) | `compararTomaPorBandas`, para tomas con varias cajas sonando, contra un escenario de interferencias |
 
+## Latencia propia de cada caja (Etapa 7)
+
+- **Estimar latencias:** promedia la latencia aparente de cada caja (tomas con lazo, una sola caja
+  sonando y punto unido a un receptor). Da la dispersión y avisa con una sola toma, con una
+  dispersión de más de 0,1 ms (umbral provisional) o con un valor negativo.
+- **Llevar al escenario:** descarga el escenario con `latenciaPropia` en cada caja, marcada como
+  medida. Rechaza latencias negativas, porque casi siempre son posiciones mal medidas.
+- **En la comparación,** la latencia aparente sigue siendo geométrica, para poder volver a
+  estimarla, y el error B − A usa la latencia del escenario cuando la hay.
+
 ## Modo simulado
 
 Inventa las tomas con la geometría del escenario, con 2 ms de latencia propia por caja y una

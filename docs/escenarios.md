@@ -25,7 +25,7 @@ conexión y reproducir sus cifras con el motor, sin IA. Lo usará también el as
 | `audiencia` | Zonas con `id`, `nombre` y `malla` {xMin, xMax, yMin, yMax, paso, alturaOido} en m |
 | `analisis` | `tipo` (`"retardo"`, `"interferencia"` o `"arreglo"`), `receptorAlineacionId`, `receptorPrincipalId`, `zonaAudienciaId`, `rangoNivel` {minimo, maximo} en dB, `espectro`, `modoSuma`, `corte`, `perfil` y `consulta` |
 | `analisis.espectro` | `{ tipo: "frecuencia", frecuencia }` o `{ tipo: "banda", banda: { centro, inferior, superior }, excitacion: "rosa" \| "blanca" }`, con los límites exactos en Hz |
-| `analisis.consulta` | **Nuevo, para el asistente:** `accion` (`"alinear_en"` o `"evaluar_ab"`), `receptorId`, `origen` (`"menu"` o `"texto"`) y `texto` opcional |
+| `analisis.consulta` | **Nuevo, para el asistente:** `accion` (`"alinear_en"` o `"evaluar_ab"`), `receptorId`, `origen` (`"menu"` o `"texto"`) y `texto` opcional. **Etapa 7:** `llegadasMedidas` (s, por ID de caja), si el ajuste salió de lo medido |
 | `variantes` | `A` obligatoria y `B` opcional, cada una con `nombre` y su lista completa de `fuentes`. El mismo `id` en A y B es la misma fuente |
 | `recursos` | `polares` y `perfiles` referenciados por ID |
 | `procedencia` | `origen`, `escala`, `supuestos` y, **nuevo**, `referenciaTemporalComun` (sí o no) |
@@ -34,7 +34,7 @@ conexión y reproducir sus cifras con el motor, sin IA. Lo usará también el as
 
 | Tipo | Campos |
 |---|---|
-| `"puntual"` | `id`, `nombre`, `posicion`, `retardo` (s, ≥ 0). Para interferencias, además `acustica`: `orientacion` {azimut, elevacion} en rad, `polarId`, `nivelEje` (dB), `distanciaReferencia` (m), `escala`, `fasePropia` (rad) y `polaridadInvertida` |
+| `"puntual"` | `id`, `nombre`, `posicion`, `retardo` (s, ≥ 0). Para interferencias, además `acustica`: `orientacion` {azimut, elevacion} en rad, `polarId`, `nivelEje` (dB), `distanciaReferencia` (m), `escala`, `fasePropia` (rad) y `polaridadInvertida`. **Etapa 7, opcionales:** `latenciaPropia` (s, ≥ 0: lo que tarda la caja sola; el motor la suma a la llegada y **no** es un retardo que se pone), `origenLatencia` (`"medicion"` o `"declarada"`) e `incertidumbreLatencia` (s) |
 | `"arreglo"` | `id`, `nombre`, `configuracion` {colgado, azimut, inclinacionSuperior, angulos, altura, retrocesoCentro, angulosPermitidos} en m y rad, y `elementos`: `directividad` (`polar_fija` o `linea_continua` con `polarId`, o `perfil`), `nivelEje`, `distanciaReferencia`, `escala` y, opcionales, `ganancias` (dB), `retardos` (s) y `polaridades`, uno por elemento. Con `perfilId`, la altura, el retroceso y los ángulos permitidos salen del perfil (no se repiten) y los retardos se **suman** a la latencia del perfil |
 
 ### Recursos
@@ -83,6 +83,15 @@ edita, para demostrar que los archivos viejos se siguen abriendo.
 - **Abrir** lee el archivo dentro de la propia página. Nada sale del equipo.
 - Si el archivo tiene errores, se muestran todos y **se conserva** el escenario que estaba abierto.
 - Si hay cambios sin guardar, la página pregunta antes de abrir otro archivo o de cerrar.
+
+## Latencia propia (Etapa 7)
+
+`latenciaPropia` y `llegadasMedidas` son campos **opcionales**: no cambian la versión y un
+escenario sin ellos da exactamente las mismas cifras que antes. En el motor de retardos, la
+llegada de una caja es r/c + `retardo` + `latenciaPropia`. Cuando el asistente propone un
+retardo, el valor guardado en B es solo lo que hay que poner en el DSP: la latencia propia nunca
+se mezcla con él. Se mide y se lleva al escenario desde la página de medición; ver
+[caso_aceptacion_p7.md](caso_aceptacion_p7.md).
 
 ## Límites
 

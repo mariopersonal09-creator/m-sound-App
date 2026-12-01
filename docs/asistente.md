@@ -57,6 +57,18 @@ hay una prueba que lo comprueba carácter por carácter.
   con 29 ms de separación, la tabla da un «nulo ideal» de 17 Hz aunque ahí probablemente se
   oiga un eco.
 
+## Latencias y llegadas medidas (Etapa 7)
+
+- **Si el escenario tiene la latencia propia de las cajas**, el motor la suma a cada llegada. Si
+  todas son medidas y tienen su incertidumbre, la sensibilidad mueve cada latencia ± su
+  desviación (una caja a la vez) y ya no dice «no se puede acotar».
+- **Si se abre una sesión de medición** y el receptor objetivo tiene una toma con lazo de cada caja
+  sola, el ajuste sale de lo **medido**: ajuste = máx(t) − t. La explicación dice cuánto
+  difiere del ajuste geométrico. Si faltan tomas, se usa la geometría y se dice por qué.
+- **Reproducibilidad:** las llegadas medidas usadas quedan guardadas en
+  `analisis.consulta.llegadasMedidas`, así que `verificarPropuesta` rehace la propuesta sin la
+  sesión y sin IA.
+
 ## Verificar sin IA
 
 `verificarPropuesta(escenario)` toma la orden guardada en `analisis.consulta`, la vuelve a
