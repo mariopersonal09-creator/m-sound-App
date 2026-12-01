@@ -1,0 +1,21 @@
+/* Estilos propios de la página del escenario (se suman a estilos.css). */
+a { color: var(--cian); }
+code { font-size: 13px; }
+.fila-botones { display: flex; flex-wrap: wrap; gap: 10px; margin: 12px 0; }
+/* La etiqueta se ve como un botón; el <input type="file"> va encima, invisible, para recibir el clic. */
+.boton-archivo {
+  position: relative; display: inline-flex; align-items: center; cursor: pointer; margin-top: 8px;
+  padding: 7px 9px; border: 1px solid var(--azul); border-radius: 6px; color: var(--texto); font-size: 16px;
+}
+.boton-archivo:hover { background: #0d1a2b; }
+.boton-archivo:focus-within { outline: 2px solid var(--cian); outline-offset: 2px; }
+.boton-archivo input { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; padding: 0; }
+button:disabled { opacity: .45; cursor: not-allowed; }
+.lista-errores { margin: 8px 0 0; padding-left: 20px; }
+.lista-errores li { margin: 2px 0; }
+.lista-errores code { overflow-wrap: anywhere; }
+.aviso-cambios { color: var(--aviso); }
+.ficha { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 8px 16px; margin: 8px 0; }
+.ficha div { min-width: 0; }
+.ficha dt { color: var(--tenue); font-size: 13px; }
+.ficha dd { margin: 0; overflow-wrap: anywhere; }
