@@ -18,14 +18,14 @@ Si PowerShell bloquea `npm`, usa `npm.cmd` en su lugar.
 
 | Carpeta | Contenido |
 |---|---|
-| `core/` | Cálculos deterministas: WAV, FFT, espectro, barrido, longitud de onda, retardo, fase, SPL, cobertura, polar, mapa, números complejos, interferencia, bandas, mapa de varias cajas, comparación, arreglo vertical, corte, uniformidad, perfil comercial y escenario versionado |
+| `core/` | Cálculos deterministas: WAV, FFT, espectro, barrido, longitud de onda, retardo, fase, SPL, cobertura, polar, mapa, números complejos, interferencia, bandas, mapa de varias cajas, comparación, arreglo vertical, corte, uniformidad, perfil comercial, escenario versionado y asistente de retardos |
 | `perfiles/` | Plantilla del perfil comercial de un arreglo (vacía: faltan los datos del fabricante) |
 | `escenarios/` | Escenarios de ejemplo (`.msound.json`) con geometría inventada |
 | `app/` | Interfaz de las calculadoras |
 | `tests/unit/`, `tests/aceptacion/` | Pruebas (Vitest) |
 | `tests/golden/` | WAV y CSV patrón del prototipo |
 | `docs/` | Convenciones, fórmulas y caso de aceptación |
-| `tools/` | Extracción del prototipo, generación de patrones y servidor local |
+| `tools/` | Extracción del prototipo, generación de patrones, servidor local y `reproducir_ab.mjs` (cifras A/B desde la terminal) |
 
 ## Etapas
 
@@ -46,7 +46,12 @@ Si PowerShell bloquea `npm`, usa `npm.cmd` en su lugar.
 - **Etapa 5A:** escenario versionado `.msound.json` (versión 1) para guardar una escena y
   reproducir sin IA sus cifras A/B de retardos, interferencias y arreglos. Página
   `app/escenario.html` y ejemplos en `escenarios/`. Ver `docs/escenarios.md` y
-  `docs/caso_aceptacion_escenario.md`. Sigue la Etapa 5B, el asistente (`docs/plan_etapa5_asistente.md`).
+  `docs/caso_aceptacion_escenario.md`.
+- **Etapa 5B (P4):** asistente de retardos sin IA en la versión base. Entiende preguntas como
+  «¿qué pasa al frente y al fondo si alineo las cajas en el centro?» con reglas fijas, calcula con
+  el motor, explica supuestos, sensibilidad y mediciones sugeridas, y verifica sin IA que las
+  cifras se reproducen. Página `app/asistente.html` y `node tools/reproducir_ab.mjs <archivo>`.
+  Ver `docs/asistente.md` y `docs/caso_aceptacion_p4.md`.
 
 Dependencias: solo de desarrollo (TypeScript y Vitest). La app no usa ninguna dependencia
 en ejecución.

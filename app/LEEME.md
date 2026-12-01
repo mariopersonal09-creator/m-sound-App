@@ -20,6 +20,10 @@ Interfaz web local de las calculadoras (Etapa 1).
   `.msound.json`, muestra qué contiene, reproduce sus cifras A/B, propone B alineando en un
   receptor y lo guarda. `escenario_archivo.ts` abre y descarga archivos en el navegador, sin
   conexión. También se llega desde la cabecera de `index.html`.
+- `asistente.html`, `asistente.css` y `asistente.ts` (Etapa 5B): asistente de retardos sin IA.
+  Abre un escenario, entiende la pregunta o usa el menú, muestra la tabla, la explicación, los
+  supuestos y la sensibilidad, y permite aceptar, guardar y verificar sin IA. Usa
+  `escenario_archivo.ts` y `escenario.css`. También se llega desde la cabecera de `index.html`.
 - `dist/`: JavaScript compilado. Se genera con `npm run build:app` y no se guarda en Git.
 
 Para abrirla, ejecuta `npm run app` desde `msound-app` y visita <http://127.0.0.1:5173>.
