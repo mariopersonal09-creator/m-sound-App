@@ -1,0 +1,45 @@
+/* Estilos propios del visor 3D (se suman a estilos.css). Identidad M-Sound azul y negra. */
+a { color: var(--cian); }
+code { font-size: 13px; overflow-wrap: anywhere; }
+.boton-archivo {
+  position: relative; display: inline-flex; align-items: center; cursor: pointer; margin-top: 4px;
+  padding: 7px 12px; border: 1px solid var(--azul); border-radius: 6px; color: var(--texto); font-size: 16px;
+}
+.boton-archivo:hover { background: #0d1a2b; }
+.boton-archivo:focus-within { outline: 2px solid var(--cian); outline-offset: 2px; }
+.boton-archivo input { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; padding: 0; }
+button:disabled { opacity: .45; cursor: not-allowed; }
+
+.barra { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; }
+.barra button { margin-top: 0; }
+.segmentado { display: inline-flex; border: 1px solid var(--azul); border-radius: 8px; overflow: hidden; }
+.segmentado button {
+  margin: 0; border: 0; border-radius: 0; min-width: 48px; min-height: 40px; font-weight: 700; background: var(--fondo);
+}
+.segmentado button + button { border-left: 1px solid var(--azul); }
+.segmentado button[aria-pressed="true"] { background: var(--azul); color: #fff; }
+.barra .casilla { min-height: 40px; }
+
+#v-lienzo {
+  display: block; width: 100%; height: min(68vh, 620px); min-height: 320px;
+  border-radius: 8px; background: #0d1520; border: 1px solid var(--borde);
+  touch-action: none; cursor: grab;
+}
+#v-lienzo.arrastrando { cursor: grabbing; }
+#v-lienzo:focus-visible { outline: 2px solid var(--cian); outline-offset: 2px; }
+.ayuda { margin: 8px 0 0; }
+.leyenda .muestra { border: 1px solid #2e3d4f; }
+#v-info p { margin: 8px 0; }
+#v-info ul { margin: 6px 0; padding-left: 20px; }
+#v-info details { margin-top: 8px; }
+#v-info summary { cursor: pointer; color: var(--tenue); font-size: 14px; }
+.cifras { display: flex; flex-wrap: wrap; gap: 6px 22px; margin: 10px 0; font-variant-numeric: tabular-nums; }
+.cifras span { color: var(--tenue); font-size: 13px; display: block; }
+.cifras strong { font-size: 18px; }
+
+@media (max-width: 520px) {
+  body { padding: 16px 12px 32px; }
+  .tarjeta { padding: 14px; }
+  .barra { gap: 8px 12px; }
+  #v-lienzo { height: 56vh; min-height: 300px; }
+}
