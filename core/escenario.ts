@@ -62,6 +62,11 @@ export interface Consulta {
   origen: "menu" | "texto";
   /** Texto de la pregunta, si la orden vino escrita. */
   texto?: string;
+  /**
+   * Etapa 7: si el asistente alineó con LLEGADAS MEDIDAS en el receptor objetivo, aquí quedan
+   * esas llegadas (s, por ID de caja). Así la propuesta se rehace sin la sesión de medición.
+   */
+  llegadasMedidas?: Record<string, number>;
 }
 
 export interface Analisis {
@@ -98,6 +103,15 @@ export interface FuentePuntualEscenario {
   retardo: number;
   /** Obligatoria para interferencias; se ignora en retardos. */
   acustica?: AcusticaPuntual;
+  /**
+   * Etapa 7: lo que tarda la caja sola en sacar el sonido (procesado o DSP), s (≥ 0). No es un
+   * retardo que tú pones: se suma a la llegada. Si falta, se supone 0.
+   */
+  latenciaPropia?: number;
+  /** De dónde sale la latencia propia. Por defecto «declarada». */
+  origenLatencia?: "medicion" | "declarada";
+  /** Desviación estándar de la latencia medida, s (≥ 0). */
+  incertidumbreLatencia?: number;
 }
 
 export type DirectividadEscenario =
@@ -308,6 +322,12 @@ function validarFuente(
   if (f.tipo === "puntual") {
     v.punto(`${ruta}.posicion`, f.posicion);
     v.numero(`${ruta}.retardo`, f.retardo, "noNegativo");
+    if (f.latenciaPropia !== undefined) v.numero(`${ruta}.latenciaPropia`, f.latenciaPropia, "noNegativo");
+    if (f.origenLatencia !== undefined) v.uno(`${ruta}.origenLatencia`, f.origenLatencia, ["medicion", "declarada"] as const);
+    if (f.incertidumbreLatencia !== undefined) v.numero(`${ruta}.incertidumbreLatencia`, f.incertidumbreLatencia, "noNegativo");
+    if (f.latenciaPropia === undefined && (f.origenLatencia !== undefined || f.incertidumbreLatencia !== undefined)) {
+      v.error(`${ruta}.latenciaPropia`, "falta: el origen o la incertidumbre de la latencia necesitan su valor.");
+    }
     if (f.acustica === undefined) return;
     const r = `${ruta}.acustica`, a = f.acustica;
     if (!v.objeto(r, a)) return;
@@ -387,7 +407,7 @@ function validarVariante(
   });
 }
 
-function validarAnalisis(v: Validador, a: unknown, receptores: Set<string>, zonas: Set<string>): void {
+function validarAnalisis(v: Validador, a: unknown, receptores: Set<string>, zonas: Set<string>, variantes: unknown): void {
   if (!v.objeto("analisis", a)) return;
   v.uno("analisis.tipo", a.tipo, ["retardo", "interferencia", "arreglo"] as const);
   const ref = (k: string, conjunto: Set<string>, que: string) => {
@@ -426,6 +446,17 @@ function validarAnalisis(v: Validador, a: unknown, receptores: Set<string>, zona
       v.error("analisis.consulta.receptorId", `no existe el receptor «${c.receptorId}».`);
     }
     if (c.texto !== undefined && typeof c.texto !== "string") v.error("analisis.consulta.texto", "debe ser un texto.");
+    if (c.llegadasMedidas !== undefined) {
+      const ruta = "analisis.consulta.llegadasMedidas";
+      if (!v.objeto(ruta, c.llegadasMedidas)) return;
+      if (c.accion !== "alinear_en") v.error(ruta, "solo tiene sentido con «alinear_en».");
+      const ids = new Set(esObjeto(variantes) && esObjeto(variantes.A) && Array.isArray(variantes.A.fuentes)
+        ? variantes.A.fuentes.map(f => (esObjeto(f) ? f.id : undefined)) : []);
+      for (const [id, tiempo] of Object.entries(c.llegadasMedidas)) {
+        if (!ids.has(id)) v.error(`${ruta}.${id}`, `no existe la caja «${id}» en la variante A.`);
+        v.numero(`${ruta}.${id}`, tiempo);
+      }
+    }
   }
 }
 
@@ -512,7 +543,7 @@ export function validarEscenario(datos: unknown): string[] {
     validarVariante(v, "variantes.A", e.variantes.A, polares, perfiles);
     if (e.variantes.B !== undefined) validarVariante(v, "variantes.B", e.variantes.B, polares, perfiles);
   }
-  validarAnalisis(v, e.analisis, receptores, zonas);
+  validarAnalisis(v, e.analisis, receptores, zonas, e.variantes);
   if (v.objeto("procedencia", e.procedencia)) {
     const p = e.procedencia;
     v.uno("procedencia.origen", p.origen, ["modelo_ideal", "medicion", "perfil_fabricante"] as const);

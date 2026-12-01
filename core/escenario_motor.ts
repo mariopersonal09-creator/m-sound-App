@@ -46,12 +46,25 @@ function supuestosEscenario(e: Escenario): string[] {
 
 // ---------- retardos ----------
 
-/** Fuentes del motor de retardos para una variante (nombre = ID). */
+/**
+ * Fuentes del motor de retardos para una variante (nombre = ID). Para el motor, el retardo de
+ * la vía es el que pones en el DSP MÁS la latencia propia de la caja (Etapa 7): los dos atrasan
+ * la llegada. En el archivo siguen separados.
+ */
 export function fuentesRetardo(v: Variante): Fuente[] {
   return v.fuentes.map(f => {
     if (f.tipo !== "puntual") throw new ErrorDeEntrada("Fuentes", `Fuente ${f.nombre}: el cálculo de retardos solo admite cajas puntuales.`);
-    return { nombre: f.id, posicion: { ...f.posicion }, retardo: f.retardo };
+    return { nombre: f.id, posicion: { ...f.posicion }, retardo: f.retardo + (f.latenciaPropia ?? 0) };
   });
+}
+
+/** Supuesto que describe las latencias propias de una variante. */
+function supuestoLatencias(v: Variante): string {
+  const puntuales = v.fuentes.filter((f): f is FuentePuntualEscenario => f.tipo === "puntual");
+  const con = puntuales.filter(f => f.latenciaPropia !== undefined);
+  if (!con.length) return "Latencia propia de cada caja: no declarada; se supone 0.";
+  const ms = (s: number) => `${(s * 1000).toFixed(3).replace(".", ",")} ms`;
+  return `Latencia propia sumada a la llegada: ${con.map(f => `${f.nombre} ${ms(f.latenciaPropia!)} (${f.origenLatencia === "medicion" ? "medida" : "declarada"})`).join("; ")}${con.length < puntuales.length ? "; las demás, 0 (supuesto)" : ""}.`;
 }
 
 export const receptoresRetardo = (e: Escenario): Receptor[] =>
@@ -117,6 +130,7 @@ export function reproducirRetardoAB(e: Escenario): ReproduccionRetardo {
       "Campo directo en aire homogéneo, sin reflexiones; posiciones como puntos (centro acústico).",
       `Velocidad del sonido ${c} m/s (${e.ambiente.origenVelocidad === "fijada" ? "fijada" : `estimada con ${e.ambiente.temperaturaC} °C`}).`,
       B ? `Se evalúan A («${A.nombre}») y B («${B.nombre}») tal como están guardadas.` : `Solo hay variante A («${A.nombre}»).`,
+      supuestoLatencias(A),
       ...supuestosEscenario(e),
     ]),
   };
@@ -142,7 +156,8 @@ export function alinearEscenario(
     nombre: `Alineada en ${receptor.nombre}`,
     fuentes: A.fuentes.map(f => ({
       ...structuredClone(f),
-      retardo: informe.fuentesAjustadas.find(x => x.nombre === f.id)!.retardo ?? 0,
+      // El motor devuelve retardo + latencia propia; en el archivo se guarda solo lo que se pone en el DSP.
+      retardo: (informe.fuentesAjustadas.find(x => x.nombre === f.id)!.retardo ?? 0) - ((f as FuentePuntualEscenario).latenciaPropia ?? 0),
     })) as FuentePuntualEscenario[],
   };
   nuevo.analisis = {
@@ -189,7 +204,7 @@ export function fuentesInterferencia(e: Escenario, cual: "A" | "B" = "A"): Fuent
     return {
       nombre: f.id, posicion: { ...f.posicion }, orientacion: { ...a.orientacion }, polar: polarPorId(e, a.polarId),
       nivelEje: a.nivelEje, distanciaReferencia: a.distanciaReferencia, escala: a.escala,
-      retardo: f.retardo, fasePropia: a.fasePropia, polaridadInvertida: a.polaridadInvertida,
+      retardo: f.retardo + (f.latenciaPropia ?? 0), fasePropia: a.fasePropia, polaridadInvertida: a.polaridadInvertida,
     };
   });
 }
