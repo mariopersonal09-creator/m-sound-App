@@ -1,0 +1,10 @@
+/* Estilos propios de la página de medición (se suman a estilos.css y escenario.css). */
+.lienzo { display: block; width: 100%; height: 260px; border-radius: 8px; background: #0d1520; }
+.cajas { border: 1px solid var(--borde); border-radius: 8px; padding: 8px 12px; margin: 12px 0; }
+.cajas legend { color: var(--tenue); font-size: 14px; padding: 0 4px; }
+.cajas label.casilla { display: inline-flex; margin-right: 16px; }
+.simulado { display: inline-block; margin-left: 6px; padding: 0 7px; border-radius: 999px; font-size: 12px; border: 1px solid var(--aviso); color: var(--aviso); }
+.medidor { display: grid; gap: 6px; margin-top: 10px; }
+.barra { height: 10px; border-radius: 5px; background: #1a222d; overflow: hidden; }
+.barra span { display: block; height: 100%; background: var(--azul); }
+.barra span.alto { background: var(--aviso); }
