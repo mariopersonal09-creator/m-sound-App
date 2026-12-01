@@ -28,6 +28,15 @@ export function explicar(r: RespuestaAsistente, a: Analisis): string[] {
     parrafos.push("Comparación de A y B tal como están guardadas en el escenario.");
   }
 
+  // Etapa 7: si el ajuste salió de llegadas medidas, se compara con lo que daría la geometría.
+  if (r.base === "medicion" && r.ajusteGeometrico && objetivo) {
+    const difs = r.ajustes.map(x => ({ nombre: x.nombre, d: x.anadido - (r.ajusteGeometrico![x.fuenteId] ?? 0) }));
+    const mayor = difs.reduce((m, x) => (Math.abs(x.d) > Math.abs(m.d) ? x : m), difs[0]);
+    parrafos.push(Math.abs(mayor.d) < 1e-6
+      ? `Se usaron las llegadas medidas en ${objetivo.receptorNombre}; coinciden con la geometría.`
+      : `Se usaron las llegadas medidas en ${objetivo.receptorNombre}. Con la geometría el ajuste de ${mayor.nombre} sería ${ms(Math.abs(mayor.d))} ${mayor.d > 0 ? "menor" : "mayor"}.`);
+  }
+
   const destacadas = r.filas.filter(f => f.destacado);
   const resto = (destacadas.length ? destacadas : r.filas.filter(f => !f.objetivo));
   for (const f of resto) {

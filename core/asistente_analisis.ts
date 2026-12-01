@@ -11,7 +11,7 @@
 
 import { ejecutarOrden } from "./asistente_ejecutor.ts";
 import { TOLERANCIA, UMBRAL_INVESTIGACION, type Orden, type RespuestaAsistente } from "./asistente_orden.ts";
-import { copiarEscenario, type Escenario } from "./escenario.ts";
+import { copiarEscenario, type Escenario, type FuentePuntualEscenario } from "./escenario.ts";
 import { exigirNoNegativo } from "./validacion.ts";
 
 export type OrigenSupuesto = "motor" | "escenario" | "asistente";
@@ -130,7 +130,14 @@ export function analizar(e: Escenario, orden: Orden, cotas: Cotas = COTAS_DEFECT
     const r = e.receptores.find(x => x.id === orden.receptorId);
     anadir(`La pregunta se interpretó como «${orden.accion === "alinear_en" ? `alinear en ${r?.nombre ?? orden.receptorId}` : "comparar A y B"}».`, "asistente");
   }
-  anadir("Las cajas tienen la misma latencia propia (no está medida).", "asistente");
+  // Etapa 7: ¿todas las cajas tienen latencia propia MEDIDA con su incertidumbre?
+  const puntuales = e.variantes.A.fuentes.filter((f): f is FuentePuntualEscenario => f.tipo === "puntual");
+  const latenciasMedidas = puntuales.length > 0 && puntuales.every(f => f.origenLatencia === "medicion" && f.incertidumbreLatencia !== undefined);
+  if (respuesta.base === "medicion") {
+    const r = e.receptores.find(x => x.id === orden.receptorId);
+    anadir(`El ajuste se calculó con las llegadas medidas en ${r?.nombre ?? orden.receptorId}, no con la geometría.`, "asistente");
+  }
+  if (!latenciasMedidas) anadir("Las cajas tienen la misma latencia propia (no está medida).", "asistente");
 
   // --- sensibilidad ---
   const c = e.ambiente.velocidadSonido;
@@ -153,20 +160,31 @@ export function analizar(e: Escenario, orden: Orden, cotas: Cotas = COTAS_DEFECT
   });
   const sinCota = (supuesto: string, perturbacion: string): Sensibilidad =>
     ({ supuesto, perturbacion, efectoAjuste: null, efectoSeparacion: null, superaUmbral: null });
+  // Con latencias medidas: se mueve cada una ± su desviación, una caja a la vez.
+  const sensL = latenciasMedidas
+    ? peorCaso(e, orden, respuesta, [+1, -1].flatMap(s => puntuales.map(f => (x: Escenario) => {
+      for (const v of [x.variantes.A, x.variantes.B]) {
+        const g = v?.fuentes.find(y => y.id === f.id);
+        if (g?.tipo === "puntual") g.latenciaPropia = Math.max(0, (g.latenciaPropia ?? 0) + s * (f.incertidumbreLatencia ?? 0));
+      }
+    })))
+    : undefined;
   const sensibilidad: Sensibilidad[] = [
     fila(`Velocidad del sonido ${es(c)} m/s`, `±${es(cotas.velocidad)} m/s`, sensC),
     fila("Posición de cada caja y cada receptor", `±${es(cotas.posicion)} m en x, y o z, un punto a la vez`, sensP),
-    sinCota("Latencia propia igual en todas las cajas", "Sin cota conocida: no se puede acotar"),
+    sensL
+      ? fila("Latencia propia medida de cada caja", "± su desviación medida, una caja a la vez", sensL)
+      : sinCota("Latencia propia igual en todas las cajas", "Sin cota conocida: no se puede acotar"),
     sinCota("Fase propia y polaridad", "Sin dato: no cambia las llegadas, sí el nulo"),
   ];
 
   // --- mediciones, ordenadas por lo que más pesa ---
   const orden_ = [
-    MEDICIONES.latencia, MEDICIONES.polaridad,
+    ...(latenciasMedidas ? [] : [MEDICIONES.latencia]), MEDICIONES.polaridad,
     ...(sensP.ajuste > UMBRAL_INVESTIGACION || sensP.separacion > UMBRAL_INVESTIGACION ? [MEDICIONES.posiciones] : []),
     ...(sensC.ajuste > UMBRAL_INVESTIGACION || sensC.separacion > UMBRAL_INVESTIGACION ? [MEDICIONES.velocidad] : []),
   ];
-  const resto = [MEDICIONES.posiciones, MEDICIONES.velocidad, MEDICIONES.nulo].filter(m => !orden_.includes(m));
+  const resto = [MEDICIONES.posiciones, MEDICIONES.velocidad, MEDICIONES.nulo, MEDICIONES.latencia].filter(m => !orden_.includes(m));
   const mediciones = [...orden_, ...resto];
 
   // --- nulos ideales en B ---

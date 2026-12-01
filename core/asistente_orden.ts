@@ -18,6 +18,11 @@ export interface Orden {
   origen: Consulta["origen"];
   /** Texto de la pregunta, si vino escrita. */
   texto?: string;
+  /**
+   * Etapa 7: llegadas MEDIDAS en el receptor objetivo (s, por ID de caja). Si están, el ajuste
+   * sale de ellas (máx − t) y no de la geometría.
+   */
+  llegadasMedidas?: Record<string, number>;
 }
 
 /** Umbral inicial de investigación del briefing para diferencias de llegada (s). */
@@ -76,5 +81,9 @@ export interface RespuestaAsistente {
    * ninguna separación; se informa, no se cambia. 0 si alguna caja no tiene retardo.
    */
   retardoComun: number;
+  /** De dónde salió el ajuste: geometría (r/c + τ + latencia propia) o llegadas medidas. */
+  base: "geometria" | "medicion";
+  /** Solo si base = «medicion»: el ajuste que daría la geometría, para comparar (s, por ID). */
+  ajusteGeometrico?: Record<string, number>;
   procedencia: Procedencia;
 }

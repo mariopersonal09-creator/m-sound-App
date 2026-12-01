@@ -4,6 +4,7 @@
 
 import { TOLERANCIA, UMBRAL_INVESTIGACION, type AjusteAsistente, type FilaAsistente, type Orden, type RespuestaAsistente } from "./asistente_orden.ts";
 import { copiarEscenario, exigirEscenario, type Escenario, type FuentePuntualEscenario } from "./escenario.ts";
+import { ajustesDesdeLlegadas } from "./alinear_medido.ts";
 import { alinearEscenario, reproducirRetardoAB } from "./escenario_motor.ts";
 import { ErrorDeEntrada } from "./validacion.ts";
 
@@ -17,6 +18,16 @@ export function exigirOrden(e: Escenario, orden: Orden): Orden {
   if (orden.accion === "alinear_en") {
     if (!orden.receptorId) throw new ErrorDeEntrada("Orden", "Orden: falta el receptor en el que alinear.");
     if (!ids.has(orden.receptorId)) throw new ErrorDeEntrada("Orden", `Orden: no existe el receptor «${orden.receptorId}».`);
+  }
+  if (orden.llegadasMedidas !== undefined) {
+    if (orden.accion !== "alinear_en") throw new ErrorDeEntrada("Orden", "Orden: las llegadas medidas solo sirven para «alinear_en».");
+    const cajas = e.variantes.A.fuentes.map(f => f.id);
+    const faltan = cajas.filter(id => !(id in orden.llegadasMedidas!));
+    if (faltan.length) throw new ErrorDeEntrada("Orden", `Orden: faltan las llegadas medidas de: ${faltan.join(", ")}.`);
+    for (const [id, t] of Object.entries(orden.llegadasMedidas)) {
+      if (!cajas.includes(id)) throw new ErrorDeEntrada("Orden", `Orden: no existe la caja «${id}».`);
+      if (!Number.isFinite(t)) throw new ErrorDeEntrada("Orden", `Orden: la llegada medida de «${id}» no es un número.`);
+    }
   }
   for (const id of orden.destacar ?? []) {
     if (!ids.has(id)) throw new ErrorDeEntrada("Orden", `Orden: no existe el receptor «${id}».`);
@@ -35,11 +46,24 @@ export function ejecutarOrden(e: Escenario, orden: Orden): { escenario: Escenari
   exigirEscenario(e);
   exigirOrden(e, orden);
   let escenario: Escenario;
+  let ajusteGeometrico: Record<string, number> | undefined;
   if (orden.accion === "alinear_en") {
     // Se alinea siempre desde A, sin la B que hubiera: así repetir la orden no suma dos veces.
     const soloA = copiarEscenario(e);
     delete soloA.variantes.B;
     escenario = alinearEscenario(soloA, orden.receptorId!, orden.origen, orden.texto);
+    if (orden.llegadasMedidas) {
+      // Etapa 7: el ajuste sale de lo MEDIDO (máx − t). Se guarda la geometría para comparar.
+      const medido = ajustesDesdeLlegadas(orden.llegadasMedidas);
+      ajusteGeometrico = {};
+      for (const f of escenario.variantes.B!.fuentes as FuentePuntualEscenario[]) {
+        const inicial = (soloA.variantes.A.fuentes.find(x => x.id === f.id) as FuentePuntualEscenario).retardo;
+        ajusteGeometrico[f.id] = f.retardo - inicial;
+        f.retardo = inicial + medido[f.id];
+      }
+      escenario.analisis.consulta = { ...escenario.analisis.consulta!, llegadasMedidas: { ...orden.llegadasMedidas } };
+      exigirEscenario(escenario);
+    }
   } else {
     if (!e.variantes.B) throw new ErrorDeEntrada("Orden", "Orden: para comparar A y B el escenario necesita una variante B.");
     escenario = copiarEscenario(e);
@@ -78,7 +102,11 @@ export function ejecutarOrden(e: Escenario, orden: Orden): { escenario: Escenari
       orden, filas, ajustes,
       recibenRetardo: ajustes.filter(a => a.recibeRetardo).map(a => a.fuenteId),
       retardoComun: minimoTotal > TOLERANCIA ? minimoTotal : 0,
-      procedencia: r.procedencia,
+      base: ajusteGeometrico ? "medicion" : "geometria",
+      ...(ajusteGeometrico ? { ajusteGeometrico } : {}),
+      procedencia: ajusteGeometrico
+        ? { ...r.procedencia, origen: "medicion", supuestos: [`El ajuste salió de las llegadas MEDIDAS en el receptor objetivo (máx − t), no de la geometría.`, ...r.procedencia.supuestos] }
+        : r.procedencia,
     },
   };
 }

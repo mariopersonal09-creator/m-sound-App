@@ -24,7 +24,11 @@ const ms = (s: number) => `${(s * 1000).toFixed(6).replace(".", ",")} ms`;
 export function ordenGuardada(e: Escenario): Orden | undefined {
   const c = e.analisis.consulta;
   if (!c) return undefined;
-  return { accion: c.accion, ...(c.receptorId ? { receptorId: c.receptorId } : {}), origen: c.origen, ...(c.texto !== undefined ? { texto: c.texto } : {}) };
+  return {
+    accion: c.accion, ...(c.receptorId ? { receptorId: c.receptorId } : {}), origen: c.origen,
+    ...(c.texto !== undefined ? { texto: c.texto } : {}),
+    ...(c.llegadasMedidas ? { llegadasMedidas: { ...c.llegadasMedidas } } : {}),
+  };
 }
 
 export function verificarPropuesta(e: Escenario): Verificacion {
