@@ -18,8 +18,9 @@ Si PowerShell bloquea `npm`, usa `npm.cmd` en su lugar.
 
 | Carpeta | Contenido |
 |---|---|
-| `core/` | Cálculos deterministas: WAV, FFT, espectro, barrido, longitud de onda, retardo, fase, SPL, cobertura, polar, mapa, números complejos, interferencia, bandas, mapa de varias cajas, comparación, arreglo vertical, corte, uniformidad y perfil comercial |
+| `core/` | Cálculos deterministas: WAV, FFT, espectro, barrido, longitud de onda, retardo, fase, SPL, cobertura, polar, mapa, números complejos, interferencia, bandas, mapa de varias cajas, comparación, arreglo vertical, corte, uniformidad, perfil comercial y escenario versionado |
 | `perfiles/` | Plantilla del perfil comercial de un arreglo (vacía: faltan los datos del fabricante) |
+| `escenarios/` | Escenarios de ejemplo (`.msound.json`) con geometría inventada |
 | `app/` | Interfaz de las calculadoras |
 | `tests/unit/`, `tests/aceptacion/` | Pruebas (Vitest) |
 | `tests/golden/` | WAV y CSV patrón del prototipo |
@@ -42,6 +43,10 @@ Si PowerShell bloquea `npm`, usa `npm.cmd` en su lugar.
   frente al fondo, uniformidad P90 − P10 ponderada por área y comparación A/B. Formato de
   perfil comercial con plantilla vacía en `perfiles/`. Página `app/arreglo.html`. Ver
   `docs/caso_aceptacion_p3.md` y, para los datos que faltan, `docs/perfil_comercial_faltantes.md`.
+- **Etapa 5A:** escenario versionado `.msound.json` (versión 1) para guardar una escena y
+  reproducir sin IA sus cifras A/B de retardos, interferencias y arreglos. Página
+  `app/escenario.html` y ejemplos en `escenarios/`. Ver `docs/escenarios.md` y
+  `docs/caso_aceptacion_escenario.md`. Sigue la Etapa 5B, el asistente (`docs/plan_etapa5_asistente.md`).
 
 Dependencias: solo de desarrollo (TypeScript y Vitest). La app no usa ninguna dependencia
 en ejecución.

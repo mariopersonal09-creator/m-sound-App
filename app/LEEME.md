@@ -16,6 +16,10 @@ Interfaz web local de las calculadoras (Etapa 1).
   genérico. Compara dos configuraciones (A y B) con la misma audiencia, banda y excitación,
   y muestra la tabla de uniformidad, el perfil del frente al fondo, el corte vertical y el
   mapa en planta. También se llega desde la cabecera de `index.html`.
+- `escenario.html`, `escenario.css` y `escenario.ts` (Etapa 5A): abre un escenario
+  `.msound.json`, muestra qué contiene, reproduce sus cifras A/B, propone B alineando en un
+  receptor y lo guarda. `escenario_archivo.ts` abre y descarga archivos en el navegador, sin
+  conexión. También se llega desde la cabecera de `index.html`.
 - `dist/`: JavaScript compilado. Se genera con `npm run build:app` y no se guarda en Git.
 
 Para abrirla, ejecuta `npm run app` desde `msound-app` y visita <http://127.0.0.1:5173>.
