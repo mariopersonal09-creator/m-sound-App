@@ -1,0 +1,12 @@
+/* Estilos propios del asistente (se suman a estilos.css y escenario.css). */
+#s-texto { width: 100%; }
+.explicacion p { margin: 6px 0; }
+.etiqueta {
+  display: inline-block; margin-left: 6px; padding: 0 7px; border-radius: 999px; font-size: 12px;
+  border: 1px solid var(--borde); color: var(--tenue);
+}
+.etiqueta.objetivo { border-color: var(--azul); color: var(--cian); }
+.etiqueta.revisar { border-color: var(--aviso); color: var(--aviso); }
+.supuestos li { margin: 3px 0; }
+.coincide { color: var(--cian); font-weight: 600; }
+.no-coincide { color: var(--error); font-weight: 600; }
