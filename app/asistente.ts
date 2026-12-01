@@ -8,6 +8,8 @@ import type { LlegadaFila, Orden, RespuestaAsistente } from "../core/asistente_o
 import { explicar, ms } from "../core/asistente_redactor.ts";
 import { verificarPropuesta } from "../core/asistente_verificacion.ts";
 import { escribirEscenario, leerEscenario, type Escenario } from "../core/escenario.ts";
+import { llegadasMedidasEn } from "../core/alinear_medido.ts";
+import { leerMedicion, type Medicion } from "../core/medicion.ts";
 import { NOMBRE_ESCALA, NOMBRE_ORIGEN, type Procedencia } from "../core/resultado.ts";
 import { ErrorDeEntrada } from "../core/validacion.ts";
 import { descargarTexto, leerArchivoElegido, nombreSeguro } from "./escenario_archivo.ts";
@@ -67,6 +69,7 @@ let actual: Escenario | undefined;
 let nombreArchivo = "";
 let cambiosSinGuardar = false;
 let propuesta: Escenario | undefined;
+let medicion: Medicion | undefined;
 
 // ---------- respuesta ----------
 
@@ -139,14 +142,27 @@ function cotas() {
   return { velocidad, posicion };
 }
 
-function responder(orden: Orden): void {
+/**
+ * Etapa 7: si hay sesión de medición y el receptor objetivo tiene una toma de cada caja, la
+ * orden lleva esas llegadas y el ajuste sale de lo medido. Si no, se dice por qué.
+ */
+function conLlegadasMedidas(orden: Orden): { orden: Orden; nota?: string } {
+  if (!actual || !medicion || orden.accion !== "alinear_en" || !orden.receptorId || !$<HTMLInputElement>("s-usar-medido").checked) return { orden };
+  const l = llegadasMedidasEn(medicion, actual, orden.receptorId);
+  return l.tipo === "completas"
+    ? { orden: { ...orden, llegadasMedidas: l.llegadas } }
+    : { orden, nota: `Se usó la geometría: ${l.motivo}` };
+}
+
+function responder(ordenBase: Orden): void {
   if (!actual) return;
   $("s-sec-respuesta").hidden = false;
   try {
+    const { orden, nota } = conLlegadasMedidas(ordenBase);
     const { escenario, respuesta } = ejecutarOrden(actual, orden);
     const a = analizar(actual, orden, cotas());
     propuesta = orden.accion === "alinear_en" ? escenario : undefined;
-    $("s-respuesta").replaceChildren(...vistaRespuesta(respuesta, a));
+    $("s-respuesta").replaceChildren(...(nota ? [el("p", nota, "aviso")] : []), ...vistaRespuesta(respuesta, a));
     $("s-aceptar").hidden = !propuesta;
     $("s-descartar").hidden = !propuesta;
   } catch (e) {
@@ -285,6 +301,21 @@ $("s-verificar").addEventListener("click", () => {
     caja.append(lista);
   }
   pintarEstado(caja);
+});
+
+const entradaMedicion = $<HTMLInputElement>("s-medicion");
+entradaMedicion.addEventListener("change", async () => {
+  const archivo = await leerArchivoElegido(entradaMedicion);
+  entradaMedicion.value = "";
+  if (!archivo) return;
+  const l = leerMedicion(archivo.texto);
+  if (!l.medicion) {
+    $("s-medicion-estado").replaceChildren(mensajeDe(new ErrorDeEntrada("Medición", `Medición: ${l.errores.slice(0, 5).join(" ")}`)));
+    return;
+  }
+  medicion = l.medicion;
+  const conLazo = medicion.tomas.filter(t => t.conLazo).length;
+  $("s-medicion-estado").replaceChildren(el("p", `Sesión «${medicion.nombre}»: ${medicion.tomas.length} toma(s), ${conLazo} con lazo.${medicion.tomas.some(t => t.avisos.some(a => a.includes("SIMULADA"))) ? " Contiene tomas SIMULADAS." : ""}`, "sub"));
 });
 
 window.addEventListener("beforeunload", evento => { if (cambiosSinGuardar) evento.preventDefault(); });

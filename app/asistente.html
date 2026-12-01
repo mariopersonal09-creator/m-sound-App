@@ -25,6 +25,12 @@
     </div>
     <p class="sub">Escenarios de retardos con cajas puntuales, por ejemplo <code>msound-app/escenarios/10m-frente-a-13-43m.msound.json</code>.</p>
     <div id="s-estado" aria-live="polite"><p class="sub">Todavía no hay ningún escenario abierto.</p></div>
+    <h3>Sesión de medición (opcional)</h3>
+    <div class="fila-botones">
+      <label class="boton-archivo">Abrir sesión de medición…<input id="s-medicion" type="file" accept=".json,application/json"></label>
+    </div>
+    <label class="casilla"><input id="s-usar-medido" type="checkbox" checked> Usar las llegadas medidas cuando el receptor las tenga</label>
+    <div id="s-medicion-estado" aria-live="polite"><p class="sub">Sin sesión: el ajuste sale de la geometría (y de la latencia propia, si el escenario la tiene).</p></div>
   </section>
 
   <section class="tarjeta ancha" aria-labelledby="t-pregunta" id="s-sec-pregunta" hidden>

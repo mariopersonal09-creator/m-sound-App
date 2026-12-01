@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { escribirEscenario, leerEscenario, validarEscenario, type FuentePuntualEscenario } from "../../core/escenario.ts";
 import { alinearEscenario, reproducirRetardoAB } from "../../core/escenario_motor.ts";
 import { aplicarLatencias, estimarLatencias } from "../../core/latencia_medida.ts";
-import type { Medicion, Toma } from "../../core/medicion.ts";
+import { compararLlegadas, type Medicion, type Toma } from "../../core/medicion.ts";
 import { caso1013 } from "./ayudas_escenario.ts";
 
 const C = 343;
@@ -72,6 +72,15 @@ describe("latencia propia en el escenario y el motor (día 43)", () => {
     expect(r.filas[0].despues!.separacion).toBeLessThan(1e-12);
     expect(r.ajustes[0].anadido! * 1000).toBeCloseTo(11, 9);
     expect(r.procedencia.supuestos.join(" ")).toMatch(/Latencia propia sumada a la llegada: Caja A 2,000 ms \(medida\)/);
+  });
+
+  it("la comparación usa la latencia del escenario en el error, pero la latencia aparente sigue siendo geométrica", () => {
+    const m = sesion(tomasBuenas.filter(x => x.punto.receptorId === "r1"));
+    const antes = compararLlegadas(m, caso1013()).diferencias[0];
+    expect(antes.error * 1000).toBeCloseTo(1, 1); // la caja B tarda 1 ms más y el modelo no lo sabía
+    const despues = compararLlegadas(m, e);
+    expect(despues.diferencias[0].error * 1000).toBeCloseTo(0, 1);
+    expect(despues.llegadas[0].latenciaAparente * 1000).toBeCloseTo(2, 1); // volver a estimar no da 0
   });
 
   it("rechaza latencias negativas al llevarlas al escenario", () => {

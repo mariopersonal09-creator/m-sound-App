@@ -140,9 +140,11 @@ export interface LlegadaComparada {
   cajaId: string;
   /** s */
   medida: number;
-  /** r/c + τ del motor (s) */
+  /** r/c + τ del motor (s), SIN la latencia propia */
   predicha: number;
-  /** medida − predicha (s): DSP de la caja + errores */
+  /** predicha + latencia propia declarada en el escenario (Etapa 7); igual a «predicha» si no hay */
+  predichaConLatencia: number;
+  /** medida − predicha (s): DSP de la caja + errores. Siempre geométrica, para poder estimar la latencia. */
   latenciaAparente: number;
 }
 
@@ -186,7 +188,10 @@ export function compararLlegadas(m: Medicion, e: Escenario, cual: "A" | "B" = "A
     const fuente = fuentes.find(f => f.id === t.cajasActivas[0]);
     if (!fuente) { omitidas.push({ tomaId: t.id, motivo: `La caja «${t.cajasActivas[0]}» no está en la variante ${cual}.` }); continue; }
     const [l] = llegadas([{ nombre: fuente.id, posicion: fuente.posicion, retardo: fuente.retardo }], { nombre: receptor.id, posicion: receptor.posicion }, c);
-    comparadas.push({ tomaId: t.id, punto: receptor.id, cajaId: fuente.id, medida: t.llegada, predicha: l.tiempo, latenciaAparente: t.llegada - l.tiempo });
+    comparadas.push({
+      tomaId: t.id, punto: receptor.id, cajaId: fuente.id, medida: t.llegada, predicha: l.tiempo,
+      predichaConLatencia: l.tiempo + (fuente.latenciaPropia ?? 0), latenciaAparente: t.llegada - l.tiempo,
+    });
   }
 
   // Pares de cajas distintas en un mismo punto (la última toma de cada caja en ese punto).
@@ -201,7 +206,9 @@ export function compararLlegadas(m: Medicion, e: Escenario, cual: "A" | "B" = "A
     const ids = [...cajas.keys()].sort((a, b) => orden.indexOf(a) - orden.indexOf(b));
     for (let i = 0; i < ids.length; i++) for (let k = i + 1; k < ids.length; k++) {
       const a = cajas.get(ids[i])!, b = cajas.get(ids[k])!;
-      const medida = b.medida - a.medida, predicha = b.predicha - a.predicha, error = medida - predicha;
+      // El Δt predicho incluye la latencia propia declarada (Etapa 7): si ya está en el escenario, el
+      // error mide lo que el modelo todavía no explica.
+      const medida = b.medida - a.medida, predicha = b.predichaConLatencia - a.predichaConLatencia, error = medida - predicha;
       diferencias.push({ punto, cajaA: a.cajaId, cajaB: b.cajaId, medida, predicha, error, superaUmbral: Math.abs(error) > UMBRAL_DIFERENCIA });
     }
   }

@@ -5,6 +5,8 @@ import { makeSweep, sweepBand } from "../core/barrido.ts";
 import { nivelDbfs, procesarToma, type TomaProcesada } from "../core/captura.ts";
 import { leerEscenario, type Escenario, type FuentePuntualEscenario } from "../core/escenario.ts";
 import { compararLlegadas, escribirMedicion, type Medicion, type Toma } from "../core/medicion.ts";
+import { aplicarLatencias, estimarLatencias } from "../core/latencia_medida.ts";
+import { escribirEscenario } from "../core/escenario.ts";
 import { NOMBRE_ESCALA, NOMBRE_ORIGEN, type Procedencia } from "../core/resultado.ts";
 import { ErrorDeEntrada } from "../core/validacion.ts";
 import { escribirWav } from "../core/wav_multicanal.ts";
@@ -221,6 +223,8 @@ function sesion(): Medicion {
 function pintarTomas(): void {
   $<HTMLButtonElement>("m-guardar").disabled = tomas.length === 0;
   $<HTMLButtonElement>("m-comparar").disabled = tomas.length === 0 || !escenario;
+  $<HTMLButtonElement>("m-latencias").disabled = tomas.length === 0 || !escenario;
+  $<HTMLButtonElement>("m-llevar").disabled = tomas.length === 0 || !escenario;
   if (!tomas.length) { $("m-tomas").replaceChildren(el("p", "Todavía no hay tomas.", "sub")); return; }
   $("m-tomas").replaceChildren(tabla(["Toma", "Punto", "Cajas", "Llegada", "Lazo", "Avisos", "WAV"], tomas.map(t => {
     const boton = el("button", "Descargar") as HTMLButtonElement;
@@ -359,7 +363,7 @@ $("m-comparar").addEventListener("click", () => {
     const nombreCaja = (id: string) => escenario!.variantes.A.fuentes.find(f => f.id === id)?.nombre ?? id;
     const partes: HTMLElement[] = [el("h3", "Llegada de cada caja sola")];
     partes.push(r.llegadas.length
-      ? tabla(["Toma", "Punto", "Caja", "Medida", "Predicha (r/c + τ)", "Latencia aparente"], r.llegadas.map(x => [x.tomaId, x.punto, nombreCaja(x.cajaId), ms(x.medida), ms(x.predicha), ms(x.latenciaAparente)]))
+      ? tabla(["Toma", "Punto", "Caja", "Medida", "Predicha (r/c + τ)", "Latencia aparente", "Predicha con latencia del escenario"], r.llegadas.map(x => [x.tomaId, x.punto, nombreCaja(x.cajaId), ms(x.medida), ms(x.predicha), ms(x.latenciaAparente), ms(x.predichaConLatencia)]))
       : el("p", "Ninguna toma con una sola caja, lazo y punto unido a un receptor.", "sub"));
     partes.push(el("h3", "Diferencia de llegada entre cajas (B − A)"));
     partes.push(r.diferencias.length
@@ -386,6 +390,47 @@ new ResizeObserver(() => {
   const ancho = $("m-impulso").clientWidth;
   if (ultimaProcesada && ancho !== anchoPrevio) { anchoPrevio = ancho; dibujarImpulso(ultimaProcesada); }
 }).observe($("m-impulso"));
+
+// ---------- Etapa 7: latencia propia medida ----------
+
+$("m-latencias").addEventListener("click", () => {
+  if (!escenario) return;
+  const salida = $("m-latencias-salida");
+  try {
+    const est = estimarLatencias(sesion(), escenario, "A");
+    const nombreCaja = (id: string) => escenario!.variantes.A.fuentes.find(f => f.id === id)?.nombre ?? id;
+    const partes: HTMLElement[] = [el("h3", "Latencia propia de cada caja (procesado o DSP)")];
+    partes.push(est.porCaja.length
+      ? tabla(["Caja", "Latencia", "Dispersión", "Tomas", "Puntos", "Avisos"], est.porCaja.map(x => [
+        nombreCaja(x.cajaId), ms(x.latencia), x.incertidumbre === null ? "—" : ms(x.incertidumbre), String(x.n), x.puntos.join(", "),
+        x.avisos.length ? x.avisos.join(" ") : "—",
+      ]))
+      : el("p", "Ninguna toma sirve: hacen falta tomas con lazo, una sola caja sonando y el punto unido a un receptor.", "sub"));
+    partes.push(el("p", "Es el promedio de las latencias aparentes de cada caja. El umbral de dispersión (0,1 ms) es provisional.", "sub"));
+    if (tomas.some(t => t.simulada)) partes.unshift(el("p", "Hay tomas SIMULADAS: estas latencias no son de tus cajas.", "aviso"));
+    salida.replaceChildren(...partes);
+  } catch (e) {
+    salida.replaceChildren(mensajeDe(e));
+  }
+});
+
+$("m-llevar").addEventListener("click", () => {
+  if (!escenario) return;
+  const salida = $("m-latencias-salida");
+  try {
+    const s = sesion();
+    const nuevo = aplicarLatencias(escenario, estimarLatencias(s, escenario, "A"), s.nombre);
+    escenario = nuevo; // las comparaciones siguientes ya usan la latencia
+    const nombre = nombreSeguro(nuevo.id);
+    descargarTexto(nombre, escribirEscenario(nuevo));
+    salida.replaceChildren(
+      el("p", `Se descargó «${nombre}» con la latencia propia de cada caja. Ábrelo en el asistente o en la página del escenario.`, "grande"),
+      ...(tomas.some(t => t.simulada) ? [el("p", "Ojo: salió de tomas SIMULADAS. No lo uses para tus cajas reales.", "aviso")] : []),
+    );
+  } catch (e) {
+    salida.replaceChildren(mensajeDe(e));
+  }
+});
 
 $("m-modo").dispatchEvent(new Event("input"));
 pintarTomas();
