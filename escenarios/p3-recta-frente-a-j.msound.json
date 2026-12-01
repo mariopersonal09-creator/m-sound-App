@@ -1,0 +1,148 @@
+{
+  "formato": "msound-escenario",
+  "version": 1,
+  "id": "p3-recta-frente-a-j",
+  "nombre": "P3: columna recta frente a curva en J",
+  "descripcion": "Caso de aceptación P3 con 8 elementos SINTÉTICOS de línea continua de 0,35 m. No representa a ningún modelo comercial.",
+  "modeloCalculo": "campo_directo_v1",
+  "ambiente": {
+    "medio": "aire_homogeneo",
+    "propagacion": "campo_directo",
+    "velocidadSonido": 343,
+    "origenVelocidad": "fijada"
+  },
+  "receptores": [],
+  "audiencia": [
+    {
+      "id": "publico",
+      "nombre": "Público",
+      "malla": {
+        "xMin": -10,
+        "xMax": 10,
+        "yMin": 3,
+        "yMax": 30,
+        "paso": 0.5,
+        "alturaOido": 1.2
+      }
+    }
+  ],
+  "analisis": {
+    "tipo": "arreglo",
+    "zonaAudienciaId": "publico",
+    "rangoNivel": {
+      "minimo": -30,
+      "maximo": 0
+    },
+    "espectro": {
+      "tipo": "banda",
+      "banda": {
+        "centro": 1995.2623149688795,
+        "inferior": 1778.2794100389228,
+        "superior": 2238.7211385683395
+      },
+      "excitacion": "rosa"
+    },
+    "modoSuma": "coherente"
+  },
+  "variantes": {
+    "A": {
+      "nombre": "Recta",
+      "fuentes": [
+        {
+          "id": "arreglo",
+          "nombre": "Arreglo",
+          "tipo": "arreglo",
+          "configuracion": {
+            "colgado": {
+              "x": 0,
+              "y": 0,
+              "z": 7
+            },
+            "azimut": 0,
+            "inclinacionSuperior": -0.10471975511965977,
+            "angulos": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "altura": 0.35,
+            "retrocesoCentro": 0
+          },
+          "elementos": {
+            "directividad": {
+              "tipo": "linea_continua",
+              "polarId": "gauss-100x40"
+            },
+            "nivelEje": 0,
+            "distanciaReferencia": 1,
+            "escala": "relativa"
+          }
+        }
+      ]
+    },
+    "B": {
+      "nombre": "En J",
+      "fuentes": [
+        {
+          "id": "arreglo",
+          "nombre": "Arreglo",
+          "tipo": "arreglo",
+          "configuracion": {
+            "colgado": {
+              "x": 0,
+              "y": 0,
+              "z": 7
+            },
+            "azimut": 0,
+            "inclinacionSuperior": -0.03490658503988659,
+            "angulos": [
+              0.017453292519943295,
+              0.017453292519943295,
+              0.03490658503988659,
+              0.05235987755982988,
+              0.06981317007977318,
+              0.10471975511965977,
+              0.13962634015954636
+            ],
+            "altura": 0.35,
+            "retrocesoCentro": 0
+          },
+          "elementos": {
+            "directividad": {
+              "tipo": "linea_continua",
+              "polarId": "gauss-100x40"
+            },
+            "nivelEje": 0,
+            "distanciaReferencia": 1,
+            "escala": "relativa"
+          }
+        }
+      ]
+    }
+  },
+  "recursos": {
+    "polares": [
+      {
+        "id": "gauss-100x40",
+        "tipo": "gaussiana",
+        "frecuencia": 1000,
+        "aperturaH": 1.7453292519943295,
+        "aperturaV": 0.6981317007977318
+      }
+    ],
+    "perfiles": []
+  },
+  "procedencia": {
+    "origen": "modelo_ideal",
+    "escala": "relativa",
+    "referenciaTemporalComun": false,
+    "supuestos": [
+      "Elementos sintéticos de línea continua; no representan a ningún modelo comercial.",
+      "Bisagra delantera, sin separación entre elementos."
+    ]
+  }
+}

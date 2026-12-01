@@ -1,0 +1,173 @@
+{
+  "formato": "msound-escenario",
+  "version": 1,
+  "id": "p2-dos-cajas",
+  "nombre": "P2: dos cajas, en fase y con 1 ms",
+  "descripcion": "Casos de suma del briefing con geometría INVENTADA y polar omnidireccional sintética. A: en fase. B: la caja B con 1 ms de retardo.",
+  "modeloCalculo": "campo_directo_v1",
+  "ambiente": {
+    "medio": "aire_homogeneo",
+    "propagacion": "campo_directo",
+    "velocidadSonido": 343,
+    "origenVelocidad": "fijada"
+  },
+  "receptores": [
+    {
+      "id": "receptor",
+      "nombre": "Receptor",
+      "posicion": {
+        "x": 0,
+        "y": 8,
+        "z": 0
+      }
+    }
+  ],
+  "audiencia": [
+    {
+      "id": "publico",
+      "nombre": "Público",
+      "malla": {
+        "xMin": -6,
+        "xMax": 6,
+        "yMin": 2,
+        "yMax": 20,
+        "paso": 0.5,
+        "alturaOido": 0
+      }
+    }
+  ],
+  "analisis": {
+    "tipo": "interferencia",
+    "receptorPrincipalId": "receptor",
+    "zonaAudienciaId": "publico",
+    "espectro": {
+      "tipo": "frecuencia",
+      "frecuencia": 1000
+    },
+    "modoSuma": "coherente"
+  },
+  "variantes": {
+    "A": {
+      "nombre": "En fase",
+      "fuentes": [
+        {
+          "id": "caja-a",
+          "nombre": "Caja A",
+          "tipo": "puntual",
+          "posicion": {
+            "x": -2,
+            "y": 0,
+            "z": 0
+          },
+          "retardo": 0,
+          "acustica": {
+            "orientacion": {
+              "azimut": 0,
+              "elevacion": 0
+            },
+            "polarId": "omni",
+            "nivelEje": 0,
+            "distanciaReferencia": 1,
+            "escala": "relativa",
+            "fasePropia": 0,
+            "polaridadInvertida": false
+          }
+        },
+        {
+          "id": "caja-b",
+          "nombre": "Caja B",
+          "tipo": "puntual",
+          "posicion": {
+            "x": 2,
+            "y": 0,
+            "z": 0
+          },
+          "retardo": 0,
+          "acustica": {
+            "orientacion": {
+              "azimut": 0,
+              "elevacion": 0
+            },
+            "polarId": "omni",
+            "nivelEje": 0,
+            "distanciaReferencia": 1,
+            "escala": "relativa",
+            "fasePropia": 0,
+            "polaridadInvertida": false
+          }
+        }
+      ]
+    },
+    "B": {
+      "nombre": "Caja B con 1 ms",
+      "fuentes": [
+        {
+          "id": "caja-a",
+          "nombre": "Caja A",
+          "tipo": "puntual",
+          "posicion": {
+            "x": -2,
+            "y": 0,
+            "z": 0
+          },
+          "retardo": 0,
+          "acustica": {
+            "orientacion": {
+              "azimut": 0,
+              "elevacion": 0
+            },
+            "polarId": "omni",
+            "nivelEje": 0,
+            "distanciaReferencia": 1,
+            "escala": "relativa",
+            "fasePropia": 0,
+            "polaridadInvertida": false
+          }
+        },
+        {
+          "id": "caja-b",
+          "nombre": "Caja B",
+          "tipo": "puntual",
+          "posicion": {
+            "x": 2,
+            "y": 0,
+            "z": 0
+          },
+          "retardo": 0.001,
+          "acustica": {
+            "orientacion": {
+              "azimut": 0,
+              "elevacion": 0
+            },
+            "polarId": "omni",
+            "nivelEje": 0,
+            "distanciaReferencia": 1,
+            "escala": "relativa",
+            "fasePropia": 0,
+            "polaridadInvertida": false
+          }
+        }
+      ]
+    }
+  },
+  "recursos": {
+    "polares": [
+      {
+        "id": "omni",
+        "tipo": "omnidireccional",
+        "frecuencia": 1000
+      }
+    ],
+    "perfiles": []
+  },
+  "procedencia": {
+    "origen": "modelo_ideal",
+    "escala": "relativa",
+    "referenciaTemporalComun": false,
+    "supuestos": [
+      "Geometría de demostración inventada, no medida.",
+      "Polar omnidireccional sintética.",
+      "Fase propia 0 rad y polaridad normal (supuestos)."
+    ]
+  }
+}
