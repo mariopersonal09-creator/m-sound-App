@@ -1,6 +1,6 @@
 # app/
 
-Interfaz web local de las calculadoras (Etapa 1).
+Interfaz web local de M-Sound.
 
 - `index.html` y `estilos.css`: la página, con la identidad M-Sound azul y negra.
 - `main.ts`: lee los campos, llama a `core/` y muestra los resultados. **No contiene
@@ -28,6 +28,12 @@ Interfaz web local de las calculadoras (Etapa 1).
   el impulso con la primera llegada, arma la sesión y compara con un escenario. `medicion_audio.ts`
   graba con Web Audio y tiene el modo simulado; `captura_worklet.ts` copia las muestras en el hilo
   de audio. También se llega desde la cabecera de `index.html`.
+- `stage-plot.html`, `stage-plot.css` y `stage-plot.ts`: editor de escenario enlazado desde inicio.
+  `stage-plot-modelo.ts` guarda el montaje y migra los archivos 2D de la versión 1.
+  El editor filtra la biblioteca por categoría y actualiza el inventario por modelo debajo de la vista.
+  `stage-plot-espacio.ts`, `stage-plot-equipo.ts`, `stage-plot-3d.ts` y `stage-plot-visor.ts`
+  implementan la cámara, la geometría de los equipos, el dibujo y la interacción en 3D.
+  `stage-plot-lienzo.ts` dibuja la planta técnica y el plano para impresión.
 - `dist/`: JavaScript compilado. Se genera con `npm run build:app` y no se guarda en Git.
 
 Para abrirla, ejecuta `npm run app` desde `msound-app` y visita <http://127.0.0.1:5173>.

@@ -1,0 +1,135 @@
+# Cambios pendientes: Stage Plot Designer (M-Sound)
+
+Origen: crítica de diseño (`stage-plot.html` y `stage-plot.css`, medido a 1440 px) y revisión de 5 repos de Stage Plot. Estado: Prioridad 1 y parte de la 2 aplicadas (marcadas con [x]); [~] = parcial. Compila y las 360 pruebas pasan.
+
+## A. Crítica de diseño
+
+### Prioridad 1: devolverle el protagonismo al escenario
+- [x] Colapsar el Asistente de montaje en una barra de una línea (la ayuda aparece al enfocar).
+- [x] Mover «Giro del objeto» al inspector.
+- [x] Mover «Quitar selección» al inspector, junto a «Duplicar» (ahora «Quitar del escenario»). Supr sigue como atajo.
+- [x] Pasar las Capas a un menú desplegable con resumen («· todas», «· 3 de 5»).
+- [~] Meta: el lienzo 3D ahora empieza a ~440 px (antes ~640 px) con 900 px de alto. Se ve la mitad superior sin scroll; falta bajar más.
+
+### Prioridad 2: legibilidad en Planta 2D
+- [ ] Resolver el choque de etiquetas (Torre, Pantalla LED, Truss superior, Beam).
+- [x] Etiqueta corta (máx. 18 caracteres) y sin miniatura cuando hay más de 14 elementos; el seleccionado conserva nombre completo y foto. La impresión no cambia.
+- [x] El rótulo FONDO queda reservado y ninguna etiqueta lo tapa.
+- [x] Etiquetas que se superponen: ya existía (evita cruces entre etiquetas y miniaturas). Lo que faltaba era densidad: ahora las miniaturas se achican en pantalla hasta 70 % cuando hay más de 14 elementos (la impresión no cambia).
+- [ ] Revisar que la vista impresa también quede legible.
+
+### Prioridad 3: áreas táctiles y sistema visual
+- [x] Controles de al menos 32 px (44 px en pantallas táctiles o de menos de 630 px). Las casillas miden 18 px pero su etiqueta completa es el área de toque.
+- [x] Texto mínimo de 12 px en el CSS del Stage Plot.
+- [x] Escala tipográfica reducida a 12/14/16/34 (medido en pantalla).
+- [x] 29 usos de grises azulados reemplazados por 7 variables `--pl-*` (en `stage-plot.css`, no en `estilos.css`).
+- [x] Espaciados de gap, margin y padding ajustados a 4/8/12/16 (valores como 21 px o los de clamp() no se tocaron).
+- [ ] Unificar el estado activo de vistas, capas y acciones.
+
+### Otros hallazgos de la crítica
+- [x] «Nuevo plano» y «Cargar ejemplo» van separados con una línea divisoria. La confirmación ya existía (pregunta solo si hay cambios sin guardar): mi crítica estaba equivocada en eso.
+- [x] Los avisos son una notificación flotante que se retira sola a los 6 s; los errores se quedan hasta el siguiente aviso.
+- [x] Biblioteca: buscador primero y desplegable «Filtros» con conteo de activos.
+- [x] Un solo botón azul primario («Agregar al plano»); «Imprimir / PDF» pasó a estilo normal.
+- [x] Revisado: en esta página los h2 ya son blancos de 16 px (el cian de 19 px es de `estilos.css` y no aplica aquí). Sin cambios.
+- [ ] Fotos con fondo claro sobre lienzo oscuro: unificar tratamiento (recorte o marco).
+- [x] El foco de los canvas ahora se dibuja en el marco del escenario y ya no se recorta en las esquinas.
+- [ ] Probar en un móvil real y revisar los rótulos dentro del canvas (no se midieron).
+
+## B. Ideas tomadas de los 5 repos
+
+Ya existe `deshacer` en `stage-plot.ts` y el plano se guarda en `localStorage`. El resto no existe (verificado por búsqueda en los `.ts`).
+
+### Rápidas
+- [x] Estado vacío con guía sobre el escenario (no sale en el PDF).
+- [x] «IZQ.» y «DER.» rotulados en Planta 2D y en el PDF. También en la vista 3D (si el escenario se ve lo bastante ancho).
+- [ ] Soltar una imagen para crear un equipo propio.
+- [x] Unidades m / ft-in para las cotas (plano, 3D, encabezados y PDF). Los campos numéricos del inspector siguen en metros. La preferencia se guarda en este navegador.
+- [x] Agrupar objetos: campo «Grupo» en el inspector (sin selección múltiple). Los miembros se mueven juntos al arrastrar, con flechas, en 3D y por X/Y; el grupo se guarda en el archivo. El grupo completo también gira (botones ±15°, deslizador, campo, tecla R y manija en planta) alrededor de su centro, y si no cabe en el escenario no gira. En Planta 2D (y en el PDF) cada grupo se dibuja con un marco punteado de color y su nombre, y el selector de elementos muestra el grupo. En 3D la etiqueta lleva el nombre del grupo y una franja del color del grupo.
+- [x] Altavoces en serie: panel con anillo circular, anillo rectangular y línea recta (front fills o delays) de 2 a 16 cajas PA, sub o monitor. Quedan numeradas (G1, G2…), orientadas hacia el centro, agrupadas y se rechaza lo que no cabe. Falta calcular retardos en milisegundos.
+
+### Medianas
+- [x] Salidas y mezclas de monitor: tabla editable (nombre, tipo cuña/in-ear/sidefill/otro, destino, notas), hasta 24, guardada en el archivo e incluida en la impresión y el PDF. Cada mezcla se puede vincular a un equipo del escenario (columna «Equipo», también en la impresión y la hoja PNG); si ese equipo se quita, el vínculo se suelta.
+- [ ] Asistente de formación típica («banda de 5», «cuarteto vallenato», «DJ»), apoyado en el asistente de texto actual.
+- [x] Versiones del plano: guardar con nombre y estado (Borrador/Enviada/Aprobada), restaurar, eliminar y «Qué cambió» contra el plano actual. Quedan en el navegador (hasta 20), no en el archivo del plano.
+- [x] Hoja de exportación completa: selector «Exportar» (Vista actual / Hoja completa). El PNG sale en una imagen de 2400 px con planta, frente, inventario, canales, salidas y notas; la impresión incluye planta y frente.
+- [x] Tarimas con alturas distintas: ya se podían poner varias «Tarima auxiliar», cada una con su alto. Agregué el apoyo automático: al mover un equipo sobre una tarima sube a su cima (Z) y al sacarlo vuelve al piso; una Z puesta a mano no se pisa. Falta: bordes curvos y que los equipos sigan a su tarima cuando esta se mueve (hoy se logra agrupándolos).
+- [x] Herramienta Medir en Planta 2D: dos clics dan la distancia, Δx y Δy en la unidad elegida (Esc para salir). Los clics no seleccionan equipos mientras se mide.
+- [x] Área de impresión: botón «Área de impresión» en Planta 2D, se arrastra un rectángulo (mínimo 1 m por lado, se ajusta a la rejilla). La impresión, el PNG y la hoja completa muestran en planta solo esa zona, con coordenadas desde su esquina y una nota «Área recortada desde (x; y)». Se guarda en el archivo y se descarta sola si el escenario se achica y ya no cabe. No recorta la vista 3D ni de frente.
+- [x] Documento en español e inglés: selector «Idioma del documento». Traduce títulos, encabezados de tablas, categorías, los 71 nombres de tipo por defecto, tipos de salida y rótulos de los planos exportados (FRONT · AUDIENCE, AUDIENCE LEFT/RIGHT). No traduce nombres escritos a mano, marcas ni modelos, ni la tabla del rider ni los textos de los créditos fotográficos. La pantalla de trabajo sigue en español.
+
+### Grandes
+- [ ] Enlace compartible de solo lectura (requiere dónde alojar el plano).
+- [ ] Formulario para que los músicos llenen su propia ficha.
+- [ ] Cálculo de energía: vatios por equipo, circuitos y diagrama eléctrico.
+- [ ] Registro de fricciones de usabilidad (método de `castelsim`).
+
+## C. Cuidados
+- Solo `pjf1822/stage-plots` es MIT. `castelsim/stageplot` dice que no es open source: copiar ideas, no código ni iconos.
+- No importar los símbolos de `StagePlotPirate` (vienen de StagePlotPro).
+- No verifiqué la licencia de `jasonkuehl` ni de `gauravnijjer`.
+
+## Orden sugerido
+1. Estado vacío, izquierda/derecha y agrupar.
+2. Prioridades 1 y 2 de la crítica.
+3. Salidas de monitor y cálculo de energía.
+
+## D. Fallos corregidos (revisión del 2026-12-02)
+- [x] Arrastre en 3D sobre tarimas: el equipo ya queda encima durante todo el arrastre.
+- [x] Cancelar un arrastre (planta o 3D) o un giro con la manija restaura posición, altura y giro de todo el grupo.
+- [x] Área de impresión: solo el dedo que empezó el rectángulo puede cambiarlo o confirmarlo.
+- [x] Versiones: si el navegador rechaza el guardado, la lista no cambia y el nombre escrito se conserva.
+- [x] «Qué cambió» menciona el equipo vinculado a cada mezcla.
+
+## E. Integrado desde la copia de ChatGPT (2026-12-02)
+- [x] Retardos de altavoces: referencia, grupo, temperatura y margen; tabla en pantalla e impresión (estimación geométrica).
+- [x] Ficha de músico: formulario sin conexión (`ficha-musico.html`) e importación con propuesta antes de agregar.
+- [x] Rider y créditos respetan el idioma del documento.
+- [x] En pantalla, planta con etiquetas cortas y foto solo en el seleccionado. La impresión conserva fotos y nombres completos (corregido al integrar).
+- [x] Asistente plegable, controles de 32/44 px y variables de tipografía y espaciado.
+- [x] Corregido: los botones «Área de impresión» y «Quitar área» estaban duplicados.
+- [x] Resuelto el 2026-12-02: guías cortas en pantalla.
+- [x] Celular: el escenario va primero, sin ayuda de teclado, avisos compactos y etiquetas 3D sin miniatura salvo la seleccionada.
+- [x] Versión web publicada (privada) en https://claude.ai/artifact/NK87groMLkz6Xe81DuACY6 (versión 2, con la mejora de celular y la cabecera compacta).
+- [x] Cabecera compacta en pantallas de más de 630 px: el escenario subió de 674 a unos 400 px (800), de 582 a 404 (1024) y de 486 a 326 (1440).
+- [x] Cabecera compacta también por debajo de 630 px: en celulares emulados el escenario pasó de 560 a 363 px.
+
+## F. Avance del 2026-12-02 (noche)
+- [x] La tarima lleva consigo los equipos que sostiene (arrastre, flechas, X/Y, 3D y cancelación). También al girarla.
+- [x] Energía por circuito: consumo y circuito por equipo, voltaje y breaker, aviso sobre 80 % y por encima del breaker, impresión y «Qué cambió». Sin vatios inventados. También en la hoja PNG.
+- [x] «Qué cambió» menciona cambios en los ajustes de retardos y energía.
+
+## Pendiente del proyecto (distribución y celular quedan para después)
+- [x] Girar la tarima con su carga (botones, deslizador, tecla R y manija); si algo saldría del escenario, no gira.
+- [x] Energía y retardos en la hoja PNG completa.
+- [x] Guías cortas en la planta en pantalla (máx. 60 px): si no hay hueco cercano, el equipo queda sin rótulo hasta seleccionarlo. La impresión rotula todo.
+- [x] Imán en la vista de frente: dentro de la tarima o hasta 20 cm por encima, el equipo se pega a la cima.
+- [x] Lo que se agrega (biblioteca, asistente, ficha, series) queda apoyado si cae sobre una tarima. Comprobado en el navegador.
+- [x] Agrupar varios a la vez: lista con casillas en el panel «Elemento» (agrupar o quitar del grupo). No hay selección múltiple sobre el escenario.
+- [x] Deshacer y rehacer (botones ↶ ↷, Ctrl+Z, Ctrl+Y, Ctrl+Mayús+Z), hasta 60 pasos; lo escrito seguido cuenta como un paso. El historial no sobrevive al recargar la página.
+- [ ] Probar con mouse real y con un montaje real (huellas y medidas).
+- [ ] Hacer commit de todo el trabajo.
+
+## G. Control de calidad (2026-12-02)
+- [x] Secuencias al azar en Edge (arrastres, deshacer, versiones, asistente, series, medir, área): ningún borrador quedó sin poder abrirse.
+- [x] Corregido: con la rejilla activada el imán de la tarima no pegaba en el límite de su rango.
+- [x] La medida de «Altavoces en serie» acepta cualquier decimal.
+
+## H. Rediseño de la Planta 2D (2026-12-03)
+- [x] Símbolos técnicos vistos desde arriba por familia de equipo, a color y en tinta al imprimir.
+- [x] Número de canal sobre cada equipo, línea central y borde frontal marcado.
+- [x] Al tocar sobre una tarima gana el equipo de encima.
+- [x] La planta impresa o exportada usa símbolos en lugar de fotos del catálogo (las fotos propias desde arriba se respetan).
+- [ ] Revisar con equipos reales qué símbolos conviene afinar (percusión menor, vientos, soportes).
+
+## I. Integrada la Planta 2D desarrollada en ChatGPT (2026-12-03)
+- [x] Zoom y desplazamiento, selección múltiple con alinear y distribuir, guías, cotas, cableado con patch, símbolos nuevos con página de muestra y hoja en planta con cajetín y escalas 1:50 / 1:100.
+- [x] Corregido: agregar una cota ya no vuelve a mostrar las ocultas.
+- [x] Corregido: botón «Cancelar cota» sin teclado.
+- [x] Corregido: en pantallas angostas, botones «Editar <equipo>» y «Volver al escenario».
+- [x] Corregido: con capas ocultas la planta lo dice y los anexos se titulan «del montaje completo».
+- [x] Corregido: agrupar o quitar equipos no pierde de vista las fotos propias; la hoja respeta las fotos «desde arriba».
+- Comprobado: 490 pruebas, PDF de 200 × 130 mm (carta 1:50) y 100 × 65 mm (A4 1:100), acciones al azar sin errores.
+- [ ] Imprimir en papel y probar en un teléfono real.
+- [x] ZIP y página en línea actualizados (el archivo único no incluye la muestra de símbolos; la página en línea no ofrece imprimir).
+- [x] Barra compacta en celular: cabecera y herramientas en filas deslizables; el escenario pasó de 463 a 323 px (390 y 412 px de ancho) y de 567 a 375 px a 320. Escritorio sin cambios. Incluido en el ZIP y en la página en línea.
