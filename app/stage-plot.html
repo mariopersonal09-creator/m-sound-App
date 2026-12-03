@@ -1,0 +1,382 @@
+<!doctype html>
+<html lang="es-CO">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>M-Sound · Stage Plot Designer</title>
+  <link rel="stylesheet" href="./estilos.css">
+  <link rel="stylesheet" href="./stage-plot.css">
+</head>
+<body class="stage-plot">
+  <header class="cabecera plot-cabecera">
+    <div>
+      <a class="plot-inicio" href="./index.html">‹ <span class="marca">M<span>-SOUND</span></span></a>
+      <h1>Stage Plot Designer</h1>
+    </div>
+    <div class="plot-acciones">
+      <button id="abrir-plano" type="button">Abrir plano</button>
+      <input id="archivo-plano" type="file" accept=".json,application/json" hidden>
+      <button id="guardar-plano" type="button">Guardar plano</button>
+      <label class="plot-modo-exportar">Idioma del documento
+        <select id="idioma-documento" aria-label="Idioma del documento exportado">
+          <option value="es">Español</option>
+          <option value="en">English</option>
+        </select>
+      </label>
+      <label class="plot-modo-exportar">Exportar
+        <select id="modo-exportar" aria-label="Qué incluye la exportación">
+          <option value="vista">Vista actual</option>
+          <option value="hoja">Hoja completa (planta + frente + listas)</option>
+        </select>
+      </label>
+      <button id="exportar-png" type="button">Exportar PNG</button>
+      <button id="configurar-hoja" type="button">Hoja en planta</button>
+      <button id="imprimir-plano" type="button">Imprimir / PDF</button>
+    </div>
+  </header>
+
+  <main class="plot-contenido">
+    <div class="plot-ajustes tarjeta">
+      <label class="plot-nombre">Nombre del montaje<input id="nombre-plano" maxlength="120" placeholder="Artista o evento"></label>
+      <label>Ancho (m)<input id="ancho-plano" type="number" min="1" max="100" step="0.01" required></label>
+      <label>Fondo (m)<input id="fondo-plano" type="number" min="1" max="100" step="0.01" required></label>
+      <label>Altura tarima (m)<input id="altura-plano" type="number" min="0" max="3" step="0.01" required></label>
+      <label class="casilla"><input id="ajustar-rejilla" type="checkbox"> Ajustar a 0,25 m</label>
+      <div class="plot-acciones plot-reemplazar">
+        <button id="nuevo-plano" type="button">Nuevo plano</button>
+        <button id="ejemplo-plano" type="button">Cargar ejemplo</button>
+      </div>
+    </div>
+
+    <details class="tarjeta plot-versiones" id="panel-versiones">
+      <summary>Versiones del plano <span id="conteo-versiones" class="plot-medidas"></span></summary>
+      <div class="plot-versiones-guardar">
+        <label>Nombre de la versión<input id="nombre-version" maxlength="60" placeholder="Propuesta para el cliente"></label>
+        <label>Estado<select id="estado-version"></select></label>
+        <button id="guardar-version" type="button">Guardar versión</button>
+      </div>
+      <p id="versiones-vacio" class="sub">Guarda una versión antes de cambios grandes o antes de enviar el plano. Quedan en este navegador (hasta 20).</p>
+      <ul id="lista-versiones"></ul>
+      <div id="cambios-version" hidden>
+        <h3 id="titulo-cambios-version"></h3>
+        <ul id="detalle-cambios-version"></ul>
+      </div>
+    </details>
+    <p id="estado-plano" class="plot-estado sub" role="status" aria-live="polite"></p>
+    <details class="tarjeta plot-asistente"><summary>Asistente de montaje</summary>
+    <form id="asistente-plano">
+      <div class="plot-pedido">
+        <label for="pedido-asistente">Pedido</label>
+        <textarea id="pedido-asistente" rows="1" maxlength="1000" aria-describedby="ayuda-asistente" placeholder="Agrega dos Shure SM58 al frente y una batería al fondo"></textarea>
+        <button class="plot-primario" type="submit">Agregar al plano</button>
+      </div>
+      <small id="ayuda-asistente">Separa los equipos con comas, «y» o saltos de línea. Izquierda y derecha se ven desde el público.</small>
+      <p id="respuesta-asistente" role="status" aria-live="polite" hidden></p>
+      <button type="button" id="personalizados-asistente" hidden>Agregar usando modelos genéricos</button>
+      <button type="button" id="deshacer-asistente" hidden>Deshacer este pedido</button>
+    </form>
+    </details>
+
+    <div class="plot-editor">
+      <div class="plot-escena-columna">
+        <section class="tarjeta plot-lienzo" aria-labelledby="titulo-escenario">
+          <div class="plot-encabezado-panel">
+            <h2 id="titulo-escenario">Escenario</h2>
+            <span id="medidas-plano" class="plot-medidas"></span>
+          </div>
+          <div class="plot-camara" aria-label="Controles de la vista">
+            <div class="plot-vistas" role="group" aria-label="Vista del escenario">
+              <button id="vista-3d" type="button" aria-pressed="true">Perspectiva 3D</button>
+              <button id="vista-frente" type="button" aria-pressed="false">Frente</button>
+              <button id="vista-planta" type="button" aria-pressed="false">Planta 2D</button>
+            </div>
+            <div class="plot-historial" role="group" aria-label="Historial de cambios">
+              <button id="deshacer-plano" type="button" aria-label="Deshacer" aria-keyshortcuts="Control+Z" title="Deshacer (Ctrl + Z)" disabled>↶</button>
+              <button id="rehacer-plano" type="button" aria-label="Rehacer" aria-keyshortcuts="Control+Y" title="Rehacer (Ctrl + Y)" disabled>↷</button>
+            </div>
+            <div class="plot-herramientas">
+            <button id="medir-plano" type="button" aria-pressed="false" title="Mide la distancia entre dos puntos del plano (Esc para salir)">Medir</button>
+            <button id="agregar-cota" type="button" aria-pressed="false" hidden>Cota</button>
+            <button id="cancelar-cota" type="button" hidden>Cancelar cota</button>
+            <button id="area-impresion" type="button" aria-pressed="false" title="Arrastra un rectángulo sobre el plano para imprimir o exportar solo esa zona">Área de impresión</button>
+            <button id="quitar-area" type="button" hidden>Quitar área</button>
+            <div class="plot-zoom" role="group" id="zoom-plano" aria-label="Controles de cámara">
+              <button id="alejar-plano" type="button" aria-label="Alejar" title="Alejar">−</button>
+              <button id="acercar-plano" type="button" aria-label="Acercar" title="Acercar">+</button>
+              <button id="encuadrar-plano" type="button">Encuadrar</button>
+            </div>
+            <button id="seleccion-multiple" type="button" aria-pressed="false" hidden>Seleccionar varios</button>
+            </div>
+          </div>
+          <details class="plot-capas" id="menu-capas">
+            <summary>Capas <span id="resumen-capas"></span></summary>
+            <div class="plot-capas-cuerpo" role="group" aria-label="Capas visibles del escenario">
+              <div id="capas-escenario"></div>
+              <label class="casilla plot-capa-cable"><input id="capa-cableado" type="checkbox"> Cableado (planta)</label>
+              <div class="plot-capas-acciones">
+                <button id="capas-todas" type="button">Todos los equipos</button>
+                <button id="capas-ninguna" type="button">Ningún equipo</button>
+              </div>
+            </div>
+          </details>
+          <div class="plot-superficie">
+            <p id="pista-vacia" class="plot-pista" hidden>Escenario vacío. Elige un equipo en la Biblioteca o descríbelo en el Asistente de montaje.</p>
+            <canvas id="lienzo-3d" class="plot-canvas" tabindex="0" aria-label="Escenario tridimensional. Usa las flechas para girar la cámara en perspectiva." aria-describedby="ayuda-3d ayuda-teclado"></canvas>
+            <canvas id="lienzo-plano" class="plot-canvas" tabindex="0" aria-label="Plano del escenario. Usa las flechas para mover la selección." aria-describedby="ayuda-plano ayuda-teclado" hidden></canvas>
+          </div>
+          <button id="editar-seleccionado" class="plot-ir-inspector" type="button" hidden></button>
+          <div id="acciones-seleccion" class="plot-seleccion" role="group" aria-label="Acciones de selección" hidden>
+            <output id="conteo-seleccion" aria-live="polite"></output>
+            <button id="agrupar-seleccion" type="button">Agrupar</button>
+            <button id="duplicar-seleccion" type="button">Duplicar</button>
+            <button id="eliminar-seleccion" type="button">Eliminar</button>
+            <select id="alinear-seleccion" aria-label="Alinear la selección">
+              <option value="">Alinear…</option>
+              <option value="izquierda">A la izquierda</option>
+              <option value="centro">Al centro (X)</option>
+              <option value="derecha">A la derecha</option>
+              <option value="frente">Al frente</option>
+              <option value="fondo">Al fondo</option>
+            </select>
+            <select id="distribuir-seleccion" aria-label="Distribuir la selección">
+              <option value="">Distribuir…</option>
+              <option value="x">Horizontalmente</option>
+              <option value="y">Verticalmente</option>
+            </select>
+            <button id="limpiar-seleccion" type="button">Limpiar selección</button>
+          </div>
+          <div class="plot-vista-pie">
+            <p id="ayuda-3d" class="sub">Arrastra un espacio libre para orbitar o un equipo para moverlo.</p>
+            <p id="ayuda-plano" class="sub" hidden>Rueda o pellizca para acercar. Arrastra el fondo para desplazar la vista. Usa Mayús + clic, Mayús + arrastre o el botón Seleccionar varios.</p>
+            <p id="ayuda-teclado" class="sub"><strong>Con el teclado:</strong> haz clic en el objeto y pulsa <strong>R</strong> para sumar 15° o <strong>Mayús + R</strong> para restarlos.</p>
+            <label class="plot-unidad">Unidades
+              <select id="unidad-vista" aria-label="Unidades de las cotas del escenario"><option value="m">m</option><option value="ft">ft-in</option></select>
+            </label>
+            <div id="opciones-3d" class="plot-opciones-3d">
+              <label class="casilla"><input id="rotulos-3d" type="checkbox" checked> Rótulos</label>
+              <label class="casilla"><input id="guias-3d" type="checkbox" checked> Rejilla</label>
+              <label class="casilla" title="Vista aproximada de la dirección de las luminarias"><input id="haces-3d" type="checkbox"> Haces</label>
+            </div>
+            <div id="opciones-planta" class="plot-opciones-planta" hidden>
+              <label class="casilla"><input id="guias-planta" type="checkbox" checked> Guías al arrastrar</label>
+              <label class="casilla"><input id="mostrar-cotas" type="checkbox" checked> Mostrar e imprimir cotas</label>
+              <a href="./stage-plot-simbolos-muestra.html">Muestra de símbolos</a>
+            </div>
+            <label class="casilla plot-mostrar-fotos"><input id="fotos-escenario" type="checkbox" checked> Fotos</label>
+          </div>
+          <details id="panel-cotas" class="plot-cotas" hidden>
+            <summary>Cotas guardadas <span id="conteo-cotas"></span></summary>
+            <ol id="lista-cotas"></ol>
+          </details>
+          <details id="creditos-fotos" class="plot-creditos" hidden>
+            <summary id="rotulo-creditos-fotos">Créditos fotográficos</summary>
+            <ul id="lista-creditos-fotos"></ul>
+          </details>
+        </section>
+        <details class="tarjeta plot-serie" id="panel-serie">
+          <summary>Altavoces en serie: anillo o línea</summary>
+          <form id="formulario-serie" class="plot-serie-campos">
+            <label>Forma<select id="forma-serie"></select></label>
+            <label>Altavoz<select id="tipo-serie"></select></label>
+            <label>Cantidad<input id="cantidad-serie" type="number" min="2" max="16" step="1" value="6" required></label>
+            <label><span id="rotulo-radio-serie">Radio (m)</span><input id="radio-serie" type="number" min="0.3" max="50" step="any" value="2" required></label>
+            <label>Nombre de cada caja<input id="prefijo-serie" maxlength="10" value="G"></label>
+            <button class="plot-anadir" type="submit">Colocar en el escenario</button>
+          </form>
+          <p class="sub">El centro es el equipo seleccionado, o el centro del escenario si no hay ninguno. Las cajas quedan agrupadas, orientadas y numeradas (G1, G2…).</p>
+        </details>
+        <section class="tarjeta plot-inventario" aria-labelledby="titulo-inventario">
+          <div class="plot-encabezado-panel">
+            <h2 id="titulo-inventario">Instrumentos y equipos en el escenario</h2>
+            <span id="conteo-inventario" class="plot-medidas" role="status"></span>
+          </div>
+          <p id="inventario-vacio" class="sub">Añade elementos desde la biblioteca para armar el inventario.</p>
+          <div id="inventario-plano"></div>
+          <details id="inventario-rider" class="plot-inventario-rider" open hidden>
+            <summary id="titulo-inventario-rider">Rider</summary>
+            <div id="detalle-inventario-rider"></div>
+            <button id="quitar-rider" type="button">Quitar rider del plano</button>
+          </details>
+        </section>
+      </div>
+
+      <aside class="tarjeta plot-panel plot-biblioteca" aria-labelledby="titulo-biblioteca">
+        <h2 id="titulo-biblioteca">Biblioteca</h2>
+        <div class="plot-filtros">
+          <input id="buscar-biblioteca" type="search" aria-label="Buscar en la biblioteca" placeholder="Buscar equipo…">
+          <details class="plot-filtros-mas">
+            <summary>Filtros <span id="resumen-filtros"></span></summary>
+            <select id="grupo-biblioteca" aria-label="Categoría de la biblioteca"><option value="">Todas las categorías</option></select>
+            <select id="marca-biblioteca" aria-label="Marca del equipo"><option value="">Todas las marcas</option></select>
+            <select id="lista-backline" aria-label="Catálogo y riders de backline"><option value="">Catálogo general</option></select>
+          </details>
+        </div>
+        <div id="biblioteca-plano"></div>
+        <p id="biblioteca-vacia" class="sub" hidden>No hay equipos con ese filtro.</p>
+      </aside>
+
+      <aside class="tarjeta plot-panel plot-inspector" aria-labelledby="titulo-elemento">
+        <h2 id="titulo-elemento">Elemento</h2>
+        <button id="volver-escenario" class="plot-ir-inspector" type="button" hidden>Volver al escenario</button>
+        <label>En el escenario<select id="elementos-plano"></select></label>
+        <details id="panel-varios" class="plot-varios">
+          <summary>Agrupar varios</summary>
+          <div id="lista-varios"></div>
+          <label>Nombre del grupo<input id="nombre-varios" maxlength="40" placeholder="Batería"></label>
+          <div class="plot-acciones">
+            <button id="agrupar-varios" type="button">Agrupar marcados</button>
+            <button id="desagrupar-varios" type="button">Quitar de su grupo</button>
+          </div>
+        </details>
+        <p id="elemento-vacio" class="sub">Selecciona un elemento para editarlo.</p>
+        <div id="propiedades-elemento" hidden>
+          <label>Etiqueta<input id="etiqueta-elemento" maxlength="70"></label>
+          <label>Grupo <small class="sub">(se mueven juntos)</small><select id="grupo-elemento"></select></label>
+          <div class="plot-coordenadas">
+            <label>Consumo (W)<input id="vatios-elemento" type="number" min="0" max="20000" step="1" placeholder="Sin dato"></label>
+            <label>Circuito<input id="circuito-elemento" maxlength="20" placeholder="C1" list="circuitos-usados"></label>
+          </div>
+          <datalist id="circuitos-usados"></datalist>
+          <figure id="vista-foto-elemento" class="plot-foto-elemento" hidden>
+            <img id="foto-elemento" alt="">
+            <figcaption id="tipo-foto-elemento">Foto de referencia</figcaption>
+          </figure>
+          <div class="plot-acciones plot-foto-acciones">
+            <button id="adjuntar-foto" type="button">Añadir foto propia</button>
+            <button id="adjuntar-foto-planta" type="button">Añadir foto desde arriba</button>
+            <button id="quitar-foto" type="button" hidden>Quitar foto propia</button>
+            <button id="quitar-foto-planta" type="button" hidden>Quitar foto desde arriba</button>
+            <input id="archivo-foto" type="file" accept="image/jpeg,image/png,image/webp" hidden>
+          </div>
+          <label id="campo-modelo-comercial" hidden>Marca y modelo<select id="modelo-comercial"></select></label>
+          <p id="detalle-modelo-comercial" class="sub plot-origen" hidden></p>
+          <h3>Posición y giro</h3>
+          <div class="plot-coordenadas">
+            <label>X (m)<input id="x-elemento" type="number" min="0" step="any" required></label>
+            <label>Y (m)<input id="y-elemento" type="number" min="0" step="any" required></label>
+            <label>Z (m)<input id="z-elemento" type="number" min="0" max="40" step="0.01" required></label>
+            <label>Giro (°)<input id="giro-elemento" type="number" min="-360" max="360" step="1" required></label>
+          </div>
+          <fieldset id="rotacion-objeto" class="plot-rotacion" disabled>
+            <legend>Giro del objeto</legend>
+            <button type="button" id="giro-menos" title="Restar 15° (Mayús + R en el escenario)" aria-label="Restar 15 grados">−15°</button>
+            <input type="range" id="giro-deslizador" min="0" max="360" step="1" value="0" aria-label="Giro del objeto en grados">
+            <output id="giro-lectura" for="giro-deslizador">—</output>
+            <button type="button" id="giro-mas" title="Sumar 15° (R en el escenario)" aria-label="Sumar 15 grados">+15°</button>
+          </fieldset>
+          <p class="sub plot-origen">Origen en la esquina frontal izquierda vista desde el público. Z se mide desde el piso de la tarima.</p>
+          <details class="plot-dimensiones">
+            <summary>Dimensiones del modelo</summary>
+            <div class="plot-coordenadas">
+              <label>Ancho (m)<input id="ancho-elemento" type="number" min="0.03" max="100" step="any" required></label>
+              <label>Fondo (m)<input id="fondo-elemento" type="number" min="0.03" max="100" step="any" required></label>
+              <label><span id="rotulo-alto-elemento">Alto (m)</span><input id="alto-elemento" type="number" min="0.03" max="100" step="any" required></label>
+              <label id="campo-altura-soporte" hidden>Apoyo (m)<input id="altura-soporte" type="number" min="0.05" max="3" step="0.01" required></label>
+            </div>
+            <p id="nota-dimensiones" class="sub plot-origen" hidden></p>
+          </details>
+          <label>Notas del elemento<textarea id="notas-elemento" rows="2" maxlength="240"></textarea></label>
+          <h3>Entradas</h3>
+          <div id="entradas-elemento"></div>
+          <button id="agregar-entrada" class="plot-anadir" type="button">+ Añadir canal</button>
+          <div class="plot-acciones plot-editar">
+            <button id="duplicar-elemento" type="button">Duplicar</button>
+            <button id="quitar-elemento" type="button" aria-keyshortcuts="Backspace Delete" title="Quitar el elemento seleccionado (Retroceso o Supr)" disabled>Quitar del escenario</button>
+          </div>
+        </div>
+      </aside>
+    </div>
+
+    <section class="tarjeta plot-lista">
+      <h2>Retardos de altavoces</h2>
+      <div class="plot-ajustes">
+        <label>PA de referencia<select id="ret-ref"></select></label><label>Línea o grupo<select id="ret-grupo"></select></label>
+        <label>Temperatura (°C)<input type="number" id="ret-temp" value="20" min="-273.15" step="any" required></label>
+        <label>Margen (ms)<input type="number" id="ret-margen" value="0" min="0" step="any"></label>
+      </div>
+      <p class="sub">Estimación geométrica entre cajas. Verifica el ajuste con medición acústica en el sitio.</p>
+      <div id="ret-tabla"></div>
+    </section>
+    <section class="tarjeta plot-lista">
+      <h2>Ficha de músico</h2>
+      <a href="./ficha-musico.html" download>Descargar formulario para el músico</a>
+      <label>Importar ficha JSON<input id="ficha-archivo" type="file" accept=".json,application/json"></label>
+      <p id="ficha-propuesta" role="status"></p><button id="ficha-confirmar" type="button" hidden>Agregar propuesta</button>
+    </section>
+    <section class="tarjeta plot-lista" aria-labelledby="titulo-canales">
+      <div class="plot-encabezado-panel">
+        <h2 id="titulo-canales">Lista de canales</h2>
+        <span id="conteo-canales" class="plot-medidas"></span>
+      </div>
+      <p id="canales-vacio" class="sub">Añade entradas a los elementos para armar la lista de canales.</p>
+      <p id="canales-repetidos" class="aviso" role="status" hidden></p>
+      <div id="tabla-canales" class="tabla-desplazable" hidden>
+        <table>
+          <thead><tr><th scope="col">Canal</th><th scope="col">Señal</th><th scope="col">Elemento</th><th scope="col">Micrófono</th><th scope="col">Notas</th></tr></thead>
+          <tbody id="filas-canales"></tbody>
+        </table>
+      </div>
+    </section>
+    <details class="tarjeta plot-lista plot-patch">
+      <summary>Patch de cableado <span id="conteo-patch" class="plot-medidas"></span></summary>
+      <label>Margen por cable (m) <input id="margen-cable" type="number" min="0" max="100" step="any" required value="1"></label>
+      <p class="sub">Asigna cada entrada desde el panel Elemento. La longitud suma el recorrido ortogonal, el desnivel y el margen.</p>
+      <div id="tabla-patch" class="tabla-desplazable"></div>
+    </details>
+    <section class="tarjeta plot-lista plot-salidas" aria-labelledby="titulo-salidas">
+      <div class="plot-encabezado-panel">
+        <h2 id="titulo-salidas">Salidas y mezclas de monitor</h2>
+        <span id="conteo-salidas" class="plot-medidas"></span>
+      </div>
+      <p id="salidas-vacio" class="sub">Añade las mezclas de monitoreo: cuñas, in-ear o sidefills, y a quién va cada una.</p>
+      <div id="tabla-salidas" class="tabla-desplazable" hidden>
+        <table>
+          <thead><tr><th scope="col">Mezcla</th><th scope="col">Nombre</th><th scope="col">Tipo</th><th scope="col">Equipo</th><th scope="col">Destino</th><th scope="col">Notas</th><th scope="col"><span class="plot-solo-lector">Quitar</span></th></tr></thead>
+          <tbody id="filas-salidas"></tbody>
+        </table>
+      </div>
+      <button id="agregar-salida" class="plot-anadir" type="button">+ Añadir salida</button>
+    </section>
+    <section class="tarjeta plot-lista" aria-labelledby="titulo-energia">
+      <div class="plot-encabezado-panel">
+        <h2 id="titulo-energia">Energía por circuito</h2>
+        <span id="total-energia" class="plot-medidas"></span>
+      </div>
+      <div class="plot-ajustes">
+        <label>Voltaje (V)<input id="voltaje-energia" type="number" min="90" max="480" step="1" value="120" required></label>
+        <label>Breaker por circuito (A)<input id="breaker-energia" type="number" min="1" max="400" step="1" value="20" required></label>
+      </div>
+      <p class="sub">Escribe el consumo y el circuito de cada equipo en el panel «Elemento». La estimación no reemplaza la revisión de un electricista.</p>
+      <p id="aviso-energia" class="aviso" role="status" hidden></p>
+      <div id="tabla-energia" class="tabla-desplazable"></div>
+    </section>
+    <section class="tarjeta plot-notas" aria-labelledby="titulo-notas">
+      <h2 id="titulo-notas">Notas de montaje</h2>
+      <textarea id="notas-plano" aria-labelledby="titulo-notas" rows="3" maxlength="2500" placeholder="Monitoreo, energía, tarimas o instrucciones para el equipo técnico"></textarea>
+    </section>
+  </main>
+  <dialog id="dialogo-hoja" aria-labelledby="titulo-hoja">
+    <header><h2 id="titulo-hoja">Hoja en planta</h2><button id="cerrar-hoja" type="button">Cerrar</button></header>
+    <div class="hoja-columnas">
+      <form id="opciones-hoja">
+        <fieldset><legend>Cajetín</legend>
+          <label>Montaje<input id="hoja-montaje" maxlength="120"></label>
+          <label>Fecha<input id="hoja-fecha" type="date" max="9999-12-31"></label>
+          <label>Versión<input id="hoja-revision" maxlength="60"></label>
+          <label>Contacto<input id="hoja-contacto" maxlength="120"></label>
+        </fieldset>
+        <fieldset><legend>Impresión</legend>
+          <label>Papel<select id="hoja-papel"><option value="a4">A4</option><option value="carta">Carta</option></select></label>
+          <label>Orientación<select id="hoja-orientacion"><option value="vertical">Vertical</option><option value="horizontal">Horizontal</option></select></label>
+          <label>Escala<select id="hoja-escala"><option value="ajustada">Ajustada</option><option value="50">1:50</option><option value="100">1:100</option></select></label>
+        </fieldset>
+        <p>Para conservar la escala, imprime al 100 % en el papel elegido y desactiva los encabezados del navegador.</p>
+        <button type="button" id="imprimir-hoja">Imprimir planta / PDF</button>
+      </form>
+      <section class="hoja-previa" aria-label="Vista previa de la planta"><p id="aviso-hoja" role="status"></p><div id="paginas-hoja"></div></section>
+    </div>
+  </dialog>
+  <section id="plano-impreso" aria-label="Plano de escenario para imprimir"></section>
+  <script type="module" src="./dist/app/stage-plot.js"></script>
+</body>
+</html>

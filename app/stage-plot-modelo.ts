@@ -1,0 +1,625 @@
+import { fichaComercial } from "./stage-plot-marcas.ts";
+import { leerHoja, type AjustesHoja } from "./stage-plot-hoja.ts";
+import { MAX_VATIOS, type AjustesEnergia } from "./stage-plot-energia.ts";
+import { MAX_MARGEN_CABLE, MAX_PUERTO, soltarPatchSinCaja, type AjustesCableado, type AsignacionPatch } from "./stage-plot-cableado.ts";
+import { MAX_COTAS, MIN_COTA, cotasEnArea, longitudCota, type CotaPlanta } from "./stage-plot-cotas.ts";
+
+export const tipos = {
+  voz: { nombre: "Micrófono de voz con base", grupo: "microfonia", sigla: "MIC", color: "#72dce2" },
+  bateria: { nombre: "Batería", grupo: "backline", sigla: "BAT", color: "#f7c46b" },
+  guitarra: { nombre: "Guitarra", grupo: "backline", sigla: "GTR", color: "#f7c46b" },
+  bajo: { nombre: "Bajo", grupo: "backline", sigla: "BJO", color: "#f7c46b" },
+  teclado: { nombre: "Teclado", grupo: "backline", sigla: "KEY", color: "#f7c46b" },
+  percusion: { nombre: "Percusión", grupo: "backline", sigla: "PRC", color: "#f7c46b" },
+  bateriaCompacta: { nombre: "Batería electrónica compacta", grupo: "backline", sigla: "E4", color: "#f7c46b" },
+  bateriaMalla: { nombre: "Batería electrónica de malla", grupo: "backline", sigla: "E5", color: "#f7c46b" },
+  pad: { nombre: "Multipad de percusión", grupo: "backline", sigla: "PAD", color: "#f7c46b" },
+  congas: { nombre: "Congas", grupo: "backline", sigla: "CON", color: "#f7c46b" },
+  congasTres: { nombre: "Juego de tres congas", grupo: "backline", sigla: "C3", color: "#f7c46b" },
+  timbales: { nombre: "Timbales", grupo: "backline", sigla: "TIM", color: "#f7c46b" },
+  bongo: { nombre: "Bongó", grupo: "backline", sigla: "BON", color: "#f7c46b" },
+  campana: { nombre: "Campana de percusión", grupo: "backline", sigla: "CAM", color: "#f7c46b" },
+  cajaVallenata: { nombre: "Caja vallenata", grupo: "backline", sigla: "CV", color: "#f7c46b" },
+  acordeon: { nombre: "Acordeón", grupo: "backline", sigla: "ACD", color: "#f7c46b" },
+  guacharaca: { nombre: "Guacharaca", grupo: "backline", sigla: "GCH", color: "#f7c46b" },
+  trompeta: { nombre: "Trompeta", grupo: "backline", sigla: "TPT", color: "#f7c46b" },
+  trombon: { nombre: "Trombón", grupo: "backline", sigla: "TBN", color: "#f7c46b" },
+  saxofon: { nombre: "Saxofón", grupo: "backline", sigla: "SAX", color: "#f7c46b" },
+  monitor: { nombre: "Monitor", grupo: "audio", sigla: "MON", color: "#64d1ff" },
+  pa: { nombre: "Caja PA", grupo: "audio", sigla: "PA", color: "#64d1ff" },
+  di: { nombre: "Caja DI", grupo: "audio", sigla: "DI", color: "#64d1ff" },
+  caja: { nombre: "Caja de escenario", grupo: "audio", sigla: "I/O", color: "#64d1ff" },
+  inEar: { nombre: "Sistema in-ear", grupo: "audio", sigla: "IEM", color: "#64d1ff" },
+  energia: { nombre: "Punto de energía", grupo: "montaje", sigla: "AC", color: "#a3daa3" },
+  otro: { nombre: "Otro elemento", grupo: "montaje", sigla: "+", color: "#a3daa3" },
+  sub: { nombre: "Subgrave", grupo: "audio", sigla: "SUB", color: "#64d1ff" },
+  tarima: { nombre: "Tarima auxiliar", grupo: "montaje", sigla: "TAR", color: "#a3daa3" },
+  led: { nombre: "Pantalla LED", grupo: "montaje", sigla: "LED", color: "#a6a6ff" },
+  truss: { nombre: "Truss", grupo: "montaje", sigla: "TRS", color: "#a3daa3" },
+  micInstrumento: { nombre: "Micrófono de instrumento con jirafa", grupo: "microfonia", sigla: "JIR", color: "#72dce2" },
+  micJirafaCorta: { nombre: "Micrófono con jirafa corta", grupo: "microfonia", sigla: "MIN", color: "#72dce2" },
+  micAereo: { nombre: "Micrófono aéreo", grupo: "microfonia", sigla: "OH", color: "#72dce2" },
+  micPinza: { nombre: "Micrófono de pinza", grupo: "microfonia", sigla: "CLP", color: "#72dce2" },
+  micInalambrico: { nombre: "Micrófono inalámbrico de mano", grupo: "microfonia", sigla: "RF", color: "#72dce2" },
+  luz: { nombre: "Luminaria", grupo: "iluminacion", sigla: "LUZ", color: "#b4a6ff" },
+  parLed: { nombre: "PAR LED", grupo: "iluminacion", sigla: "PAR", color: "#b4a6ff" },
+  beam: { nombre: "Cabeza móvil Beam", grupo: "iluminacion", sigla: "BEM", color: "#b4a6ff" },
+  wash: { nombre: "Cabeza móvil Wash", grupo: "iluminacion", sigla: "WSH", color: "#b4a6ff" },
+  blinder: { nombre: "Blinder de cuatro lámparas", grupo: "iluminacion", sigla: "BLD", color: "#b4a6ff" },
+  barraLed: { nombre: "Barra LED", grupo: "iluminacion", sigla: "BAR", color: "#b4a6ff" },
+  bombo: { nombre: "Bombo", grupo: "backline", sigla: "BD", color: "#f7c46b" },
+  bomboAlto: { nombre: "Bombo con base alta", grupo: "backline", sigla: "BDA", color: "#f7c46b" },
+  tom: { nombre: "Rack tom", grupo: "backline", sigla: "TOM", color: "#f7c46b" },
+  tomPiso: { nombre: "Floor tom", grupo: "backline", sigla: "FT", color: "#f7c46b" },
+  redoblante: { nombre: "Redoblante", grupo: "backline", sigla: "SD", color: "#f7c46b" },
+  redoblanteAlto: { nombre: "Redoblante con base alta", grupo: "backline", sigla: "SDA", color: "#f7c46b" },
+  timbalSolo: { nombre: "Timbal individual", grupo: "backline", sigla: "TIM", color: "#f7c46b" },
+  platillo: { nombre: "Platillo", grupo: "backline", sigla: "CYM", color: "#f7c46b" },
+  hiHat: { nombre: "Hi-hat", grupo: "backline", sigla: "HH", color: "#f7c46b" },
+  cajon: { nombre: "Cajón peruano", grupo: "backline", sigla: "CAJ", color: "#f7c46b" },
+  tamborAlegre: { nombre: "Tambor alegre", grupo: "backline", sigla: "ALE", color: "#f7c46b" },
+  toys: { nombre: "Percusión menor / toys", grupo: "backline", sigla: "TOY", color: "#f7c46b" },
+  cabezoteBajo: { nombre: "Cabezote de bajo", grupo: "backline", sigla: "AMP", color: "#f7c46b" },
+  gabineteBajo: { nombre: "Gabinete de bajo", grupo: "backline", sigla: "CAB", color: "#f7c46b" },
+  ampliGuitarra: { nombre: "Amplificador de guitarra", grupo: "backline", sigla: "AMP", color: "#f7c46b" },
+  basePlatillo: { nombre: "Soporte de platillo", grupo: "montaje", sigla: "CST", color: "#a3daa3" },
+  baseRedoblante: { nombre: "Soporte de redoblante", grupo: "montaje", sigla: "SST", color: "#a3daa3" },
+  soporteTom: { nombre: "Soporte para rack tom", grupo: "montaje", sigla: "TH", color: "#a3daa3" },
+  pataTom: { nombre: "Pata para floor tom", grupo: "montaje", sigla: "FTL", color: "#a3daa3" },
+  baseHiHat: { nombre: "Soporte de hi-hat", grupo: "montaje", sigla: "HST", color: "#a3daa3" },
+  pedalBombo: { nombre: "Pedal de bombo", grupo: "montaje", sigla: "KPD", color: "#a3daa3" },
+  sillaBateria: { nombre: "Silla de batería", grupo: "montaje", sigla: "SIL", color: "#a3daa3" },
+  alfombra: { nombre: "Alfombra de batería", grupo: "montaje", sigla: "ALF", color: "#a3daa3" },
+  pedalSustain: { nombre: "Pedal sustain", grupo: "montaje", sigla: "SUS", color: "#a3daa3" },
+  baseTeclado: { nombre: "Soporte para teclado", grupo: "montaje", sigla: "KST", color: "#a3daa3" },
+  baseGuitarra: { nombre: "Soporte para guitarra", grupo: "montaje", sigla: "GST", color: "#a3daa3" },
+  mesaPercusion: { nombre: "Mesa de percusión", grupo: "montaje", sigla: "MSA", color: "#a3daa3" },
+  atril: { nombre: "Atril para partituras", grupo: "montaje", sigla: "ATR", color: "#a3daa3" },
+  baseCongas: { nombre: "Soporte para congas", grupo: "montaje", sigla: "CNG", color: "#a3daa3" },
+} as const;
+
+export type Tipo = keyof typeof tipos;
+export type GrupoEquipo = (typeof tipos)[Tipo]["grupo"];
+export const gruposEquipo: Record<GrupoEquipo, string> = {
+  backline: "Instrumentos", microfonia: "Micrófonos", iluminacion: "Iluminación", audio: "Audio y monitoreo", montaje: "Montaje y video",
+};
+
+const dimensiones: Record<Tipo, readonly [number, number, number]> = {
+  voz: [0.53, 0.55, 1.7], bateria: [2, 1.6, 1.65], guitarra: [0.85, 0.65, 1.15], bajo: [0.88, 0.68, 1.28],
+  teclado: [1.45, 0.58, 1.05], percusion: [0.96, 0.54, 1.15], monitor: [0.59, 0.47, 0.31], pa: [0.55, 0.50, 1.32],
+  di: [0.23, 0.30, 0.09], caja: [0.46, 0.37, 0.21], energia: [0.46, 0.25, 0.13], otro: [0.74, 0.68, 0.65],
+  sub: [0.78, 0.65, 0.48], tarima: [2.5, 1.8, 0.30], led: [4.25, 0.18, 1.60], truss: [4.65, 0.33, 0.33], luz: [0.32, 0.32, 0.34],
+  bateriaCompacta: [1.45, 1.25, 1.27], bateriaMalla: [1.95, 1.55, 1.55], pad: [0.69, 0.52, 1.11],
+  congas: [0.88, 0.48, 1.1], congasTres: [1.14, 0.86, 1.1], timbales: [1.16, 0.63, 1.43], bongo: [0.62, 0.48, 0.84],
+  campana: [0.19, 0.28, 0.15], cajaVallenata: [0.36, 0.36, 0.43],
+  acordeon: [0.53, 0.24, 0.41], guacharaca: [0.13, 0.12, 0.57], trompeta: [0.31, 0.34, 0.63], trombon: [0.27, 1.08, 0.40],
+  saxofon: [0.31, 0.25, 0.71], inEar: [0.31, 0.31, 0.25], micInstrumento: [0.48, 0.83, 1.05],
+  micJirafaCorta: [0.36, 0.62, 0.57], micAereo: [0.56, 0.96, 2.05],
+  micPinza: [0.10, 0.14, 0.19], micInalambrico: [0.055, 0.055, 0.25],
+  parLed: [0.29, 0.31, 0.36], beam: [0.43, 0.36, 0.55], wash: [0.45, 0.36, 0.48], blinder: [0.67, 0.25, 0.41], barraLed: [0.98, 0.15, 0.13],
+  bombo: [0.60, 0.49, 0.63], bomboAlto: [0.68, 0.53, 1.16], tom: [0.31, 0.31, 0.28], tomPiso: [0.43, 0.43, 0.71],
+  redoblante: [0.38, 0.38, 0.63], redoblanteAlto: [0.43, 0.43, 0.99], timbalSolo: [0.42, 0.42, 1.10],
+  platillo: [0.50, 0.50, 1.30], hiHat: [0.42, 0.46, 0.93], cajon: [0.32, 0.32, 0.49], tamborAlegre: [0.33, 0.33, 0.74], toys: [0.42, 0.28, 0.17],
+  cabezoteBajo: [0.50, 0.37, 0.15], gabineteBajo: [0.66, 0.41, 1.22], ampliGuitarra: [0.64, 0.28, 0.55],
+  basePlatillo: [0.55, 0.52, 1.35], baseRedoblante: [0.43, 0.49, 0.61], soporteTom: [0.15, 0.22, 0.37], pataTom: [0.05, 0.15, 0.57],
+  baseHiHat: [0.45, 0.45, 0.90], pedalBombo: [0.22, 0.35, 0.38], sillaBateria: [0.47, 0.47, 0.61], alfombra: [2, 2, 0.03],
+  pedalSustain: [0.095, 0.22, 0.055], baseTeclado: [1.04, 0.56, 0.94], baseGuitarra: [0.44, 0.46, 0.64],
+  mesaPercusion: [0.66, 0.49, 0.92], atril: [0.52, 0.48, 1.35], baseCongas: [0.76, 0.57, 0.86],
+};
+
+export interface MedidasElemento {
+  z: number;
+  giro: number;
+  ancho: number;
+  fondo: number;
+  alto: number;
+}
+
+export interface Entrada {
+  canal: number;
+  senal: string;
+  microfono?: string;
+  patch?: AsignacionPatch;
+}
+
+export interface Elemento extends MedidasElemento {
+  id: string;
+  tipo: Tipo;
+  etiqueta: string;
+  foto?: string;
+  fotoPlanta?: string;
+  referencia?: string;
+  modeloComercial?: string;
+  alturaSoporte?: number;
+  /** Nombre del grupo: los miembros de un mismo grupo se mueven juntos. */
+  grupo?: string;
+  /** Consumo declarado por quien arma el plano, en vatios. */
+  vatios?: number;
+  /** Nombre del circuito eléctrico al que se conecta. */
+  circuito?: string;
+  x: number;
+  y: number;
+  notas: string;
+  entradas: Entrada[];
+}
+
+export const ridersBackline = ["pipe", "folclor", "samuel", "country"] as const;
+export type RiderBackline = typeof ridersBackline[number];
+
+export function esRiderBackline(valor: unknown): valor is RiderBackline {
+  return ridersBackline.some(rider => rider === valor);
+}
+
+export const tiposSalida = { cuna: "Cuña", inear: "In-ear", sidefill: "Sidefill", otro: "Otro" } as const;
+export type TipoSalida = keyof typeof tiposSalida;
+
+/** Una mezcla de monitoreo o una salida de la consola. Su número es su posición en la lista. */
+export interface Salida {
+  id: string;
+  nombre: string;
+  tipo: TipoSalida;
+  destino: string;
+  /** Equipo del escenario al que va la mezcla (la cuña, el in-ear o el instrumento del músico), si se eligió uno. */
+  elementoId?: string;
+  notas: string;
+}
+
+export const MAX_SALIDAS = 24;
+
+export function salidaNueva(numero: number): Salida {
+  return { id: crypto.randomUUID(), nombre: `Mon ${numero}`, tipo: "cuna", destino: "", notas: "" };
+}
+
+export function esTipoSalida(valor: unknown): valor is TipoSalida {
+  return typeof valor === "string" && Object.hasOwn(tiposSalida, valor);
+}
+
+/** Rectángulo del escenario que se imprime o exporta en planta. Sus medidas están en metros desde la esquina frontal izquierda. */
+export interface AreaImpresion {
+  x: number;
+  y: number;
+  ancho: number;
+  fondo: number;
+}
+
+export const AREA_MINIMA = 1;
+
+/** Un área sirve si mide al menos 1 m por lado y cabe entera en el escenario. */
+export function areaValida(area: AreaImpresion, plano: Pick<Plano, "ancho" | "fondo">): boolean {
+  const margen = 1e-6;
+  return [area.x, area.y, area.ancho, area.fondo].every(Number.isFinite) && area.x >= 0 && area.y >= 0
+    && area.ancho >= AREA_MINIMA - margen && area.fondo >= AREA_MINIMA - margen
+    && area.x + area.ancho <= plano.ancho + margen && area.y + area.fondo <= plano.fondo + margen;
+}
+
+/**
+ * Plano que se dibuja al imprimir: si hay un área de impresión, solo trae lo que queda dentro y con las coordenadas contadas desde la esquina del área.
+ * Conserva `areaImpresion` para poder indicar de dónde sale el recorte.
+ */
+export function recortarPlano(plano: Plano): Plano {
+  const area = plano.areaImpresion;
+  if (!area) return plano;
+  const margen = 1e-6;
+  const redondear = (valor: number) => Math.round(valor * 1e6) / 1e6;
+  return {
+    ...plano,
+    ancho: area.ancho,
+    fondo: area.fondo,
+    ...(plano.cotas ? { cotas: cotasEnArea(plano.cotas, area) } : {}),
+    elementos: plano.elementos
+      .filter(elemento => elemento.x >= area.x - margen && elemento.x <= area.x + area.ancho + margen && elemento.y >= area.y - margen && elemento.y <= area.y + area.fondo + margen)
+      .map(elemento => ({ ...elemento, x: redondear(elemento.x - area.x), y: redondear(elemento.y - area.y) })),
+  };
+}
+
+export interface AjustesRetardo {
+  referencia: string;
+  grupo: string;
+  temperatura: number;
+  margenMs: number;
+}
+
+export interface Plano {
+  hoja?: AjustesHoja;
+  formato: "msound-stage-plot";
+  version: 2;
+  nombre: string;
+  ancho: number;
+  fondo: number;
+  alturaEscenario: number;
+  rejilla: boolean;
+  notas: string;
+  rider?: RiderBackline;
+  capas?: GrupoEquipo[];
+  salidas?: Salida[];
+  retardos?: AjustesRetardo;
+  energia?: AjustesEnergia;
+  areaImpresion?: AreaImpresion;
+  cotas?: CotaPlanta[];
+  ocultarCotas?: boolean;
+  cableado?: AjustesCableado;
+  elementos: Elemento[];
+}
+
+export const MAX_ELEMENTOS = 100;
+export const MAX_ENTRADAS = 32;
+export const MAX_CANAL = 999;
+export const PASO_REJILLA = 0.25;
+export const CLAVE_PLANO = "msound:stage-plot:v1";
+export const MAX_Z = 40;
+export const MAX_FOTO = 22000;
+
+export function esFotoLocal(foto: unknown): foto is string {
+  return typeof foto === "string" && foto.length <= MAX_FOTO && /^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/=]+$/.test(foto);
+}
+
+export function medidasIniciales(tipo: Tipo): MedidasElemento {
+  const [ancho, fondo, alto] = dimensiones[tipo];
+  return { z: 0, giro: 0, ancho, fondo, alto };
+}
+
+export function planoNuevo(): Plano {
+  return { formato: "msound-stage-plot", version: 2, nombre: "", ancho: 10, fondo: 6, alturaEscenario: 0.65, rejilla: true, notas: "", elementos: [] };
+}
+
+export function elementoNuevo(tipo: Tipo, x: number, y: number): Elemento {
+  return { id: crypto.randomUUID(), tipo, etiqueta: tipos[tipo].nombre, x, y, ...medidasIniciales(tipo), notas: "", entradas: [] };
+}
+
+export function planoEjemplo(): Plano {
+  const plano = planoNuevo();
+  plano.nombre = "Ejemplo · montaje de banda";
+  plano.notas = "Ubicar un monitor al frente de la voz. Confirmar tomas de energía junto al teclado.";
+  const bateria = elementoNuevo("bateria", 5, 4.75);
+  bateria.entradas = [{ canal: 1, senal: "Bombo" }, { canal: 2, senal: "Redoblante" }, { canal: 3, senal: "Overhead" }];
+  const bajo = elementoNuevo("bajo", 7.5, 3.75);
+  bajo.entradas = [{ canal: 4, senal: "Bajo DI" }];
+  const teclado = elementoNuevo("teclado", 2, 3.75);
+  teclado.entradas = [{ canal: 5, senal: "Teclado L" }, { canal: 6, senal: "Teclado R" }];
+  const voz = elementoNuevo("voz", 5, 2.25);
+  voz.etiqueta = "Voz principal";
+  voz.entradas = [{ canal: 7, senal: voz.etiqueta }];
+  plano.elementos = [bateria, bajo, teclado, voz, elementoNuevo("monitor", 5, 0.75), elementoNuevo("energia", 1, 4.75)];
+  return plano;
+}
+
+export function planoDemostracion3d(): Plano {
+  const plano = planoEjemplo();
+  plano.nombre = "Montaje de banda · ejemplo";
+  plano.notas = "Montaje de ejemplo con batería electrónica de malla en una tarima de 30 cm. Confirmar el patch y las tomas de energía con producción.";
+  plano.fondo = 6.5;
+  const [bateria, bajo, teclado, voz, monitor] = plano.elementos;
+  Object.assign(bateria, medidasIniciales("bateriaMalla"), {
+    tipo: "bateriaMalla", etiqueta: "Batería electrónica", modeloComercial: "Roland TD-17KVX2", z: 0.30,
+    entradas: [{ canal: 1, senal: "Batería L" }, { canal: 2, senal: "Batería R" }],
+  });
+  for (const elemento of [bajo, teclado, voz]) for (const entrada of elemento.entradas) entrada.canal--;
+  bajo.giro = -14;
+  bajo.modeloComercial = "Yamaha TRBX304";
+  teclado.giro = 12;
+  voz.y = 1.75;
+  voz.modeloComercial = "Shure SM58";
+  monitor.giro = 180;
+  const incluir = (tipo: Tipo, x: number, y: number, cambios: Partial<MedidasElemento> = {}) => {
+    const elemento = { ...elementoNuevo(tipo, x, y), ...cambios };
+    plano.elementos.push(elemento);
+    return elemento;
+  };
+  incluir("tarima", bateria.x, bateria.y, { ancho: 2.45, fondo: 1.75 });
+  incluir("led", 5, 6.1, { z: 1.16 });
+  incluir("truss", 5, 6.2, { z: 2.84 }).etiqueta = "Truss superior";
+  incluir("truss", 2.73, 6.2, { ancho: 0.30, alto: 3.05 }).etiqueta = "Torre izq.";
+  incluir("truss", 7.27, 6.2, { ancho: 0.30, alto: 3.05 }).etiqueta = "Torre der.";
+  incluir("beam", 3.22, 6.04, { z: 2.48, giro: 14 }).etiqueta = "Beam izq.";
+  incluir("beam", 6.78, 6.04, { z: 2.48, giro: -14 }).etiqueta = "Beam der.";
+  incluir("barraLed", 5, 5.98, { z: 2.75 });
+  const microGuitarra = incluir("micInstrumento", 8.82, 2.72, { giro: -48 });
+  microGuitarra.etiqueta = "Micrófono de guitarra";
+  microGuitarra.modeloComercial = "Sennheiser e 609 silver";
+  incluir("inEar", 2.9, 2.7).etiqueta = "In-ear de teclado";
+  const guitarra = incluir("guitarra", 8.2, 2.25, { giro: -20 });
+  guitarra.modeloComercial = "Yamaha Pacifica PAC112V";
+  guitarra.entradas = [{ canal: 7, senal: "Guitarra", microfono: "Sennheiser e 609 silver" }];
+  for (const [posicion, lado] of [[0.68, "izq."], [9.32, "der."]] as const) {
+    incluir("sub", posicion, 0.85).etiqueta = `Sub ${lado}`;
+    incluir("pa", posicion, 0.85, { z: 0.48 }).etiqueta = `PA ${lado}`;
+  }
+  return plano;
+}
+
+export function coordenada(valor: number, maximo: number, ajustar: boolean): number {
+  const paso = ajustar ? PASO_REJILLA : 0.01;
+  const redondeado = Math.round(Math.round(valor / paso) * paso * 100) / 100;
+  return Math.max(0, Math.min(maximo, redondeado));
+}
+
+function nombreReferencia(elemento: Elemento) {
+  if (elemento.modeloComercial) return elemento.modeloComercial;
+  const [lista, ...partes] = elemento.referencia?.split("/") ?? [];
+  return esRiderBackline(lista) ? partes.join("/") : "";
+}
+
+export function etiquetaElemento(elemento: Elemento, modeloPrimero = false): string {
+  const nombre = elemento.etiqueta.trim();
+  const modelo = nombreReferencia(elemento);
+  if (modelo && nombre && nombre !== modelo && nombre !== tipos[elemento.tipo].nombre)
+    return modeloPrimero ? `${modelo} · ${nombre}` : `${nombre} · ${modelo}`;
+  return modelo || nombre || tipos[elemento.tipo].nombre;
+}
+
+export function alturaMontada(elemento: Elemento) {
+  return elemento.alto + (elemento.alturaSoporte ?? 0);
+}
+
+export function capaVisible(plano: Plano, grupo: GrupoEquipo) {
+  return plano.capas === undefined || plano.capas.includes(grupo);
+}
+
+export function planoVisible(plano: Plano): Plano {
+  return plano.capas === undefined ? plano : {
+    ...plano, elementos: plano.elementos.filter(elemento => capaVisible(plano, tipos[elemento.tipo].grupo)),
+  };
+}
+
+/**
+ * Gira `elemento` hasta `grados`. Si pertenece a un grupo, gira a todos los miembros ese mismo ángulo alrededor del centro del grupo.
+ * Devuelve false, sin cambiar nada, si algún miembro quedaría fuera del escenario.
+ */
+export function girarGrupo(plano: Plano, elemento: Elemento, grados: number): boolean {
+  const miembros = elemento.grupo ? plano.elementos.filter(otro => otro.grupo === elemento.grupo) : [elemento];
+  if (miembros.length < 2) {
+    elemento.giro = grados;
+    return true;
+  }
+  const delta = grados - elemento.giro;
+  const angulo = delta * Math.PI / 180;
+  const cx = miembros.reduce((suma, miembro) => suma + miembro.x, 0) / miembros.length;
+  const cy = miembros.reduce((suma, miembro) => suma + miembro.y, 0) / miembros.length;
+  const redondear = (valor: number) => Math.round(valor * 1e6) / 1e6;
+  const nuevos = miembros.map(miembro => {
+    const dx = miembro.x - cx, dy = miembro.y - cy;
+    return [redondear(cx + dx * Math.cos(angulo) - dy * Math.sin(angulo)), redondear(cy + dx * Math.sin(angulo) + dy * Math.cos(angulo))] as const;
+  });
+  if (nuevos.some(([x, y]) => x < 0 || x > plano.ancho || y < 0 || y > plano.fondo)) return false;
+  miembros.forEach((miembro, i) => {
+    [miembro.x, miembro.y] = nuevos[i];
+    miembro.giro = miembro === elemento ? grados : ((miembro.giro + delta) % 360 + 360) % 360;
+  });
+  return true;
+}
+
+/**
+ * Z que le corresponde a `elemento` según las tarimas auxiliares bajo él: la cima de la más alta que lo contiene, o 0 si ya no está sobre ninguna.
+ * Devuelve undefined si no hay nada que cambiar, o si la Z se puso a mano (ni 0 ni la cima de una tarima), para no pisarla.
+ */
+export function zSobreTarima(plano: Plano, elemento: Elemento): number | undefined {
+  if (elemento.tipo === "tarima") return undefined;
+  const tarimas = plano.elementos.filter(otro => otro.tipo === "tarima" && otro !== elemento);
+  if (!tarimas.length) return undefined;
+  const redondear = (valor: number) => Math.round(valor * 1e6) / 1e6;
+  const cimas = tarimas.map(tarima => redondear(tarima.z + tarima.alto));
+  if (elemento.z !== 0 && !cimas.some(cima => Math.abs(cima - elemento.z) < 1e-6)) return undefined;
+  let nueva = 0;
+  tarimas.forEach((tarima, i) => {
+    const angulo = -tarima.giro * Math.PI / 180;
+    const dx = elemento.x - tarima.x, dy = elemento.y - tarima.y;
+    const lx = dx * Math.cos(angulo) - dy * Math.sin(angulo);
+    const ly = dx * Math.sin(angulo) + dy * Math.cos(angulo);
+    if (Math.abs(lx) <= tarima.ancho / 2 && Math.abs(ly) <= tarima.fondo / 2) nueva = Math.max(nueva, cimas[i]);
+  });
+  return Math.abs(nueva - elemento.z) < 1e-6 ? undefined : nueva;
+}
+
+export function listaCanales(plano: Plano) {
+  return plano.elementos.flatMap(elemento => elemento.entradas.map(entrada => ({ elemento, entrada })))
+    .sort((a, b) => a.entrada.canal - b.entrada.canal);
+}
+
+export function inventarioPlano(plano: Plano) {
+  const porTipo = new Map<string, Elemento[]>();
+  for (const elemento of plano.elementos) {
+    const clave = [elemento.tipo, elemento.modeloComercial || elemento.referencia || ""].join("|");
+    const lista = porTipo.get(clave);
+    if (lista) lista.push(elemento);
+    else porTipo.set(clave, [elemento]);
+  }
+  const modelos = [...porTipo.values()].map(elementos => {
+    const { tipo } = elementos[0];
+    const nombre = nombreReferencia(elementos[0]) || tipos[tipo].nombre;
+    return { tipo, ...tipos[tipo], nombre, elementos };
+  });
+  modelos.sort((a, b) => a.nombre.localeCompare(b.nombre, "es-CO"));
+  return (Object.entries(gruposEquipo) as [GrupoEquipo, string][]).flatMap(([grupo, nombre]) => {
+    const elementos = modelos.filter(modelo => modelo.grupo === grupo);
+    return elementos.length ? [{ grupo, nombre, modelos: elementos, cantidad: elementos.reduce((suma, modelo) => suma + modelo.elementos.length, 0) }] : [];
+  });
+}
+
+export function numeroDisponible(plano: Plano): number | undefined {
+  const ocupados = new Set(listaCanales(plano).map(({ entrada }) => entrada.canal));
+  for (let canal = 1; canal <= MAX_CANAL; canal++) {
+    if (!ocupados.has(canal)) return canal;
+  }
+  return undefined;
+}
+
+function registro(valor: unknown, campo: string): Record<string, unknown> {
+  if (typeof valor !== "object" || valor === null || Array.isArray(valor)) throw new Error(`${campo} debe ser un objeto.`);
+  return valor as Record<string, unknown>;
+}
+
+function texto(valor: unknown, campo: string, maximo: number): string {
+  if (typeof valor !== "string" || valor.length > maximo) throw new Error(`${campo} debe tener hasta ${maximo} caracteres.`);
+  return valor;
+}
+
+function numero(valor: unknown, campo: string, minimo: number, maximo: number, entero = false): number {
+  if (typeof valor !== "number" || !Number.isFinite(valor) || valor < minimo || valor > maximo || (entero && !Number.isInteger(valor))) {
+    throw new Error(`${campo} debe ser un número ${entero ? "entero " : ""}entre ${minimo} y ${maximo}.`);
+  }
+  return valor;
+}
+
+function lista(valor: unknown, campo: string, maximo: number): unknown[] {
+  if (!Array.isArray(valor) || valor.length > maximo) throw new Error(`${campo} debe ser una lista de máximo ${maximo} registros.`);
+  return valor;
+}
+
+function booleano(valor: unknown, campo: string): boolean {
+  if (typeof valor !== "boolean") throw new Error(`${campo} debe estar activado o desactivado.`);
+  return valor;
+}
+
+export function leerPlano(contenido: string): Plano {
+  let datos: unknown;
+  try {
+    datos = JSON.parse(contenido);
+  } catch {
+    throw new Error("El archivo no contiene un JSON válido.");
+  }
+
+  const base = registro(datos, "El plano");
+  if (base.formato !== "msound-stage-plot") throw new Error("El archivo no es un plano de escenario de M-Sound.");
+  if (base.version !== 1 && base.version !== 2) throw new Error("Esta edición de M-Sound admite planos de la versión 1 o 2.");
+  const anterior = base.version === 1;
+  if (typeof base.rejilla !== "boolean") throw new Error("El ajuste a la rejilla debe estar activado o desactivado.");
+  const ancho = numero(base.ancho, "El ancho", 1, 100);
+  const fondo = numero(base.fondo, "El fondo", 1, 100);
+  const ids = new Set<string>();
+  const elementos = lista(base.elementos, "Los elementos", MAX_ELEMENTOS).map((dato, indice): Elemento => {
+    const campo = `Elemento ${indice + 1}`;
+    const item = registro(dato, campo);
+    const id = texto(item.id, `${campo}: el ID`, 80);
+    if (!id.trim() || ids.has(id)) throw new Error(`${campo}: el ID debe ser único y no puede estar vacío.`);
+    ids.add(id);
+    if (typeof item.tipo !== "string" || !Object.hasOwn(tipos, item.tipo)) throw new Error(`${campo}: tipo desconocido.`);
+    const tipo = item.tipo as Tipo;
+    if (item.modeloComercial !== undefined && fichaComercial(item.modeloComercial)?.tipo !== tipo)
+      throw new Error(`${campo}: modelo comercial incompatible con el tipo de equipo.`);
+    const medidas = anterior ? medidasIniciales(tipo) : {
+      z: numero(item.z, `${campo}: Z`, 0, MAX_Z),
+      giro: numero(item.giro, `${campo}: el giro`, -360, 360),
+      ancho: numero(item.ancho, `${campo}: el ancho`, 0.03, 100),
+      fondo: numero(item.fondo, `${campo}: el fondo`, 0.03, 100),
+      alto: numero(item.alto, `${campo}: el alto`, 0.03, 100),
+    };
+    if (tipo === "trompeta" && medidas.ancho === 0.24 && medidas.fondo === 0.63 && medidas.alto === 0.31) {
+      [medidas.ancho, medidas.fondo, medidas.alto] = dimensiones.trompeta;
+    }
+    if (item.foto !== undefined && !esFotoLocal(item.foto)) throw new Error(`${campo}: la foto debe ser un JPEG local de hasta ${MAX_FOTO} caracteres.`);
+    if (item.fotoPlanta !== undefined && !esFotoLocal(item.fotoPlanta)) throw new Error(`${campo}: la foto de planta debe ser un JPEG local de hasta ${MAX_FOTO} caracteres.`);
+    return {
+      id,
+      tipo,
+      ...medidas,
+      etiqueta: texto(item.etiqueta, `${campo}: la etiqueta`, 70),
+      ...(typeof item.modeloComercial === "string" ? { modeloComercial: item.modeloComercial } : {}),
+      ...(esFotoLocal(item.foto) ? { foto: item.foto } : {}),
+      ...(esFotoLocal(item.fotoPlanta) ? { fotoPlanta: item.fotoPlanta } : {}),
+      ...(item.referencia === undefined ? {} : { referencia: texto(item.referencia, `${campo}: la referencia`, 100) }),
+      ...(item.vatios === undefined ? {} : { vatios: numero(item.vatios, `${campo}: el consumo`, 0, MAX_VATIOS) }),
+      ...(typeof item.circuito === "string" && item.circuito.trim() ? { circuito: texto(item.circuito.trim(), `${campo}: el circuito`, 20) } : {}),
+      ...(typeof item.grupo === "string" && item.grupo.trim() ? { grupo: texto(item.grupo.trim(), `${campo}: el grupo`, 40) } : {}),
+      ...(item.alturaSoporte === undefined ? {} : { alturaSoporte: numero(item.alturaSoporte, `${campo}: la altura del soporte`, 0.05, 3) }),
+      x: numero(item.x, `${campo}: X`, 0, ancho),
+      y: numero(item.y, `${campo}: Y`, 0, fondo),
+      notas: texto(item.notas, `${campo}: las notas`, 240),
+      entradas: lista(item.entradas, `${campo}: las entradas`, MAX_ENTRADAS).map((dato, indiceEntrada) => {
+        const entrada = registro(dato, `${campo}: entrada ${indiceEntrada + 1}`);
+        const micro = fichaComercial(entrada.microfono);
+        if (entrada.microfono !== undefined && (!micro || tipos[micro.tipo].grupo !== "microfonia"))
+          throw new Error(`${campo}: modelo de micrófono desconocido en la entrada.`);
+        const patch = entrada.patch === undefined ? undefined : registro(entrada.patch, `${campo}: el patch`);
+        const asignacion = patch && { cajaId: texto(patch.cajaId, `${campo}: la caja de escenario`, 80),
+          puerto: numero(patch.puerto, `${campo}: el puerto`, 1, MAX_PUERTO, true) };
+        if (asignacion && !asignacion.cajaId.trim()) throw new Error(`${campo}: falta la caja de escenario.`);
+        return { canal: numero(entrada.canal, `${campo}: el canal`, 1, MAX_CANAL, true), senal: texto(entrada.senal, `${campo}: la señal`, 70),
+          ...(asignacion ? { patch: asignacion } : {}),
+          ...(typeof entrada.microfono === "string" ? { microfono: entrada.microfono } : {}) };
+      }),
+    };
+  });
+
+  const conPatchVigente = soltarPatchSinCaja(elementos);
+  const puertosPorCaja = new Map<string, Set<number>>();
+  for (const equipo of conPatchVigente) for (const { patch } of equipo.entradas) {
+    if (!patch) continue;
+    const puertos = puertosPorCaja.get(patch.cajaId) ?? new Set<number>();
+    if (puertos.has(patch.puerto)) throw new Error(`Patch duplicado: el puerto ${patch.puerto} ya está asignado en esa caja.`);
+    puertos.add(patch.puerto);
+    puertosPorCaja.set(patch.cajaId, puertos);
+  }
+
+  const cotas = base.cotas === undefined ? undefined : lista(base.cotas, "Las cotas", MAX_COTAS).map((valor, i): CotaPlanta => {
+    const campo = `Cota ${i + 1}`;
+    const dato = registro(valor, campo);
+    const punto = (valor: unknown, nombre: string) => {
+      const coordenadas = lista(valor, nombre, 2);
+      return [numero(coordenadas[0], nombre + " X", 0, ancho), numero(coordenadas[1], nombre + " Y", 0, fondo)] as const;
+    };
+    const cota = { a: punto(dato.a, campo + " A"), b: punto(dato.b, campo + " B") };
+    if (longitudCota(cota) < MIN_COTA - 1e-8) throw new Error(`${campo}: los puntos deben estar separados al menos 1 cm.`);
+    return cota;
+  });
+  const ocultarCotas = base.ocultarCotas === undefined ? undefined : booleano(base.ocultarCotas, "Ocultar cotas");
+  const ajusteCable = base.cableado === undefined ? undefined : registro(base.cableado, "El cableado");
+  const cableado = ajusteCable && {
+    margenM: numero(ajusteCable.margenM === undefined ? 1 : ajusteCable.margenM, "El margen de cable", 0, MAX_MARGEN_CABLE),
+    visible: booleano(ajusteCable.visible === undefined ? false : ajusteCable.visible, "La capa Cableado"),
+  };
+
+  if (base.rider !== undefined && !esRiderBackline(base.rider)) throw new Error("Lista de backline desconocida.");
+  const capas = base.capas === undefined ? undefined : lista(base.capas, "Las capas", Object.keys(gruposEquipo).length).map(capa => {
+    if (typeof capa !== "string" || !Object.hasOwn(gruposEquipo, capa)) throw new Error("Capa del escenario desconocida.");
+    return capa as GrupoEquipo;
+  });
+  // Un área que ya no cabe (por ejemplo, tras achicar el escenario) se descarta en vez de impedir abrir el plano.
+  let areaImpresion: AreaImpresion | undefined;
+  if (base.areaImpresion !== undefined) {
+    const dato = registro(base.areaImpresion, "El área de impresión");
+    const candidata = { x: dato.x, y: dato.y, ancho: dato.ancho, fondo: dato.fondo } as AreaImpresion;
+    if (areaValida(candidata, { ancho, fondo })) areaImpresion = candidata;
+  }
+  let retardos: AjustesRetardo | undefined;
+  if (base.retardos !== undefined) {
+    const r = registro(base.retardos, "Los retardos");
+    if (Object.keys(r).some(k => !["referencia","grupo","temperatura","margenMs"].includes(k))) throw new Error("Propiedad de retardos desconocida.");
+    const referencia = texto(r.referencia, "El PA de referencia", 80);
+    const grupo = texto(r.grupo, "El grupo de retardos", 40);
+    const temperatura = numero(r.temperatura, "La temperatura", -273.15, Number.MAX_VALUE);
+    const margenMs = numero(r.margenMs, "El margen", 0, Number.MAX_VALUE);
+    if (referencia && !elementos.some(e => e.id === referencia && ["pa","sub","monitor"].includes(e.tipo))) throw new Error("Referencia de retardo inválida.");
+    retardos = { referencia, grupo, temperatura, margenMs };
+  }
+  let energia: AjustesEnergia | undefined;
+  if (base.energia !== undefined) {
+    const dato = registro(base.energia, "La energía");
+    energia = { voltaje: numero(dato.voltaje, "El voltaje", 90, 480), breaker: numero(dato.breaker, "El breaker", 1, 400) };
+  }
+  const idsSalidas = new Set<string>();
+  const salidas = base.salidas === undefined ? [] : lista(base.salidas, "Las salidas", MAX_SALIDAS).map((dato, indice): Salida => {
+    const campo = `Salida ${indice + 1}`;
+    const item = registro(dato, campo);
+    const id = texto(item.id, `${campo}: el ID`, 80);
+    if (!id.trim() || idsSalidas.has(id)) throw new Error(`${campo}: el ID debe ser único y no puede estar vacío.`);
+    idsSalidas.add(id);
+    if (!esTipoSalida(item.tipo)) throw new Error(`${campo}: tipo de salida desconocido.`);
+    const vinculo = typeof item.elementoId === "string" && ids.has(item.elementoId) ? { elementoId: item.elementoId } : {};
+    return { id, tipo: item.tipo, ...vinculo, nombre: texto(item.nombre, `${campo}: el nombre`, 70), destino: texto(item.destino ?? "", `${campo}: el destino`, 70), notas: texto(item.notas ?? "", `${campo}: las notas`, 240) };
+  });
+  return {
+    formato: base.formato, version: 2, nombre: texto(base.nombre, "El nombre", 120),
+    ...(base.hoja === undefined ? {} : { hoja: leerHoja(base.hoja) }),
+    alturaEscenario: anterior ? 0.65 : numero(base.alturaEscenario, "La altura de la tarima", 0, 3),
+    ancho, fondo, rejilla: base.rejilla, notas: texto(base.notas, "Las notas", 2500), elementos: conPatchVigente,
+    ...(esRiderBackline(base.rider) ? { rider: base.rider } : {}),
+    ...(capas === undefined ? {} : { capas: [...new Set(capas)] }),
+    ...(salidas.length ? { salidas } : {}),
+    ...(retardos ? { retardos } : {}),
+    ...(energia ? { energia } : {}),
+    ...(areaImpresion ? { areaImpresion } : {}),
+    ...(cotas?.length ? { cotas } : {}),
+    ...(ocultarCotas !== undefined ? { ocultarCotas } : {}),
+    ...(cableado ? { cableado } : {}),
+  };
+}

@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="es-CO"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ficha de músico · M-Sound</title>
+<style>body{max-width:38rem;margin:2rem auto;padding:0 1rem;font:1rem/1.5 system-ui;color:#162b40}label{display:block;margin:1rem 0}input,select,textarea,button{font:inherit;padding:.55rem;box-sizing:border-box;width:100%}button{cursor:pointer}</style>
+<h1>Ficha de músico</h1><p>Llena tu ficha y envía el archivo JSON a producción. Este formulario funciona sin conexión.</p>
+<form id="ficha"><label>Nombre del músico<input name="musico" maxlength="70" required></label><label>Instrumento o voz<select name="instrumento"><option value="voz">Micrófono de voz con base</option>
+<option value="bateria">Batería</option>
+<option value="guitarra">Guitarra</option>
+<option value="bajo">Bajo</option>
+<option value="teclado">Teclado</option>
+<option value="percusion">Percusión</option>
+<option value="bateriaCompacta">Batería electrónica compacta</option>
+<option value="bateriaMalla">Batería electrónica de malla</option>
+<option value="pad">Multipad de percusión</option>
+<option value="congas">Congas</option>
+<option value="congasTres">Juego de tres congas</option>
+<option value="timbales">Timbales</option>
+<option value="bongo">Bongó</option>
+<option value="campana">Campana de percusión</option>
+<option value="cajaVallenata">Caja vallenata</option>
+<option value="acordeon">Acordeón</option>
+<option value="guacharaca">Guacharaca</option>
+<option value="trompeta">Trompeta</option>
+<option value="trombon">Trombón</option>
+<option value="saxofon">Saxofón</option>
+<option value="bombo">Bombo</option>
+<option value="bomboAlto">Bombo con base alta</option>
+<option value="tom">Rack tom</option>
+<option value="tomPiso">Floor tom</option>
+<option value="redoblante">Redoblante</option>
+<option value="redoblanteAlto">Redoblante con base alta</option>
+<option value="timbalSolo">Timbal individual</option>
+<option value="platillo">Platillo</option>
+<option value="hiHat">Hi-hat</option>
+<option value="cajon">Cajón peruano</option>
+<option value="tamborAlegre">Tambor alegre</option>
+<option value="toys">Percusión menor / toys</option>
+<option value="cabezoteBajo">Cabezote de bajo</option>
+<option value="gabineteBajo">Gabinete de bajo</option>
+<option value="ampliGuitarra">Amplificador de guitarra</option></select></label>
+<label>Marca y modelo del instrumento (opcional)<input name="referencia" maxlength="70"></label>
+<label>Micrófono preferido (opcional)<input name="microfono" maxlength="70"></label>
+<label>Monitor<select name="monitor"><option value="ninguno">Sin monitor</option><option value="cuna">Cuña</option><option value="inear">In-ear</option></select></label>
+<label>Canales solicitados, uno por línea. Escribe el número seguido de la señal.
+<textarea name="canales" rows="5" maxlength="2600" placeholder="1 Voz principal&#10;2 Guitarra DI"></textarea></label>
+<button>Descargar ficha JSON</button><p id="estado" role="status"></p></form>
+<script>
+const form = document.getElementById("ficha");
+form.addEventListener("submit", event => {
+  event.preventDefault();
+  const datos = new FormData(form);
+  const campo = nombre => datos.get(nombre).trim();
+  const usados = new Set(), canales = [];
+  const estado = document.getElementById("estado");
+  for (const linea of campo("canales").split(/\r?\n/).filter(s => s.trim())) {
+    const partes = /^(\d+)\s+(.+)$/.exec(linea.trim());
+    const n = partes ? Number(partes[1]) : 0;
+    if (!partes || n < 1 || n > 999 || usados.has(n) || partes[2].trim().length > 70 || canales.length >= 32) {
+      estado.textContent = "Revisa los canales. Usa hasta 32 números distintos entre 1 y 999 y una señal de hasta 70 caracteres."; return;
+    }
+    usados.add(n); canales.push({ canal:n, senal:partes[2].trim() });
+  }
+  if (!campo("musico")) {estado.textContent = "Escribe tu nombre."; return;}
+  const ficha = { formato:"msound-ficha-musico", version:1, musico:campo("musico"), instrumento:campo("instrumento"),
+    referencia:campo("referencia"), microfono:campo("microfono"), monitor:campo("monitor"), canales };
+  const url = URL.createObjectURL(new Blob([JSON.stringify(ficha,null,2)],{type:"application/json"}));
+  const a = document.createElement("a"); a.href=url; a.download="ficha-musico.json"; a.click();
+  setTimeout(() => URL.revokeObjectURL(url),1000); estado.textContent="Ficha lista para enviar a producción.";
+});
+</script></html>

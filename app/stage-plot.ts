@@ -1,0 +1,2787 @@
+import {
+  CLAVE_PLANO, MAX_CANAL, MAX_ELEMENTOS, MAX_ENTRADAS, MAX_FOTO, MAX_SALIDAS, MAX_Z, PASO_REJILLA, capaVisible, coordenada, elementoNuevo,
+  esFotoLocal, esRiderBackline, etiquetaElemento, gruposEquipo, inventarioPlano, leerPlano, listaCanales, numeroDisponible, planoDemostracion3d,
+  AREA_MINIMA, areaValida, girarGrupo, planoNuevo, planoVisible, recortarPlano, salidaNueva, esTipoSalida, tipos, tiposSalida, type Elemento, type Entrada, type GrupoEquipo, type Plano, type Tipo,
+} from "./stage-plot-modelo.ts";
+import { coordenadasEscenario, conUnidad as medidaConUnidad, dibujarPlano, distanciaEntre, type Medicion, elementoEnPunto, elementosEnRectangulo, dimensionesDelPlano, manijaGiro, metros, usarUnidad, vistaPlano } from "./stage-plot-lienzo.ts";
+import { acercarCamara, aplicarCamara, camaraEncuadrada, centroYDistancia, factorDeRueda, limitarCamara, rectanguloEntre, zoomMaximo, zoomMinimo, type Punto2d } from "./stage-plot-camara-2d.ts";
+import { agruparSeleccion, bloqueDeSeleccion, duplicarSeleccion, eliminarSeleccion, moverSeleccion, ordenarSeleccion, unidadesDeSeleccion, type Alineacion, type Eje } from "./stage-plot-seleccion.ts";
+import { ajustesCableado, filasDePatch, MAX_PUERTO, puertoDisponible, soltarPatchSinCaja } from "./stage-plot-cableado.ts";
+import { cotaValida, longitudCota, MAX_COTAS } from "./stage-plot-cotas.ts";
+import { distribuirHoja, leerHoja } from "./stage-plot-hoja.ts";
+import { avisoEscala, laminasPlanta } from "./stage-plot-lamina.ts";
+import { dibujar3d } from "./stage-plot-3d.ts";
+import { doc, pantalla, idiomaActual, etiquetaDocumento, tipoDeSalida, traducirNombre, usarIdioma, type Idioma } from "./stage-plot-idioma.ts";
+import { vistaInicial, type Vista3d } from "./stage-plot-espacio.ts";
+import { CLAVE_VERSIONES, MAX_VERSIONES, compararPlanos, crearVersion, esEstadoVersion, estadosVersion, leerVersiones, type Version } from "./stage-plot-versiones.ts";
+import { calcularRetardos, esCaja, crearSerieDeAltavoces, formasDeSerie, nombreDeGrupoLibre, tiposDeSerie, type FormaDeSerie, type TipoDeSerie } from "./stage-plot-colocacion.ts";
+import { apoyarEnTarimas, arrastrarEn3d, capturarPosturas, girarConCarga, moverEnGrupo, restaurarPosturas, type Postura } from "./stage-plot-movimiento.ts";
+import { ajustesDeEnergia, cargasPorCircuito, vatiosTotales } from "./stage-plot-energia.ts";
+import { Historial } from "./stage-plot-historial.ts";
+import { VisorStage3d } from "./stage-plot-visor.ts";
+import { cargarFotos, cargarFotosPropias, creditosDeFotos, fotoDeEquipo, type CreditoFoto } from "./stage-plot-simbolos.ts";
+import { nombreRiderEnIngles, elementoBackline, inventarioRider, listasBackline, referenciaDeEquipo } from "./stage-plot-backline.ts";
+import { catalogoComercial, fichaComercial, nombreComercial } from "./stage-plot-marcas.ts";
+import { LIMITE_FICHA, leerFicha, proponerFicha, type FichaMusico } from "./stage-plot-ficha.ts";
+import { EquipoSinCatalogo, prepararAdiciones } from "./stage-plot-asistente.ts";
+
+function control<T extends HTMLElement>(id: string): T {
+  const nodo = document.getElementById(id);
+  if (!nodo) throw new Error(`Falta el control ${id}.`);
+  return nodo as T;
+}
+
+const nombre = control<HTMLInputElement>("nombre-plano");
+const ancho = control<HTMLInputElement>("ancho-plano");
+const fondo = control<HTMLInputElement>("fondo-plano");
+const altura = control<HTMLInputElement>("altura-plano");
+const rejilla = control<HTMLInputElement>("ajustar-rejilla");
+const notas = control<HTMLTextAreaElement>("notas-plano");
+const seleccion = control<HTMLSelectElement>("elementos-plano");
+const etiqueta = control<HTMLInputElement>("etiqueta-elemento");
+const x = control<HTMLInputElement>("x-elemento");
+const y = control<HTMLInputElement>("y-elemento");
+const z = control<HTMLInputElement>("z-elemento");
+const alturaSoporte = control<HTMLInputElement>("altura-soporte");
+const campoGiro = control<HTMLInputElement>("giro-elemento");
+const rotacion = control<HTMLFieldSetElement>("rotacion-objeto");
+const deslizadorGiro = control<HTMLInputElement>("giro-deslizador");
+const lecturaGiro = control<HTMLOutputElement>("giro-lectura");
+const propiedades3d = [[z, "z"],
+  [control<HTMLInputElement>("ancho-elemento"), "ancho"], [control<HTMLInputElement>("fondo-elemento"), "fondo"],
+  [control<HTMLInputElement>("alto-elemento"), "alto"]] as const;
+const notasElemento = control<HTMLTextAreaElement>("notas-elemento");
+const entradas = control("entradas-elemento");
+const archivo = control<HTMLInputElement>("archivo-plano");
+const lienzo = control<HTMLCanvasElement>("lienzo-plano");
+const lienzo3d = control<HTMLCanvasElement>("lienzo-3d");
+const estado = control("estado-plano");
+const botonAgregarEntrada = control<HTMLButtonElement>("agregar-entrada");
+
+const CLAVE_UNIDAD = "msound:stage-plot:unidad";
+const unidadVista = control<HTMLSelectElement>("unidad-vista");
+try {
+  if (localStorage.getItem(CLAVE_UNIDAD) === "ft") unidadVista.value = "ft";
+} catch { /* Sin almacenamiento local se usan metros. */ }
+usarUnidad(unidadVista.value === "ft" ? "ft" : "m");
+
+let temporizadorAviso: ReturnType<typeof setTimeout> | undefined;
+// El aviso es una notificación flotante: los mensajes normales se retiran solos; los errores quedan hasta el siguiente aviso.
+function avisar(mensaje: string, error = false) {
+  clearTimeout(temporizadorAviso);
+  estado.textContent = mensaje;
+  estado.dataset.error = String(error);
+  if (mensaje && !error) temporizadorAviso = setTimeout(() => { estado.textContent = ""; }, 6000);
+}
+
+function recuperarBorrador() {
+  try {
+    const borrador = localStorage.getItem(CLAVE_PLANO);
+    if (borrador) {
+      const recuperado = leerPlano(borrador);
+      avisar("Borrador recuperado de este navegador.");
+      return { plano: recuperado, borrador: true };
+    }
+  } catch {
+    avisar("El borrador no está disponible. Puedes abrir o guardar planos como archivos.", true);
+    return { plano: planoNuevo(), borrador: false };
+  }
+  avisar("Montaje de ejemplo cargado. Usa Nuevo plano para comenzar desde cero.");
+  return { plano: planoDemostracion3d(), borrador: false };
+}
+
+const inicio = recuperarBorrador();
+const historial = new Historial();
+let restaurando = false;
+let plano = inicio.plano;
+let respaldo = JSON.stringify(inicio.borrador ? planoNuevo() : plano);
+let idSeleccionado = "";
+let marcados = new Set<string>();
+let modoMultiple = false;
+let camaraPlanta = camaraEncuadrada;
+let medicion: Medicion | undefined;
+let midiendo = false;
+let definiendoArea = false;
+let poniendoCota = false;
+let inicioCota: Punto2d | undefined;
+let cursorCota: Punto2d | undefined;
+let posturas3d: Postura[] | undefined;
+const visor = new VisorStage3d(lienzo3d, {
+  plano: () => planoVisible(plano),
+  seleccionado: () => idSeleccionado,
+  seleccionar,
+  mover(elemento, destino) {
+    posturas3d ??= capturarPosturas(plano, elemento);
+    const zInicial = posturas3d.find(postura => postura.id === elemento.id)?.z ?? elemento.z;
+    arrastrarEn3d(plano, elemento, destino, zInicial);
+    mostrarPosicion(elemento);
+    visor.renderizar();
+  },
+  finalizar(elemento, [px, py, pz], cancelar) {
+    const antes = posturas3d;
+    posturas3d = undefined;
+    if (cancelar) {
+      if (antes) restaurarPosturas(plano, antes);
+      mostrarPosicion(elemento);
+      repintar();
+    } else if (elemento.x !== px || elemento.y !== py || elemento.z !== pz) persistir();
+  },
+});
+
+function persistir(mensaje = "Borrador guardado en este navegador.") {
+  plano.elementos = soltarPatchSinCaja(plano.elementos);
+  actualizarCableado();
+  actualizarRetardos();
+  actualizarEnergia();
+  if (!restaurando) anotarCambio();
+  try {
+    localStorage.setItem(CLAVE_PLANO, JSON.stringify(plano));
+    avisar(mensaje);
+  } catch {
+    avisar("No se pudo guardar el borrador. Usa Guardar plano para conservar los cambios.", true);
+  }
+}
+
+function elementoActual() {
+  return plano.elementos.find(elemento => elemento.id === idSeleccionado);
+}
+
+function repintar() {
+  control("pista-vacia").hidden = plano.elementos.length > 0;
+  if (!lienzo3d.hidden) {
+    visor.renderizar();
+    return;
+  }
+  const { width, height } = lienzo.getBoundingClientRect();
+  if (width <= 0 || height <= 0) return;
+  const densidad = window.devicePixelRatio || 1;
+  const pixelesX = Math.max(1, Math.round(width * densidad));
+  const pixelesY = Math.max(1, Math.round(height * densidad));
+  if (lienzo.width !== pixelesX) lienzo.width = pixelesX;
+  if (lienzo.height !== pixelesY) lienzo.height = pixelesY;
+  const ctx = lienzo.getContext("2d");
+  if (!ctx) return;
+  ctx.setTransform(pixelesX / width, 0, 0, pixelesY / height, 0, 0);
+  const seleccion = marcados.size ? bloqueDeSeleccion(plano, marcados) : [];
+  const arrastre = gestoPlanta?.tipo === "equipo" && gestoPlanta.movido && control<HTMLInputElement>("guias-planta").checked
+    ? new Set(gestoPlanta.antes.map(postura => postura.id)) : undefined;
+  dibujarPlano(ctx, planoVisible(plano), width, height, idSeleccionado, false, visor.fotos, medicion, rectanguloDeArea(), {
+    camara: camaraPlanta, seleccion: new Set(seleccion.map(equipo => equipo.id)), mostrarGiro: !marcados.size && !modoMultiple,
+    rectangulo: gestoPlanta?.tipo === "seleccion" && gestoPlanta.movido ? rectanguloEntre(gestoPlanta.inicio, gestoPlanta.ultimo) : undefined,
+    arrastrados: arrastre, inicioCota,
+    cotaPrevia: inicioCota && cursorCota && distanciaEntre(inicioCota, cursorCota) > 0 ? { a: inicioCota, b: cursorCota } : undefined,
+  });
+}
+
+function actualizarSelector() {
+  const { elementos } = planoVisible(plano);
+  if (!elementos.some(elemento => elemento.id === idSeleccionado)) {
+    idSeleccionado = lienzo.hidden ? "" : elementos.find(elemento => marcados.has(elemento.id))?.id ?? "";
+  }
+  seleccion.replaceChildren(new Option("Seleccionar elemento", ""));
+  for (const elemento of elementos) seleccion.add(new Option(elemento.grupo ? `${etiquetaElemento(elemento)} · ${elemento.grupo}` : etiquetaElemento(elemento), elemento.id));
+  seleccion.disabled = elementos.length === 0;
+  seleccion.value = idSeleccionado;
+  actualizarVarios();
+}
+
+function mostrarPosicion(elemento: Elemento) {
+  x.value = String(elemento.x);
+  y.value = String(elemento.y);
+  z.value = String(elemento.z);
+}
+
+function campoEntrada(nombre: string, entrada: HTMLInputElement | HTMLSelectElement) {
+  const label = document.createElement("label");
+  label.append(nombre, entrada);
+  return label;
+}
+
+function controlesDePatch(equipo: Elemento, entrada: Entrada) {
+  const campos = document.createElement("div");
+  campos.className = "plot-par-patch";
+  const caja = document.createElement("select");
+  const puerto = document.createElement("input");
+  const cajas = plano.elementos.filter(e => e.tipo === "caja" && e !== equipo);
+  caja.add(new Option(cajas.length ? "Sin asignar" : "Agrega una caja de escenario", ""));
+  for (const e of cajas) caja.add(new Option(etiquetaElemento(e), e.id));
+  caja.disabled = !cajas.length;
+  puerto.type = "number";
+  puerto.min = "1";
+  puerto.max = String(MAX_PUERTO);
+  puerto.step = "1";
+  puerto.required = true;
+  const mostrar = () => {
+    caja.value = entrada.patch?.cajaId ?? "";
+    puerto.disabled = !entrada.patch;
+    puerto.value = entrada.patch ? String(entrada.patch.puerto) : "";
+  };
+  const guardar = () => {
+    mostrar();
+    repintar();
+    persistir();
+  };
+  caja.addEventListener("change", () => {
+    if (!caja.value) {
+      delete entrada.patch;
+      guardar();
+      return;
+    }
+    const libre = puertoDisponible(plano, caja.value, entrada);
+    if (libre === undefined) {
+      mostrar();
+      avisar("Esa caja no tiene puertos disponibles.", true);
+      return;
+    }
+    entrada.patch = { cajaId: caja.value, puerto: libre };
+    guardar();
+  });
+  puerto.addEventListener("change", () => {
+    if (!entrada.patch) return;
+    const libre = puertoDisponible(plano, caja.value, entrada, puerto.valueAsNumber);
+    if (libre === undefined) {
+      avisar("El puerto está ocupado en esa caja o está fuera del rango.", true);
+      mostrar();
+      return;
+    }
+    entrada.patch = { cajaId: caja.value, puerto: libre };
+    guardar();
+  });
+  mostrar();
+  campos.append(campoEntrada("Caja de escenario", caja), campoEntrada("Puerto", puerto));
+  return campos;
+}
+
+function actualizarEntradas(elemento: Elemento) {
+  entradas.replaceChildren();
+  botonAgregarEntrada.disabled = elemento.entradas.length >= MAX_ENTRADAS || numeroDisponible(plano) === undefined;
+  elemento.entradas.forEach((entrada, indice) => {
+    const fila = document.createElement("div");
+    fila.className = "plot-entrada";
+    const canal = document.createElement("input");
+    canal.type = "number";
+    canal.min = "1";
+    canal.max = String(MAX_CANAL);
+    canal.required = true;
+    canal.value = String(entrada.canal);
+    canal.addEventListener("change", () => {
+      if (!canal.validity.valid) {
+        canal.value = String(entrada.canal);
+        avisar(`Ingresa un canal entero entre 1 y ${MAX_CANAL}.`, true);
+        return;
+      }
+      entrada.canal = canal.valueAsNumber;
+      actualizarLista();
+      repintar();
+      botonAgregarEntrada.disabled = elemento.entradas.length >= MAX_ENTRADAS || numeroDisponible(plano) === undefined;
+      persistir();
+    });
+    const senal = document.createElement("input");
+    senal.maxLength = 70;
+    senal.value = entrada.senal;
+    senal.addEventListener("input", () => {
+      entrada.senal = senal.value;
+      actualizarLista();
+      persistir();
+    });
+    const quitar = document.createElement("button");
+    quitar.type = "button";
+    quitar.textContent = "×";
+    quitar.setAttribute("aria-label", `Quitar entrada ${indice + 1}`);
+    quitar.addEventListener("click", () => {
+      elemento.entradas.splice(indice, 1);
+      actualizarEntradas(elemento);
+      actualizarLista();
+      repintar();
+      persistir();
+      (entradas.children[indice]?.querySelector("input") ?? botonAgregarEntrada).focus();
+    });
+    fila.append(campoEntrada("Canal", canal), campoEntrada("Señal", senal), quitar);
+    const micro = document.createElement("select");
+    micro.add(new Option(tipos[elemento.tipo].grupo === "microfonia" && elemento.modeloComercial
+      ? `Del elemento · ${elemento.modeloComercial}` : "Sin asignar", ""));
+    for (const ficha of catalogoComercial.filter(ficha => tipos[ficha.tipo].grupo === "microfonia")) {
+      micro.add(new Option(nombreComercial(ficha), nombreComercial(ficha)));
+    }
+    micro.value = entrada.microfono ?? "";
+    micro.addEventListener("change", () => {
+      if (micro.value) entrada.microfono = micro.value;
+      else delete entrada.microfono;
+      actualizarLista();
+      persistir();
+    });
+    const microCanal = campoEntrada("Micrófono del canal", micro);
+    microCanal.className = "plot-micro-canal";
+    fila.append(microCanal, controlesDePatch(elemento, entrada));
+    entradas.append(fila);
+  });
+}
+
+function seleccionar(id = "") {
+  if (id === idSeleccionado && seleccion.value === id && (lienzo.hidden || !marcados.size)) return;
+  if (!lienzo.hidden) marcados.clear();
+  idSeleccionado = id;
+  mostrarInspector();
+  mostrarCreditos();
+  repintar();
+}
+
+const selectorGrupo = control<HTMLSelectElement>("grupo-elemento");
+function actualizarGrupos(elemento: Elemento) {
+  const nombres = [...new Set(plano.elementos.flatMap(otro => (otro.grupo ? [otro.grupo] : [])))].sort((a, b) => a.localeCompare(b, "es"));
+  selectorGrupo.replaceChildren(new Option("Sin grupo", ""), ...nombres.map(nombre => new Option(nombre, nombre)), new Option("Nuevo grupo…", "\u0000nuevo"));
+  selectorGrupo.value = elemento.grupo ?? "";
+}
+
+selectorGrupo.addEventListener("change", () => {
+  const elemento = elementoActual();
+  if (!elemento) return;
+  let nombre = selectorGrupo.value;
+  if (nombre === "\u0000nuevo") {
+    const existentes = new Set(plano.elementos.map(otro => otro.grupo));
+    let n = 1;
+    while (existentes.has(`Grupo ${n}`)) n++;
+    nombre = (window.prompt("Nombre del grupo (por ejemplo, Batería):", `Grupo ${n}`) ?? "").trim().slice(0, 40);
+  }
+  if (nombre) elemento.grupo = nombre;
+  else delete elemento.grupo;
+  actualizarGrupos(elemento);
+  persistir(nombre ? `${etiquetaElemento(elemento)} ahora está en «${nombre}». Los miembros se mueven juntos.` : undefined);
+});
+
+/** Donde el inspector queda debajo del escenario, estos botones llevan a editar el equipo y regresan al mismo sitio. */
+function actualizarAccesoInspector(elemento: Elemento | undefined) {
+  const editar = control<HTMLButtonElement>("editar-seleccionado");
+  editar.hidden = !elemento;
+  control("volver-escenario").hidden = !elemento;
+  if (elemento) editar.textContent = `Editar ${etiquetaElemento(elemento)}`;
+}
+let desplazamientoEscenario = 0;
+control("editar-seleccionado").addEventListener("click", () => {
+  desplazamientoEscenario = window.scrollY;
+  control("titulo-elemento").scrollIntoView({ block: "start" });
+  control("volver-escenario").focus({ preventScroll: true });
+});
+control("volver-escenario").addEventListener("click", () => {
+  window.scrollTo({ top: desplazamientoEscenario });
+  control("editar-seleccionado").focus({ preventScroll: true });
+});
+
+function mostrarInspector() {
+  actualizarSelector();
+  const elemento = elementoActual();
+  const varios = !lienzo.hidden && marcados.size > 0;
+  mostrarGiro(elemento);
+  actualizarFotoEnInspector();
+  control<HTMLButtonElement>("quitar-elemento").disabled = !elemento || varios;
+  control("propiedades-elemento").hidden = !elemento || varios;
+  control("elemento-vacio").hidden = Boolean(elemento);
+  actualizarAccesoInspector(varios ? undefined : elemento);
+  if (!elemento || varios) return;
+  etiqueta.value = elemento.etiqueta;
+  actualizarGrupos(elemento);
+  mostrarConsumo(elemento);
+  const selector = control<HTMLSelectElement>("modelo-comercial");
+  const opciones = catalogoComercial.filter(ficha => ficha.tipo === elemento.tipo);
+  control("campo-modelo-comercial").hidden = !opciones.length || Boolean(elemento.referencia);
+  selector.replaceChildren(new Option("Sin modelo especificado", ""));
+  for (const ficha of opciones) selector.add(new Option(nombreComercial(ficha), nombreComercial(ficha)));
+  selector.value = elemento.modeloComercial ?? "";
+  const ficha = fichaComercial(elemento.modeloComercial);
+  const detalle = control("detalle-modelo-comercial");
+  detalle.replaceChildren();
+  detalle.hidden = !ficha;
+  if (ficha) {
+    const enlace = document.createElement("a");
+    enlace.href = ficha.ficha;
+    enlace.target = "_blank";
+    enlace.rel = "noopener noreferrer";
+    enlace.textContent = "Ficha del fabricante";
+    detalle.append(ficha.uso + ". ", enlace);
+  }
+  notasElemento.value = elemento.notas;
+  x.max = String(plano.ancho);
+  y.max = String(plano.fondo);
+  mostrarPosicion(elemento);
+  for (const [campo, propiedad] of propiedades3d) campo.value = String(elemento[propiedad]);
+  const montado = elemento.alturaSoporte !== undefined;
+  alturaSoporte.value = montado ? String(elemento.alturaSoporte) : "";
+  control("campo-altura-soporte").hidden = !montado;
+  control("rotulo-alto-elemento").textContent = montado ? "Alto del cuerpo (m)" : "Alto (m)";
+  const referencia = referenciaDeEquipo(elemento);
+  const nota = control("nota-dimensiones");
+  nota.textContent = referencia?.notaMedidas ?? (referencia?.casco ? "Cotas de catálogo o del rider. Puedes ajustar el modelo." : "");
+  nota.hidden = !nota.textContent;
+  actualizarEntradas(elemento);
+}
+
+function actualizarFotoEnInspector() {
+  const elemento = elementoActual();
+  const foto = elemento ? fotoDeEquipo(elemento, Boolean(lienzo3d.hidden)) : undefined;
+  const figura = control("vista-foto-elemento");
+  figura.hidden = !foto;
+  control("quitar-foto").hidden = !elemento?.foto;
+  control("quitar-foto-planta").hidden = !elemento?.fotoPlanta;
+  if (foto && elemento) {
+    const imagen = control<HTMLImageElement>("foto-elemento");
+    imagen.src = foto.imagen.src;
+    imagen.alt = etiquetaElemento(elemento);
+    control("tipo-foto-elemento").textContent = foto.planta ? (foto.propia ? "Foto propia desde arriba" : "Foto de referencia desde arriba")
+      : foto.propia ? "Foto propia" : "Foto de referencia del tipo de equipo";
+  }
+}
+
+/** Fotos que hay que acreditar. En la planta en pantalla solo se ve la del seleccionado; con `seleccion` en null (exportar o imprimir) salen todas. */
+function fotosDelMontaje(planta = Boolean(lienzo3d.hidden), seleccion: string | null = idSeleccionado) {
+  const equipos = planoVisible(plano).elementos;
+  return creditosDeFotos(planta && seleccion !== null ? equipos.filter(e => e.id === seleccion) : equipos, planta);
+}
+
+function enlaceCredito(url: string, texto: string) {
+  const a = document.createElement("a");
+  a.href = url;
+  a.target = "_blank";
+  a.rel = "noopener noreferrer";
+  a.textContent = texto;
+  return a;
+}
+
+function contenidoCreditos(creditos: CreditoFoto[]) {
+  return creditos.map(foto => {
+    const item = document.createElement("li");
+    item.append(enlaceCredito(foto.fuente, foto.titulo), ` · ${doc("autor")} · ${foto.autor} · ${doc("licencia")} · `, enlaceCredito(foto.enlaceLicencia, foto.licencia));
+    return item;
+  });
+}
+
+function mostrarCreditos() {
+  const fotos = fotosDelMontaje();
+  control("rotulo-creditos-fotos").textContent = doc("creditosFotos");
+  control("creditos-fotos").hidden = !fotos.length || !visor.fotos;
+  control("lista-creditos-fotos").replaceChildren(...contenidoCreditos(fotos));
+}
+
+async function refrescarFotos() {
+  await Promise.all([cargarFotos(), cargarFotosPropias(plano.elementos)]);
+  actualizarFotoEnInspector();
+  mostrarCreditos();
+  repintar();
+}
+
+async function jpegLocal(archivo: File): Promise<string> {
+  if (!/^image\/(jpeg|png|webp)$/.test(archivo.type) || archivo.size > 15 * 1024 * 1024) {
+    throw new Error("Elige una foto JPG, PNG o WebP de hasta 15 MB.");
+  }
+  const foto = await createImageBitmap(archivo);
+  const lienzoFoto = document.createElement("canvas");
+  const ctx = lienzoFoto.getContext("2d");
+  try {
+    if (!ctx || !foto.width || !foto.height) throw new Error("No se pudo leer la foto.");
+    for (const maximo of [320, 250, 190, 145, 100]) {
+      const escala = Math.min(1, maximo / Math.max(foto.width, foto.height));
+      lienzoFoto.width = Math.max(1, Math.round(foto.width * escala));
+      lienzoFoto.height = Math.max(1, Math.round(foto.height * escala));
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, lienzoFoto.width, lienzoFoto.height);
+      ctx.drawImage(foto, 0, 0, lienzoFoto.width, lienzoFoto.height);
+      const jpeg = lienzoFoto.toDataURL("image/jpeg", 0.76);
+      if (jpeg.length <= MAX_FOTO && esFotoLocal(jpeg)) return jpeg;
+    }
+    throw new Error("La foto es demasiado pesada para guardarla en el plano.");
+  } finally {
+    foto.close();
+  }
+}
+
+const archivoFoto = control<HTMLInputElement>("archivo-foto");
+let destinoFoto: { elemento: Elemento; campo: "foto" | "fotoPlanta" } | undefined;
+for (const [id, quitar, campo] of [["adjuntar-foto", "quitar-foto", "foto"], ["adjuntar-foto-planta", "quitar-foto-planta", "fotoPlanta"]] as const) {
+  control(id).addEventListener("click", () => {
+    const elemento = elementoActual();
+    if (!elemento) return;
+    destinoFoto = { elemento, campo };
+    archivoFoto.click();
+  });
+  control(quitar).addEventListener("click", () => {
+    const elemento = elementoActual();
+    if (!elemento?.[campo]) return;
+    delete elemento[campo];
+    persistir();
+    void refrescarFotos();
+  });
+}
+archivoFoto.addEventListener("change", async () => {
+  const archivo = archivoFoto.files?.[0];
+  const destino = destinoFoto;
+  destinoFoto = undefined;
+  archivoFoto.value = "";
+  if (!archivo || !destino) return;
+  const { elemento, campo } = destino;
+  try {
+    const foto = await jpegLocal(archivo);
+    if (!plano.elementos.includes(elemento)) return;
+    elemento[campo] = foto;
+    persistir("Foto propia guardada en el plano.");
+    await refrescarFotos();
+  } catch (error) {
+    avisar(error instanceof Error ? error.message : "No se pudo cargar la foto.", true);
+  }
+});
+
+function actualizarLista() {
+  if (plano.salidas?.length) actualizarSalidas();
+  const canales = listaCanales(plano);
+  const filas = control("filas-canales");
+  const repetidos = new Set<number>();
+  filas.replaceChildren();
+  canales.forEach(({ elemento, entrada }, indice) => {
+    if (canales[indice - 1]?.entrada.canal === entrada.canal) repetidos.add(entrada.canal);
+    const fila = document.createElement("tr");
+    const microfono = entrada.microfono || (tipos[elemento.tipo].grupo === "microfonia" ? elemento.modeloComercial : "");
+    for (const dato of [entrada.canal, entrada.senal.trim() || etiquetaElemento(elemento), etiquetaElemento(elemento), microfono || "—", elemento.notas.trim()]) {
+      const celda = document.createElement("td");
+      celda.textContent = String(dato);
+      fila.append(celda);
+    }
+    filas.append(fila);
+  });
+  control("canales-vacio").hidden = canales.length > 0;
+  control("tabla-canales").hidden = canales.length === 0;
+  control("conteo-canales").textContent = canales.length === 1 ? "1 entrada" : `${canales.length} entradas`;
+  const aviso = control("canales-repetidos");
+  aviso.hidden = repetidos.size === 0;
+  aviso.textContent = repetidos.size ? `Canales repetidos: ${[...repetidos].join(", ")}.` : "";
+}
+
+const columnasPatch = ["cajaEscenario", "puerto", "canal", "senal", "equipo", "longitudCable"] as const;
+const margenCable = control<HTMLInputElement>("margen-cable");
+const capaCableado = control<HTMLInputElement>("capa-cableado");
+
+function datosPatch(documento: boolean) {
+  const nombre = documento ? etiquetaDocumento : etiquetaElemento;
+  const formato = new Intl.NumberFormat(documento && idiomaActual() === "en" ? "en" : "es-CO", { maximumFractionDigits: 2 });
+  return filasDePatch(plano).map(({ caja, equipo, entrada, puerto, metros }) => ({ caja, datos: [
+    nombre(caja), String(puerto), String(entrada.canal), entrada.senal.trim() || nombre(equipo), nombre(equipo), formato.format(metros),
+  ] }));
+}
+
+function tablaDePatch(documento = false) {
+  const filas = datosPatch(documento);
+  if (!filas.length) return;
+  const t = documento ? doc : pantalla;
+  const tabla = document.createElement("table");
+  tabla.setAttribute("aria-label", t("patch"));
+  const encabezado = tabla.createTHead().insertRow();
+  for (const columna of columnasPatch) {
+    const celda = document.createElement("th");
+    celda.scope = "col";
+    celda.textContent = t(columna);
+    encabezado.append(celda);
+  }
+  let cajaActual: Elemento | undefined;
+  let cuerpo: HTMLTableSectionElement | undefined;
+  for (const { caja, datos } of filas) {
+    if (caja !== cajaActual) {
+      cajaActual = caja;
+      cuerpo = tabla.createTBody();
+    }
+    const fila = cuerpo!.insertRow();
+    for (const dato of datos) fila.insertCell().textContent = dato;
+  }
+  return tabla;
+}
+
+function actualizarCableado() {
+  const ajustes = ajustesCableado(plano);
+  capaCableado.checked = ajustes.visible;
+  if (margenCable !== document.activeElement) margenCable.value = String(ajustes.margenM);
+  const tabla = tablaDePatch();
+  const cantidad = tabla ? tabla.rows.length - 1 : 0;
+  control("conteo-patch").textContent = cantidad ? `· ${cantidad} ${cantidad === 1 ? "entrada" : "entradas"}` : "";
+  control("tabla-patch").replaceChildren(tabla ?? "Todavía no hay entradas asignadas a una caja.");
+}
+
+capaCableado.addEventListener("change", () => {
+  plano.cableado = { ...ajustesCableado(plano), visible: capaCableado.checked };
+  if (capaCableado.checked && lienzo.hidden) control("vista-planta").click();
+  repintar();
+  persistir();
+});
+margenCable.addEventListener("change", () => {
+  if (!margenCable.reportValidity()) {
+    margenCable.value = String(ajustesCableado(plano).margenM);
+    return;
+  }
+  plano.cableado = { ...ajustesCableado(plano), margenM: margenCable.valueAsNumber };
+  persistir("Margen de cable actualizado.");
+});
+
+function actualizarSalidas() {
+  const salidas = plano.salidas ?? [];
+  // Si el equipo vinculado ya no está en el escenario, el vínculo se suelta.
+  for (const salida of salidas) if (salida.elementoId && !plano.elementos.some(elemento => elemento.id === salida.elementoId)) delete salida.elementoId;
+  const filas = control("filas-salidas");
+  filas.replaceChildren();
+  salidas.forEach((salida, indice) => {
+    const fila = document.createElement("tr");
+    const numero = document.createElement("td");
+    numero.textContent = String(indice + 1);
+    fila.append(numero);
+    const campoTexto = (valor: string, etiqueta: string, maximo: number, clave: "nombre" | "destino" | "notas") => {
+      const celda = document.createElement("td");
+      const entrada = document.createElement("input");
+      entrada.value = valor;
+      entrada.maxLength = maximo;
+      entrada.setAttribute("aria-label", `${etiqueta} de la mezcla ${indice + 1}`);
+      entrada.addEventListener("input", () => { salida[clave] = entrada.value; persistir(); });
+      celda.append(entrada);
+      return celda;
+    };
+    const tipo = document.createElement("td");
+    const selector = document.createElement("select");
+    selector.setAttribute("aria-label", `Tipo de la mezcla ${indice + 1}`);
+    for (const [clave, nombre] of Object.entries(tiposSalida)) selector.add(new Option(nombre, clave));
+    selector.value = salida.tipo;
+    selector.addEventListener("change", () => { if (esTipoSalida(selector.value)) salida.tipo = selector.value; persistir(); });
+    tipo.append(selector);
+    const equipo = document.createElement("td");
+    const selectorEquipo = document.createElement("select");
+    selectorEquipo.setAttribute("aria-label", `Equipo de la mezcla ${indice + 1}`);
+    selectorEquipo.add(new Option("Sin equipo", ""));
+    for (const elemento of plano.elementos) selectorEquipo.add(new Option(etiquetaElemento(elemento), elemento.id));
+    selectorEquipo.value = salida.elementoId ?? "";
+    selectorEquipo.addEventListener("change", () => {
+      if (selectorEquipo.value) salida.elementoId = selectorEquipo.value;
+      else delete salida.elementoId;
+      persistir();
+    });
+    equipo.append(selectorEquipo);
+    const quitar = document.createElement("td");
+    const boton = document.createElement("button");
+    boton.type = "button";
+    boton.textContent = "×";
+    boton.title = `Quitar la mezcla ${indice + 1}`;
+    boton.setAttribute("aria-label", `Quitar la mezcla ${indice + 1}`);
+    boton.addEventListener("click", () => {
+      plano.salidas = salidas.filter(otra => otra !== salida);
+      if (!plano.salidas.length) delete plano.salidas;
+      actualizarSalidas();
+      persistir(`Se quitó la mezcla ${indice + 1}.`);
+    });
+    quitar.append(boton);
+    fila.append(campoTexto(salida.nombre, "Nombre", 70, "nombre"), tipo, equipo, campoTexto(salida.destino, "Destino", 70, "destino"), campoTexto(salida.notas, "Notas", 240, "notas"), quitar);
+    filas.append(fila);
+  });
+  control("salidas-vacio").hidden = salidas.length > 0;
+  control("tabla-salidas").hidden = salidas.length === 0;
+  control("conteo-salidas").textContent = salidas.length === 1 ? "1 mezcla" : `${salidas.length} mezclas`;
+  control<HTMLButtonElement>("agregar-salida").disabled = salidas.length >= MAX_SALIDAS;
+}
+
+control("agregar-salida").addEventListener("click", () => {
+  const salidas = plano.salidas ??= [];
+  if (salidas.length >= MAX_SALIDAS) return;
+  salidas.push(salidaNueva(salidas.length + 1));
+  actualizarSalidas();
+  persistir();
+  control("filas-salidas").lastElementChild?.querySelector("input")?.focus();
+});
+
+let versiones: Version[] = [];
+try { versiones = leerVersiones(localStorage.getItem(CLAVE_VERSIONES)); } catch { /* Sin almacenamiento local no hay versiones. */ }
+const formatoFecha = new Intl.DateTimeFormat("es-CO", { dateStyle: "medium", timeStyle: "short" });
+
+/** Guarda la lista propuesta. Si el navegador la rechaza, la lista visible no cambia y devuelve false. */
+function guardarVersiones(propuesta: Version[], mensaje?: string): boolean {
+  try {
+    localStorage.setItem(CLAVE_VERSIONES, JSON.stringify(propuesta));
+  } catch {
+    avisar("No se guardó el cambio en las versiones: el navegador se quedó sin espacio. Quita alguna versión o usa Guardar plano.", true);
+    return false;
+  }
+  versiones = propuesta;
+  if (mensaje) avisar(mensaje);
+  return true;
+}
+
+function mostrarCambios(version: Version) {
+  const cambios = compararPlanos(leerPlano(version.contenido), plano);
+  control("titulo-cambios-version").textContent = `Qué cambió desde «${version.nombre}»`;
+  control("detalle-cambios-version").replaceChildren(...(cambios.length ? cambios : ["Sin cambios respecto a esta versión."]).map(texto => {
+    const item = document.createElement("li");
+    item.textContent = texto;
+    return item;
+  }));
+  control("cambios-version").hidden = false;
+}
+
+function actualizarVersiones() {
+  const lista = control("lista-versiones");
+  lista.replaceChildren();
+  for (const version of versiones) {
+    const item = document.createElement("li");
+    const nombre = document.createElement("strong");
+    nombre.textContent = version.nombre;
+    const fecha = document.createElement("span");
+    fecha.className = "sub";
+    fecha.textContent = formatoFecha.format(new Date(version.fecha));
+    const estadoVersion = document.createElement("select");
+    estadoVersion.setAttribute("aria-label", `Estado de «${version.nombre}»`);
+    for (const [clave, texto] of Object.entries(estadosVersion)) estadoVersion.add(new Option(texto, clave));
+    estadoVersion.value = version.estado;
+    estadoVersion.dataset.estado = version.estado;
+    estadoVersion.addEventListener("change", () => {
+      if (!esEstadoVersion(estadoVersion.value)) return;
+      const estadoNuevo = estadoVersion.value;
+      if (guardarVersiones(versiones.map(otra => (otra === version ? { ...otra, estado: estadoNuevo } : otra)))) actualizarVersiones();
+      else estadoVersion.value = version.estado;
+    });
+    const accion = (texto: string, alHacer: () => void) => {
+      const boton = document.createElement("button");
+      boton.type = "button";
+      boton.textContent = texto;
+      boton.setAttribute("aria-label", `${texto} «${version.nombre}»`);
+      boton.addEventListener("click", alHacer);
+      return boton;
+    };
+    item.append(nombre, fecha, estadoVersion,
+      accion("Qué cambió", () => mostrarCambios(version)),
+      accion("Restaurar", () => reemplazar(leerPlano(version.contenido), `Versión «${version.nombre}» restaurada.`, true)),
+      accion("Eliminar", () => {
+        if (!window.confirm(`¿Eliminar la versión «${version.nombre}»? No se puede deshacer.`)) return;
+        if (!guardarVersiones(versiones.filter(otra => otra !== version), `Versión «${version.nombre}» eliminada.`)) return;
+        control("cambios-version").hidden = true;
+        actualizarVersiones();
+      }));
+    lista.append(item);
+  }
+  control("versiones-vacio").hidden = versiones.length > 0;
+  control("conteo-versiones").textContent = versiones.length ? `· ${versiones.length}` : "";
+  control<HTMLButtonElement>("guardar-version").disabled = versiones.length >= MAX_VERSIONES;
+}
+
+const selectorEstadoVersion = control<HTMLSelectElement>("estado-version");
+for (const [clave, texto] of Object.entries(estadosVersion)) selectorEstadoVersion.add(new Option(texto, clave));
+control("guardar-version").addEventListener("click", () => {
+  const campoNombre = control<HTMLInputElement>("nombre-version");
+  const estadoElegido = esEstadoVersion(selectorEstadoVersion.value) ? selectorEstadoVersion.value : "borrador";
+  const version = crearVersion(plano, campoNombre.value || plano.nombre || `Versión ${versiones.length + 1}`, estadoElegido);
+  if (!guardarVersiones([version, ...versiones].slice(0, MAX_VERSIONES), `Versión «${version.nombre}» guardada como ${estadosVersion[version.estado].toLowerCase()}.`)) return;
+  campoNombre.value = "";
+  actualizarVersiones();
+});
+actualizarVersiones();
+
+const formaSerie = control<HTMLSelectElement>("forma-serie");
+const tipoSerie = control<HTMLSelectElement>("tipo-serie");
+for (const [clave, texto] of Object.entries(formasDeSerie)) formaSerie.add(new Option(texto, clave));
+for (const tipo of tiposDeSerie) tipoSerie.add(new Option(tipos[tipo].nombre, tipo));
+formaSerie.addEventListener("change", () => {
+  control("rotulo-radio-serie").textContent = formaSerie.value === "circulo" ? "Radio (m)" : formaSerie.value === "rectangulo" ? "Medio lado (m)" : "Mitad del largo (m)";
+});
+control<HTMLFormElement>("formulario-serie").addEventListener("submit", evento => {
+  evento.preventDefault();
+  try {
+    const forma = formaSerie.value as FormaDeSerie;
+    const seleccionado = elementoActual();
+    const centro: [number, number] = seleccionado ? [seleccionado.x, seleccionado.y] : [plano.ancho / 2, plano.fondo / 2];
+    const grupo = nombreDeGrupoLibre(plano, forma === "linea" ? "Línea" : "Anillo");
+    const cajas = crearSerieDeAltavoces(plano, {
+      forma, tipo: tipoSerie.value as TipoDeSerie, centro, grupo,
+      cantidad: control<HTMLInputElement>("cantidad-serie").valueAsNumber,
+      radio: control<HTMLInputElement>("radio-serie").valueAsNumber,
+      prefijo: control<HTMLInputElement>("prefijo-serie").value,
+    });
+    insertarVarios(cajas);
+    persistir(`${cajas.length} cajas colocadas en «${grupo}». Se mueven y giran juntas.`);
+  } catch (error) {
+    avisar(error instanceof Error ? error.message : "No se pudo colocar la serie.", true);
+  }
+});
+
+function nombresPersonalizados(modelo: { nombre: string; elementos: Elemento[] }) {
+  return [...new Set(modelo.elementos.map(elemento => elemento.etiqueta.trim())
+    .filter(nombre => nombre && nombre !== modelo.nombre && nombre !== tipos[modelo.elementos[0].tipo].nombre))];
+}
+
+function rotuloRider(nombre: string) {
+  return idiomaActual() === "en" ? nombreRiderEnIngles(nombre) ?? traducirNombre(nombre) : nombre;
+}
+function tablaRider(rider: NonNullable<ReturnType<typeof inventarioRider>>) {
+  const tabla = document.createElement("table");
+  tabla.className = "plot-tabla-rider";
+  tabla.setAttribute("aria-label", rotuloRider(rider.nombre));
+  const encabezado = tabla.createTHead().insertRow();
+  for (const titulo of [doc("equipo"), doc("colocado"), doc("paraMontar"), doc("respaldo")]) {
+    const celda = document.createElement("th");
+    celda.scope = "col";
+    celda.textContent = titulo;
+    encabezado.append(celda);
+  }
+  const cuerpo = tabla.createTBody();
+  for (const equipo of rider.equipos) {
+    const fila = cuerpo.insertRow();
+    fila.dataset.estado = equipo.reserva ? "reserva" : equipo.colocados < equipo.rider ? "pendiente" : "completo";
+    for (const dato of [rotuloRider(equipo.nombre), equipo.colocados || "—", equipo.rider || "—", equipo.reserva || "—"]) {
+      fila.insertCell().textContent = String(dato);
+    }
+  }
+  return tabla;
+}
+
+function actualizarInventario() {
+  const inventario = control("inventario-plano");
+  const cantidad = plano.elementos.length;
+  const conteo = control("conteo-inventario");
+  const resumen = cantidad === 1 ? "1 elemento" : `${cantidad} elementos`;
+  if (conteo.textContent !== resumen) conteo.textContent = resumen;
+  control("inventario-vacio").hidden = cantidad !== 0;
+  const grupos = inventarioPlano(plano).map(grupo => {
+    const seccion = document.createElement("section");
+    seccion.className = "plot-inventario-grupo";
+    seccion.dataset.grupo = grupo.grupo;
+    const titulo = document.createElement("h3");
+    titulo.textContent = grupo.nombre;
+    const lista = document.createElement("ul");
+    for (const modelo of grupo.modelos) {
+      const item = document.createElement("li");
+      item.dataset.tipo = modelo.tipo;
+      const fila = document.createElement("div");
+      fila.className = "plot-inventario-modelo";
+      const nombreModelo = document.createElement("span");
+      nombreModelo.textContent = modelo.nombre;
+      const unidades = document.createElement("b");
+      unidades.textContent = `×${modelo.elementos.length}`;
+      unidades.setAttribute("aria-label", `${modelo.elementos.length} ${modelo.elementos.length === 1 ? "unidad" : "unidades"}`);
+      fila.append(nombreModelo, unidades);
+      item.append(fila);
+      const nombres = nombresPersonalizados(modelo);
+      if (nombres.length) {
+        const detalle = document.createElement("p");
+        detalle.className = "plot-inventario-nombres";
+        detalle.textContent = nombres.join(" · ");
+        item.append(detalle);
+      }
+      lista.append(item);
+    }
+    seccion.append(titulo, lista);
+    return seccion;
+  });
+  inventario.replaceChildren(...grupos);
+  const rider = inventarioRider(plano);
+  control("inventario-rider").hidden = !rider;
+  control("titulo-inventario-rider").textContent = rider ? `Rider · ${rotuloRider(rider.nombre)}` : "Rider";
+  control("detalle-inventario-rider").replaceChildren(...(rider ? [tablaRider(rider)] : []));
+}
+
+function refrescarPlano() {
+  actualizarRetardos();
+  actualizarEnergia();
+  descartarFicha();
+  ultimoPedido = new Set();
+  deshacerAsistente.hidden = true;
+  personalizadosAsistente.hidden = true;
+  respuestaAsistente.hidden = true;
+  nombre.value = plano.nombre;
+  sincronizarHoja();
+  ancho.value = String(plano.ancho);
+  fondo.value = String(plano.fondo);
+  altura.value = String(plano.alturaEscenario);
+  rejilla.checked = plano.rejilla;
+  notas.value = plano.notas;
+  filtroBackline.value = plano.rider ?? "";
+  filtroGrupo.disabled = Boolean(plano.rider);
+  filtrarBiblioteca();
+  actualizarCapas();
+  actualizarMedidas();
+  mostrarInspector();
+  actualizarLista();
+  actualizarSalidas();
+  actualizarArea();
+  actualizarCotas();
+  actualizarCableado();
+  actualizarInventario();
+  mostrarCreditos();
+  repintar();
+  void refrescarFotos();
+}
+
+function actualizarMedidas() {
+  control("medidas-plano").textContent = dimensionesDelPlano(plano);
+}
+
+function poderReemplazar() {
+  return respaldo === JSON.stringify(plano) || window.confirm("¿Reemplazar el plano actual? Los cambios que no hayas guardado en un archivo se perderán.");
+}
+
+function reemplazar(nuevo: Plano, mensaje: string, desdeArchivo = false) {
+  if (!poderReemplazar()) return;
+  cancelarGestoPlanta();
+  plano = nuevo;
+  respaldo = JSON.stringify(desdeArchivo ? nuevo : planoNuevo());
+  idSeleccionado = "";
+  marcados.clear();
+  activarSeleccionMultiple(false);
+  activarMedicion(false);
+  activarArea(false);
+  activarCota(false);
+  camaraPlanta = camaraEncuadrada;
+  actualizarZoomPlanta();
+  visor.encuadrar();
+  refrescarPlano();
+  persistir(mensaje);
+}
+
+function mostrarConsumo(elemento: Elemento) {
+  control<HTMLInputElement>("vatios-elemento").value = elemento.vatios === undefined ? "" : String(elemento.vatios);
+  control<HTMLInputElement>("circuito-elemento").value = elemento.circuito ?? "";
+}
+
+function tablaEnergia(documento = false) {
+  const cargas = cargasPorCircuito(plano);
+  if (!cargas.length) return;
+  const t = documento ? doc : pantalla;
+  const n = new Intl.NumberFormat(documento && idiomaActual() === "en" ? "en" : "es-CO", { maximumFractionDigits: 1 });
+  const tabla = document.createElement("table");
+  tabla.className = "plot-tabla-energia";
+  const encabezado = tabla.createTHead().insertRow();
+  for (const clave of ["circuito", "equipos", "consumo", "corriente", "usoBreaker"] as const) {
+    const celda = document.createElement("th");
+    celda.scope = "col";
+    celda.textContent = t(clave);
+    encabezado.append(celda);
+  }
+  const cuerpo = tabla.createTBody();
+  for (const carga of cargas) {
+    const fila = cuerpo.insertRow();
+    fila.dataset.estado = carga.estado;
+    const nota = carga.estado === "alto" ? ` · ${t("cargaAlta")}` : carga.estado === "excedido" ? ` · ${t("cargaExcedida")}` : "";
+    const equipos = carga.equipos.map(elemento => (documento ? etiquetaDocumento(elemento) : etiquetaElemento(elemento))).join(", ");
+    for (const dato of [carga.circuito || t("sinCircuito"), equipos, n.format(carga.vatios), n.format(carga.amperios), carga.circuito ? `${n.format(carga.uso * 100)} %${nota}` : "—"]) {
+      fila.insertCell().textContent = dato;
+    }
+  }
+  return tabla;
+}
+
+function actualizarEnergia() {
+  const ajustes = ajustesDeEnergia(plano);
+  const voltaje = control<HTMLInputElement>("voltaje-energia"), breaker = control<HTMLInputElement>("breaker-energia");
+  if (document.activeElement !== voltaje) voltaje.value = String(ajustes.voltaje);
+  if (document.activeElement !== breaker) breaker.value = String(ajustes.breaker);
+  control("tabla-energia").replaceChildren(tablaEnergia() ?? "Ningún equipo tiene consumo escrito todavía.");
+  const total = vatiosTotales(plano);
+  control("total-energia").textContent = total ? `${new Intl.NumberFormat("es-CO").format(total)} W en total` : "";
+  const problemas = cargasPorCircuito(plano).filter(carga => carga.estado === "alto" || carga.estado === "excedido");
+  const aviso = control("aviso-energia");
+  aviso.hidden = !problemas.length;
+  aviso.textContent = problemas.length ? `Revisa la carga de: ${problemas.map(carga => carga.circuito).join(", ")}.` : "";
+  control("circuitos-usados").replaceChildren(...[...new Set(plano.elementos.flatMap(elemento => (elemento.circuito ? [elemento.circuito] : [])))].map(nombre => new Option(nombre, nombre)));
+}
+
+for (const [id, campo] of [["voltaje-energia", "voltaje"], ["breaker-energia", "breaker"]] as const) {
+  control<HTMLInputElement>(id).addEventListener("change", () => {
+    const entrada = control<HTMLInputElement>(id);
+    if (!entrada.reportValidity()) return;
+    plano.energia = { ...ajustesDeEnergia(plano), [campo]: entrada.valueAsNumber };
+    persistir();
+  });
+}
+control<HTMLInputElement>("vatios-elemento").addEventListener("change", () => {
+  const elemento = elementoActual(), entrada = control<HTMLInputElement>("vatios-elemento");
+  if (!elemento || !entrada.reportValidity()) return;
+  if (entrada.value === "") delete elemento.vatios;
+  else elemento.vatios = entrada.valueAsNumber;
+  persistir();
+});
+control<HTMLInputElement>("circuito-elemento").addEventListener("change", () => {
+  const elemento = elementoActual();
+  if (!elemento) return;
+  const nombre = control<HTMLInputElement>("circuito-elemento").value.trim().slice(0, 20);
+  if (nombre) elemento.circuito = nombre;
+  else delete elemento.circuito;
+  persistir();
+});
+
+function estaEscribiendo() {
+  const activo = document.activeElement;
+  return activo instanceof HTMLTextAreaElement || (activo instanceof HTMLInputElement && activo.type === "text");
+}
+
+function actualizarHistorial() {
+  control<HTMLButtonElement>("deshacer-plano").disabled = !historial.puedeDeshacer;
+  control<HTMLButtonElement>("rehacer-plano").disabled = !historial.puedeRehacer;
+}
+
+function anotarCambio() {
+  historial.registrar(JSON.stringify(plano), { escribiendo: estaEscribiendo() });
+  actualizarHistorial();
+}
+
+function viajarEnElHistorial(direccion: "deshacer" | "rehacer") {
+  cancelarGestoPlanta();
+  const estado = direccion === "deshacer" ? historial.deshacer() : historial.rehacer();
+  if (estado === undefined) return;
+  if (poniendoCota) activarCota(false);
+  restaurando = true;
+  try {
+    plano = leerPlano(estado);
+    if (!plano.elementos.some(elemento => elemento.id === idSeleccionado)) idSeleccionado = "";
+    refrescarPlano();
+    persistir(direccion === "deshacer" ? "Cambio deshecho." : "Cambio rehecho.");
+  } catch (error) {
+    avisar(error instanceof Error ? error.message : "No se pudo recuperar ese estado.", true);
+  } finally {
+    restaurando = false;
+    actualizarHistorial();
+  }
+}
+
+control("deshacer-plano").addEventListener("click", () => viajarEnElHistorial("deshacer"));
+control("rehacer-plano").addEventListener("click", () => viajarEnElHistorial("rehacer"));
+window.addEventListener("keydown", evento => {
+  if (!(evento.ctrlKey || evento.metaKey) || evento.altKey || estaEscribiendo()) return;
+  // En los campos numéricos y de búsqueda manda el deshacer propio del navegador.
+  if (evento.target instanceof HTMLInputElement && !["checkbox", "range"].includes(evento.target.type)) return;
+  const tecla = evento.key.toLowerCase();
+  const direccion = tecla === "z" ? (evento.shiftKey ? "rehacer" : "deshacer") : tecla === "y" ? "rehacer" : undefined;
+  if (!direccion) return;
+  evento.preventDefault();
+  viajarEnElHistorial(direccion);
+});
+
+function actualizarVarios() {
+  const lista = control("lista-varios");
+  const elementos = planoVisible(plano).elementos;
+  const visibles = new Set(elementos.map(equipo => equipo.id));
+  marcados = new Set([...marcados].filter(id => visibles.has(id)));
+  const marcadosEnLista = lienzo.hidden ? marcados : new Set(bloqueDeSeleccion(plano, marcados, false).map(equipo => equipo.id));
+  const enfocado = (document.activeElement as HTMLInputElement | null)?.dataset.equipo;
+  lista.replaceChildren(...elementos.map(elemento => {
+    const rotulo = document.createElement("label");
+    const casilla = document.createElement("input");
+    casilla.type = "checkbox";
+    casilla.dataset.equipo = elemento.id;
+    casilla.checked = marcadosEnLista.has(elemento.id);
+    casilla.addEventListener("change", () => {
+      if (!lienzo.hidden) alternarSeleccion(elemento, marcados);
+      else if (casilla.checked) marcados.add(elemento.id);
+      else marcados.delete(elemento.id);
+    });
+    rotulo.append(casilla, elemento.grupo ? `${etiquetaElemento(elemento)} · ${elemento.grupo}` : etiquetaElemento(elemento));
+    return rotulo;
+  }));
+  if (enfocado) lista.querySelector<HTMLInputElement>(`input[data-equipo="${CSS.escape(enfocado)}"]`)?.focus({ preventScroll: true });
+  actualizarAccionesSeleccion();
+}
+
+function recargarFotosPropias() {
+  if (plano.elementos.some(elemento => elemento.foto || elemento.fotoPlanta)) void refrescarFotos();
+}
+
+function agruparMarcados(nombre: string | undefined) {
+  const elegidos = nombre && !lienzo.hidden ? bloqueDeSeleccion(plano, idsSeleccionados(), false)
+    : plano.elementos.filter(elemento => marcados.has(elemento.id));
+  if (nombre !== undefined && elegidos.length < 2) { avisar("Marca al menos dos elementos para agruparlos.", true); return; }
+  if (!elegidos.length) { avisar("Marca los elementos que quieres sacar de su grupo.", true); return; }
+  plano.elementos = agruparSeleccion(plano, new Set(elegidos.map(elemento => elemento.id)), nombre);
+  recargarFotosPropias();
+  if (lienzo.hidden || !nombre) marcados.clear();
+  mostrarInspector();
+  repintar();
+  persistir(nombre ? `${elegidos.length} elementos agrupados en «${nombre}».` : `${elegidos.length} elementos salieron de su grupo.`);
+}
+
+control("agrupar-varios").addEventListener("click", () => {
+  const campo = control<HTMLInputElement>("nombre-varios");
+  let n = 1;
+  while (plano.elementos.some(elemento => elemento.grupo === `Grupo ${n}`)) n++;
+  agruparMarcados(campo.value.trim().slice(0, 40) || `Grupo ${n}`);
+  campo.value = "";
+});
+control("desagrupar-varios").addEventListener("click", () => agruparMarcados(undefined));
+
+function idsSeleccionados(): ReadonlySet<string> {
+  return marcados.size ? marcados : new Set(idSeleccionado ? [idSeleccionado] : []);
+}
+
+function aplicarSeleccion(ids: ReadonlySet<string>, preferido = idSeleccionado) {
+  marcados = new Set(ids);
+  idSeleccionado = marcados.has(preferido) ? preferido : [...marcados][0] ?? "";
+  mostrarInspector();
+  mostrarCreditos();
+  repintar();
+}
+
+function alternarSeleccion(elemento: Elemento, base = idsSeleccionados()) {
+  const ids = new Set(base);
+  const unidad = bloqueDeSeleccion(plano, new Set([elemento.id]), false);
+  if (unidad.some(equipo => ids.has(equipo.id))) {
+    for (const equipo of unidad) ids.delete(equipo.id);
+  } else ids.add(elemento.id);
+  aplicarSeleccion(ids, elemento.id);
+}
+
+function actualizarAccionesSeleccion() {
+  const herramientas = control("acciones-seleccion");
+  herramientas.hidden = lienzo.hidden || (!modoMultiple && !marcados.size);
+  control("ayuda-teclado").hidden = !herramientas.hidden;
+  if (herramientas.hidden) return;
+  const ids = idsSeleccionados();
+  const cantidad = bloqueDeSeleccion(plano, ids, false).length;
+  const transportados = bloqueDeSeleccion(plano, ids).length - cantidad;
+  const unidades = unidadesDeSeleccion(plano, ids).length;
+  control("conteo-seleccion").textContent = `${cantidad} ${cantidad === 1 ? "seleccionado" : "seleccionados"}${transportados ? ` · ${transportados} en tarima` : ""}`;
+  control<HTMLButtonElement>("agrupar-seleccion").disabled = unidades < 2 && cantidad < 2;
+  control<HTMLButtonElement>("duplicar-seleccion").disabled = !cantidad;
+  control<HTMLButtonElement>("eliminar-seleccion").disabled = !cantidad;
+  control<HTMLButtonElement>("limpiar-seleccion").disabled = !cantidad;
+  control<HTMLSelectElement>("alinear-seleccion").disabled = unidades < 2;
+  control<HTMLSelectElement>("distribuir-seleccion").disabled = unidades < 3;
+}
+
+control("agrupar-seleccion").addEventListener("click", () => {
+  const sugerido = nombreDeGrupoLibre(plano, "Grupo");
+  const grupo = window.prompt("Nombre del grupo:", sugerido)?.trim().slice(0, 40);
+  if (grupo) agruparMarcados(grupo);
+});
+control("limpiar-seleccion").addEventListener("click", () => aplicarSeleccion(new Set()));
+control("duplicar-seleccion").addEventListener("click", () => {
+  const ids = idsSeleccionados();
+  const equipos = bloqueDeSeleccion(plano, ids);
+  const copias = duplicarSeleccion(plano, equipos, equipos.map(() => crypto.randomUUID()));
+  if (!copias) { avisar(`La selección no se puede duplicar dentro del escenario o supera el límite de ${MAX_ELEMENTOS} equipos.`, true); return; }
+  plano.elementos.push(...copias);
+  aplicarSeleccion(new Set(copias.filter((_, i) => ids.has(equipos[i].id)).map(equipo => equipo.id)));
+  actualizarLista();
+  actualizarInventario();
+  persistir(`Se duplicaron ${copias.length} equipos.`);
+  if (copias.some(equipo => equipo.foto || equipo.fotoPlanta)) void refrescarFotos();
+});
+for (const id of ["alinear-seleccion", "distribuir-seleccion"]) {
+  const campo = control<HTMLSelectElement>(id);
+  campo.addEventListener("change", () => {
+    const orden = campo.value as Alineacion | Eje | "";
+    campo.value = "";
+    if (!orden) return;
+    const cambios = ordenarSeleccion(plano, idsSeleccionados(), orden);
+    if (!cambios) { avisar("La operación no cabe dentro de los bordes o no hay espacio entre las huellas.", true); return; }
+    if (!cambios.length) return;
+    restaurarPosturas(plano, cambios);
+    mostrarInspector();
+    repintar();
+    persistir(orden === "x" || orden === "y" ? "Selección distribuida." : "Selección alineada.");
+  });
+}
+
+function tablaRetardos(documento = false) {
+  const filas = calcularRetardos(plano);
+  if (!filas.length) return;
+  const t = documento ? doc : pantalla;
+  const n = new Intl.NumberFormat(documento && idiomaActual() === "en" ? "en" : "es-CO", {maximumFractionDigits:2});
+  const tabla = document.createElement("table"), encabezado = tabla.createTHead().insertRow();
+  for (const clave of ["equipo","distancia","retardo"] as const) {
+    const th = document.createElement("th"); th.scope = "col"; th.textContent = t(clave); encabezado.append(th);
+  }
+  const cuerpo = tabla.createTBody();
+  for (const {caja, distancia, retardo} of filas) {
+    const fila = cuerpo.insertRow();
+    for (const v of [documento ? etiquetaDocumento(caja) : etiquetaElemento(caja), n.format(distancia), n.format(retardo)]) fila.insertCell().textContent = v;
+  }
+  return tabla;
+}
+
+function actualizarRetardos() {
+  const ref = control<HTMLSelectElement>("ret-ref"), grupos = control<HTMLSelectElement>("ret-grupo");
+  const cajas = plano.elementos.filter(esCaja);
+  const nombres = [...new Set(cajas.map(e => e.grupo).filter((g): g is string => Boolean(g)))];
+  const r = plano.retardos;
+  if (r && !cajas.some(e => e.id === r.referencia)) r.referencia = "";
+  if (r && !nombres.includes(r.grupo)) r.grupo = "";
+  ref.replaceChildren(new Option("Elegir caja", ""), ...cajas.map(e => new Option(etiquetaElemento(e),e.id)));
+  grupos.replaceChildren(new Option("Elegir grupo", ""), ...nombres.map(g => new Option(g,g)));
+  ref.value = r?.referencia ?? ""; grupos.value = r?.grupo ?? "";
+  control<HTMLInputElement>("ret-temp").value = String(r?.temperatura ?? 20);
+  control<HTMLInputElement>("ret-margen").value = String(r?.margenMs ?? 0);
+  const tabla = tablaRetardos();
+  control("ret-tabla").replaceChildren(tabla ?? "Elige una referencia y un grupo de altavoces.");
+}
+for (const id of ["ret-ref","ret-grupo","ret-temp","ret-margen"]) control(id).addEventListener("change", () => {
+  const temp = control<HTMLInputElement>("ret-temp"), margen = control<HTMLInputElement>("ret-margen");
+  if (!temp.reportValidity() || !margen.reportValidity()) { actualizarRetardos(); return; }
+  plano.retardos = { referencia:control<HTMLSelectElement>("ret-ref").value, grupo:control<HTMLSelectElement>("ret-grupo").value,
+    temperatura:temp.valueAsNumber, margenMs:margen.value ? margen.valueAsNumber : 0 };
+  persistir();
+});
+
+const archivoFicha = control<HTMLInputElement>("ficha-archivo");
+const confirmarFicha = control<HTMLButtonElement>("ficha-confirmar");
+let fichaPendiente: FichaMusico | undefined, propuestaMostrada = "", lecturaFicha = 0;
+function descartarFicha() {
+  lecturaFicha++; fichaPendiente = undefined; propuestaMostrada = ""; archivoFicha.value = "";
+  confirmarFicha.hidden = true; control("ficha-propuesta").textContent = "";
+}
+function describirFicha(f: FichaMusico) {
+  const p = proponerFicha(f, plano);
+  return [f.musico, tipos[f.instrumento].nombre, f.referencia, f.microfono && "Micrófono preferido · " + f.microfono,
+    ...p.entradas.map(c => `Canal ${c.canal} · ${c.senal}${c.canal !== c.solicitado ? " (solicitado " + c.solicitado + ", ocupado)" : ""}`),
+    p.monitor ? `${tipos[p.monitor].nombre} · mezcla ${p.mezcla}` : "Sin monitor"].filter(Boolean).join(" / ");
+}
+archivoFicha.addEventListener("change", async () => {
+  const archivo = archivoFicha.files?.[0];
+  descartarFicha();
+  if (!archivo) return;
+  const turno = lecturaFicha;
+  try {
+    if (archivo.size > LIMITE_FICHA) throw new Error("La ficha supera 32 KiB.");
+    const f = leerFicha(await archivo.text());
+    if (turno !== lecturaFicha) return;
+    propuestaMostrada = describirFicha(f); fichaPendiente = f;
+    control("ficha-propuesta").textContent = propuestaMostrada; confirmarFicha.hidden = false;
+  } catch (e) { if (turno === lecturaFicha) control("ficha-propuesta").textContent = e instanceof Error ? e.message : "Ficha inválida."; }
+});
+confirmarFicha.addEventListener("click", () => {
+  const f = fichaPendiente;
+  if (!f) return;
+  try {
+    const resumen = describirFicha(f);
+    if (resumen !== propuestaMostrada) {
+      propuestaMostrada = resumen; control("ficha-propuesta").textContent = "El montaje cambió. Revisa nuevamente · " + resumen; return;
+    }
+    const p = proponerFicha(f, plano), pos = posicionInicial();
+    const instrumento = elementoNuevo(f.instrumento,pos.x,pos.y);
+    instrumento.etiqueta = f.referencia || tipos[f.instrumento].nombre;
+    instrumento.notas = [f.musico, f.microfono && "Micrófono preferido · " + f.microfono].filter(Boolean).join(" · ");
+    const micro = fichaComercial(f.microfono);
+    instrumento.entradas = p.entradas.map(c => ({canal:c.canal, senal:c.senal,
+      ...(micro && tipos[micro.tipo].grupo === "microfonia" ? {microfono:nombreComercial(micro)} : {})}));
+    const nuevos = [instrumento];
+    if (p.monitor && p.mezcla) {
+      const monitor = elementoNuevo(p.monitor, pos.x, Math.max(0, pos.y - 0.75));
+      monitor.notas = f.musico; nuevos.push(monitor);
+      const salida = salidaNueva(p.mezcla);
+      salida.tipo = f.monitor === "inear" ? "inear" : "cuna"; salida.destino = f.musico; salida.elementoId = monitor.id;
+      (plano.salidas ??= []).push(salida);
+    }
+    insertarVarios(nuevos);
+    descartarFicha(); control("ficha-propuesta").textContent = "Ficha agregada · " + f.musico;
+  } catch (e) { control("ficha-propuesta").textContent = e instanceof Error ? e.message : "Revisa la propuesta."; }
+});
+
+function posicionInicial() {
+  const candidatos = [0.5, 0.25, 0.75, 0.125, 0.375, 0.625, 0.875];
+  const visible = lienzo.hidden ? lienzo3d : lienzo;
+  const vista = vistaPlano(plano, visible.clientWidth, visible.clientHeight);
+  let mejor = { x: plano.ancho / 2, y: plano.fondo / 2 };
+  let mayorDistancia = -1;
+  for (const fy of candidatos) {
+    for (const fx of candidatos) {
+      const px = coordenada(fx * plano.ancho, plano.ancho, plano.rejilla);
+      const py = coordenada(fy * plano.fondo, plano.fondo, plano.rejilla);
+      const distancia = Math.min(...plano.elementos.map(item => Math.hypot(item.x - px, item.y - py))) * vista.escala;
+      if (distancia > 65) return { x: px, y: py };
+      if (distancia > mayorDistancia) {
+        mejor = { x: px, y: py };
+        mayorDistancia = distancia;
+      }
+    }
+  }
+  return mejor;
+}
+
+function insertarVarios(elementos: Elemento[]) {
+  if (plano.elementos.length + elementos.length > MAX_ELEMENTOS) {
+    avisar(`El plano admite hasta ${MAX_ELEMENTOS} elementos.`, true);
+    return;
+  }
+  for (const elemento of elementos) {
+    const grupo = tipos[elemento.tipo].grupo;
+    if (plano.capas && !capaVisible(plano, grupo)) plano.capas.push(grupo);
+  }
+  actualizarCapas();
+  plano.elementos.push(...elementos);
+  // Lo que cae sobre una tarima queda apoyado en ella; una altura propia se respeta.
+  for (const elemento of elementos) if (elemento.tipo !== "tarima") apoyarEnTarimas(plano, elemento);
+  seleccionar(elementos[elementos.length - 1].id);
+  actualizarLista();
+  actualizarInventario();
+  mostrarCreditos();
+  persistir();
+}
+
+function insertar(elemento: Elemento) { insertarVarios([elemento]); }
+
+const asistente = control<HTMLFormElement>("asistente-plano");
+const pedidoAsistente = control<HTMLTextAreaElement>("pedido-asistente");
+const respuestaAsistente = control("respuesta-asistente");
+const personalizadosAsistente = control<HTMLButtonElement>("personalizados-asistente");
+const deshacerAsistente = control<HTMLButtonElement>("deshacer-asistente");
+let ultimoPedido = new Set<string>();
+let capasAntesDelPedido: GrupoEquipo[] | undefined;
+let capasDespuesDelPedido: string | undefined;
+function aplicarPedido(admitirPersonalizados = false) {
+  respuestaAsistente.hidden = false;
+  personalizadosAsistente.hidden = true;
+  try {
+    const { elementos, resumen } = prepararAdiciones(pedidoAsistente.value, plano, admitirPersonalizados);
+    capasAntesDelPedido = plano.capas?.slice();
+    insertarVarios(elementos);
+    capasDespuesDelPedido = JSON.stringify(plano.capas);
+    ultimoPedido = new Set(elementos.map(e => e.id));
+    deshacerAsistente.hidden = false;
+    respuestaAsistente.dataset.error = "false";
+    respuestaAsistente.textContent = "Agregado al escenario · " + resumen;
+    pedidoAsistente.value = "";
+  } catch (error) {
+    respuestaAsistente.dataset.error = "true";
+    respuestaAsistente.textContent = error instanceof Error ? error.message : "No se pudo agregar el pedido.";
+    personalizadosAsistente.hidden = !(error instanceof EquipoSinCatalogo);
+  }
+  pedidoAsistente.focus({ preventScroll: true });
+}
+asistente.addEventListener("submit", evento => {
+  evento.preventDefault();
+  aplicarPedido();
+});
+personalizadosAsistente.addEventListener("click", () => aplicarPedido(true));
+deshacerAsistente.addEventListener("click", () => {
+  plano.elementos = plano.elementos.filter(e => !ultimoPedido.has(e.id));
+  if (JSON.stringify(plano.capas) === capasDespuesDelPedido) {
+    if (capasAntesDelPedido) plano.capas = capasAntesDelPedido;
+    else delete plano.capas;
+    actualizarCapas();
+  }
+  const seleccionado = elementoActual();
+  if (ultimoPedido.has(idSeleccionado) || (seleccionado && !capaVisible(plano, tipos[seleccionado.tipo].grupo))) seleccionar();
+  else { mostrarInspector(); repintar(); }
+  ultimoPedido.clear();
+  deshacerAsistente.hidden = true;
+  personalizadosAsistente.hidden = true;
+  respuestaAsistente.hidden = false;
+  respuestaAsistente.dataset.error = "false";
+  respuestaAsistente.textContent = "Se deshizo el último pedido.";
+  actualizarLista();
+  actualizarInventario();
+  mostrarCreditos();
+  persistir();
+  pedidoAsistente.focus({ preventScroll: true });
+});
+pedidoAsistente.addEventListener("input", () => {
+  personalizadosAsistente.hidden = true;
+  respuestaAsistente.hidden = true;
+});
+pedidoAsistente.addEventListener("keydown", evento => {
+  if (evento.key === "Enter" && !evento.isComposing && (evento.ctrlKey || evento.metaKey)) {
+    evento.preventDefault();
+    if (!evento.repeat) asistente.requestSubmit();
+  }
+});
+
+const biblioteca = control("biblioteca-plano");
+const filtroGrupo = control<HTMLSelectElement>("grupo-biblioteca");
+const filtroMarca = control<HTMLSelectElement>("marca-biblioteca");
+const filtroTexto = control<HTMLInputElement>("buscar-biblioteca");
+const filtroBackline = control<HTMLSelectElement>("lista-backline");
+const grupos = Object.keys(gruposEquipo) as GrupoEquipo[];
+const capas = new Map<GrupoEquipo, HTMLInputElement>();
+for (const grupo of grupos) {
+  const campo = document.createElement("input");
+  campo.type = "checkbox";
+  campo.dataset.capa = grupo;
+  campo.addEventListener("change", () => cambiarCapas(grupos.filter(capa => capas.get(capa)?.checked)));
+  const rotulo = campoEntrada(gruposEquipo[grupo], campo);
+  rotulo.prepend(campo);
+  control("capas-escenario").append(rotulo);
+  capas.set(grupo, campo);
+}
+
+function actualizarCapas() {
+  for (const [grupo, campo] of capas) campo.checked = capaVisible(plano, grupo);
+  const visibles = grupos.filter(grupo => capaVisible(plano, grupo)).length;
+  control("resumen-capas").textContent = visibles === grupos.length ? "· todas" : `· ${visibles} de ${grupos.length}`;
+  control<HTMLButtonElement>("capas-todas").disabled = grupos.every(grupo => capaVisible(plano, grupo));
+  control<HTMLButtonElement>("capas-ninguna").disabled = plano.capas?.length === 0;
+}
+
+function cambiarCapas(activas: GrupoEquipo[]) {
+  if (activas.length === grupos.length) delete plano.capas;
+  else plano.capas = activas;
+  const seleccionado = elementoActual();
+  if (seleccionado && !capaVisible(plano, tipos[seleccionado.tipo].grupo)) idSeleccionado = "";
+  actualizarCapas();
+  mostrarInspector();
+  mostrarCreditos();
+  repintar();
+  persistir();
+}
+
+control("capas-todas").addEventListener("click", () => cambiarCapas(grupos));
+control("capas-ninguna").addEventListener("click", () => cambiarCapas([]));
+
+function textoBusqueda(texto: string) {
+  return texto.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase().trim()
+    .replace(/\belectric[ao]s?\b/g, "electronica");
+}
+
+for (const [grupo, titulo] of Object.entries(gruposEquipo)) {
+  filtroGrupo.add(new Option(titulo, grupo));
+  const panel = document.createElement("section");
+  panel.className = "plot-grupo";
+  panel.dataset.grupo = grupo;
+  const encabezado = document.createElement("h3");
+  encabezado.textContent = titulo;
+  panel.append(encabezado);
+  biblioteca.append(panel);
+  for (const [tipo, ficha] of Object.entries(tipos).filter(([, ficha]) => ficha.grupo === grupo)) {
+    const boton = document.createElement("button");
+    boton.type = "button";
+    boton.className = "plot-tipo";
+    boton.dataset.tipo = tipo;
+    boton.dataset.busqueda = textoBusqueda(`${ficha.nombre} ${ficha.sigla} ${titulo}`);
+    const sigla = document.createElement("span");
+    sigla.className = "plot-tipo-icono";
+    sigla.style.setProperty("--tipo-color", ficha.color);
+    sigla.textContent = ficha.sigla;
+    sigla.setAttribute("aria-hidden", "true");
+    boton.append(sigla, ficha.nombre);
+    boton.addEventListener("click", () => {
+      const posicion = posicionInicial();
+      insertar(elementoNuevo(tipo as Tipo, posicion.x, posicion.y));
+    });
+    panel.append(boton);
+  }
+  for (const ficha of catalogoComercial.filter(ficha => tipos[ficha.tipo].grupo === grupo)) {
+    const nombre = nombreComercial(ficha);
+    const boton = document.createElement("button");
+    boton.type = "button";
+    boton.className = "plot-tipo";
+    boton.dataset.marca = ficha.marca;
+    boton.dataset.busqueda = textoBusqueda([nombre, ficha.modelo.replace(/[^a-z0-9]/gi, ""), ficha.uso, tipos[ficha.tipo].nombre, titulo].join(" "));
+    boton.textContent = nombre;
+    boton.title = ficha.uso;
+    boton.addEventListener("click", () => {
+      const posicion = posicionInicial();
+      const elemento = elementoNuevo(ficha.tipo, posicion.x, posicion.y);
+      elemento.modeloComercial = nombre;
+      insertar(elemento);
+    });
+    panel.append(boton);
+  }
+}
+
+for (const lista of Object.keys(listasBackline).filter(esRiderBackline)) {
+  const ficha = listasBackline[lista];
+  filtroBackline.add(new Option(ficha.nombre, lista));
+  const panel = document.createElement("section");
+  panel.className = "plot-grupo";
+  panel.dataset.lista = lista;
+  panel.hidden = true;
+  for (const equipo of ficha.equipos) {
+    const boton = document.createElement("button");
+    boton.type = "button";
+    boton.className = "plot-tipo";
+    boton.dataset.busqueda = textoBusqueda(`${equipo.nombre} ${tipos[equipo.tipo].nombre}`);
+    const marcaRider = equipo.nombre.match(/\b(Yamaha|DW|Sabian|Ampeg|LP|Fender)\b/i)?.[0];
+    if (marcaRider) boton.dataset.marca = marcaRider;
+    boton.textContent = `${equipo.nombre}${equipo.cantidad > 1 ? ` · ×${equipo.cantidad} en la lista` : ""}`;
+    boton.dataset.reserva = String(Boolean(equipo.reserva));
+    if (equipo.incluye?.length) boton.title = `Incluye ${equipo.incluye.map(([nombre, cantidad]) => `${cantidad} × ${nombre}`).join(", ")}`;
+    boton.addEventListener("click", () => {
+      if (equipo.reserva) {
+        control<HTMLDetailsElement>("inventario-rider").open = true;
+        avisar(`${equipo.nombre} figura en el inventario como respaldo.`);
+        return;
+      }
+      const posicion = posicionInicial();
+      insertar(elementoBackline(lista, equipo, posicion.x, posicion.y));
+    });
+    panel.append(boton);
+    if (marcaRider && !equipo.reserva && !biblioteca.querySelector(`button[data-referencia-general="${CSS.escape(equipo.nombre)}"]`)) {
+      const general = boton.cloneNode(true) as HTMLButtonElement;
+      general.textContent = equipo.nombre;
+      general.dataset.referenciaGeneral = equipo.nombre;
+      general.addEventListener("click", () => {
+        const posicion = posicionInicial();
+        insertar(elementoBackline(lista, equipo, posicion.x, posicion.y));
+      });
+      biblioteca.querySelector(`section[data-grupo="${tipos[equipo.tipo].grupo}"]`)?.append(general);
+    }
+  }
+  biblioteca.append(panel);
+}
+
+const marcasDisponibles = new Set(Array.from(biblioteca.querySelectorAll<HTMLElement>("[data-marca]"), boton => boton.dataset.marca!));
+for (const marca of [...marcasDisponibles].sort()) filtroMarca.add(new Option(marca, marca));
+
+function filtrarBiblioteca() {
+  const palabras = textoBusqueda(filtroTexto.value).split(/\s+/).filter(Boolean);
+  let visibles = 0;
+  for (const grupo of biblioteca.querySelectorAll<HTMLElement>(".plot-grupo")) {
+    const coincideGrupo = filtroBackline.value
+      ? filtroBackline.value === grupo.dataset.lista
+      : !grupo.dataset.lista && (!filtroGrupo.value || filtroGrupo.value === grupo.dataset.grupo);
+    let visiblesGrupo = 0;
+    for (const equipo of grupo.querySelectorAll("button")) {
+      equipo.hidden = !coincideGrupo || Boolean(filtroMarca.value && filtroMarca.value !== equipo.dataset.marca)
+        || !palabras.every(palabra => equipo.dataset.busqueda?.includes(palabra));
+      if (!equipo.hidden) visiblesGrupo++;
+    }
+    grupo.hidden = !visiblesGrupo;
+    visibles += visiblesGrupo;
+  }
+  control("biblioteca-vacia").hidden = visibles > 0;
+  const activos = [filtroGrupo, filtroMarca, filtroBackline].filter(filtro => filtro.value).length;
+  control("resumen-filtros").textContent = activos ? `· ${activos} activo${activos > 1 ? "s" : ""}` : "";
+  biblioteca.scrollTop = 0;
+}
+
+filtroGrupo.addEventListener("change", filtrarBiblioteca);
+filtroMarca.addEventListener("change", filtrarBiblioteca);
+filtroTexto.addEventListener("input", filtrarBiblioteca);
+filtroBackline.addEventListener("change", () => {
+  filtroGrupo.disabled = Boolean(filtroBackline.value);
+  filtrarBiblioteca();
+  if (esRiderBackline(filtroBackline.value)) {
+    plano.rider = filtroBackline.value;
+    actualizarInventario();
+    persistir(`Rider seleccionado · ${listasBackline[plano.rider].nombre}.`);
+  }
+});
+control("quitar-rider").addEventListener("click", () => {
+  delete plano.rider;
+  filtroBackline.value = "";
+  filtroGrupo.disabled = false;
+  filtrarBiblioteca();
+  actualizarInventario();
+  persistir();
+  filtroBackline.focus();
+});
+
+nombre.addEventListener("input", () => { plano.nombre = nombre.value; persistir(); });
+notas.addEventListener("input", () => { plano.notas = notas.value; persistir(); });
+rejilla.addEventListener("change", () => { plano.rejilla = rejilla.checked; persistir(); });
+unidadVista.addEventListener("change", () => {
+  usarUnidad(unidadVista.value === "ft" ? "ft" : "m");
+  try { localStorage.setItem(CLAVE_UNIDAD, unidadVista.value); } catch { /* La preferencia solo vale en esta sesión. */ }
+  actualizarMedidas();
+  actualizarCotas();
+  repintar();
+});
+
+for (const [campo, dimension] of [[ancho, "ancho"], [fondo, "fondo"], [altura, "alturaEscenario"]] as const) {
+  campo.addEventListener("change", () => {
+    if (!campo.validity.valid) {
+      campo.value = String(plano[dimension]);
+      avisar(`Ingresa una medida entre ${campo.min} y ${campo.max} m, con hasta dos decimales.`, true);
+      return;
+    }
+    plano[dimension] = campo.valueAsNumber;
+    if (dimension !== "alturaEscenario") {
+      if (poniendoCota) activarCota(false);
+      if (plano.cotas) {
+        plano.cotas = plano.cotas.filter(cota => cotaValida(cota, plano));
+        if (!plano.cotas.length) delete plano.cotas;
+        actualizarCotas();
+      }
+    }
+    if (plano.areaImpresion && !areaValida(plano.areaImpresion, plano)) {
+      delete plano.areaImpresion;
+      actualizarArea();
+    }
+    for (const elemento of plano.elementos) {
+      elemento.x = Math.min(elemento.x, plano.ancho);
+      elemento.y = Math.min(elemento.y, plano.fondo);
+    }
+    actualizarMedidas();
+    mostrarInspector();
+    repintar();
+    persistir();
+  });
+}
+
+seleccion.addEventListener("change", () => seleccionar(seleccion.value));
+control<HTMLSelectElement>("modelo-comercial").addEventListener("change", evento => {
+  const elemento = elementoActual();
+  if (!elemento || elemento.referencia) return;
+  const nuevo = (evento.currentTarget as HTMLSelectElement).value;
+  if (nuevo) elemento.modeloComercial = nuevo;
+  else delete elemento.modeloComercial;
+  mostrarInspector();
+  actualizarLista();
+  actualizarInventario();
+  repintar();
+  persistir();
+});
+etiqueta.addEventListener("input", () => {
+  const elemento = elementoActual();
+  if (!elemento) return;
+  elemento.etiqueta = etiqueta.value;
+  actualizarSelector();
+  actualizarLista();
+  actualizarInventario();
+  repintar();
+  persistir();
+});
+notasElemento.addEventListener("input", () => {
+  const elemento = elementoActual();
+  if (!elemento) return;
+  elemento.notas = notasElemento.value;
+  actualizarLista();
+  persistir();
+});
+const vuelta = (grados: number) => ((grados % 360) + 360) % 360;
+
+function mostrarGiro(elemento?: Elemento) {
+  rotacion.disabled = !elemento;
+  const angulo = elemento?.giro ?? 0;
+  campoGiro.value = String(angulo);
+  const grados = angulo === 360 ? 360 : vuelta(angulo);
+  deslizadorGiro.value = String(grados);
+  lecturaGiro.value = elemento ? `${grados}°` : "—";
+}
+
+function girarA(grados: number, guardar: boolean) {
+  const elemento = elementoActual();
+  if (!elemento) return;
+  if (!girarConCarga(plano, elemento, grados)) {
+    mostrarGiro(elemento);
+    mostrarPosicion(elemento);
+    repintar();
+    avisar("El grupo o la carga de la tarima no caben en el escenario con ese giro.", true);
+    return;
+  }
+  if (elemento.grupo || elemento.tipo === "tarima") {
+    apoyarEnTarimas(plano, elemento);
+    mostrarPosicion(elemento);
+  }
+  mostrarGiro(elemento);
+  repintar();
+  if (guardar) persistir();
+}
+
+function girarPaso(paso: number) {
+  const elemento = elementoActual();
+  if (!elemento) return;
+  const grados = vuelta(elemento.giro) + paso;
+  girarA(grados === 360 ? 360 : vuelta(grados), true);
+}
+
+control("giro-menos").addEventListener("click", () => girarPaso(-15));
+control("giro-mas").addEventListener("click", () => girarPaso(15));
+deslizadorGiro.addEventListener("input", () => girarA(deslizadorGiro.valueAsNumber, false));
+deslizadorGiro.addEventListener("change", () => girarA(deslizadorGiro.valueAsNumber, true));
+campoGiro.addEventListener("change", () => {
+  if (campoGiro.validity.valid) girarA(campoGiro.valueAsNumber, true);
+  else {
+    mostrarGiro(elementoActual());
+    avisar("Ingresa un giro entero entre −360° y 360°.", true);
+  }
+});
+for (const canvas of [lienzo, lienzo3d]) canvas.addEventListener("keydown", evento => {
+  if (evento.key.toLowerCase() !== "r" || evento.ctrlKey || evento.altKey || evento.metaKey || evento.isComposing || !elementoActual()) return;
+  if (canvas === lienzo && (modoMultiple || marcados.size || midiendo || poniendoCota || definiendoArea || gestoPlanta || multitactil)) return;
+  evento.preventDefault();
+  girarPaso(evento.shiftKey ? -15 : 15);
+});
+
+for (const [campo, eje] of [[x, "x"], [y, "y"], ...propiedades3d] as const) {
+  campo.addEventListener("change", () => {
+    const elemento = elementoActual();
+    if (!elemento) return;
+    if (!campo.validity.valid) {
+      campo.value = String(elemento[eje]);
+      avisar(`Ingresa un valor entre ${metros(Number(campo.min))} y ${metros(Number(campo.max))} m.`, true);
+      return;
+    }
+    const [x0, y0] = [elemento.x, elemento.y];
+    elemento[eje] = campo.valueAsNumber;
+    if (eje === "x" || eje === "y") { moverEnGrupo(plano, elemento, x0, y0); apoyarEnTarimas(plano, elemento); mostrarPosicion(elemento); }
+    repintar();
+    persistir();
+  });
+}
+
+alturaSoporte.addEventListener("change", () => {
+  const elemento = elementoActual();
+  if (!elemento || elemento.alturaSoporte === undefined) return;
+  if (!alturaSoporte.validity.valid) {
+    alturaSoporte.value = String(elemento.alturaSoporte);
+    avisar("Ingresa una altura de apoyo entre 0,05 y 3 m.", true);
+    return;
+  }
+  elemento.alturaSoporte = alturaSoporte.valueAsNumber;
+  repintar();
+  persistir();
+});
+
+botonAgregarEntrada.addEventListener("click", () => {
+  const elemento = elementoActual();
+  const canal = numeroDisponible(plano);
+  if (!elemento || elemento.entradas.length >= MAX_ENTRADAS || canal === undefined) return;
+  elemento.entradas.push({ canal, senal: "" });
+  actualizarEntradas(elemento);
+  actualizarLista();
+  persistir();
+  entradas.lastElementChild?.querySelectorAll("input")[1]?.focus();
+});
+control("duplicar-elemento").addEventListener("click", () => {
+  const elemento = elementoActual();
+  if (!elemento) return;
+  const posicion = posicionInicial();
+  const copia: Elemento = { ...elemento, ...posicion, id: crypto.randomUUID(), entradas: [] };
+  insertar(copia);
+  if (copia.foto || copia.fotoPlanta) void refrescarFotos();
+});
+
+function quitarSeleccion() {
+  cancelarGestoPlanta();
+  const varios = !lienzo.hidden && (marcados.size > 0 || modoMultiple);
+  const ids = varios ? bloqueDeSeleccion(plano, idsSeleccionados(), false).map(equipo => equipo.id)
+    : idSeleccionado ? [idSeleccionado] : [];
+  if (!ids.length) return;
+  const mensaje = ids.length === 1 ? "Se quitó el equipo del escenario." : 'Se quitaron ' + ids.length + ' equipos del escenario.';
+  plano.elementos = eliminarSeleccion(plano, new Set(ids));
+  recargarFotosPropias();
+  seleccionar();
+  actualizarLista();
+  actualizarInventario();
+  mostrarCreditos();
+  persistir(mensaje);
+  (lienzo3d.hidden ? lienzo : lienzo3d).focus({ preventScroll: true });
+}
+
+control("eliminar-seleccion").addEventListener("click", quitarSeleccion);
+control("quitar-elemento").addEventListener("click", quitarSeleccion);
+document.addEventListener("keydown", evento => {
+  if (evento.key !== "Backspace" && evento.key !== "Delete") return;
+  if (evento.defaultPrevented || evento.isComposing || evento.altKey || evento.ctrlKey || evento.metaKey || evento.shiftKey) return;
+  const foco = evento.target;
+  if (foco instanceof HTMLElement && (foco.isContentEditable || foco.closest("input, textarea, select, [role=textbox]"))) return;
+  if (!elementoActual() || gestoPlanta || pellizco || lienzo3d.matches(":active")) return;
+  evento.preventDefault();
+  if (!evento.repeat) quitarSeleccion();
+});
+
+const botonMedir = control<HTMLButtonElement>("medir-plano");
+const botonArea = control<HTMLButtonElement>("area-impresion");
+const botonQuitarArea = control<HTMLButtonElement>("quitar-area");
+const botonMultiple = control<HTMLButtonElement>("seleccion-multiple");
+const botonCota = control<HTMLButtonElement>("agregar-cota");
+const verCotas = control<HTMLInputElement>("mostrar-cotas");
+const guiasPlanta = control<HTMLInputElement>("guias-planta");
+const claveGuiasPlanta = "msound:stage-plot:guias-planta";
+try { guiasPlanta.checked = localStorage.getItem(claveGuiasPlanta) !== "false"; } catch { /* La preferencia queda en memoria. */ }
+
+function actualizarCotas() {
+  const cotas = plano.cotas ?? [];
+  verCotas.checked = !plano.ocultarCotas;
+  botonCota.disabled = cotas.length >= MAX_COTAS;
+  control("panel-cotas").hidden = lienzo.hidden || !cotas.length;
+  control("conteo-cotas").textContent = `· ${cotas.length}`;
+  control("lista-cotas").replaceChildren(...cotas.map((cota, i) => {
+    const fila = document.createElement("li");
+    const punto = ([x, y]: Punto2d) => `(${medidaConUnidad(x)}, ${medidaConUnidad(y)})`;
+    const quitar = document.createElement("button");
+    quitar.type = "button";
+    quitar.textContent = "Quitar";
+    quitar.setAttribute("aria-label", `Quitar cota ${i + 1}`);
+    quitar.addEventListener("click", () => {
+      const restantes = cotas.filter((_, indice) => indice !== i);
+      if (restantes.length) plano.cotas = restantes;
+      else delete plano.cotas;
+      actualizarCotas();
+      repintar();
+      persistir("Cota eliminada.");
+      (control("lista-cotas").querySelectorAll("button")[Math.min(i, restantes.length - 1)] ?? botonCota).focus({ preventScroll: true });
+    });
+    fila.append(`${medidaConUnidad(longitudCota(cota))} · ${punto(cota.a)} a ${punto(cota.b)}`, quitar);
+    return fila;
+  }));
+}
+
+/** En pantallas angostas las herramientas se deslizan de lado: deja a la vista el botón que acaba de aparecer, sin mover la página. */
+function mostrarEnLaFila(boton: HTMLElement) {
+  const fila = boton.parentElement;
+  if (!fila) return;
+  const sobra = boton.getBoundingClientRect().right - fila.getBoundingClientRect().right;
+  if (sobra > 0) fila.scrollLeft += sobra;
+}
+
+function activarCota(activa: boolean) {
+  cancelarGestoPlanta();
+  poniendoCota = activa;
+  inicioCota = undefined;
+  cursorCota = undefined;
+  botonCota.setAttribute("aria-pressed", String(activa));
+  control("cancelar-cota").hidden = !activa;
+  if (activa) mostrarEnLaFila(control("cancelar-cota"));
+  if (activa) {
+    if (midiendo) activarMedicion(false);
+    if (definiendoArea) activarArea(false);
+    if (modoMultiple) activarSeleccionMultiple(false);
+    avisar("Marca el primer punto de la cota. Esc para cancelar.");
+  }
+  repintar();
+}
+
+function marcarCota(punto: Punto2d) {
+  if (!inicioCota) {
+    inicioCota = punto;
+    cursorCota = undefined;
+    avisar("Marca el segundo punto de la cota. Esc para cancelar.");
+    return;
+  }
+  const cota = { a: inicioCota, b: punto };
+  if (!cotaValida(cota, plano)) {
+    avisar("Separa los puntos de la cota al menos 1 cm.", true);
+    return;
+  }
+  if ((plano.cotas?.length ?? 0) >= MAX_COTAS) return;
+  (plano.cotas ??= []).push(cota);
+  activarCota(false);
+  actualizarCotas();
+  persistir("Cota guardada · " + medidaConUnidad(longitudCota(cota)) + (plano.ocultarCotas ? ". Las cotas están ocultas: marca «Mostrar e imprimir cotas» para verlas." : "."));
+}
+
+botonCota.addEventListener("click", () => activarCota(!poniendoCota));
+control("cancelar-cota").addEventListener("click", () => activarCota(false));
+verCotas.addEventListener("change", () => {
+  if (verCotas.checked) delete plano.ocultarCotas;
+  else plano.ocultarCotas = true;
+  repintar();
+  persistir();
+});
+guiasPlanta.addEventListener("change", () => {
+  try { localStorage.setItem(claveGuiasPlanta, String(guiasPlanta.checked)); } catch { /* La preferencia queda en memoria. */ }
+  repintar();
+});
+
+function marcoPlanta() {
+  const rect = lienzo.getBoundingClientRect();
+  const base = vistaPlano(plano, rect.width, rect.height);
+  return { rect, base, vista: aplicarCamara(base, rect.width, rect.height, camaraPlanta) };
+}
+
+function puntoDeLienzo(evento: MouseEvent, rect: DOMRect): Punto2d {
+  return [evento.clientX - rect.left, evento.clientY - rect.top];
+}
+
+function puntoDeEscenario(punto: Punto2d, ajustar = false): Punto2d {
+  const { x, y } = coordenadasEscenario(marcoPlanta().vista, ...punto);
+  if (ajustar) return [coordenada(x, plano.ancho, plano.rejilla), coordenada(y, plano.fondo, plano.rejilla)];
+  return [Math.max(0, Math.min(plano.ancho, x)), Math.max(0, Math.min(plano.fondo, y))];
+}
+
+function rectanguloDeArea() {
+  if (gestoPlanta?.tipo !== "area") return plano.areaImpresion;
+  const caja = rectanguloEntre(gestoPlanta.a, gestoPlanta.b);
+  return { x: caja.x, y: caja.y, ancho: caja.ancho, fondo: caja.alto };
+}
+
+function actualizarArea() {
+  botonQuitarArea.hidden = !plano.areaImpresion;
+  botonArea.setAttribute("aria-pressed", String(definiendoArea));
+}
+
+function activarArea(activa: boolean) {
+  cancelarGestoPlanta();
+  definiendoArea = activa;
+  if (activa) {
+    if (poniendoCota) activarCota(false);
+    if (modoMultiple) activarSeleccionMultiple(false);
+    if (midiendo) activarMedicion(false);
+    avisar("Arrastra sobre el plano para marcar el área que se imprime. Esc para cancelar.");
+  }
+  actualizarArea();
+  repintar();
+}
+
+function activarMedicion(activa: boolean) {
+  cancelarGestoPlanta();
+  midiendo = activa;
+  botonMedir.setAttribute("aria-pressed", String(activa));
+  if (activa) {
+    if (poniendoCota) activarCota(false);
+    if (modoMultiple) activarSeleccionMultiple(false);
+    if (definiendoArea) activarArea(false);
+    avisar("Marca dos puntos del plano para medir la distancia. Esc para salir.");
+  } else medicion = undefined;
+  repintar();
+}
+
+function activarSeleccionMultiple(activa: boolean) {
+  cancelarGestoPlanta();
+  modoMultiple = activa;
+  botonMultiple.setAttribute("aria-pressed", String(activa));
+  if (activa) {
+    if (poniendoCota) activarCota(false);
+    if (midiendo) activarMedicion(false);
+    if (definiendoArea) activarArea(false);
+    if (!marcados.size && idSeleccionado) aplicarSeleccion(new Set([idSeleccionado]));
+  }
+  control("ayuda-plano").textContent = activa
+    ? "Toca equipos o arrastra un rectángulo para marcarlos. Arrastra un equipo marcado para mover la selección."
+    : "Rueda o pellizca para acercar. Arrastra el fondo para desplazar la vista. Usa Mayús + clic, Mayús + arrastre o el botón Seleccionar varios.";
+  actualizarAccionesSeleccion();
+  repintar();
+}
+
+botonMultiple.addEventListener("click", () => activarSeleccionMultiple(!modoMultiple));
+botonMedir.addEventListener("click", () => {
+  if (lienzo.hidden) control("vista-planta").click();
+  activarMedicion(!midiendo);
+});
+botonArea.addEventListener("click", () => {
+  if (lienzo.hidden) control("vista-planta").click();
+  activarArea(!definiendoArea);
+});
+botonQuitarArea.addEventListener("click", () => {
+  activarArea(false);
+  delete plano.areaImpresion;
+  actualizarArea();
+  repintar();
+  persistir("Se quitó el área de impresión. Se imprime todo el escenario.");
+});
+
+type InicioGesto = { puntero: number; inicio: Punto2d; ultimo: Punto2d; movido: boolean };
+type GestoPlanta = InicioGesto & (
+  | { tipo: "area"; a: Punto2d; b: Punto2d }
+  | { tipo: "medir" }
+  | { tipo: "cota" }
+  | { tipo: "fondo"; camara: typeof camaraPlanta }
+  | { tipo: "seleccion"; equipo?: Elemento }
+  | { tipo: "giro"; equipo: Elemento; antes: Postura[]; anguloInicial: number; giroInicial: number }
+  | { tipo: "equipo"; equipo: Elemento; antes: Postura[]; ids: ReadonlySet<string>; ancla: { x: number; y: number }; alternar: boolean }
+);
+
+let gestoPlanta: GestoPlanta | undefined;
+const puntosTactiles = new Map<number, Punto2d>();
+let multitactil = false;
+let pellizco: { dedos: [number, number]; centro: Punto2d; distancia: number; camara: typeof camaraPlanta } | undefined;
+let framePlanta = 0;
+
+function repintarGesto() {
+  if (framePlanta) return;
+  framePlanta = requestAnimationFrame(() => {
+    framePlanta = 0;
+    repintar();
+  });
+}
+
+function actualizarZoomPlanta() {
+  control<HTMLButtonElement>("acercar-plano").disabled = !lienzo.hidden && camaraPlanta.zoom >= zoomMaximo;
+  control<HTMLButtonElement>("alejar-plano").disabled = !lienzo.hidden && camaraPlanta.zoom <= zoomMinimo;
+}
+
+function zoomDePlanta(factor: number, punto?: Punto2d) {
+  if (gestoPlanta || multitactil) return;
+  const { base, rect } = marcoPlanta();
+  const ancla = punto ?? [rect.width / 2, rect.height / 2];
+  camaraPlanta = acercarCamara(base, rect.width, rect.height, camaraPlanta, ancla, ancla, factor);
+  actualizarZoomPlanta();
+  repintarGesto();
+}
+
+function cancelarGestoPlanta() {
+  const gesto = gestoPlanta;
+  gestoPlanta = undefined;
+  pellizco = undefined;
+  if (!gesto) return;
+  if (gesto.tipo === "equipo" || gesto.tipo === "giro") {
+    restaurarPosturas(plano, gesto.antes);
+    const elemento = elementoActual();
+    if (elemento) mostrarPosicion(elemento);
+    mostrarGiro(elemento);
+  }
+  lienzo.style.cursor = "";
+  repintar();
+}
+
+function coincidenPosturas(antes: Postura[]) {
+  return antes.every(postura => {
+    const equipo = plano.elementos.find(e => e.id === postura.id);
+    return equipo && equipo.x === postura.x && equipo.y === postura.y && equipo.z === postura.z && equipo.giro === postura.giro;
+  });
+}
+
+function cambiarPosicionSeleccion(gesto: Extract<GestoPlanta, { tipo: "equipo" }>, vista: ReturnType<typeof vistaPlano>) {
+  const destino = coordenadasEscenario(vista, ...gesto.ultimo);
+  restaurarPosturas(plano, gesto.antes);
+  const { equipo, ancla } = gesto;
+  const dx = destino.x - ancla.x, dy = destino.y - ancla.y;
+  const delta: Punto2d = [
+    Math.abs(dx) < 1e-9 ? 0 : coordenada(equipo.x + dx, plano.ancho, plano.rejilla) - equipo.x,
+    Math.abs(dy) < 1e-9 ? 0 : coordenada(equipo.y + dy, plano.fondo, plano.rejilla) - equipo.y,
+  ];
+  restaurarPosturas(plano, moverSeleccion(plano, gesto.ids, delta));
+  const elemento = elementoActual();
+  if (elemento) mostrarPosicion(elemento);
+  repintarGesto();
+}
+
+lienzo.addEventListener("wheel", evento => {
+  evento.preventDefault();
+  const rect = lienzo.getBoundingClientRect();
+  zoomDePlanta(factorDeRueda(evento.deltaY, evento.deltaMode, rect.height), puntoDeLienzo(evento, rect));
+}, { passive: false });
+
+lienzo.addEventListener("pointerdown", evento => {
+  if (evento.button !== 0) return;
+  const { rect, vista, base } = marcoPlanta();
+  const inicio = puntoDeLienzo(evento, rect);
+  if (evento.pointerType === "touch") {
+    puntosTactiles.set(evento.pointerId, inicio);
+    lienzo.setPointerCapture(evento.pointerId);
+    if (puntosTactiles.size >= 2 && !pellizco) {
+      cancelarGestoPlanta();
+      multitactil = true;
+      const [[primero, a], [segundo, b]] = [...puntosTactiles];
+      pellizco = { ...centroYDistancia(a, b), dedos: [primero, segundo], camara: limitarCamara(base, rect.width, rect.height, camaraPlanta) };
+    }
+  }
+  if (!evento.isPrimary || gestoPlanta || multitactil) return;
+  evento.preventDefault();
+  lienzo.focus({ preventScroll: true });
+  lienzo.setPointerCapture(evento.pointerId);
+  const gesto: InicioGesto = { puntero: evento.pointerId, inicio, ultimo: inicio, movido: false };
+  if (definiendoArea) {
+    const punto = puntoDeEscenario(inicio, true);
+    gestoPlanta = { ...gesto, tipo: "area", a: punto, b: punto };
+    repintarGesto();
+    return;
+  }
+  if (midiendo || poniendoCota) {
+    gestoPlanta = { ...gesto, tipo: poniendoCota ? "cota" : "medir" };
+    return;
+  }
+  const seleccionado = elementoActual();
+  if (seleccionado && !marcados.size && !modoMultiple && !evento.shiftKey) {
+    const m = manijaGiro(vista, seleccionado);
+    if (Math.hypot(inicio[0] - m.x, inicio[1] - m.y) <= 11) {
+      gestoPlanta = { ...gesto, tipo: "giro", equipo: seleccionado, antes: capturarPosturas(plano, seleccionado),
+        giroInicial: seleccionado.giro, anguloInicial: Math.atan2(m.cy - inicio[1], inicio[0] - m.cx) };
+      lienzo.style.cursor = "grabbing";
+      return;
+    }
+  }
+  const equipo = elementoEnPunto(planoVisible(plano), vista, ...inicio, idSeleccionado, visor.fotos);
+  const ids = idsSeleccionados();
+  const dentroDeSeleccion = equipo && bloqueDeSeleccion(plano, ids).some(e => e.id === equipo.id);
+  if (evento.shiftKey || (modoMultiple && !dentroDeSeleccion)) {
+    gestoPlanta = { ...gesto, tipo: "seleccion", equipo };
+    lienzo.style.cursor = "crosshair";
+  } else if (equipo) {
+    const elegidos = dentroDeSeleccion ? ids : new Set([equipo.id]);
+    const antes = bloqueDeSeleccion(plano, elegidos).map(({ id, x, y, z, giro }) => ({ id, x, y, z, giro }));
+    gestoPlanta = { ...gesto, tipo: "equipo", equipo, antes, ids: elegidos, ancla: coordenadasEscenario(vista, ...inicio), alternar: modoMultiple };
+    lienzo.style.cursor = "grabbing";
+  } else {
+    gestoPlanta = { ...gesto, tipo: "fondo", camara: limitarCamara(base, rect.width, rect.height, camaraPlanta) };
+    lienzo.style.cursor = "grabbing";
+  }
+});
+
+function avanzarGesto(gesto: GestoPlanta, punto: Punto2d, marco: ReturnType<typeof marcoPlanta>) {
+  const [dx, dy] = [punto[0] - gesto.inicio[0], punto[1] - gesto.inicio[1]];
+  if (!gesto.movido && Math.hypot(dx, dy) < 4) return;
+  if (gesto.movido && punto[0] === gesto.ultimo[0] && punto[1] === gesto.ultimo[1]) return;
+  gesto.movido = true;
+  gesto.ultimo = punto;
+  switch (gesto.tipo) {
+    case "fondo":
+      camaraPlanta = limitarCamara(marco.base, marco.rect.width, marco.rect.height,
+        { ...gesto.camara, dx: gesto.camara.dx + dx, dy: gesto.camara.dy + dy });
+      break;
+    case "area":
+      gesto.b = puntoDeEscenario(punto, true);
+      break;
+    case "giro": {
+      restaurarPosturas(plano, gesto.antes);
+      const m = manijaGiro(marco.vista, gesto.equipo);
+      if (Math.hypot(punto[0] - m.cx, punto[1] - m.cy) < 3) {
+        mostrarGiro(gesto.equipo);
+        mostrarPosicion(gesto.equipo);
+        break;
+      }
+      const angulo = Math.atan2(m.cy - punto[1], punto[0] - m.cx);
+      girarA(vuelta(Math.round(gesto.giroInicial + (angulo - gesto.anguloInicial) * 180 / Math.PI)), false);
+      return;
+    }
+    case "equipo":
+      cambiarPosicionSeleccion(gesto, marco.vista);
+      return;
+    case "medir":
+    case "cota":
+    case "seleccion":
+      break;
+  }
+  repintarGesto();
+}
+
+lienzo.addEventListener("pointermove", evento => {
+  const marco = marcoPlanta();
+  const punto = puntoDeLienzo(evento, marco.rect);
+  if (puntosTactiles.has(evento.pointerId)) puntosTactiles.set(evento.pointerId, punto);
+  if (multitactil) {
+    if (!pellizco || !pellizco.dedos.includes(evento.pointerId)) return;
+    const [a, b] = pellizco.dedos.map(id => puntosTactiles.get(id)!);
+    const actual = centroYDistancia(a, b);
+    if (pellizco.distancia < 1) {
+      pellizco = { ...pellizco, ...actual };
+      return;
+    }
+    camaraPlanta = acercarCamara(marco.base, marco.rect.width, marco.rect.height, pellizco.camara,
+      pellizco.centro, actual.centro, actual.distancia / pellizco.distancia);
+    actualizarZoomPlanta();
+    repintarGesto();
+    return;
+  }
+  if (gestoPlanta?.puntero === evento.pointerId) avanzarGesto(gestoPlanta, punto, marco);
+  else if (!gestoPlanta) {
+    lienzo.style.cursor = midiendo || definiendoArea || poniendoCota || modoMultiple || evento.shiftKey ? "crosshair" : "grab";
+    if (poniendoCota && inicioCota && evento.pointerType !== "touch") {
+      cursorCota = puntoDeEscenario(punto, true);
+      repintarGesto();
+    }
+  }
+});
+
+function finalizarGesto(evento: PointerEvent, cancelar = false) {
+  puntosTactiles.delete(evento.pointerId);
+  if (multitactil && evento.pointerType === "touch") {
+    if (pellizco?.dedos.includes(evento.pointerId)) pellizco = undefined;
+    if (!puntosTactiles.size) multitactil = false;
+    return;
+  }
+  const gesto = gestoPlanta;
+  if (gesto?.puntero !== evento.pointerId) return;
+  if (cancelar) { cancelarGestoPlanta(); return; }
+  const marco = marcoPlanta();
+  avanzarGesto(gesto, puntoDeLienzo(evento, marco.rect), marco);
+  const area = gesto.tipo === "area" ? rectanguloDeArea() : undefined;
+  gestoPlanta = undefined;
+  lienzo.style.cursor = "";
+  switch (gesto.tipo) {
+    case "area":
+      if (area && areaValida(area, plano)) {
+        plano.areaImpresion = area;
+        activarArea(false);
+        persistir("Área de impresión guardada · " + medidaConUnidad(area.ancho) + " × " + medidaConUnidad(area.fondo) + ".");
+      } else avisar("El área debe medir al menos " + AREA_MINIMA + " m por lado. Vuelve a arrastrar.", true);
+      break;
+    case "medir":
+      if (!gesto.movido) {
+        const marca = puntoDeEscenario(gesto.inicio);
+        if (!medicion || medicion.b) medicion = { a: marca };
+        else {
+          medicion = { a: medicion.a, b: marca };
+          avisar("Distancia: " + medidaConUnidad(distanciaEntre(medicion.a, marca)) + ".");
+        }
+      }
+      break;
+    case "cota":
+      if (!gesto.movido) marcarCota(puntoDeEscenario(gesto.inicio, true));
+      break;
+    case "seleccion":
+      if (gesto.movido) {
+        const ids = elementosEnRectangulo(planoVisible(plano), marco.vista, rectanguloEntre(gesto.inicio, gesto.ultimo));
+        if (ids.length) aplicarSeleccion(new Set([...idsSeleccionados(), ...ids]));
+      } else if (gesto.equipo) alternarSeleccion(gesto.equipo);
+      break;
+    case "equipo":
+      if (!gesto.movido && gesto.alternar) alternarSeleccion(gesto.equipo);
+      else if (!gesto.movido || gesto.ids !== marcados) seleccionar(gesto.equipo.id);
+      if (!coincidenPosturas(gesto.antes)) persistir();
+      break;
+    case "giro":
+      if (!coincidenPosturas(gesto.antes)) persistir();
+      break;
+    case "fondo":
+      if (!gesto.movido) seleccionar();
+      break;
+  }
+  repintarGesto();
+}
+
+lienzo.addEventListener("pointerup", evento => finalizarGesto(evento));
+lienzo.addEventListener("pointercancel", evento => finalizarGesto(evento, true));
+lienzo.addEventListener("lostpointercapture", evento => {
+  if (lienzo.hasPointerCapture(evento.pointerId)) return;
+  // Edge puede entregar la pérdida de captura anterior al comenzar el siguiente arrastre con el mismo puntero.
+  if (evento.buttons && (gestoPlanta?.puntero === evento.pointerId || puntosTactiles.has(evento.pointerId))) {
+    const { rect } = marcoPlanta();
+    const [x, y] = puntoDeLienzo(evento, rect);
+    if (x >= 0 && y >= 0 && x < rect.width && y < rect.height) {
+      lienzo.setPointerCapture(evento.pointerId);
+      if (lienzo.hasPointerCapture(evento.pointerId)) return;
+    }
+  }
+  finalizarGesto(evento, true);
+});
+for (const tipo of ["pointerup", "pointercancel"] as const) {
+  document.addEventListener(tipo, evento => {
+    if (evento.target !== lienzo) finalizarGesto(evento, true);
+  }, true);
+}
+lienzo.addEventListener("keydown", evento => {
+  if (evento.key === "Escape") {
+    if (gestoPlanta || pellizco) cancelarGestoPlanta();
+    else if (definiendoArea) activarArea(false);
+    else if (midiendo) activarMedicion(false);
+    else if (poniendoCota) activarCota(false);
+    else {
+      aplicarSeleccion(new Set());
+      if (modoMultiple) activarSeleccionMultiple(false);
+    }
+    return;
+  }
+  const ejes: Record<string, Punto2d> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowDown: [0, -1], ArrowUp: [0, 1] };
+  const direccion = ejes[evento.key];
+  if (!elementoActual() || !direccion || gestoPlanta || multitactil || midiendo || poniendoCota || definiendoArea) return;
+  evento.preventDefault();
+  const paso = evento.shiftKey ? 1 : (plano.rejilla ? PASO_REJILLA : 0.05);
+  const cambios = moverSeleccion(plano, idsSeleccionados(), [direccion[0] * paso, direccion[1] * paso]);
+  if (!cambios.length) return;
+  restaurarPosturas(plano, cambios);
+  mostrarPosicion(elementoActual()!);
+  repintar();
+  persistir();
+});
+
+function nombreArchivo() {
+  const limpio = plano.nombre.trim().replace(/[<>:"/\\|?*\x00-\x1f]/g, "-").replace(/[. ]+$/, "");
+  return limpio.slice(0, 100) || "stage-plot";
+}
+
+function descargar(contenido: Blob, nombre: string) {
+  const url = URL.createObjectURL(contenido);
+  const enlace = document.createElement("a");
+  enlace.href = url;
+  enlace.download = nombre;
+  document.body.append(enlace);
+  enlace.click();
+  enlace.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function lienzoExportado(montaje3d = false, incluirCreditos = false, vista3d: Vista3d = visor.vista) {
+  const creditos = incluirCreditos && montaje3d && visor.fotos ? fotosDelMontaje(false, null) : [];
+  const textoCapas = plano.capas ? `${doc("capasVisibles")} · ${plano.capas.map(grupo => traducirNombre(gruposEquipo[grupo])).join(" · ") || doc("ninguna")}` : "";
+  const altoCapas = textoCapas ? 26 : 0;
+  const altoCreditos = creditos.length ? 34 + Math.ceil(creditos.length / 2) * 15 : 0;
+  const visible = planoVisible(plano);
+  const imagen = document.createElement("canvas");
+  imagen.width = 2400;
+  imagen.height = 1440 + (altoCapas + altoCreditos) * 2;
+  const ctx = imagen.getContext("2d");
+  if (!ctx) throw new Error("El navegador no pudo preparar la imagen del plano.");
+  ctx.scale(2, 2);
+  const ancho = imagen.width / 2, alto = 720;
+  if (montaje3d) dibujar3d(ctx, visible, vista3d, { ancho, alto, etiquetas: visor.etiquetas, guias: visor.guias, haces: visor.haces,
+    fotos: visor.fotos, titulo: plano.nombre.trim() || doc("tituloPlano") });
+  else dibujarPlano(ctx, recortarPlano(visible), ancho, alto, undefined, true, visor.fotos);
+  if (altoCapas || altoCreditos) {
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, alto, ancho, imagen.height / 2 - alto);
+    ctx.textAlign = "left";
+    ctx.fillStyle = "#14273a";
+    ctx.font = "700 12px Inter, 'Segoe UI', sans-serif";
+    if (textoCapas) ctx.fillText(textoCapas, 38, alto + 17, ancho - 76);
+    if (creditos.length) {
+      ctx.fillText(doc("creditosFotosPie"), 38, alto + altoCapas + 15);
+      ctx.font = "10px Inter, 'Segoe UI', sans-serif";
+      for (const [i, foto] of creditos.entries()) {
+        ctx.fillText(`${foto.titulo} · ${foto.autor} · ${foto.licencia}`, 38 + (i % 2) * (ancho / 2 - 10), alto + altoCapas + 32 + Math.floor(i / 2) * 15, ancho / 2 - 45);
+      }
+    }
+  }
+  return imagen;
+}
+
+control("nuevo-plano").addEventListener("click", () => reemplazar(planoNuevo(), "Plano nuevo listo para editar."));
+control("ejemplo-plano").addEventListener("click", () => reemplazar(planoDemostracion3d(), "Ejemplo de banda cargado."));
+control("abrir-plano").addEventListener("click", () => archivo.click());
+control("guardar-plano").addEventListener("click", () => {
+  const contenido = JSON.stringify(plano, null, 2);
+  descargar(new Blob([contenido], { type: "application/json;charset=utf-8" }), `${nombreArchivo()}.msound-stage.json`);
+  respaldo = JSON.stringify(plano);
+  avisar("Descarga del plano editable iniciada.");
+});
+archivo.addEventListener("change", async () => {
+  const elegido = archivo.files?.[0];
+  archivo.value = "";
+  if (!elegido) return;
+  try {
+    if (elegido.size > 5 * 1024 * 1024) throw new Error("El plano supera el tamaño máximo de 5 MB.");
+    reemplazar(leerPlano(await elegido.text()), "Plano abierto.", true);
+  } catch (error) {
+    avisar(error instanceof Error ? error.message : "No se pudo abrir el plano.", true);
+  }
+});
+const CLAVE_IDIOMA = "msound:stage-plot:idioma";
+const idiomaDocumento = control<HTMLSelectElement>("idioma-documento");
+try {
+  if (localStorage.getItem(CLAVE_IDIOMA) === "en") idiomaDocumento.value = "en";
+} catch { /* Sin almacenamiento local el documento sale en español. */ }
+usarIdioma(idiomaDocumento.value === "en" ? "en" : "es");
+idiomaDocumento.addEventListener("change", () => {
+  const idioma: Idioma = idiomaDocumento.value === "en" ? "en" : "es";
+  usarIdioma(idioma);
+  actualizarInventario();
+  mostrarCreditos();
+  try { localStorage.setItem(CLAVE_IDIOMA, idioma); } catch { /* La preferencia solo vale en esta sesión. */ }
+});
+const modoExportar = control<HTMLSelectElement>("modo-exportar");
+const vistaFrente: Vista3d = { ...vistaInicial, modo: "frente" };
+const dialogoHoja = control<HTMLDialogElement>("dialogo-hoja");
+const camposHoja = {
+  fecha: control<HTMLInputElement>("hoja-fecha"), revision: control<HTMLInputElement>("hoja-revision"),
+  contacto: control<HTMLInputElement>("hoja-contacto"), papel: control<HTMLSelectElement>("hoja-papel"),
+  orientacion: control<HTMLSelectElement>("hoja-orientacion"), escala: control<HTMLSelectElement>("hoja-escala"),
+};
+const montajeHoja = control<HTMLInputElement>("hoja-montaje");
+const paginaEstilo = document.createElement("style");
+document.head.append(paginaEstilo);
+let imprimirDesdeHoja = false;
+
+function sincronizarHoja() {
+  const h = plano.hoja ?? {};
+  montajeHoja.value = plano.nombre;
+  camposHoja.fecha.value = h.fecha ?? "";
+  camposHoja.revision.value = h.revision ?? "";
+  camposHoja.contacto.value = h.contacto ?? "";
+  camposHoja.papel.value = h.papel ?? "a4";
+  camposHoja.orientacion.value = h.orientacion ?? "vertical";
+  camposHoja.escala.value = h.escala ?? "ajustada";
+  paginaEstilo.textContent = `@page { size: ${h.papel === "carta" ? "letter" : "A4"} ${h.orientacion === "horizontal" ? "landscape" : "portrait"}; margin: 10mm; }`;
+  if (dialogoHoja.open) actualizarPrevia();
+}
+
+function actualizarPrevia() {
+  const aviso = control("aviso-hoja"), paginas = control("paginas-hoja");
+  try {
+    paginas.replaceChildren(...laminasPlanta(plano, visor.fotos));
+    aviso.textContent = "";
+    control<HTMLButtonElement>("imprimir-hoja").disabled = false;
+  } catch (error) {
+    aviso.textContent = error instanceof Error ? error.message : "No se pudo preparar la hoja.";
+    paginas.replaceChildren();
+    control<HTMLButtonElement>("imprimir-hoja").disabled = true;
+  }
+}
+
+function abrirHoja() {
+  sincronizarHoja();
+  if (!dialogoHoja.open) dialogoHoja.showModal();
+  actualizarPrevia();
+}
+
+control("configurar-hoja").addEventListener("click", abrirHoja);
+control("cerrar-hoja").addEventListener("click", () => dialogoHoja.close());
+dialogoHoja.addEventListener("keydown", evento => evento.stopPropagation());
+control("opciones-hoja").addEventListener("submit", evento => evento.preventDefault());
+montajeHoja.addEventListener("change", () => {
+  plano.nombre = nombre.value = montajeHoja.value;
+  persistir();
+  actualizarPrevia();
+});
+for (const [campo, entrada] of Object.entries(camposHoja)) {
+  entrada.addEventListener("change", () => {
+    try {
+      plano.hoja = leerHoja({ ...plano.hoja, [campo]: entrada.value });
+      persistir();
+      sincronizarHoja();
+    } catch (error) {
+      sincronizarHoja();
+      control("aviso-hoja").textContent = error instanceof Error ? error.message : "Revisa los datos del cajetín.";
+    }
+  });
+}
+
+function partirTexto(ctx: CanvasRenderingContext2D, texto: string, ancho: number) {
+  const lineas: string[] = [];
+  let actual = "";
+  for (const palabra of texto.split(/\s+/).filter(Boolean)) {
+    const prueba = actual ? `${actual} ${palabra}` : palabra;
+    if (actual && ctx.measureText(prueba).width > ancho) { lineas.push(actual); actual = palabra; } else actual = prueba;
+  }
+  if (actual) lineas.push(actual);
+  return lineas;
+}
+
+/** Hoja única: planta, vista de frente, inventario, lista de canales, salidas y notas. */
+function hojaCompletaPng() {
+  const laminas = laminasPlanta(plano, visor.fotos);
+  const frente = lienzoExportado(true, true, vistaFrente);
+  const margen = 76, ancho = frente.width;
+  const altoLamina = Math.round(laminas[0].height * ancho / laminas[0].width);
+  const altoPlanta = altoLamina * laminas.length;
+  const tinta = "#14273a", tenue = "#415974";
+  type Bloque = { texto: string; titulo?: boolean; columnas?: string[]; encabezado?: boolean };
+  const bloques: Bloque[] = [];
+  const inventario = inventarioPlano(plano);
+  if (inventario.length) {
+    bloques.push({ texto: tituloDeAnexo("inventario"), titulo: true });
+    for (const grupo of inventario) {
+      const equipos = grupo.modelos.map(modelo => {
+        const nombres = nombresPersonalizados(modelo);
+        return `${traducirNombre(modelo.nombre)} ×${modelo.elementos.length}${nombres.length ? ` (${nombres.join(", ")})` : ""}`;
+      });
+      bloques.push({ texto: `${traducirNombre(grupo.nombre)}. ${equipos.join(" · ")}` });
+    }
+  }
+  const canales = listaCanales(plano);
+  if (canales.length) {
+    bloques.push({ texto: tituloDeAnexo("canales"), titulo: true }, { texto: "", columnas: [doc("canal"), doc("senal"), doc("elemento"), doc("microfono")], encabezado: true });
+    for (const { elemento, entrada } of canales) {
+      const microfono = entrada.microfono || (tipos[elemento.tipo].grupo === "microfonia" ? elemento.modeloComercial : "");
+      bloques.push({ texto: "", columnas: [String(entrada.canal), entrada.senal.trim() || etiquetaDocumento(elemento), etiquetaDocumento(elemento), microfono || "—"] });
+    }
+  }
+  if (plano.salidas?.length) {
+    bloques.push({ texto: doc("salidas"), titulo: true }, { texto: "", columnas: [doc("mezcla"), doc("nombre"), doc("tipo"), doc("equipoYDestino")], encabezado: true });
+    plano.salidas.forEach((salida, i) => {
+      const equipoVinculado = plano.elementos.find(elemento => elemento.id === salida.elementoId);
+      const destino = [equipoVinculado ? etiquetaDocumento(equipoVinculado) : "", salida.destino].filter(Boolean).join(" · ");
+      bloques.push({ texto: "", columnas: [String(i + 1), salida.nombre, tipoDeSalida(salida.tipo), destino || "—"] });
+    });
+  }
+  const patch = datosPatch(true);
+  if (patch.length) {
+    bloques.push({ texto: doc("patch"), titulo: true });
+    bloques.push({ texto: `${doc("margenCable")} · ${ajustesCableado(plano).margenM} m` });
+    let cajaActual: Elemento | undefined;
+    for (const { caja, datos } of patch) {
+      if (caja !== cajaActual) {
+        cajaActual = caja;
+        bloques.push({ texto: datos[0] }, { texto: "", columnas: [`${doc("puerto")} · ${doc("canal")}`, doc("senal"), doc("equipo"), doc("longitudCable")], encabezado: true });
+      }
+      bloques.push({ texto: "", columnas: [`${datos[1]} · ${datos[2]}`, datos[3], datos[4], datos[5]] });
+    }
+  }
+  const retardos = calcularRetardos(plano);
+  if (retardos.length) {
+    bloques.push({ texto: doc("retardos"), titulo: true }, { texto: "", columnas: ["#", doc("equipo"), doc("distancia"), doc("retardo")], encabezado: true });
+    const dos = new Intl.NumberFormat(idiomaActual() === "en" ? "en" : "es-CO", { maximumFractionDigits: 2 });
+    retardos.forEach(({ caja, distancia, retardo }, i) => bloques.push({ texto: "", columnas: [String(i + 1), etiquetaDocumento(caja), dos.format(distancia), dos.format(retardo)] }));
+    bloques.push({ texto: doc("avisoRetardo") });
+  }
+  const cargas = cargasPorCircuito(plano);
+  if (cargas.length) {
+    const ajustes = ajustesDeEnergia(plano);
+    const uno = new Intl.NumberFormat(idiomaActual() === "en" ? "en" : "es-CO", { maximumFractionDigits: 1 });
+    bloques.push({ texto: `${doc("energia")} · ${ajustes.voltaje} V · ${ajustes.breaker} A`, titulo: true },
+      { texto: "", columnas: [doc("circuito"), doc("equipos"), `${doc("consumo")} · ${doc("corriente")}`, doc("usoBreaker")], encabezado: true });
+    for (const carga of cargas) {
+      const nota = carga.estado === "alto" ? ` · ${doc("cargaAlta")}` : carga.estado === "excedido" ? ` · ${doc("cargaExcedida")}` : "";
+      bloques.push({ texto: "", columnas: [carga.circuito || doc("sinCircuito"), carga.equipos.map(elemento => etiquetaDocumento(elemento)).join(", "),
+        `${uno.format(carga.vatios)} W · ${uno.format(carga.amperios)} A`, carga.circuito ? `${uno.format(carga.uso * 100)} %${nota}` : "—"] });
+    }
+    bloques.push({ texto: doc("avisoEnergia") });
+  }
+  if (plano.notas.trim()) bloques.push({ texto: doc("notasMontaje"), titulo: true }, { texto: plano.notas.trim() });
+  const columnasX = [margen, margen + 170, margen + 920, margen + 1560];
+  const maquetar = (ctx: CanvasRenderingContext2D, dibujar: boolean, desde: number) => {
+    let y = desde;
+    for (const bloque of bloques) {
+      if (bloque.titulo) {
+        y += 30;
+        ctx.font = "700 34px Inter, 'Segoe UI', sans-serif";
+        if (dibujar) { ctx.fillStyle = tinta; ctx.fillText(bloque.texto, margen, y + 30); }
+        y += 52;
+      } else if (bloque.columnas) {
+        ctx.font = `${bloque.encabezado ? "700" : "500"} 26px Inter, 'Segoe UI', sans-serif`;
+        if (dibujar) {
+          ctx.fillStyle = tinta;
+          bloque.columnas.forEach((dato, i) => ctx.fillText(dato, columnasX[i], y + 24, (columnasX[i + 1] ?? ancho - margen) - columnasX[i] - 20));
+        }
+        y += 38;
+      } else {
+        ctx.font = "26px Inter, 'Segoe UI', sans-serif";
+        for (const linea of partirTexto(ctx, bloque.texto, ancho - margen * 2)) {
+          if (dibujar) { ctx.fillStyle = tenue; ctx.fillText(linea, margen, y + 24); }
+          y += 38;
+        }
+      }
+    }
+    return y + 40;
+  };
+  const medida = document.createElement("canvas").getContext("2d");
+  if (!medida) throw new Error("El navegador no pudo preparar la hoja.");
+  const altoTexto = maquetar(medida, false, 0);
+  const hoja = document.createElement("canvas");
+  hoja.width = ancho;
+  hoja.height = altoPlanta + frente.height + altoTexto;
+  const ctx = hoja.getContext("2d");
+  if (!ctx) throw new Error("El navegador no pudo preparar la hoja.");
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(0, 0, hoja.width, hoja.height);
+  laminas.forEach((lamina, indice) => ctx.drawImage(lamina, 0, indice * altoLamina, ancho, altoLamina));
+  ctx.drawImage(frente, 0, altoPlanta);
+  ctx.textAlign = "left";
+  maquetar(ctx, true, altoPlanta + frente.height);
+  return hoja;
+}
+
+control("exportar-png").addEventListener("click", async () => {
+  if (modoExportar.value === "hoja") {
+    try {
+      await refrescarFotos();
+      hojaCompletaPng().toBlob(imagen => {
+        if (!imagen) { avisar("No se pudo exportar la hoja.", true); return; }
+        descargar(imagen, `${nombreArchivo()}-hoja.png`);
+        avisar("Descarga de la hoja completa iniciada.");
+      }, "image/png");
+    } catch (error) {
+      avisar(error instanceof Error ? error.message : "No se pudo exportar la hoja.", true);
+    }
+    return;
+  }
+  try {
+    const montaje3d = !lienzo3d.hidden;
+    const destino = `${nombreArchivo()}${montaje3d ? visor.vista.modo === "frente" ? "-frente" : "-3d" : ""}.png`;
+    if (!montaje3d || visor.fotos) await refrescarFotos();
+    lienzoExportado(montaje3d, true).toBlob(imagen => {
+      if (!imagen) {
+        avisar("No se pudo exportar el PNG.", true);
+        return;
+      }
+      descargar(imagen, destino);
+      avisar("Descarga del PNG iniciada.");
+    }, "image/png");
+  } catch (error) {
+    avisar(error instanceof Error ? error.message : "No se pudo exportar el PNG.", true);
+  }
+});
+
+/** Los anexos cubren todo el montaje aunque la planta oculte capas: el título lo aclara. */
+function tituloDeAnexo(clave: "inventario" | "canales") {
+  if (!plano.capas) return doc(clave);
+  return doc(clave === "inventario" ? "inventarioCompleto" : "canalesCompleto");
+}
+
+function prepararImpresion() {
+  const impresion = control("plano-impreso");
+  const desdeConfiguracion = imprimirDesdeHoja || dialogoHoja.open;
+  const hoja = !desdeConfiguracion && modoExportar.value === "hoja";
+  impresion.replaceChildren();
+  if (hoja || desdeConfiguracion || lienzo3d.hidden) {
+    const d = distribuirHoja(recortarPlano(planoVisible(plano)));
+    if (!d.cabe) { impresion.textContent = avisoEscala; return; }
+    impresion.style.setProperty("--ancho-hoja", d.ancho + "mm");
+    impresion.style.setProperty("--alto-hoja", d.alto + "mm");
+    for (const lamina of laminasPlanta(plano, visor.fotos)) {
+      lamina.className = "lamina-planta";
+      const pagina = document.createElement("section");
+      pagina.className = "pagina-planta";
+      // Relación exacta 2:1 entre píxeles del canvas y píxeles CSS al imprimir.
+      lamina.style.width = lamina.width / 2 + "px";
+      lamina.style.height = lamina.height / 2 + "px";
+      pagina.append(lamina);
+      impresion.append(pagina);
+    }
+  } else {
+    const diagrama = lienzoExportado(true);
+    diagrama.setAttribute("role", "img");
+    diagrama.setAttribute("aria-label", doc("tituloPlano"));
+    impresion.append(diagrama);
+  }
+  if (hoja) {
+    const frente = lienzoExportado(true, false, vistaFrente);
+    frente.setAttribute("role", "img");
+    frente.setAttribute("aria-label", doc("planoDeFrente"));
+    impresion.append(frente);
+  }
+  const grupos = inventarioPlano(plano);
+  if (grupos.length) {
+    const inventario = document.createElement("section");
+    inventario.className = "plot-inventario-impreso";
+    const titulo = document.createElement("h2");
+    titulo.textContent = tituloDeAnexo("inventario");
+    inventario.append(titulo);
+    for (const grupo of grupos) {
+      const fila = document.createElement("p");
+      const encabezado = document.createElement("strong");
+      encabezado.textContent = `${traducirNombre(grupo.nombre)}. `;
+      const equipos = grupo.modelos.map(modelo => {
+        const nombres = nombresPersonalizados(modelo);
+        return `${traducirNombre(modelo.nombre)} ×${modelo.elementos.length}${nombres.length ? ` (${nombres.join(", ")})` : ""}`;
+      });
+      fila.append(encabezado, equipos.join(" · "));
+      inventario.append(fila);
+    }
+    impresion.append(inventario);
+  }
+  const rider = inventarioRider(plano);
+  if (rider) {
+    const titulo = document.createElement("h2");
+    titulo.textContent = `${doc("rider")} · ${rotuloRider(rider.nombre)}`;
+    impresion.append(titulo, tablaRider(rider));
+  }
+  const canales = listaCanales(plano);
+  if (canales.length) {
+    const titulo = document.createElement("h2");
+    titulo.textContent = tituloDeAnexo("canales");
+    impresion.append(titulo);
+    const repetidos = [...new Set(canales.filter((c, i) => canales[i - 1]?.entrada.canal === c.entrada.canal).map(c => c.entrada.canal))];
+    if (repetidos.length) {
+      const aviso = document.createElement("p");
+      aviso.className = "aviso";
+      aviso.textContent = `${doc("canalesRepetidos")}: ${repetidos.join(", ")}.`;
+      impresion.append(aviso);
+    }
+    const tabla = document.createElement("table");
+    const cabecera = tabla.createTHead().insertRow();
+    for (const clave of ["canal", "senal", "elemento", "microfono", "notas"] as const) {
+      const celda = document.createElement("th");
+      celda.scope = "col";
+      celda.textContent = doc(clave);
+      cabecera.append(celda);
+    }
+    const cuerpo = tabla.createTBody();
+    for (const { elemento, entrada } of canales) {
+      const microfono = entrada.microfono || (tipos[elemento.tipo].grupo === "microfonia" ? elemento.modeloComercial : "");
+      const fila = cuerpo.insertRow();
+      for (const dato of [entrada.canal, entrada.senal.trim() || etiquetaDocumento(elemento), etiquetaDocumento(elemento), microfono || "—", elemento.notas.trim()]) fila.insertCell().textContent = String(dato);
+    }
+    impresion.append(tabla);
+  }
+  if (plano.salidas?.length) {
+    const titulo = document.createElement("h2");
+    titulo.textContent = doc("salidas");
+    const tabla = document.createElement("table");
+    tabla.innerHTML = `<thead><tr>${(["mezcla", "nombre", "tipo", "equipo", "destino", "notas"] as const).map(clave => `<th>${doc(clave)}</th>`).join("")}</tr></thead>`;
+    const cuerpo = document.createElement("tbody");
+    plano.salidas.forEach((salida, indice) => {
+      const fila = document.createElement("tr");
+      const equipoVinculado = plano.elementos.find(elemento => elemento.id === salida.elementoId);
+      for (const dato of [indice + 1, salida.nombre, tipoDeSalida(salida.tipo), equipoVinculado ? etiquetaDocumento(equipoVinculado) : "—", salida.destino || "—", salida.notas]) {
+        const celda = document.createElement("td");
+        celda.textContent = String(dato);
+        fila.append(celda);
+      }
+      cuerpo.append(fila);
+    });
+    tabla.append(cuerpo);
+    impresion.append(titulo, tabla);
+  }
+  const patch = tablaDePatch(true);
+  if (patch) {
+    const titulo = document.createElement("h2"), margen = document.createElement("p");
+    titulo.textContent = doc("patch");
+    const formato = new Intl.NumberFormat(idiomaActual() === "en" ? "en" : "es-CO", { maximumFractionDigits: 2 });
+    margen.textContent = `${doc("margenCable")} · ${formato.format(ajustesCableado(plano).margenM)} m`;
+    impresion.append(titulo, margen, patch);
+  }
+  const retardosImpresos = tablaRetardos(true);
+  if (retardosImpresos && plano.retardos) {
+    const titulo = document.createElement("h2"), resumen = document.createElement("p");
+    titulo.textContent = doc("retardos");
+    const r = plano.retardos;
+    const ref = plano.elementos.find(e => e.id === r.referencia)!;
+    resumen.textContent = `${doc("referencia")} · ${etiquetaDocumento(ref)} · ${doc("grupo")} · ${r.grupo} · ${r.temperatura} °C · ${doc("margen")} ${r.margenMs} ms. ${doc("avisoRetardo")}`;
+    impresion.append(titulo,resumen,retardosImpresos);
+  }
+  const energiaImpresa = tablaEnergia(true);
+  if (energiaImpresa) {
+    const titulo = document.createElement("h2"), resumen = document.createElement("p");
+    titulo.textContent = doc("energia");
+    const ajustes = ajustesDeEnergia(plano);
+    resumen.textContent = `${ajustes.voltaje} V · ${ajustes.breaker} A. ${doc("avisoEnergia")}`;
+    impresion.append(titulo, resumen, energiaImpresa);
+  }
+  const elementosConNotas = plano.elementos.filter(elemento => elemento.notas.trim());
+  if (plano.notas.trim() || elementosConNotas.length) {
+    const titulo = document.createElement("h2");
+    titulo.textContent = doc("notasMontaje");
+    impresion.append(titulo);
+    if (plano.notas.trim()) {
+      const parrafo = document.createElement("p");
+      parrafo.textContent = plano.notas.trim();
+      impresion.append(parrafo);
+    }
+    for (const elemento of elementosConNotas) {
+      const parrafo = document.createElement("p");
+      parrafo.textContent = `${etiquetaDocumento(elemento)} — ${elemento.notas.trim()}`;
+      impresion.append(parrafo);
+    }
+  }
+  const creditos = visor.fotos && !desdeConfiguracion && (hoja || !lienzo3d.hidden) ? fotosDelMontaje(false, null) : [];
+  if (creditos.length) {
+    const seccion = document.createElement("section");
+    seccion.className = "plot-creditos-impresos";
+    const titulo = document.createElement("h2");
+    titulo.textContent = doc("creditosFotos");
+    const lista = document.createElement("ul");
+    lista.append(...contenidoCreditos(creditos));
+    seccion.append(titulo, lista);
+    impresion.append(seccion);
+  }
+}
+
+async function imprimirDocumento(desdeHoja: boolean) {
+  if ((desdeHoja || lienzo3d.hidden || modoExportar.value === "hoja") && !distribuirHoja(recortarPlano(planoVisible(plano))).cabe) {
+    abrirHoja();
+    return;
+  }
+  if (dialogoHoja.open) dialogoHoja.close();
+  await refrescarFotos();
+  imprimirDesdeHoja = desdeHoja;
+  window.print();
+}
+control("imprimir-plano").addEventListener("click", () => void imprimirDocumento(false));
+control("imprimir-hoja").addEventListener("click", () => void imprimirDocumento(true));
+window.addEventListener("afterprint", () => { imprimirDesdeHoja = false; });
+window.addEventListener("beforeprint", prepararImpresion);
+
+const vistas = [["vista-3d", "perspectiva"], ["vista-frente", "frente"], ["vista-planta", "planta"]] as const;
+for (const [id, modo] of vistas) control(id).addEventListener("click", () => {
+  const planta = modo === "planta";
+  if (planta === lienzo.hidden) {
+    cancelarGestoPlanta();
+    if (!planta) {
+      activarSeleccionMultiple(false);
+      activarMedicion(false);
+      activarArea(false);
+      activarCota(false);
+    }
+    marcados.clear();
+  }
+  if (!planta && modo !== visor.vista.modo) {
+    visor.vista.modo = modo;
+    visor.encuadrar();
+  }
+  lienzo.hidden = !planta;
+  lienzo3d.hidden = planta;
+  lienzo3d.setAttribute("aria-label", modo === "frente" ? "Vista frontal del montaje tridimensional." : "Perspectiva tridimensional del escenario. Usa las flechas para girar la cámara.");
+  control("ayuda-plano").hidden = !planta;
+  control("ayuda-3d").hidden = planta;
+  control("ayuda-3d").textContent = modo === "frente" ? "Arrastra un equipo para cambiar su posición lateral o su altura." : "Arrastra un espacio libre para orbitar o un equipo para moverlo.";
+  botonMultiple.hidden = !planta;
+  botonCota.hidden = !planta;
+  control("opciones-planta").hidden = !planta;
+  control("opciones-3d").hidden = planta;
+  actualizarZoomPlanta();
+  actualizarCotas();
+  mostrarInspector();
+  mostrarCreditos();
+  for (const [opcion] of vistas) control(opcion).setAttribute("aria-pressed", String(opcion === id));
+  repintar();
+});
+control("acercar-plano").addEventListener("click", () => lienzo.hidden ? visor.zoom(1.22) : zoomDePlanta(1.22));
+control("alejar-plano").addEventListener("click", () => lienzo.hidden ? visor.zoom(1 / 1.22) : zoomDePlanta(1 / 1.22));
+control("encuadrar-plano").addEventListener("click", () => {
+  if (lienzo.hidden) { visor.encuadrar(); return; }
+  cancelarGestoPlanta();
+  camaraPlanta = camaraEncuadrada;
+  actualizarZoomPlanta();
+  repintar();
+});
+for (const [id, propiedad] of [["rotulos-3d", "etiquetas"], ["guias-3d", "guias"], ["haces-3d", "haces"], ["fotos-escenario", "fotos"]] as const) {
+  const campo = control<HTMLInputElement>(id);
+  campo.addEventListener("change", () => { visor[propiedad] = campo.checked; mostrarCreditos(); repintar(); });
+}
+new ResizeObserver(repintar).observe(lienzo);
+refrescarPlano();
+// El estado con el que se abre la página es el primer punto del historial.
+anotarCambio();

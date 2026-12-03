@@ -1,0 +1,106 @@
+import { alturaMontada, type Plano } from "./stage-plot-modelo.ts";
+
+export type Vector = [number, number, number];
+export type Pantalla = [number, number];
+export type ModoCamara = "perspectiva" | "frente";
+
+export interface Vista3d {
+  modo: ModoCamara;
+  azimut: number;
+  elevacion: number;
+  zoom: number;
+}
+
+export const vistaInicial: Vista3d = { modo: "perspectiva", azimut: 0.47, elevacion: 0.57, zoom: 1 };
+export const sumar = (a: Vector, b: Vector): Vector => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+export const restar = (a: Vector, b: Vector): Vector => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+export const escalar = (a: Vector, n: number): Vector => [a[0] * n, a[1] * n, a[2] * n];
+export const producto = (a: Vector, b: Vector) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+export const cruz = (a: Vector, b: Vector): Vector => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+export const unidad = (a: Vector) => escalar(a, 1 / Math.hypot(...a));
+
+export interface Camara {
+  proyectar: (punto: Vector) => Vector | null;
+  desproyectar: (pantalla: Pantalla, eje: 1 | 2, coordenada: number) => Vector | null;
+  visible: (normal: Vector, sobreLaCara: Vector) => boolean;
+}
+
+export function giroZ(punto: Vector, grados: number): Vector {
+  const radianes = grados * Math.PI / 180;
+  const coseno = Math.cos(radianes);
+  const seno = Math.sin(radianes);
+  return [punto[0] * coseno - punto[1] * seno, punto[0] * seno + punto[1] * coseno, punto[2]];
+}
+
+function extremosEscena(plano: Plano) {
+  const extremos: Vector[] = [];
+  for (const x of [0, plano.ancho]) for (const y of [0, plano.fondo]) for (const z of [-plano.alturaEscenario, 0]) extremos.push([x, y, z]);
+  for (const item of plano.elementos) {
+    for (const x of [-item.ancho / 2, item.ancho / 2]) for (const y of [-item.fondo / 2, item.fondo / 2]) for (const z of [0, alturaMontada(item)]) {
+      extremos.push(sumar(giroZ([x, y, z], item.giro), [item.x, item.y, item.z]));
+    }
+  }
+  return extremos;
+}
+
+export function crearCamara(plano: Plano, vista: Vista3d, ancho: number, alto: number): Camara {
+  const perspectiva = vista.modo === "perspectiva";
+  const extremos = extremosEscena(plano);
+  const centro: Vector = [0, 1, 2].map(i => {
+    const valores = extremos.map(p => p[i]);
+    return (Math.min(...valores) + Math.max(...valores)) / 2;
+  }) as Vector;
+  const { azimut, elevacion } = vista;
+  const atras: Vector = perspectiva ? [Math.sin(azimut) * Math.cos(elevacion), -Math.cos(azimut) * Math.cos(elevacion), Math.sin(elevacion)] : [0, -1, 0];
+  const derecha: Vector = perspectiva ? [Math.cos(azimut), Math.sin(azimut), 0] : [1, 0, 0];
+  const arriba = cruz(atras, derecha);
+  const foco = Math.min(ancho, alto) * 1.04;
+  const mitadX = ancho * 0.455;
+  const mitadY = alto * 0.397;
+  let distanciaAjustada = 1;
+  let caraMasCercana = 0;
+
+  for (const extremo of extremos) {
+    const d = restar(extremo, centro);
+    const proximo = producto(d, atras);
+    const escala = Math.max(Math.abs(producto(d, derecha)) / mitadX, Math.abs(producto(d, arriba)) / mitadY);
+    caraMasCercana = Math.max(caraMasCercana, proximo);
+    distanciaAjustada = Math.max(distanciaAjustada, escala * foco + (perspectiva ? proximo : 0));
+  }
+
+  // En perspectiva la cámara permanece fuera del montaje aun con el zoom al máximo.
+  const distancia = perspectiva ? caraMasCercana + (distanciaAjustada - caraMasCercana) / vista.zoom : distanciaAjustada / vista.zoom;
+  const origen = sumar(centro, escalar(atras, perspectiva ? distancia : caraMasCercana + 1));
+  const cx = ancho / 2;
+  const cy = alto * 0.46;
+  return {
+    proyectar(punto) {
+      const delta = restar(punto, centro);
+      const profundidad = producto(restar(origen, punto), atras);
+      if (perspectiva && profundidad < 0.035) return null;
+      const escala = foco / (perspectiva ? profundidad : distancia);
+      return [cx + producto(delta, derecha) * escala, cy - producto(delta, arriba) * escala, profundidad];
+    },
+    desproyectar([x, y], eje, coordenada) {
+      const carta = sumar(escalar(derecha, (x - cx) / foco), escalar(arriba, (cy - y) / foco));
+      const inicio = perspectiva ? origen : sumar(origen, escalar(carta, distancia));
+      const direccion = perspectiva ? restar(carta, atras) : escalar(atras, -1);
+      if (Math.abs(direccion[eje]) < 1e-8) return null;
+      const t = (coordenada - inicio[eje]) / direccion[eje];
+      return t < 0 ? null : sumar(inicio, escalar(direccion, t));
+    },
+    visible(normal, sobreLaCara) {
+      return producto(normal, perspectiva ? restar(origen, sobreLaCara) : atras) > 0.0001;
+    },
+  };
+}
+
+export function contiene([x, y]: Pantalla, poligono: Vector[]): boolean {
+  let dentro = false;
+  for (let i = 0, j = poligono.length - 1; i < poligono.length; j = i++) {
+    const [xi, yi] = poligono[i];
+    const [xj, yj] = poligono[j];
+    if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) dentro = !dentro;
+  }
+  return dentro;
+}
