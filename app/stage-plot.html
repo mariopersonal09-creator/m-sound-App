@@ -206,6 +206,12 @@
 
       <aside class="tarjeta plot-panel plot-biblioteca" aria-labelledby="titulo-biblioteca">
         <h2 id="titulo-biblioteca">Biblioteca</h2>
+        <div class="plot-pestanas" role="tablist" aria-label="Contenido de la biblioteca">
+          <button id="pestana-equipos" type="button" role="tab" aria-selected="true" aria-controls="vista-equipos">Equipos</button>
+          <button id="pestana-conjuntos" type="button" role="tab" aria-selected="false" aria-controls="vista-conjuntos" tabindex="-1">Conjuntos</button>
+          <button id="pestana-escenarios" type="button" role="tab" aria-selected="false" aria-controls="vista-escenarios" tabindex="-1">Escenarios</button>
+        </div>
+        <div id="vista-equipos" role="tabpanel" aria-labelledby="pestana-equipos">
         <div class="plot-filtros">
           <input id="buscar-biblioteca" type="search" aria-label="Buscar en la biblioteca" placeholder="Buscar equipo…">
           <details class="plot-filtros-mas">
@@ -215,8 +221,18 @@
             <select id="lista-backline" aria-label="Catálogo y riders de backline"><option value="">Catálogo general</option></select>
           </details>
         </div>
+        <div id="categorias-biblioteca" class="plot-chips" role="group" aria-label="Categoría"></div>
         <div id="biblioteca-plano"></div>
         <p id="biblioteca-vacia" class="sub" hidden>No hay equipos con ese filtro.</p>
+        </div>
+        <div id="vista-conjuntos" role="tabpanel" aria-labelledby="pestana-conjuntos" hidden>
+          <p class="sub plot-ayuda-tarjetas">Un clic agrega el conjunto completo, agrupado y con canales libres. Se mueve como una sola pieza.</p>
+          <div id="lista-conjuntos" class="plot-tarjetas"></div>
+        </div>
+        <div id="vista-escenarios" role="tabpanel" aria-labelledby="pestana-escenarios" hidden>
+          <p class="sub plot-ayuda-tarjetas">Reemplaza el plano por un montaje listo para ajustar. Guarda antes tu plano si lo quieres conservar.</p>
+          <div id="lista-escenarios" class="plot-tarjetas"></div>
+        </div>
       </aside>
 
       <aside class="tarjeta plot-panel plot-inspector" aria-labelledby="titulo-elemento">

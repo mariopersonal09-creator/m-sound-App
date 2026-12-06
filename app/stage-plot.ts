@@ -22,6 +22,7 @@ import { ajustesDeEnergia, cargasPorCircuito, vatiosTotales } from "./stage-plot
 import { Historial } from "./stage-plot-historial.ts";
 import { VisorStage3d } from "./stage-plot-visor.ts";
 import { cargarFotos, cargarFotosPropias, creditosDeFotos, fotoDeEquipo, type CreditoFoto } from "./stage-plot-simbolos.ts";
+import { conjuntos, crearConjunto, escenarios, planoDeEscenario } from "./stage-plot-conjuntos.ts";
 import { nombreRiderEnIngles, elementoBackline, inventarioRider, listasBackline, referenciaDeEquipo } from "./stage-plot-backline.ts";
 import { alturaParalInicial, catalogoComercial, conParal, esDBR12, fichaComercial, medidasDBR12, nombreComercial } from "./stage-plot-marcas.ts";
 import { LIMITE_FICHA, leerFicha, proponerFicha, type FichaMusico } from "./stage-plot-ficha.ts";
@@ -498,6 +499,7 @@ function mostrarCreditos() {
 
 async function refrescarFotos() {
   await Promise.all([cargarFotos(), cargarFotosPropias(plano.elementos)]);
+  ponerMiniaturas();
   actualizarFotoEnInspector();
   mostrarCreditos();
   repintar();
@@ -1474,6 +1476,33 @@ function textoBusqueda(texto: string) {
     .replace(/\belectric[ao]s?\b/g, "electronica");
 }
 
+function iconoDeTipo(tipo: Tipo) {
+  const sigla = document.createElement("span");
+  sigla.className = "plot-tipo-icono";
+  sigla.style.setProperty("--tipo-color", tipos[tipo].color);
+  sigla.textContent = tipos[tipo].sigla;
+  sigla.setAttribute("aria-hidden", "true");
+  return sigla;
+}
+
+/** Cambia la sigla de cada equipo de la biblioteca por su foto de referencia, cuando ya cargó. */
+function ponerMiniaturas() {
+  for (const boton of biblioteca.querySelectorAll<HTMLButtonElement>("button[data-foto-tipo]")) {
+    const icono = boton.querySelector(".plot-tipo-icono");
+    if (!icono) continue;
+    const muestra = elementoNuevo(boton.dataset.fotoTipo as Tipo, 0, 0);
+    if (boton.dataset.fotoModelo) muestra.modeloComercial = boton.dataset.fotoModelo;
+    const foto = fotoDeEquipo(muestra);
+    if (!foto) continue;
+    const imagen = new Image();
+    imagen.src = foto.imagen.src;
+    imagen.alt = "";
+    imagen.className = "plot-tipo-foto";
+    imagen.decoding = "async";
+    icono.replaceWith(imagen);
+  }
+}
+
 for (const [grupo, titulo] of Object.entries(gruposEquipo)) {
   filtroGrupo.add(new Option(titulo, grupo));
   const panel = document.createElement("section");
@@ -1489,12 +1518,8 @@ for (const [grupo, titulo] of Object.entries(gruposEquipo)) {
     boton.className = "plot-tipo";
     boton.dataset.tipo = tipo;
     boton.dataset.busqueda = textoBusqueda(`${ficha.nombre} ${ficha.sigla} ${titulo} ${tipo === "saxofonista" ? "músico saxo alto tenor" : ""}`);
-    const sigla = document.createElement("span");
-    sigla.className = "plot-tipo-icono";
-    sigla.style.setProperty("--tipo-color", ficha.color);
-    sigla.textContent = ficha.sigla;
-    sigla.setAttribute("aria-hidden", "true");
-    boton.append(sigla, ficha.nombre);
+    boton.dataset.fotoTipo = tipo;
+    boton.append(iconoDeTipo(tipo as Tipo), ficha.nombre);
     boton.addEventListener("click", () => {
       const posicion = posicionInicial();
       insertar(elementoNuevo(tipo as Tipo, posicion.x, posicion.y));
@@ -1507,8 +1532,10 @@ for (const [grupo, titulo] of Object.entries(gruposEquipo)) {
     boton.type = "button";
     boton.className = "plot-tipo";
     boton.dataset.marca = ficha.marca;
+    boton.dataset.fotoTipo = ficha.tipo;
+    boton.dataset.fotoModelo = nombre;
     boton.dataset.busqueda = textoBusqueda([nombre, ficha.modelo.replace(/[^a-z0-9]/gi, ""), ficha.uso, tipos[ficha.tipo].nombre, titulo].join(" "));
-    boton.textContent = nombre;
+    boton.append(iconoDeTipo(ficha.tipo), nombre);
     boton.title = ficha.uso;
     boton.addEventListener("click", () => {
       const posicion = posicionInicial();
@@ -1535,7 +1562,8 @@ for (const lista of Object.keys(listasBackline).filter(esRiderBackline)) {
     boton.dataset.busqueda = textoBusqueda(`${equipo.nombre} ${tipos[equipo.tipo].nombre}`);
     const marcaRider = equipo.nombre.match(/\b(Yamaha|DW|Sabian|Ampeg|LP|Fender)\b/i)?.[0];
     if (marcaRider) boton.dataset.marca = marcaRider;
-    boton.textContent = `${equipo.nombre}${equipo.cantidad > 1 ? ` · ×${equipo.cantidad} en la lista` : ""}`;
+    boton.dataset.fotoTipo = equipo.tipo;
+    boton.append(iconoDeTipo(equipo.tipo), `${equipo.nombre}${equipo.cantidad > 1 ? ` · ×${equipo.cantidad} en la lista` : ""}`);
     boton.dataset.reserva = String(Boolean(equipo.reserva));
     if (equipo.incluye?.length) boton.title = `Incluye ${equipo.incluye.map(([nombre, cantidad]) => `${cantidad} × ${nombre}`).join(", ")}`;
     boton.addEventListener("click", () => {
@@ -1550,7 +1578,7 @@ for (const lista of Object.keys(listasBackline).filter(esRiderBackline)) {
     panel.append(boton);
     if (marcaRider && !equipo.reserva && !biblioteca.querySelector(`button[data-referencia-general="${CSS.escape(equipo.nombre)}"]`)) {
       const general = boton.cloneNode(true) as HTMLButtonElement;
-      general.textContent = equipo.nombre;
+      general.replaceChildren(iconoDeTipo(equipo.tipo), equipo.nombre);
       general.dataset.referenciaGeneral = equipo.nombre;
       general.addEventListener("click", () => {
         const posicion = posicionInicial();
@@ -1560,6 +1588,123 @@ for (const lista of Object.keys(listasBackline).filter(esRiderBackline)) {
     }
   }
   biblioteca.append(panel);
+}
+
+// Categorías como botones: cambian el mismo filtro que la lista de «Filtros».
+const categorias = control("categorias-biblioteca");
+for (const [valor, titulo] of [["", "Todo"], ...Object.entries(gruposEquipo)] as [string, string][]) {
+  const chip = document.createElement("button");
+  chip.type = "button";
+  chip.dataset.grupo = valor;
+  chip.textContent = titulo;
+  chip.setAttribute("aria-pressed", String(valor === ""));
+  chip.addEventListener("click", () => {
+    filtroGrupo.value = valor;
+    filtroGrupo.dispatchEvent(new Event("change"));
+  });
+  categorias.append(chip);
+}
+function sincronizarCategorias() {
+  for (const chip of categorias.querySelectorAll<HTMLButtonElement>("button")) {
+    chip.setAttribute("aria-pressed", String(chip.dataset.grupo === filtroGrupo.value));
+    chip.disabled = filtroGrupo.disabled;
+  }
+}
+
+// Pestañas: equipos sueltos, conjuntos (pre-posiciones) y escenarios completos.
+const pestanas = ["equipos", "conjuntos", "escenarios"] as const;
+function mostrarPestana(nombre: typeof pestanas[number], enfocar = false) {
+  for (const otra of pestanas) {
+    const boton = control<HTMLButtonElement>("pestana-" + otra);
+    const activa = otra === nombre;
+    boton.setAttribute("aria-selected", String(activa));
+    boton.tabIndex = activa ? 0 : -1;
+    control("vista-" + otra).hidden = !activa;
+    if (activa) dibujarMiniaturas(control("vista-" + otra));
+    if (activa && enfocar) boton.focus();
+  }
+}
+pestanas.forEach((nombre, i) => {
+  const boton = control<HTMLButtonElement>("pestana-" + nombre);
+  boton.addEventListener("click", () => mostrarPestana(nombre));
+  boton.addEventListener("keydown", evento => {
+    const paso = evento.key === "ArrowRight" ? 1 : evento.key === "ArrowLeft" ? -1 : 0;
+    if (!paso) return;
+    evento.preventDefault();
+    mostrarPestana(pestanas[(i + paso + pestanas.length) % pestanas.length], true);
+  });
+});
+
+/** Miniatura en perspectiva con el mismo dibujo 3D de la vista principal. Se dibuja al abrir su pestaña. */
+const miniaturasPendientes = new Map<HTMLCanvasElement, () => Plano>();
+function miniatura(crear: () => Plano) {
+  const lienzoMini = document.createElement("canvas");
+  lienzoMini.className = "plot-miniatura";
+  lienzoMini.setAttribute("aria-hidden", "true");
+  miniaturasPendientes.set(lienzoMini, crear);
+  return lienzoMini;
+}
+function dibujarMiniaturas(contenedor: HTMLElement) {
+  for (const lienzoMini of contenedor.querySelectorAll<HTMLCanvasElement>("canvas.plot-miniatura")) {
+    const crear = miniaturasPendientes.get(lienzoMini);
+    if (!crear) continue;
+    miniaturasPendientes.delete(lienzoMini);
+    const [ancho, alto] = [220, 124];
+    lienzoMini.width = ancho * 2; lienzoMini.height = alto * 2;
+    const ctx = lienzoMini.getContext("2d");
+    if (!ctx) continue;
+    ctx.scale(2, 2);
+    try {
+      dibujar3d(ctx, crear(), { modo: "perspectiva", azimut: 0.42, elevacion: 0.5, zoom: 1 },
+        { ancho, alto, etiquetas: false, guias: false, haces: false, fotos: false, musicos: true });
+    } catch { /* La tarjeta sigue sirviendo sin dibujo. */ }
+  }
+}
+
+/** Plano pequeño que contiene solo el conjunto, para su miniatura. */
+function planoDeMuestra(conjunto: typeof conjuntos[number]) {
+  const base = planoNuevo();
+  const piezas = crearConjunto(conjunto, base, 5, 3);
+  const radio = (e: Elemento) => Math.max(e.ancho, e.fondo) / 2;
+  const x0 = Math.min(...piezas.map(e => e.x - radio(e))), x1 = Math.max(...piezas.map(e => e.x + radio(e)));
+  const y0 = Math.min(...piezas.map(e => e.y - radio(e))), y1 = Math.max(...piezas.map(e => e.y + radio(e)));
+  const muestra = planoNuevo();
+  Object.assign(muestra, { ancho: +(x1 - x0 + 0.6).toFixed(2), fondo: +(y1 - y0 + 0.6).toFixed(2), alturaEscenario: 0.25 });
+  muestra.elementos = piezas.map(e => ({ ...e, x: e.x - x0 + 0.3, y: e.y - y0 + 0.3 }));
+  return muestra;
+}
+
+function tarjeta(titulo: string, descripcion: string, dibujo: HTMLElement, accion: () => void) {
+  const boton = document.createElement("button");
+  boton.type = "button";
+  boton.className = "plot-tarjeta";
+  const nombre = document.createElement("strong");
+  nombre.textContent = titulo;
+  const texto = document.createElement("span");
+  texto.textContent = descripcion;
+  boton.append(dibujo, nombre, texto);
+  boton.addEventListener("click", accion);
+  return boton;
+}
+
+for (const conjunto of conjuntos) {
+  control("lista-conjuntos").append(tarjeta(conjunto.nombre, conjunto.descripcion, miniatura(() => planoDeMuestra(conjunto)), () => {
+    const posicion = posicionInicial();
+    const nuevos = crearConjunto(conjunto, plano, posicion.x, posicion.y);
+    insertarVarios(nuevos);
+    if (plano.elementos.includes(nuevos[0])) {
+      const canales = nuevos.flatMap(e => e.entradas.map(x => x.canal));
+      avisar(`${conjunto.nombre}: ${nuevos.length} elementos en el grupo «${nuevos[0].grupo}»`
+        + (canales.length ? `, ${canales.length === 1 ? "canal" : "canales"} ${canales.join(", ")}.` : "."));
+    }
+  }));
+}
+
+for (const escenario of escenarios) {
+  control("lista-escenarios").append(tarjeta(escenario.nombre, escenario.descripcion,
+    miniatura(() => planoDeEscenario(escenario)), () => {
+      reemplazar(planoDeEscenario(escenario), `Escenario «${escenario.nombre}» cargado. Ajusta posiciones, canales y medidas.`);
+    }));
 }
 
 const marcasDisponibles = new Set(Array.from(biblioteca.querySelectorAll<HTMLElement>("[data-marca]"), boton => boton.dataset.marca!));
@@ -1587,12 +1732,13 @@ function filtrarBiblioteca() {
   biblioteca.scrollTop = 0;
 }
 
-filtroGrupo.addEventListener("change", filtrarBiblioteca);
+filtroGrupo.addEventListener("change", () => { filtrarBiblioteca(); sincronizarCategorias(); });
 filtroMarca.addEventListener("change", filtrarBiblioteca);
 filtroTexto.addEventListener("input", filtrarBiblioteca);
 filtroBackline.addEventListener("change", () => {
   filtroGrupo.disabled = Boolean(filtroBackline.value);
   filtrarBiblioteca();
+  sincronizarCategorias();
   if (esRiderBackline(filtroBackline.value)) {
     plano.rider = filtroBackline.value;
     actualizarInventario();

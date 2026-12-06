@@ -38,7 +38,7 @@
 .plot-asistente p { margin: var(--pl-espacio-2) 0 0; overflow-wrap: anywhere; }
 .plot-asistente p[data-error="true"] { color: var(--error); }
 @media (max-width: 540px) { .plot-pedido { flex-direction: column; align-items: stretch; gap: var(--pl-espacio-2); } }
-.plot-editor { display: grid; grid-template-columns: 190px minmax(0, 1fr) 268px; grid-template-areas: "biblioteca lienzo inspector"; gap: var(--pl-espacio-3); align-items: start; }
+.plot-editor { display: grid; grid-template-columns: 220px minmax(0, 1fr) 268px; grid-template-areas: "biblioteca lienzo inspector"; gap: var(--pl-espacio-3); align-items: start; }
 .plot-biblioteca { grid-area: biblioteca; }
 .plot-escena-columna { grid-area: lienzo; display: grid; gap: var(--pl-espacio-3); min-width: 0; }
 .plot-inspector { grid-area: inspector; }
@@ -56,7 +56,22 @@
 .plot-grupo { display: grid; gap: var(--pl-espacio-1); }
 .plot-grupo h3 { margin: 1px 0 var(--pl-espacio-1); color: var(--pl-tenue); font: 650 12px/1.4 Inter, "Segoe UI", sans-serif; }
 .stage-plot .plot-tipo { display: flex; align-items: center; gap: var(--pl-espacio-2); min-width: 0; text-align: left; padding: var(--pl-espacio-1) var(--pl-espacio-2); }
-.plot-tipo-icono { display: grid; place-items: center; flex: 0 0 28px; height: 24px; color: var(--tipo-color); background: #172331; border-radius: 4px; font: 700 12px/1 ui-monospace, monospace; }
+.plot-tipo-icono { display: grid; place-items: center; flex: 0 0 40px; height: 40px; color: var(--tipo-color); background: #172331; border-radius: 6px; font: 700 12px/1 ui-monospace, monospace; }
+.plot-tipo-foto { flex: 0 0 40px; width: 40px; height: 40px; object-fit: contain; padding: 2px; background: #e4e9ef; border-radius: 6px; }
+.stage-plot .plot-tipo { line-height: 1.25; }
+/* Pestañas de la biblioteca: Equipos, Conjuntos y Escenarios. */
+.plot-pestanas { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; margin-bottom: var(--pl-espacio-2); padding: 2px; background: #0d1520; border: 1px solid var(--pl-borde); border-radius: 8px; }
+.stage-plot .plot-pestanas button { min-width: 0; padding: 5px 1px; font-size: 11.5px; letter-spacing: -.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 650; background: transparent; border: 0; border-radius: 6px; color: var(--pl-tenue); }
+.stage-plot .plot-pestanas button[aria-selected="true"] { background: #1c3550; color: var(--texto); box-shadow: inset 0 -2px 0 var(--cian); }
+.plot-chips { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: var(--pl-espacio-2); }
+.stage-plot .plot-chips button { padding: 3px 8px; font-size: 12px; border-radius: 999px; background: #131e2b; color: var(--pl-tenue); }
+.stage-plot .plot-chips button[aria-pressed="true"] { background: #0e4a7a; border-color: var(--cian); color: var(--texto); }
+.plot-ayuda-tarjetas { margin: 0 0 var(--pl-espacio-2); font-size: 12px; }
+.plot-tarjetas { display: grid; gap: var(--pl-espacio-2); max-height: clamp(380px, 40vw, 570px); overflow-y: auto; padding: 2px var(--pl-espacio-1); scrollbar-color: #416078 #111821; }
+.stage-plot .plot-tarjeta { display: grid; gap: 3px; text-align: left; padding: var(--pl-espacio-2); border-radius: 8px; }
+.plot-tarjeta strong { font-size: 13px; color: var(--texto); }
+.plot-tarjeta span { font-size: 12px; line-height: 1.35; color: var(--pl-tenue); font-weight: 400; }
+.plot-miniatura { width: 100%; aspect-ratio: 220 / 124; height: auto; background: #0b131d; border-radius: 6px; margin-bottom: 2px; }
 .plot-lienzo { border-color: var(--pl-borde); background: #111c29; }
 .plot-camara { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--pl-espacio-2); margin-bottom: var(--pl-espacio-2); }
 .plot-rotacion { display: flex; align-items: center; gap: var(--pl-espacio-2); min-width: 0; margin: 0 0 var(--pl-espacio-2); padding: var(--pl-espacio-1) var(--pl-espacio-2) var(--pl-espacio-2); border: 1px solid var(--pl-borde); border-radius: 7px; }
@@ -229,7 +244,7 @@
 .plot-lista td { overflow-wrap: anywhere; }
 #plano-impreso { display: none; }
 @media (max-width: 1020px) {
-  .plot-editor { grid-template-columns: 145px minmax(0, 1fr); grid-template-areas: "biblioteca lienzo" "inspector inspector"; }
+  .plot-editor { grid-template-columns: 190px minmax(0, 1fr); grid-template-areas: "biblioteca lienzo" "inspector inspector"; }
   .plot-cabecera { flex-wrap: wrap; }
 }
 @media (max-width: 630px) {
@@ -237,6 +252,7 @@
   .plot-ajustes .plot-nombre { flex-basis: 100%; }
   .plot-ajustes input[type="number"] { width: 76px; }
   #biblioteca-plano { grid-template-columns: 1fr 1fr; align-items: start; max-height: 330px; }
+  .plot-tarjetas { grid-template-columns: 1fr 1fr; align-items: start; max-height: 420px; }
   .plot-filtros { grid-template-columns: 1fr 1fr; }
   #inventario-plano { grid-template-columns: repeat(auto-fit, minmax(min(100%, 142px), 1fr)); }
   .plot-reemplazar { margin-left: 0; padding-left: 0; border-left: 0; }
