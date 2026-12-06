@@ -1,0 +1,147 @@
+{
+  "rutas": [
+    {
+      "ruta": "index.html",
+      "prueba": "Para alinear en R1, añade: Caja A +10,000 msCajaDistancia (m)Llega a (ms)Retardo a añadir (ms)Retardo total (ms)Caja A10,00029,15510,00010,000Caja B13,43039,1550,0000,000Efecto de ese ajuste en cada receptorReceptorSeparación antes (ms)Llega primero antesSeparación después (ms)Llega primero despuésR110,000Caja A0,000—R20,000—10,000Caja BSeparación = diferencia entre la primera y la última llegada en ese punto. Como umbral inicial de investigación, el briefing propone revisar diferencias superiores a 0,5 ms.Modelo idealEscala calibradaCampo directo en aire homogéneo, sin reflexiones.Velocidad del sonido 343 m/s.Posiciones tomadas como puntos (centro acústico de cada caja).Retardo electrónico propio de cada vía = 0 (latencia del DSP no medida).",
+      "h1": "Calculadoras de campo directo",
+      "anchoMovil": {
+        "dispositivo": 390,
+        "ventana": 474,
+        "contenido": 474
+      }
+    },
+    {
+      "ruta": "interferencias.html",
+      "prueba": "Δt = t(B) − t(A) = -1,664 msDatoValorLlegada de A / B31,487 ms / 29,823 msDistancia de A / B10,80 m / 10,23 mNivel de A sola / B sola-22,2 dB / -20,7 dB (diferencia 1,5 dB)Mínimos del peine hasta 2 kHz301 Hz, 902 Hz, 1,5 kHzProfundidad de esos mínimos-21,4 dB respecto al máximo del peinePor tercio de octavaCentro (exacto)CoherenteIncoherenteCoherente − incoherente63 Hz-15,9 dB-18,4 dB2,5 dB79 Hz-16,2 dB-18,4 dB2,2 dB100 Hz-16,6 dB-18,4 dB1,7 dB126 Hz-17,4 dB-18,4 dB1,0 dB158 Hz-18,8 dB-18,4 dB-0,4 dB200 Hz-21,3 dB-18,4 dB-2,9 dB251 Hz-26,5 dB-18,4 dB-8,2 dB316 Hz-31,2 dB-18,4 dB-12,8 dB398 Hz-21,3 dB-18,4 dB-2,9 dB501 Hz-16,7 dB-18,4 dB1,7 dB631 Hz-15,7 dB-18,4 dB2,7 dB794 Hz-20,4 dB-18,4 dB-2,1 dB1,0 kHz-20,5 dB-18,4 dB-2,1 dB1,3 kHz-16,5 dB-18,4 dB1,9 dB1,6 kHz-20,0 dB-18,4 dB-1,6 dB2,0 kHz-18,9 dB-18,4 dB-0,5 dB2,5 kHz-18,2 dB-18,4 dB0,2 dB3,2 kHz-18,1 dB-18,4 dB0,3 dB4,0 kHz-17,9 dB-18,4 dB0,5 dB5,0 kHz-18,3 dB-18,4 dB0,1 dB6,3 kHz-18,9 dB-18,4 dB-0,5 dB7,9 kHz-18,3 dB-18,4 dB0,1 dBModelo idealEscala relativaCampo directo, cajas puntuales, sin reflexiones ni absorción del aire.Suma coherente: todas las cajas reproducen la misma señal; se suman presiones con su fase.La polar es solo de magnitud: se supone fase de directividad nula.Fase propia y polaridad de cada caja: datos que tú das. Si no se conocen se usa 0 rad (supuesto).Polar usada: Gaussiana 90°×60° (sintética) (1000 Hz). Se aplica igual a todas las frecuencias.Curva por frecuencia, sin suavizar.Nivel relativo: no son dB SPL.Bandas: se resuelve cada frecuencia y se promedia la energía con ruido rosa (lo eliges tú).",
+      "h1": "Interferencias entre dos cajas",
+      "anchoMovil": {
+        "dispositivo": 390,
+        "ventana": 390,
+        "contenido": 390
+      }
+    },
+    {
+      "ruta": "arreglo.html",
+      "prueba": "B es más uniforme: 5,8 dB menos de P90 − P10. Su nivel mínimo es +6,9 dB respecto al otro.Dato (ponderado por área)ABB − AP10 (el 10 % más bajo)-32,6 dB-22,4 dB+10,2 dBP50 (mediana)-25,7 dB-19,8 dB+5,9 dBP90-20,7 dB-16,3 dB+4,4 dBDispersión P90 − P10 (menos = más uniforme)11,9 dB6,1 dB-5,8 dBNivel mínimo-41,1 dB-34,3 dB+6,9 dBNivel máximo-18,6 dB-13,9 dB+4,7 dBÁrea en el rango (-30 a 0 dB)80,5 %99,1 %+18,5 puntosÁrea en nulo total0,0 %0,0 %0,0 puntosCondiciones iguales para A y B, y cómo se calculaModelo idealEscala relativaAudiencia: x de -10 a 10 m, y de 3 a 30 m, paso 0,5 m, oído a 1,2 m.Banda 1778–2239 Hz; excitación: ruido rosa (igual energía por octava) (la eliges tú).Suma: Coherente (misma señal).Rango de nivel: de -30 a 0 dB.Percentiles ponderados por área (regla del trapecio), sin interpolar. Los nulos totales cuentan en P10.Dispersión = P90 − P10. Compárala junto con el nivel mínimo.Misma excitación en A y B: ruido rosa (igual energía por octava).Supuestos del modeloModelo idealEscala relativa8 elemento(s), cada uno como fuente puntual en su centro acústico, en campo directo, sin reflexiones ni absorción del aire.Suma coherente: todos los elementos reproducen la misma señal; se suman presiones con su fase.Directividad: Línea continua de 0,35 m (sintética).Elemento sintético: no representa a ninguna caja real.Vertical: línea continua uniforme de 0,35 m en campo lejano, D = sen(x)/x con x = π·H·f·sen(el)/c.Horizontal: Gaussiana 100°×40° (sintética), igual en todas las frecuencias.Modelo separable: D = Dh·Dv. La fase de directividad es 0 o π (signo de sen(x)/x).Fase propia de cada elemento: 0 rad si no se conoce (supuesto).Banda 1778–2239 Hz; excitación: ruido rosa (igual energía por octava) (la eliges tú).Público plano a 1,2 m de altura de oído.Los nulos totales (−∞ dB) no cuentan como mínimo del mapa.Nivel relativo: no son dB SPL.",
+      "h1": "Arreglo vertical (line array) genérico",
+      "anchoMovil": {
+        "dispositivo": 390,
+        "ventana": 390,
+        "contenido": 390
+      }
+    },
+    {
+      "ruta": "escenario.html",
+      "prueba": "En B, Caja A tiene 10,000 ms más de retardo que en A.ReceptorLlegadas ALlegadas BSeparación A → BLlega primero en BR1Caja A 29,155 ms · Caja B 39,155 msCaja A 39,155 ms · Caja B 39,155 ms10,000 ms → 0,000 msEmpateR2Caja A 34,155 ms · Caja B 34,155 msCaja A 44,155 ms · Caja B 34,155 ms0,000 ms → 10,000 msCaja BRetardo de cada cajaCajaRetardo en ARetardo en BAñadido (B − A)Caja A0,000 ms10,000 ms+10,000 msCaja B0,000 ms0,000 ms0,000 msModelo idealEscala calibradaCampo directo en aire homogéneo, sin reflexiones; posiciones como puntos (centro acústico).Velocidad del sonido 343 m/s (fijada).Se evalúan A («Base») y B («Alineada en R1») tal como están guardadas.Latencia propia de cada caja: no declarada; se supone 0.Escenario «10 m frente a 13,43 m» (caso-10-13), modelo de cálculo campo_directo_v1.Geometría de demostración inventada, no medida.Velocidad del sonido fijada en 343 m/s.Latencia propia de las cajas supuesta en 0 s (latencia del DSP no medida).Sin referencia temporal común medida: las llegadas son geométricas y cualquier nulo predicho queda pendiente de medición.",
+      "h1": "Escenario guardado",
+      "anchoMovil": {
+        "dispositivo": 390,
+        "ventana": 390,
+        "contenido": 390
+      }
+    },
+    {
+      "ruta": "asistente.html",
+      "prueba": "Comparación de A y B tal como están guardadas en el escenario.En R1, la separación entre llegadas pasa de 10,000 ms a 0,000 ms; llegan a la vez.En R2, la separación entre llegadas pasa de 0,000 ms a 10,000 ms; llega primero Caja B. Pasa de 0,5 ms: conviene revisarlo.Nulo ideal en R2: cerca de 50 Hz. Modelo ideal sin fase común medida: pendiente de medición.No se pueden acotar: latencia propia igual en todas las cajas y fase propia y polaridad. La medición que más ayudaría: Medir cada caja sola en el mismo punto, con referencia temporal común, y restar las primeras llegadas.Por receptorReceptorLlegadas antes (A)Llegadas después (B)SeparaciónCambioLlega primero en BNulo ideal en BR1Caja A 29,155 ms · Caja B 39,155 msCaja A 39,155 ms · Caja B 39,155 ms10,000 ms → 0,000 ms-10,000 msLlegan a la vez—R2Caja A 34,155 ms · Caja B 34,155 msCaja A 44,155 ms · Caja B 34,155 ms0,000 ms → 10,000 ms> 0,5 ms+10,000 msCaja B50 Hz (pendiente de medición)Retardo de cada cajaCajaRetardo inicialAñadidoTotal en BCaja A0,000 ms+10,000 ms10,000 msCaja B0,000 ms0,000 ms0,000 msCuánto pesa cada supuestoSupuestoPerturbaciónEfecto en el retardo añadidoEfecto en las separaciones¿Pasa de 0,5 ms?Velocidad del sonido 343 m/s±1,2 m/s0,000 ms0,035 msNoPosición de cada caja y cada receptor±0,05 m en x, y o z, un punto a la vez0,000 ms0,292 msNoLatencia propia igual en todas las cajasSin cota conocida: no se puede acotarNo se puede acotarNo se puede acotarDesconocidoFase propia y polaridadSin dato: no cambia las llegadas, sí el nuloNo se puede acotarNo se puede acotarDesconocidoSupuestosGeometría de demostración inventada, no medida.escenarioVelocidad del sonido fijada en 343 m/s.escenarioLatencia propia de las cajas supuesta en 0 s (latencia del DSP no medida).escenarioCampo directo en aire homogéneo, sin reflexiones; posiciones como puntos (centro acústico).motorVelocidad del sonido 343 m/s (fijada).motorSe evalúan A («Base») y B («Alineada en R1») tal como están guardadas.motorLatencia propia de cada caja: no declarada; se supone 0.motorEscenario «10 m frente a 13,43 m» (caso-10-13), modelo de cálculo campo_directo_v1.motorSin referencia temporal común medida: las llegadas son geométricas y cualquier nulo predicho queda pendiente de medición.motorLas cajas tienen la misma latencia propia (no está medida).asistenteQué medición resolvería cada dudaLatencia propia de cada caja (o la diferencia entre ellas): Medir cada caja sola en el mismo punto, con referencia temporal común, y restar las primeras llegadas. (impulsoConReferenciaComun (Etapa 2) y docs/ensayo_dbr12/hoja_de_campo.md)Polaridad y fase propia de cada caja: Comparar el signo del primer pico de cada caja sola, con la misma referencia temporal. (docs/ensayo_dbr12/preguntas_abiertas.md)Posiciones de las cajas y de los receptores: Medir x, y, z con cinta o medidor láser hasta el centro acústico, en los ejes del proyecto. (docs/ensayo_dbr12_p2.md, «Datos que faltan»)Velocidad del sonido: Medir la temperatura del aire en el lugar; c ≈ 331,3 + 0,606·T. (core/onda.ts (velocidadSonidoPorTemperatura))Nulo predicho entre las cajas: Tomas A, B y A+B con referencia común, cortadas antes de la primera reflexión, y comparación por bandas. (core/comparacion.ts (compararPorBandas) y docs/ensayo_dbr12_p2.md)Modelo idealEscala calibradaCampo directo en aire homogéneo, sin reflexiones; posiciones como puntos (centro acústico).Velocidad del sonido 343 m/s (fijada).Se evalúan A («Base») y B («Alineada en R1») tal como están guardadas.Latencia propia de cada caja: no declarada; se supone 0.Escenario «10 m frente a 13,43 m» (caso-10-13), modelo de cálculo campo_directo_v1.Geometría de demostración inventada, no medida.Velocidad del sonido fijada en 343 m/s.Latencia propia de las cajas supuesta en 0 s (latencia del DSP no medida).Sin referencia temporal común medida: las llegadas son geométricas y cualquier nulo predicho queda pendiente de medición.",
+      "h1": "Asistente de retardos",
+      "anchoMovil": {
+        "dispositivo": 390,
+        "ventana": 390,
+        "contenido": 390
+      }
+    },
+    {
+      "ruta": "medicion.html",
+      "prueba": "Toma t1: primera llegada 12,000 ms (latencia de la cadena cancelada: 6,250 ms).Toma SIMULADA: no es una medición.MediciónEscala relativat = 0 es la llegada del barrido al lazo de referencia: la latencia de la interfaz y del navegador se cancela.Lo que se mide incluye el recorrido acústico y el procesado (DSP) de la caja.Amplitud digital sin calibración SPL.Respuesta válida dentro de la banda 80–16000 Hz.Primera llegada: primera muestra que alcanza 0.2 del pico (umbral provisional, sin validar).",
+      "h1": "Medición de tomas",
+      "anchoMovil": {
+        "dispositivo": 390,
+        "ventana": 390,
+        "contenido": 390
+      }
+    },
+    {
+      "ruta": "visor3d.html",
+      "prueba": 1030,
+      "h1": "Visor 3D acústico",
+      "anchoMovil": {
+        "dispositivo": 390,
+        "ventana": 390,
+        "contenido": 390
+      }
+    },
+    {
+      "ruta": "stage-plot.html",
+      "prueba": "21 elementos",
+      "h1": "Stage Plot Designer",
+      "anchoMovil": {
+        "dispositivo": 390,
+        "ventana": 390,
+        "contenido": 390
+      }
+    },
+    {
+      "ruta": "banco3d.html",
+      "prueba": 21,
+      "h1": "Banco de pruebas 3D",
+      "anchoMovil": {
+        "dispositivo": 390,
+        "ventana": 458,
+        "contenido": 458
+      }
+    },
+    {
+      "ruta": "stage-plot-simbolos-muestra.html",
+      "prueba": 72,
+      "h1": "Símbolos de Planta 2D",
+      "anchoMovil": {
+        "dispositivo": 390,
+        "ventana": 390,
+        "contenido": 390
+      }
+    },
+    {
+      "ruta": "ficha-musico.html",
+      "prueba": "ficha-musico.json",
+      "h1": "Ficha de músico",
+      "anchoMovil": {
+        "dispositivo": 390,
+        "ventana": 390,
+        "contenido": 390
+      }
+    }
+  ],
+  "hallazgos": {
+    "version": "Sin cambios respecto a esta versión.",
+    "png": [
+      "Lista de canales",
+      "Canal",
+      "Señal",
+      "Elemento",
+      "Micrófono",
+      "CH 1",
+      "Batería L",
+      "Batería electrónica · Roland TD-17KVX2",
+      "—",
+      "CH 2",
+      "Batería R",
+      "Batería electrónica · Roland TD-17KVX2",
+      "—",
+      "CH 3",
+      "Bajo DI",
+      "Yamaha TRBX304",
+      "—",
+      "CH 4",
+      "Teclado L",
+      "Teclado",
+      "—",
+      "CH 5"
+    ],
+    "pdf": "CH 3BBajo DIBajo · Yamaha TRBX304—",
+    "banco": {
+      "casilla": true,
+      "musicos": 2
+    }
+  },
+  "errores": []
+}
