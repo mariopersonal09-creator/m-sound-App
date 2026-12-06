@@ -1,4 +1,4 @@
-import { etiquetaElemento, leerPlano, tiposSalida, type Elemento, type Plano } from "./stage-plot-modelo.ts";
+import { etiquetaElemento, leerPlano, tieneMusico, tiposSalida, type Elemento, type Plano } from "./stage-plot-modelo.ts";
 
 export const estadosVersion = { borrador: "Borrador", enviada: "Enviada", aprobada: "Aprobada" } as const;
 export type EstadoVersion = keyof typeof estadosVersion;
@@ -45,7 +45,34 @@ const numeros = new Intl.NumberFormat("es-CO", { maximumFractionDigits: 2 });
 const n = (valor: number) => numeros.format(valor);
 
 function resumenEntradas(elemento: Elemento) {
-  return elemento.entradas.map(entrada => `${entrada.canal} ${entrada.senal.trim() || "sin señal"}`).join(", ") || "sin canales";
+  return elemento.entradas.map(entrada => `${entrada.canal} ${entrada.senal.trim() || "sin señal"}${entrada.microfono?.trim() ? ` (${entrada.microfono.trim()})` : ""}`).join(", ") || "sin canales";
+}
+
+const igual = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+
+/** Nombre legible de los campos que no tienen una frase propia, para que ningún cambio pase como «Sin cambios». */
+const camposElemento: Record<string, string> = {
+  tipo: "tipo de equipo", referencia: "referencia del catálogo", saxo: "tipo de saxofón", foto: "foto", fotoPlanta: "foto desde arriba",
+};
+const camposPlano: Record<string, string> = {
+  rejilla: "ajuste a la rejilla", hoja: "hoja de impresión", capas: "capas visibles", areaImpresion: "área de impresión",
+  cotas: "cotas", ocultarCotas: "visibilidad de las cotas", cableado: "cableado y stage box",
+};
+const tratadosElemento = new Set(["id", "x", "y", "z", "giro", "ancho", "fondo", "alto", "etiqueta", "modeloComercial", "entradas", "grupo", "vatios", "circuito", "notas", "musico", "alturaSoporte"]);
+const tratadosPlano = new Set(["formato", "version", "nombre", "ancho", "fondo", "alturaEscenario", "elementos", "salidas", "energia", "retardos", "notas", "rider", "mostrarMusicos"]);
+
+function otrosCampos(anterior: object, actual: object, tratados: Set<string>, nombres: Record<string, string>): string[] {
+  const a = anterior as Record<string, unknown>, b = actual as Record<string, unknown>;
+  const claves = [...new Set([...Object.keys(a), ...Object.keys(b)])].filter(clave => !tratados.has(clave) && !igual(a[clave], b[clave]));
+  return claves.map(clave => nombres[clave] ?? clave);
+}
+
+function describirMusico(e: Elemento) {
+  if (!tieneMusico(e)) return "sin músico";
+  const partes = ["con músico"];
+  if (e.musico?.postura) partes.push(e.musico.postura === "sentado" ? "sentado" : "de pie");
+  if (e.musico?.estatura) partes.push(`${n(e.musico.estatura)} m`);
+  return partes.join(", ");
 }
 
 /** Describe en frases cortas lo que cambió entre dos versiones del plano. Devuelve una lista vacía si son iguales en lo que importa. */
@@ -75,6 +102,18 @@ export function compararPlanos(anterior: Plano, actual: Plano): string[] {
       cambios.push(`Energía de ${nombre}: ${describir(viejo)} → ${describir(nuevo)}.`);
     }
     if (viejo.notas.trim() !== nuevo.notas.trim()) cambios.push(`Notas de ${nombre} modificadas.`);
+    if (viejo.ancho !== nuevo.ancho || viejo.fondo !== nuevo.fondo || viejo.alto !== nuevo.alto) {
+      cambios.push(`Medidas de ${nombre}: ${n(viejo.ancho)} × ${n(viejo.fondo)} × ${n(viejo.alto)} m → ${n(nuevo.ancho)} × ${n(nuevo.fondo)} × ${n(nuevo.alto)} m.`);
+    }
+    if ((viejo.alturaSoporte ?? 0) !== (nuevo.alturaSoporte ?? 0)) cambios.push(`Altura del soporte de ${nombre}: ${viejo.alturaSoporte ? `${n(viejo.alturaSoporte)} m` : "sin soporte"} → ${nuevo.alturaSoporte ? `${n(nuevo.alturaSoporte)} m` : "sin soporte"}.`);
+    if (describirMusico(viejo) !== describirMusico(nuevo)) cambios.push(`Músico de ${nombre}: ${describirMusico(viejo)} → ${describirMusico(nuevo)}.`);
+    else if (!igual(viejo.musico, nuevo.musico)) cambios.push(`Apariencia del músico de ${nombre} modificada.`);
+    if (!igual(viejo.entradas.map(e => e.patch), nuevo.entradas.map(e => e.patch))) cambios.push(`Patch de ${nombre} modificado.`);
+    const otros = otrosCampos(viejo, nuevo, tratadosElemento, camposElemento);
+    if (otros.length) cambios.push(`Otros ajustes de ${nombre}: ${otros.join(", ")}.`);
+  }
+  if ((anterior.mostrarMusicos ?? true) !== (actual.mostrarMusicos ?? true)) {
+    cambios.push(`Músicos en el plano: ${anterior.mostrarMusicos === false ? "ocultos" : "visibles"} → ${actual.mostrarMusicos === false ? "ocultos" : "visibles"}.`);
   }
   const textoSalidas = ({ salidas = [], elementos }: Plano) => salidas.map(salida => {
     const equipo = elementos.find(elemento => elemento.id === salida.elementoId);
@@ -85,5 +124,7 @@ export function compararPlanos(anterior: Plano, actual: Plano): string[] {
   if (JSON.stringify(anterior.retardos ?? null) !== JSON.stringify(actual.retardos ?? null)) cambios.push("Ajustes de retardos modificados.");
   if (anterior.notas.trim() !== actual.notas.trim()) cambios.push("Notas de montaje modificadas.");
   if ((anterior.rider ?? "") !== (actual.rider ?? "")) cambios.push(`Rider: ${anterior.rider ?? "ninguno"} → ${actual.rider ?? "ninguno"}.`);
+  const otros = otrosCampos(anterior, actual, tratadosPlano, camposPlano);
+  if (otros.length) cambios.push(`Otros ajustes del plano: ${otros.join(", ")}.`);
   return cambios;
 }

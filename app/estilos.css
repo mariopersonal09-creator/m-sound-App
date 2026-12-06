@@ -41,7 +41,7 @@ input:focus-visible, select:focus-visible, button:focus-visible { outline: 2px s
 button { cursor: pointer; margin-top: 8px; border-color: var(--azul); }
 button:hover { background: #0d1a2b; }
 button.quitar { margin: 0; padding: 4px 9px; border-color: #2e3d4f; color: var(--tenue); }
-.tabla-desplazable { overflow-x: auto; }
+.tabla-desplazable { overflow-x: auto; position: relative; }
 table { border-collapse: collapse; width: 100%; font-size: 14px; font-variant-numeric: tabular-nums; }
 th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--borde); }
 th { color: var(--tenue); font-weight: 600; }

@@ -578,6 +578,19 @@ const columnasPatch = ["cajaEscenario", "puerto", "canal", "senal", "equipo", "l
 const margenCable = control<HTMLInputElement>("margen-cable");
 const capaCableado = control<HTMLInputElement>("capa-cableado");
 
+/** Filas de la lista de canales para los documentos (PNG y hoja impresa): una sola fuente para que no difieran. */
+function filasCanalesDocumento() {
+  const letras = new Map(referenciasHoja(plano, plano).map(({ equipo, letra }) => [equipo.id, letra]));
+  return listaCanales(plano).map(({ elemento, entrada }) => {
+    const equipo = nombreEnListaDeCanales(elemento, idiomaActual());
+    const microfono = entrada.microfono || (tipos[elemento.tipo].grupo === "microfonia" ? elemento.modeloComercial : "");
+    return {
+      canal: canalesDeHoja([entrada]), letra: letras.get(elemento.id) ?? "—", senal: entrada.senal.trim() || equipo,
+      equipo, microfono: microfono || "—", notas: elemento.notas.trim(),
+    };
+  });
+}
+
 function datosPatch(documento: boolean) {
   const nombre = documento ? etiquetaDocumento : etiquetaElemento;
   const formato = new Intl.NumberFormat(documento && idiomaActual() === "en" ? "en" : "es-CO", { maximumFractionDigits: 2 });
@@ -2522,13 +2535,11 @@ function hojaCompletaPng() {
       bloques.push({ texto: `${traducirNombre(grupo.nombre)}. ${equipos.join(" · ")}` });
     }
   }
-  const canales = listaCanales(plano);
+  const canales = filasCanalesDocumento();
   if (canales.length) {
-    bloques.push({ texto: tituloDeAnexo("canales"), titulo: true }, { texto: "", columnas: [doc("canal"), doc("senal"), doc("elemento"), doc("microfono")], encabezado: true });
-    for (const { elemento, entrada } of canales) {
-      const microfono = entrada.microfono || (tipos[elemento.tipo].grupo === "microfonia" ? elemento.modeloComercial : "");
-      bloques.push({ texto: "", columnas: [canalesDeHoja([entrada]), entrada.senal.trim() || etiquetaDocumento(elemento), etiquetaDocumento(elemento), microfono || "—"] });
-    }
+    // Mismos datos que la lista impresa: la letra de la planta va junto al canal para no añadir columnas.
+    bloques.push({ texto: tituloDeAnexo("canales"), titulo: true }, { texto: "", columnas: [`${doc("canal")} · ${doc("referencia")}`, doc("senal"), doc("equipo"), doc("microfono")], encabezado: true });
+    for (const fila of canales) bloques.push({ texto: "", columnas: [`${fila.canal} · ${fila.letra}`, fila.senal, fila.equipo, fila.microfono] });
   }
   if (plano.salidas?.length) {
     bloques.push({ texto: doc("salidas"), titulo: true }, { texto: "", columnas: [doc("mezcla"), doc("nombre"), doc("tipo"), doc("equipoYDestino")], encabezado: true });
@@ -2722,7 +2733,6 @@ function prepararImpresion() {
   if (canales.length) {
     const anexo = document.createElement("section");
     anexo.className = "canales-impresos";
-    const letras = new Map(referenciasHoja(plano, plano).map(({ equipo, letra }) => [equipo.id, letra]));
     const campos = ["canal", "referencia", "senal", "equipo", "microfono", "notas"] as const;
     const tabla = document.createElement("table");
     const encabezado = tabla.createTHead();
@@ -2748,11 +2758,9 @@ function prepararImpresion() {
       cabecera.append(celda);
     }
     const cuerpo = tabla.createTBody();
-    for (const { elemento, entrada } of canales) {
-      const microfono = entrada.microfono || (tipos[elemento.tipo].grupo === "microfonia" ? elemento.modeloComercial : "");
+    for (const { canal, letra, senal, equipo, microfono, notas } of filasCanalesDocumento()) {
       const fila = cuerpo.insertRow();
-      const equipo = nombreEnListaDeCanales(elemento, idiomaActual());
-      for (const dato of [canalesDeHoja([entrada]), letras.get(elemento.id)!, entrada.senal.trim() || equipo, equipo, microfono || "—", elemento.notas.trim()]) fila.insertCell().textContent = dato;
+      for (const dato of [canal, letra, senal, equipo, microfono, notas]) fila.insertCell().textContent = dato;
     }
     anexo.append(tabla);
     impresion.append(anexo);

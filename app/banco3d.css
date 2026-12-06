@@ -35,10 +35,10 @@ body.banco { max-width: none; padding: 16px 20px 32px; }
 .boton-archivo input { position: absolute; width: 1px; height: 1px; opacity: 0; }
 .boton-archivo:focus-within { outline: 2px solid var(--cian); outline-offset: 2px; }
 
-.banco-vista { display: grid; gap: 14px; }
+.banco-vista { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; min-width: 0; }
 #b-lienzo { width: 100%; height: auto; display: block; border: 1px solid var(--borde); border-radius: 10px; background: #101a25; }
 
-.banco-informe { background: var(--tarjeta); border: 1px solid var(--borde); border-radius: 10px; padding: 12px 14px; font-size: 13.5px; }
+.banco-informe { background: var(--tarjeta); border: 1px solid var(--borde); border-radius: 10px; padding: 12px 14px; font-size: 13.5px; overflow-x: auto; }
 .banco-informe h3 { margin: 10px 0 6px; font-size: 14px; color: var(--cian); }
 .banco-informe h3:first-child { margin-top: 0; }
 .banco-informe table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }

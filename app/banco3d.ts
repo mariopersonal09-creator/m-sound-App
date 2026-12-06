@@ -116,16 +116,25 @@ window.addEventListener("hashchange", () => { estado = leerHash(); mostrarContro
 
 // ─── Plano ────────────────────────────────────────────────────────────
 
-function usarPlano(nuevo: Plano, origen: string) {
+/**
+ * Carga un plano. La capa Músicos toma el interruptor general del propio plano, para que el banco revise
+ * la misma geometría que muestra el editor. Solo al arrancar con un enlace que ya fija las capas se respeta el enlace.
+ */
+function usarPlano(nuevo: Plano, origen: string, respetarEnlace = false) {
   plano = nuevo;
   informeDe = "";
   try { sessionStorage.setItem(CLAVE_BANCO, JSON.stringify(nuevo)); } catch { /* Sin almacenamiento la vista sigue funcionando. */ }
-  estadoTexto.textContent = `${origen}: «${nuevo.nombre}», ${nuevo.elementos.length} elementos, ${numero(nuevo.ancho)} × ${numero(nuevo.fondo)} m.`;
+  const ocultos = nuevo.mostrarMusicos === false;
+  estadoTexto.textContent = `${origen}: «${nuevo.nombre}», ${nuevo.elementos.length} elementos, ${numero(nuevo.ancho)} × ${numero(nuevo.fondo)} m${ocultos ? ", músicos ocultos en el plano" : ""}.`;
+  if (!respetarEnlace && estado.capas.musicos !== !ocultos) {
+    cambiar({ capas: { musicos: !ocultos } });
+    return;
+  }
   dibujar();
 }
 
-function cargarTexto(texto: string, origen: string) {
-  try { usarPlano(leerPlano(texto), origen); }
+function cargarTexto(texto: string, origen: string, respetarEnlace = false) {
+  try { usarPlano(leerPlano(texto), origen, respetarEnlace); }
   catch (error) { estadoTexto.textContent = `No se pudo abrir: ${error instanceof Error ? error.message : String(error)}`; }
 }
 
@@ -326,11 +335,12 @@ window.banco = {
 
 // ─── Arranque ─────────────────────────────────────────────────────────
 
+const enlaceConCapas = new URLSearchParams(location.hash.slice(1)).has("capas");
 estado = leerHash();
 escribirHash();
 mostrarControles();
 const guardado = sessionStorage.getItem(CLAVE_BANCO);
 const borrador = localStorage.getItem(CLAVE_PLANO);
-if (guardado) cargarTexto(guardado, "Último plano del banco");
-else if (borrador) cargarTexto(borrador, "Borrador del Stage Plot");
-else usarPlano(planoDemostracion3d(), "Ejemplo");
+if (guardado) cargarTexto(guardado, "Último plano del banco", enlaceConCapas);
+else if (borrador) cargarTexto(borrador, "Borrador del Stage Plot", enlaceConCapas);
+else usarPlano(planoDemostracion3d(), "Ejemplo", enlaceConCapas);
