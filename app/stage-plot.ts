@@ -2915,6 +2915,17 @@ interruptorMusicos.addEventListener("change", () => {
   repintar();
   persistir();
 });
+// La tecla M alterna el interruptor general, salvo mientras se escribe en un campo o hay un diálogo abierto.
+window.addEventListener("keydown", evento => {
+  if (evento.key.toLowerCase() !== "m" || evento.ctrlKey || evento.altKey || evento.metaKey || evento.isComposing || evento.repeat) return;
+  const destino = evento.target;
+  if (destino instanceof HTMLTextAreaElement || destino instanceof HTMLSelectElement || (destino instanceof HTMLElement && destino.isContentEditable)) return;
+  if (destino instanceof HTMLInputElement && !["checkbox", "radio", "range", "button"].includes(destino.type)) return;
+  if (document.querySelector("dialog[open]")) return;
+  evento.preventDefault();
+  interruptorMusicos.click();
+  avisar(visor.musicos ? "Músicos visibles en el plano." : "Músicos ocultos en el plano.");
+});
 new ResizeObserver(repintar).observe(lienzo);
 refrescarPlano();
 // El estado con el que se abre la página es el primer punto del historial.
