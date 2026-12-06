@@ -1,4 +1,5 @@
 import type { Punto2d } from "./stage-plot-camara-2d.ts";
+import { limitesMontaje } from "./stage-plot-equipo.ts";
 import { nombreDeGrupoLibre } from "./stage-plot-colocacion.ts";
 import { MAX_ELEMENTOS, MAX_Z, zSobreTarima, type Elemento, type Plano } from "./stage-plot-modelo.ts";
 import { cargaDeTarima, type Postura } from "./stage-plot-movimiento.ts";
@@ -36,7 +37,12 @@ export function unidadesDeSeleccion(plano: Plano, ids: ReadonlySet<string>): Ele
   return unidades.map(unidad => [...unidad]);
 }
 
-export function limitesDeHuella(e: Elemento, eje: Eje): [number, number] {
+export function limitesDeHuella(e: Elemento, eje: Eje, mostrarMusicos = true): [number, number] {
+  if (e.musico || e.tipo === "saxofonista") {
+    const { min, max } = limitesMontaje(e, e.giro, mostrarMusicos);
+    const i = eje === "x" ? 0 : 1;
+    return [e[eje] + min[i], e[eje] + max[i]];
+  }
   const rad = e.giro * Math.PI / 180;
   const cos = Math.abs(Math.cos(rad)), sen = Math.abs(Math.sin(rad));
   const radio = eje === "x" ? (cos * e.ancho + sen * e.fondo) / 2 : (sen * e.ancho + cos * e.fondo) / 2;
@@ -47,7 +53,7 @@ function recorrido(plano: Plano, equipos: Elemento[], eje: Eje): [number, number
   const borde = eje === "x" ? plano.ancho : plano.fondo;
   let desde = -Infinity, hasta = Infinity;
   for (const equipo of equipos) {
-    const [inicio, fin] = limitesDeHuella(equipo, eje);
+const [inicio, fin] = limitesDeHuella(equipo, eje, plano.mostrarMusicos);
     // Un plano antiguo puede tener la huella fuera. Se permite corregirla sin agrandar el desborde.
     desde = Math.max(desde, Math.min(0, -inicio));
     hasta = Math.min(hasta, Math.max(0, borde - fin));
@@ -87,7 +93,7 @@ export function ordenarSeleccion(plano: Plano, ids: ReadonlySet<string>, orden: 
   const distribuir = orden === "x" || orden === "y";
   const eje = orden === "y" || orden === "frente" || orden === "fondo" ? "y" : "x";
   const unidades = unidadesDeSeleccion(plano, ids).map(equipos => {
-    const bordes = equipos.map(equipo => limitesDeHuella(equipo, eje));
+    const bordes = equipos.map(equipo => limitesDeHuella(equipo, eje, plano.mostrarMusicos));
     return { equipos, inicio: Math.min(...bordes.map(([inicio]) => inicio)), fin: Math.max(...bordes.map(([, fin]) => fin)) };
   }).sort((a, b) => (a.inicio + a.fin) - (b.inicio + b.fin));
   if (unidades.length < (distribuir ? 3 : 2)) return;

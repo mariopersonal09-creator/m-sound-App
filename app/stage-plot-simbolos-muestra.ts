@@ -1,5 +1,5 @@
 import { gruposEquipo, medidasIniciales, tipos, type Elemento, type GrupoEquipo, type Tipo } from "./stage-plot-modelo.ts";
-import { dibujarSimbolo, tamanoDeSimbolo } from "./stage-plot-planta.ts";
+import { dibujarSimbolo, minimoVisualPlanta, tamanoDeSimbolo } from "./stage-plot-planta.ts";
 import { colorDePlano } from "./stage-plot-simbolos.ts";
 
 const catalogo = (Object.entries(gruposEquipo) as [GrupoEquipo, string][]).map(([grupo, nombre]) => ({
@@ -10,9 +10,10 @@ const catalogo = (Object.entries(gruposEquipo) as [GrupoEquipo, string][]).map((
 function pintar(ctx: CanvasRenderingContext2D, tipo: Tipo, impreso: boolean, x: number, y: number) {
   const elemento: Elemento = { ...medidasIniciales(tipo), tipo, id: tipo, x: 0, y: 0, etiqueta: "", notas: "", entradas: [] };
   const escala = Math.min(50, 104 / elemento.ancho, 65 / elemento.fondo);
-  const [ancho, alto] = tamanoDeSimbolo(elemento, escala, 42, 104);
+  const [ancho, alto] = tamanoDeSimbolo(elemento, escala, minimoVisualPlanta(tipo, 42), 104);
   ctx.save();
   ctx.translate(x, y);
+  if (impreso) ctx.filter = "grayscale(1)";
   dibujarSimbolo(ctx, elemento, ancho, alto, { color: colorDePlano(tipo, impreso), impreso });
   ctx.restore();
 }

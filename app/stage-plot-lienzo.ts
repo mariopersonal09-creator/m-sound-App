@@ -1,14 +1,16 @@
-import { etiquetaElemento, type AreaImpresion, type Elemento, type Plano } from "./stage-plot-modelo.ts";
+import { musicoVisible, tipos, type AreaImpresion, type Elemento, type Plano } from "./stage-plot-modelo.ts";
 import { contiene, giroZ, type Vector } from "./stage-plot-espacio.ts";
 import { colorDePlano, fotoDeEquipo, fotoEnVista, orientables } from "./stage-plot-simbolos.ts";
-import { dibujarSimbolo, esEstructura, rotuloDeCanales, tamanoDeSimbolo } from "./stage-plot-planta.ts";
-import { huellasDeEquipo } from "./stage-plot-equipo.ts";
-import { doc, etiquetaDocumento, texto } from "./stage-plot-idioma.ts";
+import { dibujarSimbolo, esEstructura, marcoDeMusico, minimoVisualPlanta, tamanoDeSimbolo } from "./stage-plot-planta.ts";
+import { huellasDeEquipo, limitesMontaje, usaProyeccionMusico } from "./stage-plot-equipo.ts";
+import { doc, texto, traducirNombre } from "./stage-plot-idioma.ts";
 import { aplicarCamara, type CamaraPlanta, type RectanguloPantalla, type VistaPlanta as Vista } from "./stage-plot-camara-2d.ts";
 import { proyectarEnPlanta, dibujarCota, dibujarGuias, trazo } from "./stage-plot-anotaciones.ts";
 import { ajustesCableado, rutasDeCableado } from "./stage-plot-cableado.ts";
 import { guiasDeArrastre } from "./stage-plot-guias.ts";
 import type { CotaPlanta } from "./stage-plot-cotas.ts";
+import { canalesDeHoja, type ReferenciaHoja } from "./stage-plot-hoja.ts";
+import { referenciaDeEquipo } from "./stage-plot-backline.ts";
 
 const unidades = new Intl.NumberFormat("es-CO", { maximumFractionDigits: 2 });
 export const metros = (valor: number) => unidades.format(valor);
@@ -47,6 +49,7 @@ type Marca = {
   dimension: Punto;
   angulo: number;
   fotoRotulo?: HTMLImageElement;
+  mostrarMusicos: boolean;
   limites: Caja;
 };
 
@@ -108,23 +111,38 @@ function marcasDelPlano(plano: Plano, vista: Vista, impreso: boolean, conFotos: 
     const orden = grupo.miembros.sort((a, b) => a.elemento.z - b.elemento.z);
     const columnas = orden.length > 4 ? Math.ceil(Math.sqrt(orden.length)) : orden.length;
     const filas = Math.ceil(orden.length / columnas);
-    const separacion = orden.length > 4 ? minimo * 0.95 : minimo * 1.22;
+    const minimoGrupo = impreso ? minimo : Math.max(...orden.map(({ elemento }) => minimoVisualPlanta(elemento.tipo, minimo)));
+    const separacion = orden.length > 4 ? minimoGrupo * 0.95 : minimoGrupo * 1.22;
     return orden.map(({ elemento, ancla }, indice) => {
       const centro: Punto = [
         ancla[0] + (indice % columnas - (columnas - 1) / 2) * separacion,
         ancla[1] + (Math.floor(indice / columnas) - (filas - 1) / 2) * separacion,
       ];
       // La miniatura del rótulo solo acompaña al seleccionado en pantalla; el documento usa símbolos.
-      const recurso = conFotos && !impreso && elemento.id === seleccionado ? fotoEnVista(elemento, true) : undefined;
+      const mostrarMusicos = plano.mostrarMusicos !== false;
+      const visible = musicoVisible(elemento, mostrarMusicos);
+      const recurso = conFotos && !visible && !impreso && elemento.id === seleccionado ? fotoEnVista(elemento, true) : undefined;
       const fotoRotulo = recurso && !recurso.planta ? recurso.imagen : undefined;
-      const dimension: Punto = tamanoDeSimbolo(elemento, vista.escala, minimo, orden.length > 1 ? minimo * 1.15 : maximo);
+      const piso = impreso ? minimo : minimoVisualPlanta(elemento.tipo, minimo);
+      const limite = orden.length > 1 ? Math.max(minimo * 1.15, piso) : maximo;
+      const dimension: Punto = tamanoDeSimbolo(elemento, vista.escala, piso, limite, mostrarMusicos);
       const angulo = -elemento.giro * Math.PI / 180;
       const margen = orientables.has(elemento.tipo) ? 7 : 3;
       const cos = Math.abs(Math.cos(angulo)), sen = Math.abs(Math.sin(angulo));
       // Una estructura grande no bloquea las etiquetas de lo que tiene encima: solo reserva su centro.
       const ancho = esEstructura(elemento.tipo) ? 22 : dimension[0] * cos + dimension[1] * sen + margen;
       const alto = esEstructura(elemento.tipo) ? 14 : dimension[0] * sen + dimension[1] * cos + margen;
-      return { elemento, ancla, centro, dimension, angulo, fotoRotulo, limites: { x: centro[0] - ancho / 2, y: centro[1] - alto / 2, ancho, alto } };
+      let limites: Caja = { x: centro[0] - ancho / 2, y: centro[1] - alto / 2, ancho, alto };
+      if (usaProyeccionMusico(elemento, mostrarMusicos)) {
+        const { min, max } = limitesMontaje(elemento, 0, mostrarMusicos);
+        const [w,h] = marcoDeMusico(elemento, mostrarMusicos);
+        const esquinas = [min[0],max[0]].flatMap(x => [min[1],max[1]].map(y =>
+          giroZ([x*dimension[0]/w,-y*dimension[1]/h,0], -elemento.giro)));
+        const xs = esquinas.map(v => v[0]), ys = esquinas.map(v => v[1]);
+        limites = { x: centro[0]+Math.min(...xs)-3, y: centro[1]+Math.min(...ys)-3,
+          ancho: Math.max(...xs)-Math.min(...xs)+6, alto: Math.max(...ys)-Math.min(...ys)+6 };
+      }
+      return { elemento, ancla, centro, dimension, angulo, fotoRotulo, limites, mostrarMusicos };
     });
   });
 }
@@ -141,7 +159,7 @@ export function elementoEnPunto(plano: Plano, vista: Vista, x: number, y: number
   if (marca) return marca.elemento;
   return marcas.find(({ elemento, ancla: [cx, cy] }) => {
     const [px, py] = giroZ([(x - cx) / vista.escala, (cy - y) / vista.escala, 0], -elemento.giro);
-    return huellasDeEquipo(elemento).some(huella => contiene([px, py], huella.vertices));
+    return huellasDeEquipo(elemento, plano.mostrarMusicos).some(huella => contiene([px, py], huella.vertices));
   })?.elemento;
 }
 
@@ -152,6 +170,9 @@ function linea(ctx: CanvasRenderingContext2D, x1: number, y1: number, x2: number
   ctx.stroke();
 }
 
+const fuenteOrientacion = "600 11px Inter, 'Segoe UI', sans-serif";
+const distanciaRotuloPublico = 34;
+
 function rejilla(ctx: CanvasRenderingContext2D, vista: Vista, plano: Plano, exportado: boolean) {
   const { izquierda, arriba, ancho, alto, escala } = vista;
   const frente = arriba + alto;
@@ -161,7 +182,7 @@ function rejilla(ctx: CanvasRenderingContext2D, vista: Vista, plano: Plano, expo
 
   ctx.fillStyle = exportado ? "#f3f7fb" : "#121e2b";
   ctx.fillRect(izquierda, arriba, ancho, alto);
-  ctx.strokeStyle = exportado ? "#d7e0eb" : "#27394b";
+  ctx.strokeStyle = exportado ? "#dce3e9" : "#202d3a";
   ctx.fillStyle = exportado ? "#415974" : "#a0b2c8";
   ctx.font = "11px ui-monospace, monospace";
   ctx.textAlign = "center";
@@ -177,7 +198,7 @@ function rejilla(ctx: CanvasRenderingContext2D, vista: Vista, plano: Plano, expo
     if (py - arriba > 18 && frente - py > 16) ctx.fillText(cota(y), izquierda - 7, py + 4);
   }
   ctx.save();
-  ctx.strokeStyle = exportado ? "#9db1c6" : "#4a647e";
+  ctx.strokeStyle = exportado ? "#aebbc8" : "#384a5b";
   ctx.setLineDash([10, 4, 2, 4]);
   linea(ctx, izquierda + ancho / 2, arriba, izquierda + ancho / 2, frente);
   ctx.restore();
@@ -196,10 +217,10 @@ function rejilla(ctx: CanvasRenderingContext2D, vista: Vista, plano: Plano, expo
   ctx.textAlign = "right";
   ctx.fillText(cota(plano.fondo), izquierda - 7, arriba + 4);
   ctx.textAlign = "center";
-  ctx.font = "600 11px Inter, 'Segoe UI', sans-serif";
+  ctx.font = fuenteOrientacion;
   ctx.fillText(texto("fondo", exportado), izquierda + ancho / 2, arriba - 10);
   ctx.fillStyle = exportado ? "#004f80" : "#79d3ff";
-  ctx.fillText(texto("frente", exportado), izquierda + ancho / 2, frente + 34);
+  ctx.fillText(texto("frente", exportado), izquierda + ancho / 2, frente + distanciaRotuloPublico);
   // Izquierda y derecha se leen desde el público.
   if (ancho > (exportado ? 520 : 300)) {
     ctx.textAlign = "left";
@@ -209,10 +230,11 @@ function rejilla(ctx: CanvasRenderingContext2D, vista: Vista, plano: Plano, expo
   }
 }
 
-function marcador(ctx: CanvasRenderingContext2D, marca: Marca, seleccionado: boolean, exportado: boolean, conFotos: boolean) {
+function marcador(ctx: CanvasRenderingContext2D, marca: Marca, seleccionado: boolean, exportado: boolean, conFotos: boolean,
+  equipoDeFoto = marca.elemento) {
   const { elemento, centro, dimension: [ancho, alto], angulo } = marca;
   const color = colorDePlano(elemento.tipo, exportado);
-  const propia = conFotos ? fotoDeEquipo(elemento, true) : undefined;
+  const propia = conFotos && !musicoVisible(elemento, marca.mostrarMusicos) && !usaProyeccionMusico(elemento, marca.mostrarMusicos) ? fotoDeEquipo(equipoDeFoto, true) : undefined;
   ctx.save();
   ctx.translate(...centro);
   ctx.rotate(angulo);
@@ -231,7 +253,7 @@ function marcador(ctx: CanvasRenderingContext2D, marca: Marca, seleccionado: boo
     const escala = Math.min(ancho / imagen.naturalWidth, alto / imagen.naturalHeight);
     ctx.imageSmoothingQuality = "high";
     ctx.drawImage(imagen, -imagen.naturalWidth * escala / 2, -imagen.naturalHeight * escala / 2, imagen.naturalWidth * escala, imagen.naturalHeight * escala);
-  } else dibujarSimbolo(ctx, elemento, ancho, alto, { color, impreso: exportado });
+  } else dibujarSimbolo(ctx, elemento, ancho, alto, { color, impreso: exportado }, marca.mostrarMusicos);
   if (orientables.has(elemento.tipo)) {
     ctx.beginPath();
     ctx.moveTo(-4, alto / 2 + 2);
@@ -243,30 +265,6 @@ function marcador(ctx: CanvasRenderingContext2D, marca: Marca, seleccionado: boo
     ctx.stroke();
   }
   ctx.restore();
-}
-
-/** Número de canal sobre la esquina superior derecha del símbolo. Reserva su sitio para que las etiquetas no lo tapen. */
-function insigniaDeCanales(ctx: CanvasRenderingContext2D, marca: Marca, ocupadas: Caja[], exportado: boolean) {
-  const texto = rotuloDeCanales(marca.elemento);
-  if (!texto) return;
-  ctx.save();
-  ctx.font = `700 ${exportado ? 13 : 11}px Inter, 'Segoe UI', sans-serif`;
-  const alto = exportado ? 18 : 16;
-  const ancho = Math.max(alto, ctx.measureText(texto).width + 9);
-  const caja = { x: marca.limites.x + marca.limites.ancho - ancho * 0.55, y: marca.limites.y - alto * 0.45, ancho, alto };
-  ctx.beginPath();
-  ctx.roundRect(caja.x, caja.y, ancho, alto, alto / 2);
-  ctx.fillStyle = exportado ? "#14273a" : "#ffd27a";
-  ctx.fill();
-  ctx.strokeStyle = exportado ? "#ffffff" : "#0b131d";
-  ctx.lineWidth = 1.5;
-  ctx.stroke();
-  ctx.fillStyle = exportado ? "#ffffff" : "#1c1403";
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  ctx.fillText(texto, caja.x + ancho / 2, caja.y + alto / 2 + 0.5);
-  ctx.restore();
-  ocupadas.push(caja);
 }
 
 const coloresGrupo = ["#e6c35a", "#c58cf0", "#5fd0b0", "#f08a5f"];
@@ -416,61 +414,100 @@ export function situarEtiqueta(x: number, y: number, ancho: number, alto: number
 /** Largo máximo, en píxeles, de la guía de una etiqueta en pantalla. */
 const GUIA_MAXIMA = 60;
 
+export function rotuloDeEquipoEnPlanta(elemento: Elemento, seleccionado = false, enDocumento = false) {
+  const tipo = tipos[elemento.tipo].nombre;
+  const modelo = elemento.modeloComercial || referenciaDeEquipo(elemento)?.nombre || "";
+  const etiqueta = elemento.etiqueta.trim();
+  const nombre = traducirNombre(etiqueta && etiqueta !== modelo ? etiqueta : tipo, enDocumento);
+  const detalle = seleccionado
+    ? [modelo, elemento.z > 0 ? `Z ${conUnidad(elemento.z)}` : ""].filter(Boolean).join(" · ")
+    : "";
+  return { nombre, detalle, canales: canalesDeHoja(elemento.entradas) };
+}
+
+function textoEnAncho(ctx: CanvasRenderingContext2D, texto: string, ancho: number) {
+  if (ctx.measureText(texto).width <= ancho) return texto;
+  const letras = Array.from(texto);
+  while (letras.length && ctx.measureText(letras.join("").trimEnd() + "…").width > ancho) letras.pop();
+  return letras.length ? letras.join("").trimEnd() + "…" : "";
+}
+
 function dibujarEtiqueta(ctx: CanvasRenderingContext2D, vista: Vista, anchoLienzo: number, altoLienzo: number, marca: Marca, ocupadas: Caja[], exportado: boolean, seleccionado: boolean) {
   const { centro: [x, y], elemento, limites } = marca;
-  // En un plano denso las etiquetas son cortas y sin miniatura, salvo la del elemento seleccionado.
-  const resumida = !seleccionado && !exportado;
-  const fotoRotulo = resumida ? undefined : marca.fotoRotulo;
-  const altura = elemento.z > 0 ? `Z ${conUnidad(elemento.z)}` : "";
-  const completo = exportado ? etiquetaDocumento(elemento, true) : etiquetaElemento(elemento, true);
-  const nombre = resumida && completo.length > 18 ? completo.slice(0, 17).trimEnd() + "…" : completo;
-  ctx.font = `600 ${exportado ? 14 : anchoLienzo < 460 ? 11 : 12}px Inter, 'Segoe UI', sans-serif`;
-  const iconoAltura = altura ? ctx.measureText(altura).width + 8 : 0;
+  const { nombre, detalle, canales } = rotuloDeEquipoEnPlanta(elemento, seleccionado, exportado);
+  const fotoRotulo = seleccionado ? marca.fotoRotulo : undefined;
+  const fuente = `600 ${exportado ? 14 : anchoLienzo < 460 ? 11 : 12}px Inter, 'Segoe UI', sans-serif`;
+  const fuenteDetalle = `500 ${exportado ? 12 : 10}px Inter, 'Segoe UI', sans-serif`;
+  const fuenteCanal = `700 ${exportado ? 12 : 10}px Inter, 'Segoe UI', sans-serif`;
+  ctx.save();
   const inicioTexto = fotoRotulo ? 31 : 10;
-  const ancho = Math.min(ctx.measureText(nombre).width + inicioTexto + 7 + iconoAltura, anchoLienzo - 16, exportado ? 245 : 213);
-  const alto = fotoRotulo ? 24 : exportado ? 21 : 18;
-  const caja = situarEtiqueta(x, y, ancho, alto, anchoLienzo, {
+  ctx.font = fuenteCanal;
+  const anchoCanal = canales ? ctx.measureText(canales).width + 10 : 0;
+  ctx.font = fuenteDetalle;
+  const anchoDetalle = detalle ? ctx.measureText(detalle).width : 0;
+  ctx.font = fuente;
+  const anchoNombre = ctx.measureText(nombre).width;
+  const alto = detalle ? 33 : fotoRotulo ? 24 : exportado ? 21 : 18;
+  const ancho = Math.min(inicioTexto + Math.max(anchoNombre + (canales ? anchoCanal + 5 : 0), anchoDetalle) + 6, anchoLienzo - 12);
+  const zona = {
     arriba: exportado ? 87 : 5,
     abajo: Math.min(altoLienzo - 4, vista.arriba + vista.alto + 4),
-    // En pantalla se prefiere no rotular antes que cruzar el plano; el seleccionado y el documento siempre se rotulan.
-  }, ocupadas, exportado || seleccionado ? Infinity : GUIA_MAXIMA);
-  if (!caja) return;
+  };
+  const alcance = exportado || seleccionado ? Infinity : GUIA_MAXIMA;
+  let caja = situarEtiqueta(x, y, ancho, alto, anchoLienzo, zona, ocupadas, alcance);
+  const soloCanal = !caja && Boolean(canales) && !seleccionado;
+  if (soloCanal) caja = situarEtiqueta(x, y, anchoCanal + 9, 18, anchoLienzo, zona, ocupadas, alcance + 28);
+  if (!caja) { ctx.restore(); return; }
   ocupadas.push(caja);
+  const anchoCaja = caja.ancho, altoCaja = caja.alto;
   const acento = colorDePlano(elemento.tipo, exportado);
-  ctx.strokeStyle = acento + "8d";
-  ctx.lineWidth = seleccionado ? 1.2 : 0.85;
-  const destinoX = Math.max(caja.x, Math.min(caja.x + ancho, x));
-  const destinoY = Math.max(caja.y, Math.min(caja.y + alto, y));
-  // La guía empieza en el borde del símbolo para evitar atravesar su dibujo.
+  ctx.strokeStyle = exportado ? "#617180" : "#8296a9";
+  ctx.lineWidth = seleccionado ? 1.15 : 0.85;
+  const destinoX = Math.max(caja.x, Math.min(caja.x + anchoCaja, x));
+  const destinoY = Math.max(caja.y, Math.min(caja.y + altoCaja, y));
   const dx = destinoX - x, dy = destinoY - y;
-  const fraccion = Math.min(1, 1 / Math.max(Math.abs(dx) / (limites.ancho / 2), Math.abs(dy) / (limites.alto / 2)));
+  // En los símbolos irregulares la guía entra unos píxeles en la silueta.
+  const fraccion = Math.min(1, .72 / Math.max(Math.abs(dx) / (limites.ancho / 2), Math.abs(dy) / (limites.alto / 2)));
   linea(ctx, x + dx * fraccion, y + dy * fraccion, destinoX, destinoY);
   ctx.beginPath();
-  ctx.roundRect(caja.x, caja.y, ancho, alto, 4);
+  ctx.roundRect(caja.x, caja.y, anchoCaja, altoCaja, 4);
   ctx.fillStyle = exportado ? "#ffffff" : seleccionado ? "#163847" : "#101a28";
   ctx.fill();
-  ctx.strokeStyle = seleccionado ? "#a4edff" : acento + "65";
+  ctx.strokeStyle = seleccionado ? "#a4edff" : exportado ? "#a9b5bf" : "#3d5060";
   ctx.stroke();
-  const base = caja.y + alto * 0.67;
   ctx.fillStyle = acento;
-  ctx.fillRect(caja.x + 5, caja.y + 5, 2, alto - 10);
+  if (!soloCanal) ctx.fillRect(caja.x + 4, caja.y + 5, 2, detalle ? 10 : altoCaja - 10);
   if (fotoRotulo) {
     const escala = Math.min(19 / fotoRotulo.naturalWidth, (alto - 4) / fotoRotulo.naturalHeight);
     const w = fotoRotulo.naturalWidth * escala, h = fotoRotulo.naturalHeight * escala;
     ctx.drawImage(fotoRotulo, caja.x + 10 + (19 - w) / 2, caja.y + (alto - h) / 2, w, h);
   }
-  ctx.fillStyle = exportado ? "#14273a" : "#e6e9f2";
-  ctx.textAlign = "left";
-  let etiqueta = nombre;
-  while (etiqueta.length > 1 && ctx.measureText(etiqueta).width > ancho - inicioTexto - 5 - iconoAltura) {
-    etiqueta = etiqueta.endsWith("…") ? etiqueta.slice(0, -2) + "…" : etiqueta.slice(0, -1) + "…";
+  const yPrincipal = caja.y + (detalle ? 10 : altoCaja / 2);
+  ctx.textBaseline = "middle";
+  if (!soloCanal) {
+    ctx.fillStyle = exportado ? "#14273a" : "#e6e9f2";
+    ctx.textAlign = "left";
+    const w = anchoCaja - inicioTexto - 6 - (anchoCanal ? anchoCanal + 5 : 0);
+    ctx.fillText(textoEnAncho(ctx, nombre, w), caja.x + inicioTexto, yPrincipal);
   }
-  ctx.fillText(etiqueta, caja.x + inicioTexto, base, ancho - inicioTexto - 4 - iconoAltura);
-  if (altura) {
-    ctx.fillStyle = acento;
-    ctx.textAlign = "right";
-    ctx.fillText(altura, caja.x + ancho - 5, base, iconoAltura - 3);
+  if (canales) {
+    const xCanal = caja.x + anchoCaja - anchoCanal - (soloCanal ? 4 : 3);
+    ctx.fillStyle = exportado ? "#edf0f3" : "#273646";
+    ctx.beginPath();
+    ctx.roundRect(xCanal, yPrincipal - 6.5, anchoCanal, 13, 3);
+    ctx.fill();
+    ctx.font = fuenteCanal;
+    ctx.fillStyle = exportado ? "#14273a" : "#e5eef7";
+    ctx.textAlign = "center";
+    ctx.fillText(canales, xCanal + anchoCanal / 2, yPrincipal);
   }
+  if (detalle) {
+    ctx.font = fuenteDetalle;
+    ctx.textAlign = "left";
+    ctx.fillStyle = exportado ? "#415974" : "#b4c6d8";
+    ctx.fillText(textoEnAncho(ctx, detalle, anchoCaja - inicioTexto - 6), caja.x + inicioTexto, caja.y + 24);
+  }
+  ctx.restore();
 }
 
 interface EdicionPlanta {
@@ -483,9 +520,40 @@ interface EdicionPlanta {
   inicioCota?: readonly [number, number];
 }
 
+function dibujarReferenciaHoja(ctx: CanvasRenderingContext2D, marca: Marca, letra: string, ancho: number, alto: number, ocupadas: Caja[]) {
+  const [x, y] = marca.centro;
+  const canales = canalesDeHoja(marca.elemento.entradas);
+  ctx.save();
+  ctx.font = "bold 13px Arial";
+  const anchoLetra = Math.max(19, ctx.measureText(letra).width + 9);
+  const anchoCanales = canales ? ctx.measureText(canales).width + 11 : 0;
+  const w = anchoLetra + anchoCanales, h = 17;
+  const caja = situarEtiqueta(x, y, w, h, ancho, { arriba: 2, abajo: alto - 2 }, ocupadas) ?? {
+    x: Math.max(1, Math.min(ancho - w, x - w / 2)), y: Math.max(1, Math.min(alto - h, y)), ancho: w, alto: h,
+  };
+  ocupadas.push(caja);
+  const { x: izq, y: cima } = caja;
+  ctx.strokeStyle = "#35495a";
+  ctx.lineWidth = 1;
+  linea(ctx, x, y, Math.max(izq, Math.min(izq + w, x)), Math.max(cima, Math.min(cima + h, y)));
+  ctx.fillStyle = "#203b4a";
+  ctx.fillRect(izq, cima, anchoLetra, h);
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillStyle = "white";
+  ctx.fillText(letra, izq + anchoLetra / 2, cima + h / 2);
+  if (canales) {
+    ctx.fillRect(izq + anchoLetra, cima, anchoCanales, h);
+    ctx.strokeRect(izq + anchoLetra, cima + 0.5, anchoCanales - 0.5, h - 1);
+    ctx.fillStyle = "#14273a";
+    ctx.fillText(canales, izq + anchoLetra + anchoCanales / 2, cima + h / 2);
+  }
+  ctx.restore();
+}
+
 export function dibujarPlano(ctx: CanvasRenderingContext2D, plano: Plano, ancho: number, alto: number, seleccionado?: string,
   exportado = false, conFotos = true, medicion?: Medicion, area?: AreaImpresion, edicion?: EdicionPlanta,
-  hoja?: { vista: Vista; numeros: ReadonlyMap<string, number> }) {
+  hoja?: { vista: Vista; referencias: ReadonlyMap<string, ReferenciaHoja> }) {
   const base = hoja?.vista ?? vistaPlano(plano, ancho, alto, exportado);
   const vista = !exportado && edicion ? aplicarCamara(base, ancho, alto, edicion.camara) : base;
   ctx.fillStyle = exportado ? "#ffffff" : "#0b131d";
@@ -498,10 +566,6 @@ export function dibujarPlano(ctx: CanvasRenderingContext2D, plano: Plano, ancho:
     ctx.fillStyle = "#415974";
     ctx.font = "16px Inter, 'Segoe UI', sans-serif";
     ctx.fillText(`M-Sound · ${dimensionesDelPlano(plano, true)}${plano.areaImpresion ? ` · ${doc("areaDesde")} (${cota(plano.areaImpresion.x)}; ${cota(plano.areaImpresion.y)})` : ""}`, 38, 67);
-    if (plano.elementos.some(elemento => elemento.z > 0)) {
-      ctx.font = "12px Inter, 'Segoe UI', sans-serif";
-      ctx.fillText(doc("alturaZ"), 38, 85);
-    }
   }
   rejilla(ctx, vista, plano, exportado);
   if (plano.capas && !plano.capas.length) {
@@ -525,11 +589,20 @@ export function dibujarPlano(ctx: CanvasRenderingContext2D, plano: Plano, ancho:
   const ocupadas = marcas.map(marca => marca.limites);
   // El rótulo FONDO queda reservado para que ninguna etiqueta lo tape.
   ocupadas.push({ x: vista.izquierda + vista.ancho / 2 - 26, y: vista.arriba - 24, ancho: 52, alto: 18 });
+  if (hoja) {
+    ctx.save();
+    ctx.font = fuenteOrientacion;
+    const ancho = ctx.measureText(texto("frente", exportado)).width;
+    ctx.restore();
+    const base = vista.arriba + vista.alto + distanciaRotuloPublico;
+    ocupadas.push({ x: vista.izquierda + (vista.ancho - ancho) / 2, y: base - 12, ancho, alto: 16 });
+  }
   const rotulosDeGrupo = marcosDeGrupos(ctx, vista, plano, marcas, ocupadas, exportado);
   const elegido = marcas.find(({ elemento }) => elemento.id === seleccionado);
   const capa = (marca: Marca) => (marca.elemento.tipo === "tarima" || marca.elemento.tipo === "alfombra" ? 0 : esEstructura(marca.elemento.tipo) ? 1 : 2);
   const enOrden = [...marcas].sort((a, b) => capa(a) - capa(b) || a.elemento.z - b.elemento.z);
-  const dibujarMarca = (marca: Marca) => marcador(ctx, marca, !exportado && edicion?.seleccion.has(marca.elemento.id) === true, exportado, conFotos);
+  const dibujarMarca = (marca: Marca) => marcador(ctx, marca, !exportado && edicion?.seleccion.has(marca.elemento.id) === true,
+    exportado, conFotos, hoja?.referencias.get(marca.elemento.id)?.equipo);
   for (const marca of enOrden) if (marca !== elegido && capa(marca) < 2) dibujarMarca(marca);
   const pistas = rutas.map(ruta => ({ ...ruta, puntos: ruta.puntos.map(p => proyectarEnPlanta(vista, p)) }));
   ctx.save();
@@ -544,7 +617,6 @@ export function dibujarPlano(ctx: CanvasRenderingContext2D, plano: Plano, ancho:
   if (elegido) {
     marcador(ctx, elegido, true, exportado, conFotos);
   }
-  for (const marca of marcas) insigniaDeCanales(ctx, marca, ocupadas, exportado);
   const etiqueta = (punto: readonly [number, number], nombre: string, color: string, fondo: string, evitar = false, reservar = false) => {
     if (punto[0] < 0 || punto[0] > ancho || punto[1] < 0 || punto[1] > alto) return;
     ctx.save();
@@ -572,35 +644,21 @@ export function dibujarPlano(ctx: CanvasRenderingContext2D, plano: Plano, ancho:
     const tramos = puntos.slice(1).map((b, i) => ({ a: puntos[i], b, largo: distanciaEntre(puntos[i], b) }));
     const { a, b } = tramos.reduce((mejor, tramo) => tramo.largo > mejor.largo ? tramo : mejor);
     const ancla = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2] as const;
-    etiqueta(ancla, canales, colores[color % colores.length], exportado ? "#ffffff" : "#211a32", true);
+    etiqueta(ancla, "CH " + canales, colores[color % colores.length], exportado ? "#ffffff" : "#211a32", true);
   }
   const cotas = plano.ocultarCotas ? [] : plano.cotas ?? [];
   for (const cota of cotas) {
     dibujarCota(ctx, vista, cota, exportado, conUnidad, (punto, nombre, color, fondo) => etiqueta(punto, nombre, color, fondo, false, true));
   }
   const rotulable = ({ limites }: Marca) => exportado || seCruzan(limites, { x: -8, y: -8, ancho: ancho + 16, alto: alto + 16 });
-  if (elegido && rotulable(elegido)) {
+  if (!hoja && elegido && rotulable(elegido)) {
     dibujarEtiqueta(ctx, vista, ancho, alto, elegido, ocupadas, exportado, true);
   }
-  for (const marca of marcas) {
+  const ordenDeRotulos = hoja ? marcas : [...marcas].sort((a, b) => Number(b.elemento.entradas.length > 0) - Number(a.elemento.entradas.length > 0));
+  for (const marca of ordenDeRotulos) {
     if (hoja) {
-      const [x, y] = marca.centro;
-      const numero = "#" + hoja.numeros.get(marca.elemento.id);
-      ctx.save();
-      ctx.font = "bold 13px Arial";
-      const w = ctx.measureText(numero).width + 7;
-      const caja = situarEtiqueta(x, y, w, 16, ancho, { arriba: 2, abajo: alto - 2 }, ocupadas, Infinity);
-      const izq = caja?.x ?? Math.max(1, Math.min(ancho - w, x - w / 2));
-      const cima = caja?.y ?? Math.max(1, Math.min(alto - 16, y));
-      ocupadas.push({ x: izq, y: cima, ancho: w, alto: 16 });
-      ctx.strokeStyle = "#35495a";
-      linea(ctx, x, y, Math.max(izq, Math.min(izq + w, x)), Math.max(cima, Math.min(cima + 16, y)));
-      ctx.fillStyle = "#203b4a";
-      ctx.fillRect(izq, cima, w, 16);
-      ctx.textAlign = "center";
-      ctx.fillStyle = "white";
-      ctx.fillText(numero, izq + w / 2, cima + 12);
-      ctx.restore();
+      const letra = hoja.referencias.get(marca.elemento.id)?.letra;
+      if (letra) dibujarReferenciaHoja(ctx, marca, letra, ancho, alto, ocupadas);
     } else if (marca !== elegido && rotulable(marca)) dibujarEtiqueta(ctx, vista, ancho, alto, marca, ocupadas, exportado, false);
   }
   for (const rotulo of rotulosDeGrupo) rotulo();

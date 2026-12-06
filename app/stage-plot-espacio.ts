@@ -43,9 +43,9 @@ function extremosEscena(plano: Plano) {
   return extremos;
 }
 
-export function crearCamara(plano: Plano, vista: Vista3d, ancho: number, alto: number): Camara {
+export function crearCamara(plano: Plano, vista: Vista3d, ancho: number, alto: number, volumenes: Vector[] = []): Camara {
   const perspectiva = vista.modo === "perspectiva";
-  const extremos = extremosEscena(plano);
+  const extremos = [...extremosEscena(plano), ...volumenes];
   const centro: Vector = [0, 1, 2].map(i => {
     const valores = extremos.map(p => p[i]);
     return (Math.min(...valores) + Math.max(...valores)) / 2;

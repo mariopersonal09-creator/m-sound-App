@@ -1,0 +1,286 @@
+import type { Tipo } from "./stage-plot-modelo.ts";
+
+const tinta = "#171b20", metal = "#a0a8aa", acero = "#d5d7d3";
+const madera = "#a86d49", parche = "#f2eee3", dorado = "#c8a166";
+
+function contorno(ctx: CanvasRenderingContext2D, forma: Path2D, relleno: string | null, borde: string | null = tinta, grosor = 2) {
+  if (relleno) {
+    ctx.fillStyle = relleno;
+    ctx.fill(forma);
+  }
+  if (borde) {
+    ctx.lineWidth = grosor;
+    ctx.strokeStyle = borde;
+    ctx.stroke(forma);
+  }
+}
+
+function silueta(ctx: CanvasRenderingContext2D, datos: string, relleno: string, borde?: string, grosor?: number) {
+  contorno(ctx, new Path2D(datos), relleno, borde, grosor);
+}
+
+function caja(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number, relleno: string, borde: string | null = tinta, grosor = 2) {
+  const forma = new Path2D();
+  forma.roundRect(x, y, w, h, r);
+  contorno(ctx, forma, relleno, borde, grosor);
+}
+
+function ovalo(ctx: CanvasRenderingContext2D, x: number, y: number, rx: number, ry: number, relleno: string | null, borde: string | null = tinta, grosor = 2) {
+  const forma = new Path2D();
+  forma.ellipse(x, y, rx, ry, 0, 0, 2 * Math.PI);
+  contorno(ctx, forma, relleno, borde, grosor);
+}
+
+function linea(ctx: CanvasRenderingContext2D, x1: number, y1: number, x2: number, y2: number, color: string, grosor = 1.5) {
+  ctx.beginPath();
+  ctx.moveTo(x1, y1);
+  ctx.lineTo(x2, y2);
+  ctx.strokeStyle = color;
+  ctx.lineWidth = grosor;
+  ctx.stroke();
+}
+
+function tornillos(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, cantidad: number, color: string, tamano = 1.45) {
+  for (let i = 0; i < cantidad; i++) {
+    const a = i * 2 * Math.PI / cantidad;
+    ovalo(ctx, x + Math.cos(a) * r, y + Math.sin(a) * r, tamano, tamano, color, null);
+  }
+}
+
+function tambor(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, cuerpo = '#525858') {
+  ovalo(ctx, x, y, r + 2.5, r + 2.5, cuerpo, tinta, 1.5);
+  ovalo(ctx, x, y, r + .5, r + .5, acero, tinta, 1);
+  ovalo(ctx, x, y, r - 2.5, r - 2.5, parche, "#768084", 1);
+  tornillos(ctx, x, y, r + 1.5, 6, "#48494a", 1.2);
+}
+
+function platillo(ctx: CanvasRenderingContext2D, x: number, y: number, r: number) {
+  ovalo(ctx, x, y, r, r, dorado, "#554534", 1.7);
+  ovalo(ctx, x, y, r * .72, r * .72, null, "#ead39c", 1.1);
+  ovalo(ctx, x, y, r * .3, r * .3, "#e4be7a", "#8e6c45", 1);
+  ovalo(ctx, x, y, 1.6, 1.6, "#5d5d58", null);
+}
+
+function bateria(ctx: CanvasRenderingContext2D) {
+  linea(ctx, 14, 40, 26, 48, "#747e81", 2.5);
+  linea(ctx, 106, 42, 93, 52, "#747e81", 2.5);
+  caja(ctx, 49, 53, 26, 43, 4, "#655745", tinta, 2);
+  caja(ctx, 53, 55, 18, 39, 2, "#94734d", null);
+  for (const y of [55, 89]) caja(ctx, 48, y, 28, 6, 2, "#323638", "#b2b4ac", 1);
+  linea(ctx, 53, 95, 47, 100, metal, 2);
+  linea(ctx, 72, 95, 78, 100, metal, 2);
+  caja(ctx, 58, 49, 7, 9, 2, metal, tinta, 1);
+  tambor(ctx, 87, 68, 13);
+  tambor(ctx, 35, 59, 10.5);
+  tambor(ctx, 54, 70, 9);
+  tambor(ctx, 70, 68, 8.5);
+  ovalo(ctx, 59, 31, 9, 8, "#48484a", "#879094", 1.4);
+  platillo(ctx, 18, 44, 10.5);
+  platillo(ctx, 29, 82, 14);
+  platillo(ctx, 98, 43, 15);
+  platillo(ctx, 104, 80, 9);
+}
+
+function cuerdas(ctx: CanvasRenderingContext2D, x: number, y: number, yFin: number, cantidad: number, separacion: number) {
+  for (let i = 0; i < cantidad; i++) {
+    const dx = (i - (cantidad - 1) / 2) * separacion;
+    linea(ctx, x + dx, y, x + dx * 1.32, yFin, "#e3dfd0", .63);
+  }
+}
+
+function trastes(ctx: CanvasRenderingContext2D, x: number, ancho: number, desde: number, hasta: number) {
+  for (let y = desde, paso = 5.7; y < hasta; y += paso, paso = Math.max(2.6, paso * .86)) {
+    linea(ctx, x - ancho / 2 + 1, y, x + ancho / 2 - 1, y, "#bbb6a9", .9);
+  }
+}
+
+function guitarra(ctx: CanvasRenderingContext2D) {
+  ctx.translate(59, 63);
+  ctx.rotate(-.48);
+  silueta(ctx, "M-6 11 C-11 10-14 3-20 5 C-25 8-18 17-22 24 C-30 36-26 47-17 49 C-7 52 9 52 18 48 C30 43 28 33 22 26 C17 20 24 13 19 10 C15 8 11 17 6 15 Z", "#96443e", "#522c2a");
+  silueta(ctx, "M-5 13 C-13 12-15 21-12 28 C-7 33-3 31 0 38 C5 43 18 39 18 30 L11 19 L5 14 Z", "#e3d9bf", "#6b584b", 1.2);
+  silueta(ctx, "M-4 -31 L4 -31 L6 23 L-6 23 Z", "#48362c", "#201e1b", 1.2);
+  silueta(ctx, "M-4 -29 L-8 -41 L-7 -49 L0 -52 L7 -49 L8 -41 L4 -29 Z", "#b58961", "#4c392c", 1.5);
+  for (const y of [-46,-40,-34]) for (const x of [-9,9]) caja(ctx, x - 2, y - 1.4, 4, 2.8, 1, acero, "#4a4b47", .7);
+  trastes(ctx, 0, 10, -28, 18);
+  for (const y of [23,30]) caja(ctx,-8,y,16,3.6,1,"#333137", "#655d53", .8);
+  caja(ctx,-7,37,14,3.4,1,acero, "#5a5951", .8);
+  cuerdas(ctx, 0, -32, 39, 6, 1.05);
+  for (const [x,y] of [[13,32],[16,37],[11,41]]) ovalo(ctx,x,y,1.7,1.7,"#f6e8c7","#7f705c",.65);
+}
+
+function bajo(ctx: CanvasRenderingContext2D) {
+  ctx.translate(60, 62);
+  ctx.rotate(-.38);
+  silueta(ctx, "M-5 10 C-10 9-11-1-17-1 C-23 1-18 12-22 22 C-30 35-28 46-17 51 C-5 56 13 52 20 44 C27 37 21 27 19 24 C15 17 21 13 16 12 C12 10 10 20 6 19 Z", "#be8752", "#4e3325");
+  silueta(ctx, "M-4 20 L5 20 C12 20 12 25 18 28 L18 38 Q14 45 5 45 L1 34 L-1 29 Z", "#303237", "#e2c49a", 1);
+  silueta(ctx, "M-4 -42 L4 -42 L6 28 L-6 28 Z", "#594333", "#2b251f", 1.4);
+  silueta(ctx, "M-4 -39 L-9 -46 L-10 -55 Q-9-61-3-59 L8-54 L7-42 L4-39 Z", "#b3875a", "#47362b", 1.5);
+  for (const y of [-56,-51,-46,-41]) {
+    linea(ctx, -8, y, -11,y, metal, 1.5);
+    ovalo(ctx, -12, y, 2.4, 1.6, acero, "#4f5150", .8);
+  }
+  trastes(ctx,0,10,-38,26);
+  caja(ctx,-7,27,14,4,1,"#21242a", "#25272d", .8);
+  caja(ctx,-8,39,16,5,1,acero, "#666a6c", .9);
+  cuerdas(ctx,0,-40,42,4,1.6);
+  for (const [x,y] of [[12,34],[14,39],[10,44]]) ovalo(ctx,x,y,1.9,1.9,metal,"#272b2d",.8);
+}
+
+function teclado(ctx: CanvasRenderingContext2D) {
+  caja(ctx, 6, 38, 108, 45, 4, "#343a40", "#879094", 1.6);
+  caja(ctx, 13, 43, 94, 11, 1.5, "#22272b", "#15191d", 1);
+  caja(ctx, 54, 45, 13, 5.8, 1, "#829788", "#080e10", .7);
+  for (const x of [38,43,47,72,78,82]) caja(ctx,x,47,2.2,2.6,.4,metal,null);
+  caja(ctx, 15, 56, 94, 22, 1.4, "#d3cfc3", "#14171b", 1);
+  for (let i = 0; i < 19; i++) caja(ctx, 16 + 4.85 * i, 56.4, 4.7, 21.2, .35, "#f8f6ed", "#666761", .55);
+  for (let i = 0; i < 18; i++) if ([0,1,3,4,5].includes(i % 7)) {
+    caja(ctx, 19.1 + 4.85 * i, 56, 3.1, 13.2, .55, "#25292c", "#0e1114", .65);
+    linea(ctx,20.05+4.85*i,57,20.05+4.85*i,65,"#585e60",.6);
+  }
+  caja(ctx, 9, 61, 4, 11, 1, "#666a69", "#1c2329", 1);
+}
+
+function voz(ctx: CanvasRenderingContext2D) {
+  ovalo(ctx, 48, 76, 23, 21, "#373c40", "#7c868b", 2);
+  ovalo(ctx, 48, 76, 17, 15.5, "#303539", "#575f63", 1.2);
+  ovalo(ctx, 48, 76, 5.2, 5.2, "#858882", "#181c22", 1);
+  linea(ctx, 48, 76, 66, 45, "#161b21", 6);
+  linea(ctx, 47.5, 75.5, 65.7, 45, metal, 2);
+  ctx.translate(69, 43);
+  ctx.rotate(.74);
+  caja(ctx, -6, -6, 12, 23, 3, "#383e43", "#16191e", 1.4);
+  linea(ctx, -3.5, 6,-3.5,14,"#81888a",1.3);
+  ovalo(ctx, 0, -10, 8.8, 9.6, "#b9bebc", "#292e31", 1.5);
+  for (const y of [-15,-12.5,-10,-7.5,-5]) linea(ctx,-6,y,6,y,"#646c70",.8);
+  linea(ctx,-7,-4,7,-4,"#dce0da",1.4);
+}
+
+function rejilla(ctx: CanvasRenderingContext2D, borde: string, trama: string, direccion: 'vertical' | 'horizontal') {
+  ctx.save();
+  ctx.clip(new Path2D(borde));
+  for (let v = 8; v < 112; v += 3.4) {
+    if (direccion === "vertical") linea(ctx,v,22,v,102,trama,1);
+    else linea(ctx,10,v,110,v,trama,1);
+  }
+  ctx.restore();
+}
+
+function pa(ctx: CanvasRenderingContext2D) {
+  silueta(ctx, "M40 28 L80 28 Q83 28 85 32 L101 80 L100 90 Q99 94 95 94 L25 94 Q21 94 20 90 L19 80 L35 32 Q36 28 40 28 Z", "#383e43", "#919a9d", 2);
+  silueta(ctx, "M41 32 L79 32 L93 78 L27 78 Z", "#4d5359", "#252b30", 1.5);
+  caja(ctx, 45, 46, 30, 14, 4, "#242a2d", "#777e81", 1.5);
+  caja(ctx, 50, 49, 20, 6, 2, "#151a1d", null);
+  linea(ctx, 33, 73, 88, 73, "#797e81", 1);
+  const frente = "M24 80 L96 80 L94 90 L26 90 Z";
+  silueta(ctx, frente, "#24292d", "#111519", 1.6);
+  rejilla(ctx,frente,"#737a7d","vertical");
+}
+
+function subgrave(ctx: CanvasRenderingContext2D) {
+  caja(ctx, 17, 24, 86, 72, 6, "#363b40", "#91999b", 2.2);
+  caja(ctx, 23, 30, 74, 55, 3, "#494e52", "#22262a", 1.5);
+  for (const x of [27,84]) {
+    caja(ctx,x,42,9,25,3,"#22272a","#818789",1.2);
+    caja(ctx,x+2,46,5,17,1,"#15191b",null);
+  }
+  ovalo(ctx,60,54,8.8,8.8,"#111518","#8c9392",1.1);
+  ovalo(ctx,60,54,4.8,4.8,"#24272a","#44494d",.9);
+  const frente = "M22 81 H98 V91 H22 Z";
+  silueta(ctx, frente, "#272c31", "#14191d", 1.3);
+  rejilla(ctx,frente,"#697174","vertical");
+  for (const x of [24,96]) for (const y of [32,84]) ovalo(ctx,x,y,2,2,"#979d9e","#24272a",.8);
+}
+
+function monitor(ctx: CanvasRenderingContext2D) {
+  silueta(ctx, "M34 34 H86 Q92 34 94 41 L105 80 Q106 86 100 92 H20 Q14 86 15 80 L26 41 Q28 34 34 34 Z", "#404549", "#8c9596", 2);
+  silueta(ctx, "M36 42 H84 L98 81 Q97 85 94 85 H26 Q23 85 22 81 Z", "#252b2e", "#161b1f", 2);
+  ovalo(ctx, 47, 65, 13.6, 13.6, "#51565a", "#11171a", 1.5);
+  ovalo(ctx, 47, 65, 6.5, 6.5, "#252b2e", "#6a7074", 1.1);
+  silueta(ctx, "M67 54 H80 L86 72 H65 Z", "#53595d", "#181e21", 1.2);
+  rejilla(ctx,"M36 42 H84 L98 81 Q97 85 94 85 H26 Q23 85 22 81 Z","#575e61","horizontal");
+  linea(ctx, 27, 87, 93, 87, "#8b9294", 1.3);
+}
+
+function conga(ctx: CanvasRenderingContext2D, x: number, y: number, r: number) {
+  ovalo(ctx,x,y,r+3,r+3,madera,"#4b3a30",1.7);
+  ovalo(ctx,x,y,r+1,r+1,"#aca7a1","#3e3a37",1.3);
+  ovalo(ctx,x,y,r-2,r-2,"#eee1bd","#7c674f",1.3);
+  ovalo(ctx,x,y,r-5,r-5,null,"#d0bf94",.9);
+  tornillos(ctx,x,y,r+1.7,5,acero,2);
+}
+
+function congas(ctx: CanvasRenderingContext2D) {
+  linea(ctx, 24, 66, 96, 54, "#575d60", 6);
+  linea(ctx, 43, 75, 36, 85, metal, 3.5);
+  linea(ctx, 79, 75, 87, 84, metal, 3.5);
+  conga(ctx,38,65,22);
+  conga(ctx,84,54,19);
+}
+
+function cajaVallenata(ctx: CanvasRenderingContext2D) {
+  ovalo(ctx,60,63,29,29,"#624b3a","#372d2c",2);
+  const radioExterior = 29, radioInterior = 25;
+  for (let i=0;i<12;i++) {
+    const a=i*2*Math.PI/12, b=a+Math.PI/12;
+    linea(ctx,60+radioExterior*Math.cos(a),63+radioExterior*Math.sin(a),
+      60+radioInterior*Math.cos(b),63+radioInterior*Math.sin(b),"#dbc8a1",2.3);
+  }
+  ovalo(ctx,60,63,25.2,25.2,"#ab7651","#402f27",1.9);
+  ovalo(ctx,60,63,22.5,22.5,"#ecdfbe","#6d5644",1.3);
+  ovalo(ctx,60,63,19.4,19.4,null,"#cdbe9c",1);
+}
+
+function bateriaElectronica(ctx: CanvasRenderingContext2D, deMalla: boolean) {
+  const union = "#a2a8a6";
+  for (const [x, y, x2, y2] of [[21, 73, 21, 45], [21, 45, 99, 45], [99, 45, 99, 73], [31, 58, 47, 62], [88, 58, 79, 62]]) {
+    linea(ctx, x, y, x2, y2, tinta, 6);
+    linea(ctx, x, y, x2, y2, union, 3);
+  }
+  for (const [x, y] of [[21, 74], [99, 74]]) caja(ctx, x - 6, y, 12, 6, 2, "#565b5d", tinta, 1.4);
+  const parches = deMalla ? [[38, 58, 11], [51, 43, 10], [70, 43, 10], [83, 63, 11]] : [[38, 59, 10], [57, 45, 9], [76, 58, 10]];
+  for (const [x, y, radio] of parches) {
+    if (deMalla) tambor(ctx, x, y, radio);
+    else ovalo(ctx, x, y, radio, radio, "#444b4f", "#93999b", 1.8);
+  }
+  for (const [x, y] of [[24, 38], [93, 36]]) {
+    ovalo(ctx, x, y, 12, 11, "#3b4145", "#92999b", 1.9);
+    ovalo(ctx, x, y, 3, 2.7, "#697378", tinta, 1.1);
+  }
+  caja(ctx, 23, 51, 13, 9, 2, "#252b2e", "#8d9799", 1.3);
+  caja(ctx, 25, 53, 5, 3, 1, "#99b3a2", null);
+  caja(ctx, 55, 72, 13, 12, 2.5, "#525b5f", "#9da4a5", 1.5);
+  caja(ctx, 58, 84, 7, 10, 1.5, "#333a3d", "#969fa1", 1.3);
+}
+
+type Ilustracion = readonly [pintar: (ctx: CanvasRenderingContext2D) => void, x: number, y: number, ancho: number, alto: number];
+const ilustraciones: Partial<Record<Tipo, Ilustracion>> = {
+  bateria: [bateria, 5, 20, 110, 83],
+  bateriaCompacta: [ctx => bateriaElectronica(ctx, false), 10, 24, 98, 72],
+  bateriaMalla: [ctx => bateriaElectronica(ctx, true), 10, 24, 98, 72],
+  guitarra: [guitarra, 25, 7, 71, 111],
+  bajo: [bajo, 24, 0, 67, 114],
+  teclado: [teclado, 5, 36, 110, 49],
+  voz: [voz, 23, 20, 75, 79],
+  pa: [pa, 18, 26, 84, 70],
+  sub: [subgrave, 15, 22, 90, 76],
+  monitor: [monitor, 13, 32, 94, 62],
+  congas: [congas, 11, 30, 98, 63],
+  cajaVallenata: [cajaVallenata, 29, 32, 62, 62],
+};
+
+/** Ajusta la silueta a su espacio sin alterar sus proporciones ni las medidas del plano. */
+export function dibujarIlustracion(ctx: CanvasRenderingContext2D, tipo: Tipo, ancho: number, alto: number): boolean {
+  const ilustracion = ilustraciones[tipo];
+  if (!ilustracion) return false;
+  const [pintar, x, y, anchoArte, altoArte] = ilustracion;
+  const escala = Math.min(ancho / anchoArte, alto / altoArte);
+  ctx.save();
+  ctx.scale(escala, escala);
+  ctx.translate(-x - anchoArte / 2, -y - altoArte / 2);
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  pintar(ctx);
+  ctx.restore();
+  return true;
+}

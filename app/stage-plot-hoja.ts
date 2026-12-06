@@ -1,11 +1,14 @@
-import type { Plano } from "./stage-plot-modelo.ts";
+import type { Elemento, Entrada, Plano } from "./stage-plot-modelo.ts";
+
+type Orientacion = "vertical" | "horizontal";
+type PlanoDeHoja = Pick<Plano, "ancho" | "fondo" | "elementos" | "hoja">;
 
 export interface AjustesHoja {
   fecha?: string;
   revision?: string;
   contacto?: string;
   papel?: "a4" | "carta";
-  orientacion?: "vertical" | "horizontal";
+  orientacion?: Orientacion;
   escala?: "ajustada" | "50" | "100";
 }
 
@@ -33,31 +36,85 @@ export function leerHoja(valor: unknown): AjustesHoja {
   return hoja;
 }
 
-/** Milímetros útiles, descontados los márgenes de impresión de 10 mm por lado. */
-export function distribuirHoja(plano: Pick<Plano, "ancho" | "fondo" | "elementos" | "hoja">) {
+function maquetarHoja(plano: PlanoDeHoja, orientacion: Orientacion) {
   const hoja = plano.hoja ?? {};
   const [corto, largo] = hoja.papel === "carta" ? [215.9, 279.4] : [210, 297];
-  const horizontal = hoja.orientacion === "horizontal";
+  const horizontal = orientacion === "horizontal";
   const ancho = (horizontal ? largo : corto) - 20;
   const alto = (horizontal ? corto : largo) - 20;
   const columnas = horizontal ? 3 : 2;
-  const cabecera = 34, pie = 9, fila = 11, tituloLeyenda = 8;
-  const anchoUtil = ancho - 20, altoUtil = alto - cabecera - pie - 19;
-  const fija = hoja.escala === "50" || hoja.escala === "100" ? Number(hoja.escala) : undefined;
-  const filasDeseadas = Math.min(4, Math.ceil(plano.elementos.length / columnas));
-  const reserva = fija ? altoUtil - plano.fondo * 1000 / fija : altoUtil * 0.38;
+  const cabecera = 34, pie = 9, fila = 11, tituloLeyenda = 8, margenAncho = 20, margenAlto = 19;
+  const altoCuerpo = alto - cabecera - pie;
+  const fija = hoja.escala === "50" || hoja.escala === "100" ? 1000 / Number(hoja.escala) : undefined;
+  const cantidad = plano.elementos.length;
+
+  function grafico(anchoGrafico: number, altoGrafico: number) {
+    const maxima = Math.min((anchoGrafico - margenAncho) / plano.ancho, (altoGrafico - margenAlto) / plano.fondo);
+    const mmPorMetro = fija ?? maxima;
+    return { anchoGrafico, altoGrafico, mmPorMetro, cabe: mmPorMetro <= maxima + 1e-8 };
+  }
+
+  const altoUtil = altoCuerpo - margenAlto;
+  const filasDeseadas = Math.min(4, Math.ceil(cantidad / columnas));
+  const reserva = fija ? altoUtil - plano.fondo * fija : altoUtil * 0.38;
   const filas = Math.max(0, Math.min(filasDeseadas, Math.floor((reserva - tituloLeyenda) / fila)));
-  const altoGrafico = alto - cabecera - pie - (filas ? tituloLeyenda + filas * fila : 0);
-  const mmPorMetro = fija ? 1000 / fija : Math.min(anchoUtil / plano.ancho, (altoGrafico - 19) / plano.fondo);
-  const cabe = plano.ancho * mmPorMetro <= anchoUtil + 1e-6 && plano.fondo * mmPorMetro <= altoGrafico - 19 + 1e-6;
-  const primera = filas * columnas;
-  const porAnexo = Math.floor((alto - cabecera - pie - tituloLeyenda) / fila) * columnas;
-  const paginas = 1 + Math.ceil(Math.max(0, plano.elementos.length - primera) / porAnexo);
-  return { ancho, alto, cabecera, pie, fila, columnas, altoGrafico, mmPorMetro, cabe, primera, porAnexo, paginas };
+  const altoGrafico = altoCuerpo - (filas ? tituloLeyenda + filas * fila : 0);
+  let dibujo = grafico(ancho, altoGrafico);
+  let leyenda = { x: 0, y: cabecera + altoGrafico, ancho, columnas, capacidad: filas * columnas };
+
+  if (horizontal && cantidad) {
+    const anchoLeyenda = 75, separacion = 6;
+    const lateral = grafico(ancho - anchoLeyenda - separacion, altoCuerpo);
+    const capacidad = Math.floor((altoCuerpo - tituloLeyenda) / fila);
+    if (lateral.cabe && (!dibujo.cabe || lateral.mmPorMetro > dibujo.mmPorMetro
+      || (lateral.mmPorMetro === dibujo.mmPorMetro && Math.min(capacidad, cantidad) > Math.min(leyenda.capacidad, cantidad)))) {
+      dibujo = lateral;
+      leyenda = { x: ancho - anchoLeyenda, y: cabecera, ancho: anchoLeyenda, columnas: 1, capacidad };
+    }
+  }
+
+  const primera = Math.min(leyenda.capacidad, cantidad);
+  const porAnexo = Math.floor((altoCuerpo - tituloLeyenda) / fila) * columnas;
+  const paginas = 1 + Math.ceil((cantidad - primera) / porAnexo);
+  return { orientacion, ancho, alto, cabecera, pie, fila, tituloLeyenda, columnas, leyenda, primera, porAnexo, paginas, ...dibujo };
+}
+
+/** Milímetros útiles, descontados los márgenes de impresión de 10 mm por lado. */
+export function distribuirHoja(plano: PlanoDeHoja) {
+  const explicita = plano.hoja?.orientacion;
+  const orientacion = explicita ?? (plano.ancho > plano.fondo ? "horizontal" : "vertical");
+  const preferida = maquetarHoja(plano, orientacion);
+  if (preferida.cabe || explicita) return preferida;
+  const alternativa = maquetarHoja(plano, orientacion === "horizontal" ? "vertical" : "horizontal");
+  return alternativa.cabe ? alternativa : preferida;
+}
+
+function letraDeEquipo(posicion: number): string {
+  let letra = "";
+  for (let n = posicion + 1; n > 0; n = Math.floor((n - 1) / 26)) {
+    letra = String.fromCharCode(65 + (n - 1) % 26) + letra;
+  }
+  return letra;
+}
+
+/** Los canales en la lámina se resumen; la lista de entradas conserva cada canal. */
+export function canalesDeHoja(entradas: ReadonlyArray<Pick<Entrada, "canal">>): string {
+  const canales = [...new Set(entradas.map(entrada => entrada.canal))].sort((a, b) => a - b);
+  if (!canales.length) return "";
+  if (canales.length === 1) return "CH " + canales[0];
+  if (canales.every((canal, i) => canal === canales[0] + i)) return "CH " + canales[0] + "–" + canales.at(-1);
+  const resumen = canales.slice(0, 2).join("·");
+  return "CH " + resumen + (canales.length > 2 ? "+" + (canales.length - 2) : "");
+}
+
+export interface ReferenciaHoja {
+  equipo: Elemento;
+  letra: string;
 }
 
 /** La referencia se conserva al ocultar una capa o imprimir un recorte del mismo montaje. */
-export function referenciasHoja(completo: Plano, visible: Plano) {
-  const numeros = new Map(completo.elementos.map((equipo, i) => [equipo.id, i + 1]));
-  return visible.elementos.map(equipo => ({ equipo, numero: numeros.get(equipo.id)! }));
+export function referenciasHoja(completo: Plano, visible: Plano): ReferenciaHoja[] {
+  const referencias = new Map(completo.elementos.map((equipo, i) => [equipo.id, { equipo, letra: letraDeEquipo(i) }]));
+  // El equipo original conserva la identidad que usa la caché de fotos propias.
+  return visible.elementos.map(equipo => referencias.get(equipo.id)!);
 }

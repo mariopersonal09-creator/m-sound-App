@@ -2,16 +2,17 @@ import {
   CLAVE_PLANO, MAX_CANAL, MAX_ELEMENTOS, MAX_ENTRADAS, MAX_FOTO, MAX_SALIDAS, MAX_Z, PASO_REJILLA, capaVisible, coordenada, elementoNuevo,
   esFotoLocal, esRiderBackline, etiquetaElemento, gruposEquipo, inventarioPlano, leerPlano, listaCanales, numeroDisponible, planoDemostracion3d,
   AREA_MINIMA, areaValida, girarGrupo, planoNuevo, planoVisible, recortarPlano, salidaNueva, esTipoSalida, tipos, tiposSalida, type Elemento, type Entrada, type GrupoEquipo, type Plano, type Tipo,
+  estaturaInicial, posturaDeMusico, tieneMusico,
 } from "./stage-plot-modelo.ts";
 import { coordenadasEscenario, conUnidad as medidaConUnidad, dibujarPlano, distanciaEntre, type Medicion, elementoEnPunto, elementosEnRectangulo, dimensionesDelPlano, manijaGiro, metros, usarUnidad, vistaPlano } from "./stage-plot-lienzo.ts";
 import { acercarCamara, aplicarCamara, camaraEncuadrada, centroYDistancia, factorDeRueda, limitarCamara, rectanguloEntre, zoomMaximo, zoomMinimo, type Punto2d } from "./stage-plot-camara-2d.ts";
 import { agruparSeleccion, bloqueDeSeleccion, duplicarSeleccion, eliminarSeleccion, moverSeleccion, ordenarSeleccion, unidadesDeSeleccion, type Alineacion, type Eje } from "./stage-plot-seleccion.ts";
 import { ajustesCableado, filasDePatch, MAX_PUERTO, puertoDisponible, soltarPatchSinCaja } from "./stage-plot-cableado.ts";
 import { cotaValida, longitudCota, MAX_COTAS } from "./stage-plot-cotas.ts";
-import { distribuirHoja, leerHoja } from "./stage-plot-hoja.ts";
+import { canalesDeHoja, distribuirHoja, leerHoja, referenciasHoja } from "./stage-plot-hoja.ts";
 import { avisoEscala, laminasPlanta } from "./stage-plot-lamina.ts";
 import { dibujar3d } from "./stage-plot-3d.ts";
-import { doc, pantalla, idiomaActual, etiquetaDocumento, tipoDeSalida, traducirNombre, usarIdioma, type Idioma } from "./stage-plot-idioma.ts";
+import { doc, pantalla, idiomaActual, etiquetaDocumento, nombreEnListaDeCanales, tipoDeSalida, traducirNombre, usarIdioma, type Idioma } from "./stage-plot-idioma.ts";
 import { vistaInicial, type Vista3d } from "./stage-plot-espacio.ts";
 import { CLAVE_VERSIONES, MAX_VERSIONES, compararPlanos, crearVersion, esEstadoVersion, estadosVersion, leerVersiones, type Version } from "./stage-plot-versiones.ts";
 import { calcularRetardos, esCaja, crearSerieDeAltavoces, formasDeSerie, nombreDeGrupoLibre, tiposDeSerie, type FormaDeSerie, type TipoDeSerie } from "./stage-plot-colocacion.ts";
@@ -21,7 +22,7 @@ import { Historial } from "./stage-plot-historial.ts";
 import { VisorStage3d } from "./stage-plot-visor.ts";
 import { cargarFotos, cargarFotosPropias, creditosDeFotos, fotoDeEquipo, type CreditoFoto } from "./stage-plot-simbolos.ts";
 import { nombreRiderEnIngles, elementoBackline, inventarioRider, listasBackline, referenciaDeEquipo } from "./stage-plot-backline.ts";
-import { catalogoComercial, fichaComercial, nombreComercial } from "./stage-plot-marcas.ts";
+import { alturaParalInicial, catalogoComercial, conParal, esDBR12, fichaComercial, medidasDBR12, nombreComercial } from "./stage-plot-marcas.ts";
 import { LIMITE_FICHA, leerFicha, proponerFicha, type FichaMusico } from "./stage-plot-ficha.ts";
 import { EquipoSinCatalogo, prepararAdiciones } from "./stage-plot-asistente.ts";
 
@@ -384,6 +385,22 @@ function mostrarInspector() {
   const selector = control<HTMLSelectElement>("modelo-comercial");
   const opciones = catalogoComercial.filter(ficha => ficha.tipo === elemento.tipo);
   control("campo-modelo-comercial").hidden = !opciones.length || Boolean(elemento.referencia);
+  control("campo-saxo").hidden = elemento.tipo !== "saxofonista";
+  control<HTMLSelectElement>("saxo-musico").value = elemento.saxo ?? "alto";
+  const posturas = posturaDeMusico(elemento.tipo);
+  const conMusico = tieneMusico(elemento);
+  control("campo-mostrar-musico").hidden = !posturas;
+  for (const [id, valor] of [["con-musico", true], ["sin-musico", false]] as const) {
+    const boton = control<HTMLButtonElement>(id);
+    boton.setAttribute("aria-pressed", String(conMusico === valor));
+    boton.disabled = !visor.musicos;
+  }
+  control("aviso-musicos").hidden = visor.musicos;
+  control("campo-postura-musico").hidden = !visor.musicos || !conMusico || posturas !== "ambas";
+  control<HTMLSelectElement>("postura-musico").value = elemento.musico?.postura ?? "pie";
+  // El saxofonista independiente conserva su estatura en Dimensiones del modelo.
+  control("campo-estatura-musico").hidden = !visor.musicos || !conMusico || elemento.tipo === "saxofonista";
+  control<HTMLInputElement>("estatura-musico").value = String(elemento.musico?.estatura ?? estaturaInicial);
   selector.replaceChildren(new Option("Sin modelo especificado", ""));
   for (const ficha of opciones) selector.add(new Option(nombreComercial(ficha), nombreComercial(ficha)));
   selector.value = elemento.modeloComercial ?? "";
@@ -405,6 +422,9 @@ function mostrarInspector() {
   mostrarPosicion(elemento);
   for (const [campo, propiedad] of propiedades3d) campo.value = String(elemento[propiedad]);
   const montado = elemento.alturaSoporte !== undefined;
+  control("campo-paral-pa").hidden = !esDBR12(elemento);
+  control<HTMLInputElement>("paral-pa").checked = montado;
+  control("rotulo-altura-soporte").textContent = esDBR12(elemento) ? "Altura del paral hasta la base de la caja (m)" : "Apoyo (m)";
   alturaSoporte.value = montado ? String(elemento.alturaSoporte) : "";
   control("campo-altura-soporte").hidden = !montado;
   control("rotulo-alto-elemento").textContent = montado ? "Alto del cuerpo (m)" : "Alto (m)";
@@ -466,6 +486,7 @@ async function refrescarFotos() {
   actualizarFotoEnInspector();
   mostrarCreditos();
   repintar();
+  if (dialogoHoja.open) actualizarPrevia();
 }
 
 async function jpegLocal(archivo: File): Promise<string> {
@@ -849,7 +870,7 @@ function actualizarInventario() {
       const fila = document.createElement("div");
       fila.className = "plot-inventario-modelo";
       const nombreModelo = document.createElement("span");
-      nombreModelo.textContent = modelo.nombre;
+      nombreModelo.textContent = conParal(modelo.nombre, modelo.elementos[0], "es");
       const unidades = document.createElement("b");
       unidades.textContent = `×${modelo.elementos.length}`;
       unidades.setAttribute("aria-label", `${modelo.elementos.length} ${modelo.elementos.length === 1 ? "unidad" : "unidades"}`);
@@ -883,6 +904,7 @@ function refrescarPlano() {
   personalizadosAsistente.hidden = true;
   respuestaAsistente.hidden = true;
   nombre.value = plano.nombre;
+  sincronizarMusicos();
   sincronizarHoja();
   ancho.value = String(plano.ancho);
   fondo.value = String(plano.fondo);
@@ -1324,6 +1346,7 @@ function aplicarPedido(admitirPersonalizados = false) {
   personalizadosAsistente.hidden = true;
   try {
     const { elementos, resumen } = prepararAdiciones(pedidoAsistente.value, plano, admitirPersonalizados);
+    for (const elemento of elementos) aplicarMedidasDelModelo(elemento);
     capasAntesDelPedido = plano.capas?.slice();
     insertarVarios(elementos);
     capasDespuesDelPedido = JSON.stringify(plano.capas);
@@ -1437,7 +1460,7 @@ for (const [grupo, titulo] of Object.entries(gruposEquipo)) {
     boton.type = "button";
     boton.className = "plot-tipo";
     boton.dataset.tipo = tipo;
-    boton.dataset.busqueda = textoBusqueda(`${ficha.nombre} ${ficha.sigla} ${titulo}`);
+    boton.dataset.busqueda = textoBusqueda(`${ficha.nombre} ${ficha.sigla} ${titulo} ${tipo === "saxofonista" ? "músico saxo alto tenor" : ""}`);
     const sigla = document.createElement("span");
     sigla.className = "plot-tipo-icono";
     sigla.style.setProperty("--tipo-color", ficha.color);
@@ -1463,6 +1486,7 @@ for (const [grupo, titulo] of Object.entries(gruposEquipo)) {
       const posicion = posicionInicial();
       const elemento = elementoNuevo(ficha.tipo, posicion.x, posicion.y);
       elemento.modeloComercial = nombre;
+      aplicarMedidasDelModelo(elemento);
       insertar(elemento);
     });
     panel.append(boton);
@@ -1599,13 +1623,66 @@ for (const [campo, dimension] of [[ancho, "ancho"], [fondo, "fondo"], [altura, "
   });
 }
 
+function aplicarMedidasDelModelo(elemento: Elemento) {
+  if (esDBR12(elemento)) Object.assign(elemento, medidasDBR12, { alturaSoporte: alturaParalInicial });
+}
+
 seleccion.addEventListener("change", () => seleccionar(seleccion.value));
+const posturaMusico = control<HTMLSelectElement>("postura-musico");
+const estaturaMusico = control<HTMLInputElement>("estatura-musico");
+for (const [id, otro, visible] of [["con-musico", "sin-musico", true], ["sin-musico", "con-musico", false]] as const) {
+  const boton = control<HTMLButtonElement>(id);
+  boton.addEventListener("click", () => {
+    const e = elementoActual();
+    if (!e || !visor.musicos || !posturaDeMusico(e.tipo) || tieneMusico(e) === visible) return;
+    e.musico = { ...e.musico, visible };
+    mostrarInspector();
+    mostrarCreditos();
+    repintar();
+    persistir();
+  });
+  boton.addEventListener("keydown", evento => {
+    if (evento.key !== "ArrowLeft" && evento.key !== "ArrowRight") return;
+    evento.preventDefault();
+    const destino = control<HTMLButtonElement>(otro);
+    destino.focus();
+    destino.click();
+  });
+}
+posturaMusico.addEventListener("change", () => {
+  const e = elementoActual();
+  if (!e?.musico || posturaDeMusico(e.tipo) !== "ambas") return;
+  e.musico.postura = posturaMusico.value === "sentado" ? "sentado" : "pie";
+  repintar();
+  persistir();
+});
+estaturaMusico.addEventListener("change", () => {
+  const e = elementoActual();
+  if (!e?.musico) return;
+  if (!estaturaMusico.validity.valid) {
+    estaturaMusico.value = String(e.musico.estatura ?? estaturaInicial);
+    avisar("Ingresa una estatura entre 1,20 y 2,20 m.", true);
+    return;
+  }
+  e.musico.estatura = estaturaMusico.valueAsNumber;
+  repintar();
+  persistir();
+});
+control<HTMLSelectElement>("saxo-musico").addEventListener("change", evento => {
+  const elemento = elementoActual();
+  if (elemento?.tipo !== "saxofonista") return;
+  elemento.saxo = (evento.currentTarget as HTMLSelectElement).value === "tenor" ? "tenor" : "alto";
+  repintar();
+  persistir();
+});
 control<HTMLSelectElement>("modelo-comercial").addEventListener("change", evento => {
   const elemento = elementoActual();
   if (!elemento || elemento.referencia) return;
   const nuevo = (evento.currentTarget as HTMLSelectElement).value;
+  if (esDBR12(elemento)) delete elemento.alturaSoporte;
   if (nuevo) elemento.modeloComercial = nuevo;
   else delete elemento.modeloComercial;
+  aplicarMedidasDelModelo(elemento);
   mostrarInspector();
   actualizarLista();
   actualizarInventario();
@@ -1701,6 +1778,17 @@ for (const [campo, eje] of [[x, "x"], [y, "y"], ...propiedades3d] as const) {
   });
 }
 
+control<HTMLInputElement>("paral-pa").addEventListener("change", evento => {
+  const elemento = elementoActual();
+  if (!elemento || !esDBR12(elemento)) return;
+  if ((evento.currentTarget as HTMLInputElement).checked) elemento.alturaSoporte = alturaParalInicial;
+  else delete elemento.alturaSoporte;
+  mostrarInspector();
+  actualizarInventario();
+  repintar();
+  persistir();
+});
+
 alturaSoporte.addEventListener("change", () => {
   const elemento = elementoActual();
   if (!elemento || elemento.alturaSoporte === undefined) return;
@@ -1710,6 +1798,7 @@ alturaSoporte.addEventListener("change", () => {
     return;
   }
   elemento.alturaSoporte = alturaSoporte.valueAsNumber;
+  actualizarInventario();
   repintar();
   persistir();
 });
@@ -2351,9 +2440,10 @@ function sincronizarHoja() {
   camposHoja.revision.value = h.revision ?? "";
   camposHoja.contacto.value = h.contacto ?? "";
   camposHoja.papel.value = h.papel ?? "a4";
-  camposHoja.orientacion.value = h.orientacion ?? "vertical";
+  const { orientacion } = distribuirHoja(recortarPlano(planoVisible(plano)));
+  camposHoja.orientacion.options[0].textContent = "Auto · " + orientacion;
+  camposHoja.orientacion.value = h.orientacion ?? "";
   camposHoja.escala.value = h.escala ?? "ajustada";
-  paginaEstilo.textContent = `@page { size: ${h.papel === "carta" ? "letter" : "A4"} ${h.orientacion === "horizontal" ? "landscape" : "portrait"}; margin: 10mm; }`;
   if (dialogoHoja.open) actualizarPrevia();
 }
 
@@ -2388,7 +2478,9 @@ montajeHoja.addEventListener("change", () => {
 for (const [campo, entrada] of Object.entries(camposHoja)) {
   entrada.addEventListener("change", () => {
     try {
-      plano.hoja = leerHoja({ ...plano.hoja, [campo]: entrada.value });
+      const ajustes = leerHoja({ ...plano.hoja, [campo]: entrada.value || undefined });
+      if (Object.keys(ajustes).length) plano.hoja = ajustes;
+      else delete plano.hoja;
       persistir();
       sincronizarHoja();
     } catch (error) {
@@ -2425,7 +2517,7 @@ function hojaCompletaPng() {
     for (const grupo of inventario) {
       const equipos = grupo.modelos.map(modelo => {
         const nombres = nombresPersonalizados(modelo);
-        return `${traducirNombre(modelo.nombre)} ×${modelo.elementos.length}${nombres.length ? ` (${nombres.join(", ")})` : ""}`;
+        return `${conParal(traducirNombre(modelo.nombre), modelo.elementos[0], idiomaActual())} ×${modelo.elementos.length}${nombres.length ? ` (${nombres.join(", ")})` : ""}`;
       });
       bloques.push({ texto: `${traducirNombre(grupo.nombre)}. ${equipos.join(" · ")}` });
     }
@@ -2435,7 +2527,7 @@ function hojaCompletaPng() {
     bloques.push({ texto: tituloDeAnexo("canales"), titulo: true }, { texto: "", columnas: [doc("canal"), doc("senal"), doc("elemento"), doc("microfono")], encabezado: true });
     for (const { elemento, entrada } of canales) {
       const microfono = entrada.microfono || (tipos[elemento.tipo].grupo === "microfonia" ? elemento.modeloComercial : "");
-      bloques.push({ texto: "", columnas: [String(entrada.canal), entrada.senal.trim() || etiquetaDocumento(elemento), etiquetaDocumento(elemento), microfono || "—"] });
+      bloques.push({ texto: "", columnas: [canalesDeHoja([entrada]), entrada.senal.trim() || etiquetaDocumento(elemento), etiquetaDocumento(elemento), microfono || "—"] });
     }
   }
   if (plano.salidas?.length) {
@@ -2564,9 +2656,17 @@ function prepararImpresion() {
   const impresion = control("plano-impreso");
   const desdeConfiguracion = imprimirDesdeHoja || dialogoHoja.open;
   const hoja = !desdeConfiguracion && modoExportar.value === "hoja";
+  const d = (hoja || desdeConfiguracion || lienzo3d.hidden) ? distribuirHoja(recortarPlano(planoVisible(plano))) : undefined;
+  const horizontal = (d?.orientacion ?? plano.hoja?.orientacion) === "horizontal";
+  paginaEstilo.textContent = `
+    @page {
+      size: ${plano.hoja?.papel === "carta" ? "letter" : "A4"} ${horizontal ? "landscape" : "portrait"}; margin: 10mm;
+      @bottom-right { content: "${doc("pagina")} " counter(page) " / " counter(pages); font: 9pt Arial, sans-serif; }
+    }
+    @page planta { @bottom-right { content: none; } }
+  `;
   impresion.replaceChildren();
-  if (hoja || desdeConfiguracion || lienzo3d.hidden) {
-    const d = distribuirHoja(recortarPlano(planoVisible(plano)));
+  if (d) {
     if (!d.cabe) { impresion.textContent = avisoEscala; return; }
     impresion.style.setProperty("--ancho-hoja", d.ancho + "mm");
     impresion.style.setProperty("--alto-hoja", d.alto + "mm");
@@ -2605,7 +2705,7 @@ function prepararImpresion() {
       encabezado.textContent = `${traducirNombre(grupo.nombre)}. `;
       const equipos = grupo.modelos.map(modelo => {
         const nombres = nombresPersonalizados(modelo);
-        return `${traducirNombre(modelo.nombre)} ×${modelo.elementos.length}${nombres.length ? ` (${nombres.join(", ")})` : ""}`;
+        return `${conParal(traducirNombre(modelo.nombre), modelo.elementos[0], idiomaActual())} ×${modelo.elementos.length}${nombres.length ? ` (${nombres.join(", ")})` : ""}`;
       });
       fila.append(encabezado, equipos.join(" · "));
       inventario.append(fila);
@@ -2620,19 +2720,28 @@ function prepararImpresion() {
   }
   const canales = listaCanales(plano);
   if (canales.length) {
+    const anexo = document.createElement("section");
+    anexo.className = "canales-impresos";
+    const letras = new Map(referenciasHoja(plano, plano).map(({ equipo, letra }) => [equipo.id, letra]));
+    const campos = ["canal", "referencia", "senal", "equipo", "microfono", "notas"] as const;
+    const tabla = document.createElement("table");
+    const encabezado = tabla.createTHead();
+    const membrete = encabezado.insertRow().insertCell();
+    membrete.colSpan = campos.length;
+    const montaje = document.createElement("strong");
+    montaje.textContent = plano.nombre.trim() || doc("montaje");
     const titulo = document.createElement("h2");
     titulo.textContent = tituloDeAnexo("canales");
-    impresion.append(titulo);
+    membrete.append(montaje, titulo);
     const repetidos = [...new Set(canales.filter((c, i) => canales[i - 1]?.entrada.canal === c.entrada.canal).map(c => c.entrada.canal))];
     if (repetidos.length) {
       const aviso = document.createElement("p");
       aviso.className = "aviso";
       aviso.textContent = `${doc("canalesRepetidos")}: ${repetidos.join(", ")}.`;
-      impresion.append(aviso);
+      membrete.append(aviso);
     }
-    const tabla = document.createElement("table");
-    const cabecera = tabla.createTHead().insertRow();
-    for (const clave of ["canal", "senal", "elemento", "microfono", "notas"] as const) {
+    const cabecera = encabezado.insertRow();
+    for (const clave of campos) {
       const celda = document.createElement("th");
       celda.scope = "col";
       celda.textContent = doc(clave);
@@ -2642,9 +2751,11 @@ function prepararImpresion() {
     for (const { elemento, entrada } of canales) {
       const microfono = entrada.microfono || (tipos[elemento.tipo].grupo === "microfonia" ? elemento.modeloComercial : "");
       const fila = cuerpo.insertRow();
-      for (const dato of [entrada.canal, entrada.senal.trim() || etiquetaDocumento(elemento), etiquetaDocumento(elemento), microfono || "—", elemento.notas.trim()]) fila.insertCell().textContent = String(dato);
+      const equipo = nombreEnListaDeCanales(elemento, idiomaActual());
+      for (const dato of [canalesDeHoja([entrada]), letras.get(elemento.id)!, entrada.senal.trim() || equipo, equipo, microfono || "—", elemento.notas.trim()]) fila.insertCell().textContent = dato;
     }
-    impresion.append(tabla);
+    anexo.append(tabla);
+    impresion.append(anexo);
   }
   if (plano.salidas?.length) {
     const titulo = document.createElement("h2");
@@ -2781,6 +2892,21 @@ for (const [id, propiedad] of [["rotulos-3d", "etiquetas"], ["guias-3d", "guias"
   const campo = control<HTMLInputElement>(id);
   campo.addEventListener("change", () => { visor[propiedad] = campo.checked; mostrarCreditos(); repintar(); });
 }
+const interruptorMusicos = control<HTMLInputElement>("musicos-escenario");
+function sincronizarMusicos() {
+  visor.musicos = plano.mostrarMusicos ?? true;
+  interruptorMusicos.checked = visor.musicos;
+  interruptorMusicos.setAttribute("aria-checked", String(visor.musicos));
+  control("estado-musicos").textContent = visor.musicos ? "Con músicos" : "Sin músicos";
+}
+interruptorMusicos.addEventListener("change", () => {
+  plano.mostrarMusicos = interruptorMusicos.checked;
+  sincronizarMusicos();
+  mostrarInspector();
+  mostrarCreditos();
+  repintar();
+  persistir();
+});
 new ResizeObserver(repintar).observe(lienzo);
 refrescarPlano();
 // El estado con el que se abre la página es el primer punto del historial.

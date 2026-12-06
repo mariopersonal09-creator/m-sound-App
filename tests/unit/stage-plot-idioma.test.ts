@@ -1,10 +1,22 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { doc, etiquetaDocumento, pantalla, tipoDeSalida, tiposEnIngles, traducirNombre, usarIdioma } from "../../app/stage-plot-idioma.ts";
+import { doc, etiquetaDocumento, nombreEnListaDeCanales, pantalla, tipoDeSalida, tiposEnIngles, traducirNombre, usarIdioma } from "../../app/stage-plot-idioma.ts";
 import { elementoNuevo, gruposEquipo, tipos, type Tipo } from "../../app/stage-plot-modelo.ts";
 
 afterEach(() => usarIdioma("es"));
 
 describe("idioma del documento", () => {
+  it.each(["Bajo", "", " Yamaha TRBX304 "])("identifica el bajo con la etiqueta %j en la lista de canales", etiqueta => {
+    const bajo = { ...elementoNuevo("bajo", 1, 1), etiqueta, modeloComercial: "Yamaha TRBX304" };
+    expect(nombreEnListaDeCanales(bajo, "es")).toBe("Bajo · Yamaha TRBX304");
+    expect(nombreEnListaDeCanales(bajo, "en")).toBe("Bass · Yamaha TRBX304");
+  });
+
+  it("conserva el nombre del músico y recupera el modelo de un rider anterior", () => {
+    const voz = { ...elementoNuevo("voz", 1, 1), etiqueta: "Voz principal", referencia: "pipe/Shure SM58" };
+    expect(nombreEnListaDeCanales(voz, "en")).toBe("Voz principal · Shure SM58");
+    expect(nombreEnListaDeCanales(elementoNuevo("teclado", 1, 1), "es")).toBe("Teclado");
+  });
+
   it("en español los textos del documento son los de siempre", () => {
     expect(doc("canales")).toBe("Lista de canales");
     expect(doc("frente")).toBe("FRENTE · PÚBLICO");

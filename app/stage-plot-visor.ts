@@ -27,6 +27,7 @@ export class VisorStage3d {
   guias = true;
   haces = false;
   fotos = true;
+  musicos = true;
   private gesto?: Gesto;
   private escena?: ReturnType<typeof dibujar3d>;
   private frame = 0;
@@ -75,7 +76,7 @@ export class VisorStage3d {
       if (!ctx) return;
       ctx.setTransform(w / ancho, 0, 0, h / alto, 0, 0);
       this.escena = dibujar3d(ctx, this.acciones.plano(), this.vista, {
-        ancho, alto, etiquetas: this.etiquetas, guias: this.guias, haces: this.haces, fotos: this.fotos, seleccionado: this.acciones.seleccionado(),
+        ancho, alto, etiquetas: this.etiquetas, guias: this.guias, haces: this.haces, fotos: this.fotos, musicos: this.musicos, seleccionado: this.acciones.seleccionado(),
         camaraFija: this.gesto?.arrastre?.camara,
       });
     });

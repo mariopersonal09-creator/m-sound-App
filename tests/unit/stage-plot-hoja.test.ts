@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { distribuirHoja, leerHoja, referenciasHoja } from "../../app/stage-plot-hoja.ts";
-import { elementoNuevo, leerPlano, planoEjemplo, planoNuevo, recortarPlano } from "../../app/stage-plot-modelo.ts";
+import { canalesDeHoja, distribuirHoja, leerHoja, referenciasHoja } from "../../app/stage-plot-hoja.ts";
+import { elementoNuevo, leerPlano, planoDemostracion3d, planoEjemplo, planoNuevo, planoVisible, recortarPlano } from "../../app/stage-plot-modelo.ts";
 
 describe("Hoja técnica en planta", () => {
   it("abre el plano anterior sin inventar datos y conserva el cajetín escrito", () => {
@@ -20,7 +20,7 @@ describe("Hoja técnica en planta", () => {
   });
   it("rechaza la escala fija que desborda y encaja el recorte", () => {
     const plano = planoNuevo();
-    plano.hoja = { escala: "50" };
+    plano.hoja = { escala: "50", orientacion: "vertical" };
     expect(distribuirHoja(plano).cabe).toBe(false);
     plano.areaImpresion = { x: 1, y: 0, ancho: 8, fondo: 4 };
     expect(distribuirHoja(recortarPlano(plano)).cabe).toBe(true);
@@ -34,9 +34,57 @@ describe("Hoja técnica en planta", () => {
     expect(d.primera + (d.paginas - 1) * d.porAnexo).toBeGreaterThanOrEqual(100);
     expect(d.primera + (d.paginas - 2) * d.porAnexo).toBeLessThan(100);
   });
-  it("conserva los números de los equipos dentro de un recorte", () => {
+  it("elige la orientación por las dimensiones impresas y respeta la elección guardada", () => {
+    const ancho = planoNuevo();
+    const fondo = { ...ancho, ancho: 6, fondo: 10 };
+    const cuadrado = { ...ancho, fondo: 10 };
+    expect(distribuirHoja(ancho).orientacion).toBe("horizontal");
+    expect(distribuirHoja(fondo).orientacion).toBe("vertical");
+    expect(distribuirHoja(cuadrado).orientacion).toBe("vertical");
+    expect(distribuirHoja(recortarPlano({ ...ancho, areaImpresion: { x: 1, y: 0, ancho: 3, fondo: 5 } })).orientacion).toBe("vertical");
+    const guardado = leerPlano(JSON.stringify({ ...ancho, hoja: { orientacion: "vertical" } }));
+    expect(distribuirHoja(guardado).orientacion).toBe("vertical");
+    expect(ancho).not.toHaveProperty("hoja");
+  });
+  it("en automático, cambia de orientación si la otra permite la escala fija", () => {
+    const plano = { ...planoNuevo(), ancho: 7.5, fondo: 6.5, hoja: { escala: "50" as const } };
+    const d = distribuirHoja(plano);
+    expect(d).toMatchObject({ orientacion: "vertical", cabe: true, mmPorMetro: 20 });
+    expect(distribuirHoja({ ...plano, ancho: 10, fondo: 8 }).cabe).toBe(false);
+  });
+  it("usa la leyenda lateral para ampliar el dibujo del ejemplo ancho", () => {
+    const plano = planoDemostracion3d();
+    const automatica = distribuirHoja(plano);
+    const vertical = distribuirHoja({ ...plano, hoja: { orientacion: "vertical" } });
+    expect(automatica.orientacion).toBe("horizontal");
+    expect(automatica.leyenda.x).toBeGreaterThan(automatica.anchoGrafico);
+    expect(automatica.mmPorMetro).toBeGreaterThan(vertical.mmPorMetro);
+    expect(automatica.primera + automatica.porAnexo).toBeGreaterThanOrEqual(plano.elementos.length);
+    const angosto = distribuirHoja({ ...plano, ancho: 18, fondo: 3 });
+    expect(angosto.leyenda.x).toBe(0);
+    expect(angosto.anchoGrafico).toBe(angosto.ancho);
+  });
+  it("conserva las letras de los equipos dentro de un recorte y al ocultar capas", () => {
     const plano = planoEjemplo();
     plano.areaImpresion = { x: 1, y: 3, ancho: 3, fondo: 2.5 };
-    expect(referenciasHoja(plano, recortarPlano(plano)).map(r => r.numero)).toEqual([3, 6]);
+    const recorte = recortarPlano(plano);
+    const referencias = referenciasHoja(plano, recorte);
+    expect(referencias.map(r => r.letra)).toEqual(["C", "F"]);
+    expect(referencias[0].equipo).toBe(plano.elementos[2]);
+    expect(recorte.elementos[0]).not.toBe(referencias[0].equipo);
+    plano.capas = ["montaje"];
+    expect(referenciasHoja(plano, recortarPlano(planoVisible(plano))).map(r => r.letra)).toEqual(["F"]);
+  });
+  it("continúa la numeración alfabética después de Z y distingue los cien equipos", () => {
+    const plano = { ...planoNuevo(), elementos: Array.from({ length: 100 }, () => elementoNuevo("voz", 2, 2)) };
+    const letras = referenciasHoja(plano, plano).map(r => r.letra);
+    expect(letras.slice(24, 28)).toEqual(["Y", "Z", "AA", "AB"]);
+    expect(letras.at(-1)).toBe("CV");
+    expect(new Set(letras).size).toBe(100);
+  });
+  it.each([
+    [[], ""], [[3], "CH 3"], [[5, 4, 4], "CH 4–5"], [[3, 2, 1], "CH 1–3"], [[1, 8, 4], "CH 1·4+1"],
+  ] as const)("rotula los canales de la hoja %j sin confundirlos con letras de equipo", (canales, texto) => {
+    expect(canalesDeHoja(canales.map(canal => ({ canal })))).toBe(texto);
   });
 });

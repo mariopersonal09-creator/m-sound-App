@@ -11,7 +11,7 @@ export function guiasDeArrastre(plano: Plano, ids: ReadonlySet<string>, escala: 
   if (!movidos.length || escala <= 0) return;
   const referencias = plano.elementos.filter(e => !ids.has(e.id));
   const extremos = (equipos: Elemento[], eje: Eje) => {
-    const medidas = equipos.map(e => limitesDeHuella(e, eje));
+    const medidas = equipos.map(e => limitesDeHuella(e, eje, plano.mostrarMusicos));
     return [Math.min(...medidas.map(([min]) => min)), Math.max(...medidas.map(([, max]) => max))] as const;
   };
   const x = extremos(movidos, "x"), y = extremos(movidos, "y");
@@ -29,11 +29,11 @@ export function guiasDeArrastre(plano: Plano, ids: ReadonlySet<string>, escala: 
       guias.push({ eje, valor: plano.ancho / 2, desde: 0, hasta: plano.fondo, central: true });
     }
     for (const elemento of referencias) {
-      const ajeno = limitesDeHuella(elemento, eje);
+      const ajeno = limitesDeHuella(elemento, eje, plano.mostrarMusicos);
       const distancia = [Math.abs(propio[0] - ajeno[0]), Math.abs(centro(propio) - centro(ajeno)), Math.abs(propio[1] - ajeno[1])];
       const menor = Math.min(...distancia);
       if (menor > tolerancia || menor >= diferencia) continue;
-      const ext = limitesDeHuella(elemento, eje === "x" ? "y" : "x");
+      const ext = limitesDeHuella(elemento, eje === "x" ? "y" : "x", plano.mostrarMusicos);
       diferencia = menor;
       guia = { eje, valor: [ajeno[0], centro(ajeno), ajeno[1]][distancia.indexOf(menor)],
         desde: Math.min(transversal[0], ext[0]), hasta: Math.max(transversal[1], ext[1]), central: false };

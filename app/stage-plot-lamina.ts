@@ -14,7 +14,7 @@ export function laminasPlanta(completo: Plano, conFotos = true) {
   const d = distribuirHoja(plano);
   if (!d.cabe) throw new Error(avisoEscala);
   const referencias = referenciasHoja(completo, plano);
-  const numeros = new Map(referencias.map(({ equipo, numero }) => [equipo.id, numero]));
+  const porEquipo = new Map(referencias.map(referencia => [referencia.equipo.id, referencia]));
   const hojas: HTMLCanvasElement[] = [];
   const ajustes = plano.hoja ?? {};
   const escala = ajustes.escala && ajustes.escala !== "ajustada" ? "1:" + ajustes.escala : doc("ajustada");
@@ -35,10 +35,10 @@ export function laminasPlanta(completo: Plano, conFotos = true) {
       ctx.fillStyle = color;
       ctx.fillText(valor, x, y, ancho);
     }
-    function linea(y: number) {
+    function linea(y: number, x = 0, ancho = d.ancho) {
       if (!ctx) return;
       ctx.fillStyle = regla;
-      ctx.fillRect(0, y, d.ancho, 0.25);
+      ctx.fillRect(x, y, ancho, 0.25);
     }
     texto("M-SOUND", 0, 4, 3.7, 32, true);
     texto(doc("planoEnPlanta").toLocaleUpperCase(), 34, 4, 3.3, d.ancho - 75, true);
@@ -64,41 +64,43 @@ export function laminasPlanta(completo: Plano, conFotos = true) {
       texto(valor.slice(corte).trimStart(), x, y + 10.4, 3.2, w);
     }
     linea(d.cabecera - 1);
-    let y = d.cabecera;
     if (!pagina) {
       ctx.save();
-      ctx.translate(0, y);
+      ctx.translate(0, d.cabecera);
       ctx.scale(0.25, 0.25);
+      const anchoGrafico = d.anchoGrafico * 4, altoGrafico = d.altoGrafico * 4;
       ctx.beginPath();
-      ctx.rect(0, 0, d.ancho * 4, d.altoGrafico * 4);
+      ctx.rect(0, 0, anchoGrafico, altoGrafico);
       ctx.clip();
       const factor = d.mmPorMetro * 4;
       const ancho = plano.ancho * factor, alto = plano.fondo * factor;
-      const vista = { izquierda: (d.ancho * 4 - ancho) / 2, arriba: (d.altoGrafico * 4 - alto) / 2 - 8, ancho, alto, escala: factor };
-      dibujarPlano(ctx, plano, d.ancho * 4, d.altoGrafico * 4, undefined, true, conFotos, undefined, undefined, undefined, { vista, numeros });
+      const vista = { izquierda: (anchoGrafico - ancho) / 2, arriba: (altoGrafico - alto) / 2 - 8, ancho, alto, escala: factor };
+      dibujarPlano(ctx, plano, anchoGrafico, altoGrafico, undefined, true, conFotos, undefined, undefined, undefined, { vista, referencias: porEquipo });
       ctx.restore();
-      y += d.altoGrafico;
     }
     const inicio = pagina ? d.primera + (pagina - 1) * d.porAnexo : 0;
     const filas = referencias.slice(inicio, inicio + (pagina ? d.porAnexo : d.primera));
     if (filas.length) {
-      linea(y);
-      texto(doc("leyenda"), 0, y + 5.6, 3.6, d.ancho, true);
-      y += 8;
-      const celda = d.ancho / d.columnas;
-      filas.forEach(({ equipo, numero }, i) => {
-        const x = i % d.columnas * celda, cima = y + Math.floor(i / d.columnas) * d.fila;
-        texto("#" + numero, x, cima + 6, 3.2, 8, true);
+      const leyenda = pagina ? { x: 0, y: d.cabecera, ancho: d.ancho, columnas: d.columnas } : d.leyenda;
+      linea(leyenda.y, leyenda.x, leyenda.ancho);
+      texto(doc("leyenda"), leyenda.x, leyenda.y + 5.6, 3.6, leyenda.ancho, true);
+      const celda = leyenda.ancho / leyenda.columnas;
+      filas.forEach(({ equipo, letra }, i) => {
+        const x = leyenda.x + i % leyenda.columnas * celda;
+        const cima = leyenda.y + d.tituloLeyenda + Math.floor(i / leyenda.columnas) * d.fila;
+        ctx.fillStyle = tinta;
+        ctx.fillRect(x, cima + 2.4, 7.2, 5.2);
+        texto(letra, x + 1.1, cima + 6.1, 3.2, 5, true, "#ffffff");
         ctx.save();
         ctx.translate(x + 14, cima + 5);
-        const [w, h] = tamanoDeSimbolo(equipo, 30, 28, 48);
+        const [w, h] = tamanoDeSimbolo(equipo, 30, 28, 48, plano.mostrarMusicos);
         const escalaIcono = Math.min(8.5 / w, 8 / h);
         ctx.scale(escalaIcono, escalaIcono);
-        dibujarSimbolo(ctx, equipo, w, h, { color: colorDePlano(equipo.tipo, true), impreso: true });
+        dibujarSimbolo(ctx, equipo, w, h, { color: colorDePlano(equipo.tipo, true), impreso: true }, plano.mostrarMusicos);
         ctx.restore();
-        texto(etiquetaDocumento(equipo), x + 21, cima + 4.3, 3.1, celda - 23, true);
+        texto(etiquetaDocumento(equipo, false, plano.mostrarMusicos), x + 21, cima + 4.3, 3.1, celda - 23, true);
         const detalle = [traducirNombre(tipos[equipo.tipo].nombre), equipo.z ? "Z " + conUnidad(equipo.z) : ""];
-        texto([...new Set(detalle.filter(v => v && v !== etiquetaDocumento(equipo)))].join(" · "), x + 21, cima + 8.2, 2.7, celda - 23, false, gris);
+        texto([...new Set(detalle.filter(v => v && v !== etiquetaDocumento(equipo, false, plano.mostrarMusicos)))].join(" · "), x + 21, cima + 8.2, 2.7, celda - 23, false, gris);
       });
     }
     linea(d.alto - d.pie);
