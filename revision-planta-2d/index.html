@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="es-CO">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>M-Sound · Revisión de símbolos de Planta 2D</title>
+<style>
+  :root { color-scheme:dark; font-family:"Segoe UI",Arial,sans-serif; background:#0a1018; color:#eef3f7; }
+  * { box-sizing:border-box; }
+  body { margin:0; }
+  main { width:min(100%, 1440px); margin:auto; padding:37px 40px 34px; }
+  header { margin-bottom:26px; }
+  .marca { color:#8fa7b8; font-size:13px; font-weight:700; letter-spacing:.12em; }
+  .marca b { color:#70d7ea; }
+  h1 { font-size:clamp(29px,4vw,52px); line-height:1.08; margin:11px 0 15px; letter-spacing:-.034em; }
+  .cabecera { display:flex; gap:16px 32px; align-items:baseline; justify-content:space-between; flex-wrap:wrap; }
+  .cabecera p { color:#bdcbd7; margin:0; font-size:16px; }
+  .convenciones { display:flex; align-items:center; gap:18px; color:#c8d5df; font-size:14px; }
+  .convenciones span::before { content:""; display:inline-block; height:8px; width:8px; margin-right:8px; border:1px solid #7e8c9b; border-radius:2px; }
+  .convenciones span:last-child::before { background:#70d7ea; border-color:#70d7ea; }
+  .rejilla { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:12px; }
+  .equipo { margin:0; padding:15px 11px 12px; background:#0f1823; border:1px solid #263746; border-radius:10px; min-width:0; }
+  figcaption { font-size:15px; font-weight:650; margin:0 0 12px; text-align:center; }
+  .par { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; }
+  .par > div { min-width:0; border:1px solid #2b3b4a; border-radius:6px; background:#121e2b; overflow:hidden; position:relative; }
+  .par > .propuesta { border-color:#4a616f; }
+  .propuesta::after { content:""; position:absolute; width:9px; height:2px; left:8px; bottom:8px; background:var(--familia); }
+  canvas { display:block; width:100%; height:auto; }
+  .prueba { color-scheme:light; background:#ededed; color:#222; min-height:100vh; }
+  .prueba main { max-width:1120px; }
+  .prueba .marca,.prueba .marca b,.prueba .cabecera p { color:#444; }
+  .prueba .equipo { border-color:#c4c4c4; background:#dadada; padding:8px 10px 12px; }
+  .prueba .equipo canvas { filter:grayscale(1); }
+  .prueba figcaption { color:#353535; font-size:15px; font-variant-numeric:tabular-nums; margin:0; }
+  @media(max-width:1000px) { .rejilla { grid-template-columns:repeat(3,minmax(0,1fr)); } }
+  @media(max-width:600px) {
+    main { padding:23px 14px; }
+    header { margin-bottom:19px; }
+    .rejilla { grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+    .equipo { padding:11px 6px 7px; border-radius:8px; }
+    figcaption { min-height:20px; margin-bottom:7px; }
+    .par { gap:4px; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div class="marca"><b>M-SOUND</b> / STAGE PLOT DESIGNER</div>
+    <h1 id="titulo">Símbolos de Planta 2D</h1>
+    <div class="cabecera">
+      <p id="instruccion">Comparación de los diez equipos en vista cenital.</p>
+      <div class="convenciones" id="convenciones"><span>Izquierda · actual</span><span>Derecha · propuesta</span></div>
+    </div>
+  </header>
+  <section class="rejilla" id="equipos" aria-labelledby="titulo"></section>
+</main>
+<script type="module">
+import { medidasIniciales, tipos } from "../app/dist/app/stage-plot-modelo.js";
+import { dibujarSimbolo, tamanoDeSimbolo } from "../app/dist/app/stage-plot-planta.js";
+import { colorDePlano } from "../app/dist/app/stage-plot-simbolos.js";
+import { dibujoPropuesto } from "./simbolos-propuesta.mjs";
+
+const equipos = [
+  ["bateria", "Batería"], ["guitarra", "Guitarra"], ["bajo", "Bajo"], ["teclado", "Teclado"],
+  ["voz", "Micrófono de voz"], ["monitor", "Monitor"], ["pa", "Caja PA"], ["sub", "Subgrave"],
+  ["congas", "Congas"], ["cajaVallenata", "Caja vallenata"],
+];
+
+const prueba = new URLSearchParams(location.search).get("vista") === "prueba";
+const secuencia = prueba ? [7,1,9,0,5,8,2,6,3,4] : equipos.map((_, i) => i);
+const cuadricula = document.querySelector("#equipos");
+if (prueba) {
+  document.body.classList.add("prueba");
+  document.querySelector("#titulo").textContent = "Prueba de reconocimiento";
+  document.querySelector("#instruccion").textContent = "Anota qué equipo ves en cada casilla. La meta es acertar al menos 9 de 10.";
+  document.querySelector("#convenciones").remove();
+}
+
+function crearLienzo(ancho, alto) {
+  const canvas = document.createElement("canvas");
+  canvas.width = ancho * 2;
+  canvas.height = alto * 2;
+  canvas.setAttribute("aria-hidden", "true");
+  const ctx = canvas.getContext("2d");
+  ctx.scale(2, 2);
+  return { canvas, ctx };
+}
+
+function renderActual(tipo) {
+  const { canvas, ctx } = crearLienzo(120,124);
+  const medidas = medidasIniciales(tipo);
+  const elemento = { ...medidas, tipo, id: tipo, x: 0, y: 0, etiqueta: "", notas: "", entradas: [] };
+  const escala = Math.min(50, 104 / elemento.ancho, 65 / elemento.fondo);
+  const [w,h] = tamanoDeSimbolo(elemento, escala, 42, 104);
+  ctx.translate(60,62);
+  dibujarSimbolo(ctx, elemento, w, h, {color:colorDePlano(tipo,false), impreso:false});
+  return canvas;
+}
+
+function renderPropuesta(tipo) {
+  const { canvas, ctx } = crearLienzo(prueba ? 168 : 120, 124);
+  dibujoPropuesto(ctx, tipo, prueba ? 84 : 60, 62, prueba ? .69 : .92);
+  return canvas;
+}
+
+for (const [i, posicion] of secuencia.entries()) {
+  const [tipo, nombre] = equipos[posicion];
+  const tarjeta = document.createElement("figure");
+  tarjeta.className = "equipo";
+  const rotulo = document.createElement("figcaption");
+  rotulo.textContent = prueba ? String(i + 1).padStart(2,"0") : nombre;
+  const dibujo = renderPropuesta(tipo);
+  if (prueba) tarjeta.append(dibujo, rotulo);
+  else {
+    const par = document.createElement("div");
+    par.className = "par";
+    const actual = document.createElement("div"), nuevo = document.createElement("div");
+    nuevo.className = "propuesta";
+    nuevo.style.setProperty("--familia", tipos[tipo].color);
+    actual.append(renderActual(tipo));
+    nuevo.append(dibujo);
+    par.append(actual,nuevo);
+    tarjeta.append(rotulo,par);
+  }
+  cuadricula.append(tarjeta);
+}
+document.documentElement.dataset.lista = "true";
+</script>
+</body>
+</html>
+

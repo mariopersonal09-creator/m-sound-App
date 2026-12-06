@@ -1,4 +1,21 @@
-import type { Tipo } from "./stage-plot-modelo.ts";
+import type { Elemento, Tipo } from "./stage-plot-modelo.ts";
+
+export const DBR12 = "Yamaha DBR12";
+export const medidasDBR12 = { ancho: 0.376, fondo: 0.348, alto: 0.601 } as const;
+export const alturaParalInicial = 1.40;
+export const esDBR12 = (e: Elemento) => e.tipo === "pa" && e.modeloComercial === DBR12;
+
+// Huella de un paral genérico de tres patas, en metros desde el eje del tubo.
+export const piesParal = [[0, 0.50], [-Math.sqrt(3) / 4, -0.25], [Math.sqrt(3) / 4, -0.25]] as const;
+export function huellaDBR12(e: Elemento): [number, number] {
+  return e.alturaSoporte === undefined ? [e.ancho, e.fondo] : [Math.max(e.ancho, Math.sqrt(3) / 2 + .04), Math.max(e.fondo, 1.04)];
+}
+
+export function conParal(nombre: string, e: Elemento, idioma: "es" | "en") {
+  if (!esDBR12(e) || e.alturaSoporte === undefined) return nombre;
+  const altura = e.alturaSoporte.toLocaleString(idioma === "es" ? "es-CO" : "en-US", { minimumFractionDigits: 2, maximumFractionDigits: 3 });
+  return nombre + (idioma === "es" ? " · paral " : " · stand ") + altura + " m";
+}
 
 export interface ModeloComercial {
   marca: string;
@@ -13,6 +30,7 @@ function modelo(marca: string, nombre: string, tipo: Tipo, uso: string, ficha: s
 }
 
 export const catalogoComercial = [
+  modelo("Yamaha", "DBR12", "pa", "Caja PA activa de 12″ · 376 × 601 × 348 mm (ancho × alto × fondo) · 15,8 kg · vaso de 35 mm", "https://data.yamaha.com/files/download/other_assets/4/332514/VHN5580_DBR15_TS_En_B0_views.pdf"),
   modelo("Shure", "SM58", "voz", "Voz principal y coros · dinámico cardioide", "https://www.shure.com/en-US/products/microphones/sm58"),
   modelo("Sennheiser", "e 935", "voz", "Voz principal y coros · dinámico cardioide", "https://www.sennheiser.com/en-us/catalog/products/microphones/e-935/e-935-009421"),
   modelo("Shure", "BETA 98H/C", "micPinza", "Trompeta, trombón y saxofón · condensador cardioide de pinza", "https://www.shure.com/en-US/products/microphones/beta_98h_c"),

@@ -1,4 +1,4 @@
-import { fichaComercial } from "./stage-plot-marcas.ts";
+import { esDBR12, fichaComercial } from "./stage-plot-marcas.ts";
 import { leerHoja, type AjustesHoja } from "./stage-plot-hoja.ts";
 import { MAX_VATIOS, type AjustesEnergia } from "./stage-plot-energia.ts";
 import { MAX_MARGEN_CABLE, MAX_PUERTO, soltarPatchSinCaja, type AjustesCableado, type AsignacionPatch } from "./stage-plot-cableado.ts";
@@ -25,6 +25,7 @@ export const tipos = {
   trompeta: { nombre: "Trompeta", grupo: "backline", sigla: "TPT", color: "#f7c46b" },
   trombon: { nombre: "Trombón", grupo: "backline", sigla: "TBN", color: "#f7c46b" },
   saxofon: { nombre: "Saxofón", grupo: "backline", sigla: "SAX", color: "#f7c46b" },
+  saxofonista: { nombre: "Saxofonista", grupo: "backline", sigla: "MUS", color: "#f7c46b" },
   monitor: { nombre: "Monitor", grupo: "audio", sigla: "MON", color: "#64d1ff" },
   pa: { nombre: "Caja PA", grupo: "audio", sigla: "PA", color: "#64d1ff" },
   di: { nombre: "Caja DI", grupo: "audio", sigla: "DI", color: "#64d1ff" },
@@ -94,6 +95,7 @@ const dimensiones: Record<Tipo, readonly [number, number, number]> = {
   campana: [0.19, 0.28, 0.15], cajaVallenata: [0.36, 0.36, 0.43],
   acordeon: [0.53, 0.24, 0.41], guacharaca: [0.13, 0.12, 0.57], trompeta: [0.31, 0.34, 0.63], trombon: [0.27, 1.08, 0.40],
   saxofon: [0.31, 0.25, 0.71], inEar: [0.31, 0.31, 0.25], micInstrumento: [0.48, 0.83, 1.05],
+  saxofonista: [0.62, 0.74, 1.75],
   micJirafaCorta: [0.36, 0.62, 0.57], micAereo: [0.56, 0.96, 2.05],
   micPinza: [0.10, 0.14, 0.19], micInalambrico: [0.055, 0.055, 0.25],
   parLed: [0.29, 0.31, 0.36], beam: [0.43, 0.36, 0.55], wash: [0.45, 0.36, 0.48], blinder: [0.67, 0.25, 0.41], barraLed: [0.98, 0.15, 0.13],
@@ -122,6 +124,33 @@ export interface Entrada {
   patch?: AsignacionPatch;
 }
 
+export interface Musico {
+  visible?: boolean;
+  postura?: "pie" | "sentado";
+  estatura?: number;
+}
+
+export function posturaDeMusico(tipo: Tipo): "pie" | "sentado" | "ambas" | undefined {
+  switch (tipo) {
+    case "bateria": return "sentado";
+    case "congas": return "ambas";
+    case "guitarra": case "bajo": case "teclado": case "acordeon": case "trompeta": case "saxofonista": return "pie";
+  }
+}
+
+/** Preferencia del instrumento. Los saxofonistas guardados antes del interruptor empiezan visibles. */
+export function tieneMusico(e: Elemento): boolean {
+  return e.musico?.visible ?? (e.tipo === "saxofonista" || e.musico !== undefined);
+}
+
+export function musicoVisible(e: Elemento, mostrarMusicos = true): boolean {
+  return mostrarMusicos && tieneMusico(e);
+}
+
+export const estaturaInicial = 1.75;
+export const estaturaMinima = 1.2;
+export const estaturaMaxima = 2.2;
+
 export interface Elemento extends MedidasElemento {
   id: string;
   tipo: Tipo;
@@ -130,6 +159,8 @@ export interface Elemento extends MedidasElemento {
   fotoPlanta?: string;
   referencia?: string;
   modeloComercial?: string;
+  saxo?: "alto" | "tenor";
+  musico?: Musico;
   alturaSoporte?: number;
   /** Nombre del grupo: los miembros de un mismo grupo se mueven juntos. */
   grupo?: string;
@@ -237,6 +268,7 @@ export interface Plano {
   areaImpresion?: AreaImpresion;
   cotas?: CotaPlanta[];
   ocultarCotas?: boolean;
+  mostrarMusicos?: boolean;
   cableado?: AjustesCableado;
   elementos: Elemento[];
 }
@@ -306,13 +338,15 @@ export function planoDemostracion3d(): Plano {
     return elemento;
   };
   incluir("tarima", bateria.x, bateria.y, { ancho: 2.45, fondo: 1.75 });
-  incluir("led", 5, 6.1, { z: 1.16 });
-  incluir("truss", 5, 6.2, { z: 2.84 }).etiqueta = "Truss superior";
+  // Pórtico: el truss superior se apoya sobre las dos torres (3,05 m) y las cubre de borde a borde. Las luces
+  // cuelgan bajo el truss y la pantalla, de 4 m, queda entre las torres y por debajo de las luces.
   incluir("truss", 2.73, 6.2, { ancho: 0.30, alto: 3.05 }).etiqueta = "Torre izq.";
   incluir("truss", 7.27, 6.2, { ancho: 0.30, alto: 3.05 }).etiqueta = "Torre der.";
-  incluir("beam", 3.22, 6.04, { z: 2.48, giro: 14 }).etiqueta = "Beam izq.";
-  incluir("beam", 6.78, 6.04, { z: 2.48, giro: -14 }).etiqueta = "Beam der.";
-  incluir("barraLed", 5, 5.98, { z: 2.75 });
+  incluir("truss", 5, 6.2, { ancho: 4.84, z: 3.055 }).etiqueta = "Truss superior";
+  incluir("led", 5, 6.1, { ancho: 4.0, z: 0.88 });
+  incluir("beam", 3.22, 6.04, { z: 2.53, giro: 14 }).etiqueta = "Beam izq.";
+  incluir("beam", 6.78, 6.04, { z: 2.53, giro: -14 }).etiqueta = "Beam der.";
+  incluir("barraLed", 5, 5.98, { z: 2.915 });
   const microGuitarra = incluir("micInstrumento", 8.82, 2.72, { giro: -48 });
   microGuitarra.etiqueta = "Micrófono de guitarra";
   microGuitarra.modeloComercial = "Sennheiser e 609 silver";
@@ -333,7 +367,7 @@ export function coordenada(valor: number, maximo: number, ajustar: boolean): num
   return Math.max(0, Math.min(maximo, redondeado));
 }
 
-function nombreReferencia(elemento: Elemento) {
+export function nombreReferencia(elemento: Elemento) {
   if (elemento.modeloComercial) return elemento.modeloComercial;
   const [lista, ...partes] = elemento.referencia?.split("/") ?? [];
   return esRiderBackline(lista) ? partes.join("/") : "";
@@ -418,7 +452,7 @@ export function listaCanales(plano: Plano) {
 export function inventarioPlano(plano: Plano) {
   const porTipo = new Map<string, Elemento[]>();
   for (const elemento of plano.elementos) {
-    const clave = [elemento.tipo, elemento.modeloComercial || elemento.referencia || ""].join("|");
+    const clave = [elemento.tipo, elemento.modeloComercial || elemento.referencia || "", esDBR12(elemento) ? elemento.alturaSoporte : ""].join("|");
     const lista = porTipo.get(clave);
     if (lista) lista.push(elemento);
     else porTipo.set(clave, [elemento]);
@@ -483,6 +517,8 @@ export function leerPlano(contenido: string): Plano {
   if (base.version !== 1 && base.version !== 2) throw new Error("Esta edición de M-Sound admite planos de la versión 1 o 2.");
   const anterior = base.version === 1;
   if (typeof base.rejilla !== "boolean") throw new Error("El ajuste a la rejilla debe estar activado o desactivado.");
+  if (base.mostrarMusicos !== undefined && typeof base.mostrarMusicos !== "boolean")
+    throw new Error("La opción Músicos del plano debe estar activada o desactivada.");
   const ancho = numero(base.ancho, "El ancho", 1, 100);
   const fondo = numero(base.fondo, "El fondo", 1, 100);
   const ids = new Set<string>();
@@ -494,6 +530,24 @@ export function leerPlano(contenido: string): Plano {
     ids.add(id);
     if (typeof item.tipo !== "string" || !Object.hasOwn(tipos, item.tipo)) throw new Error(`${campo}: tipo desconocido.`);
     const tipo = item.tipo as Tipo;
+    let musico: Musico | undefined;
+    if (item.musico !== undefined) {
+      const permitida = posturaDeMusico(tipo);
+      if (!permitida) throw new Error(`${campo}: este tipo no admite mostrar músico.`);
+      const dato = registro(item.musico, campo + ": músico");
+      const postura = dato.postura;
+      if (postura !== undefined && ((postura !== "pie" && postura !== "sentado") || (permitida !== "ambas" && postura !== permitida)))
+        throw new Error(`${campo}: postura del músico no permitida para este instrumento.`);
+      if (dato.visible !== undefined && typeof dato.visible !== "boolean")
+        throw new Error(`${campo}: el interruptor del músico debe estar activado o desactivado.`);
+      musico = {
+        ...(dato.visible === undefined ? {} : { visible: dato.visible }),
+        ...(postura === undefined ? {} : { postura }),
+        ...(dato.estatura === undefined ? {} : { estatura: numero(dato.estatura, campo + ": la estatura del músico", estaturaMinima, estaturaMaxima) }),
+      };
+    }
+    if (item.saxo !== undefined && (tipo !== "saxofonista" || (item.saxo !== "alto" && item.saxo !== "tenor")))
+      throw new Error(`${campo}: selecciona saxo alto o tenor para el saxofonista.`);
     if (item.modeloComercial !== undefined && fichaComercial(item.modeloComercial)?.tipo !== tipo)
       throw new Error(`${campo}: modelo comercial incompatible con el tipo de equipo.`);
     const medidas = anterior ? medidasIniciales(tipo) : {
@@ -514,6 +568,8 @@ export function leerPlano(contenido: string): Plano {
       ...medidas,
       etiqueta: texto(item.etiqueta, `${campo}: la etiqueta`, 70),
       ...(typeof item.modeloComercial === "string" ? { modeloComercial: item.modeloComercial } : {}),
+      ...(item.saxo === "alto" || item.saxo === "tenor" ? { saxo: item.saxo } : {}),
+      ...(musico ? { musico } : {}),
       ...(esFotoLocal(item.foto) ? { foto: item.foto } : {}),
       ...(esFotoLocal(item.fotoPlanta) ? { fotoPlanta: item.fotoPlanta } : {}),
       ...(item.referencia === undefined ? {} : { referencia: texto(item.referencia, `${campo}: la referencia`, 100) }),
@@ -620,6 +676,7 @@ export function leerPlano(contenido: string): Plano {
     ...(areaImpresion ? { areaImpresion } : {}),
     ...(cotas?.length ? { cotas } : {}),
     ...(ocultarCotas !== undefined ? { ocultarCotas } : {}),
+    ...(base.mostrarMusicos === undefined ? {} : { mostrarMusicos: base.mostrarMusicos }),
     ...(cableado ? { cableado } : {}),
   };
 }

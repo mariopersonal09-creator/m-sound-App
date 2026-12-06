@@ -163,6 +163,10 @@
               <a href="./stage-plot-simbolos-muestra.html">Muestra de símbolos</a>
             </div>
             <label class="casilla plot-mostrar-fotos"><input id="fotos-escenario" type="checkbox" checked> Fotos</label>
+            <label class="casilla plot-switch-musicos">
+              <input id="musicos-escenario" type="checkbox" role="switch" aria-checked="true" aria-label="Músicos" checked>
+              <span id="estado-musicos">Con músicos</span>
+            </label>
           </div>
           <details id="panel-cotas" class="plot-cotas" hidden>
             <summary>Cotas guardadas <span id="conteo-cotas"></span></summary>
@@ -249,6 +253,16 @@
             <input id="archivo-foto" type="file" accept="image/jpeg,image/png,image/webp" hidden>
           </div>
           <label id="campo-modelo-comercial" hidden>Marca y modelo<select id="modelo-comercial"></select></label>
+          <label id="campo-saxo" hidden>Saxofón del músico<select id="saxo-musico"><option value="alto">Saxo alto</option><option value="tenor">Saxo tenor</option></select></label>
+          <div id="campo-mostrar-musico" class="plot-musico-instrumento" hidden>
+            <div role="group" aria-label="Músico del instrumento" aria-describedby="aviso-musicos">
+              <button id="con-musico" type="button" aria-pressed="false">Con músico</button>
+              <button id="sin-musico" type="button" aria-pressed="true">Sin músico</button>
+            </div>
+            <p id="aviso-musicos" class="sub" hidden>Ocultos en todo el plano</p>
+          </div>
+          <label id="campo-postura-musico" hidden>Postura del músico<select id="postura-musico"><option value="pie">De pie</option><option value="sentado">Sentado</option></select></label>
+          <label id="campo-estatura-musico" hidden>Estatura del músico (m)<input id="estatura-musico" type="number" min="1.20" max="2.20" step="0.01" required></label>
           <p id="detalle-modelo-comercial" class="sub plot-origen" hidden></p>
           <h3>Posición y giro</h3>
           <div class="plot-coordenadas">
@@ -271,7 +285,8 @@
               <label>Ancho (m)<input id="ancho-elemento" type="number" min="0.03" max="100" step="any" required></label>
               <label>Fondo (m)<input id="fondo-elemento" type="number" min="0.03" max="100" step="any" required></label>
               <label><span id="rotulo-alto-elemento">Alto (m)</span><input id="alto-elemento" type="number" min="0.03" max="100" step="any" required></label>
-              <label id="campo-altura-soporte" hidden>Apoyo (m)<input id="altura-soporte" type="number" min="0.05" max="3" step="0.01" required></label>
+              <label id="campo-paral-pa" class="casilla" hidden><input id="paral-pa" type="checkbox">Paral de trípode</label>
+              <label id="campo-altura-soporte" hidden><span id="rotulo-altura-soporte">Apoyo (m)</span><input id="altura-soporte" type="number" min="0.05" max="3" step="0.01" required></label>
             </div>
             <p id="nota-dimensiones" class="sub plot-origen" hidden></p>
           </details>
@@ -367,7 +382,7 @@
         </fieldset>
         <fieldset><legend>Impresión</legend>
           <label>Papel<select id="hoja-papel"><option value="a4">A4</option><option value="carta">Carta</option></select></label>
-          <label>Orientación<select id="hoja-orientacion"><option value="vertical">Vertical</option><option value="horizontal">Horizontal</option></select></label>
+          <label>Orientación<select id="hoja-orientacion"><option value="">Automática</option><option value="vertical">Vertical</option><option value="horizontal">Horizontal</option></select></label>
           <label>Escala<select id="hoja-escala"><option value="ajustada">Ajustada</option><option value="50">1:50</option><option value="100">1:100</option></select></label>
         </fieldset>
         <p>Para conservar la escala, imprime al 100 % en el papel elegido y desactiva los encabezados del navegador.</p>

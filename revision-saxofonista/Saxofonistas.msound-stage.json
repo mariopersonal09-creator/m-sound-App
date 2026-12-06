@@ -1,0 +1,41 @@
+{
+  "formato": "msound-stage-plot",
+  "version": 2,
+  "nombre": "Saxofonistas · alto y tenor",
+  "alturaEscenario": 0.08,
+  "ancho": 3.2,
+  "fondo": 2.4,
+  "rejilla": true,
+  "notas": "",
+  "elementos": [
+    {
+      "id": "4b0d9802-7727-450a-9132-e77cb265a2d9",
+      "tipo": "saxofonista",
+      "z": 0,
+      "giro": 0,
+      "ancho": 0.62,
+      "fondo": 0.74,
+      "alto": 1.75,
+      "etiqueta": "Saxofonista",
+      "x": 0.95,
+      "y": 0.76,
+      "notas": "",
+      "entradas": []
+    },
+    {
+      "id": "61f61492-de37-4175-af4c-8b292defc364",
+      "tipo": "saxofonista",
+      "z": 0,
+      "giro": 0,
+      "ancho": 0.62,
+      "fondo": 0.74,
+      "alto": 1.75,
+      "etiqueta": "Saxofonista",
+      "saxo": "tenor",
+      "x": 2.22,
+      "y": 1.71,
+      "notas": "",
+      "entradas": []
+    }
+  ]
+}

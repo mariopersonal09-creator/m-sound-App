@@ -1,6 +1,7 @@
 import { elementoBackline, listasBackline } from "./stage-plot-backline.ts";
 import { catalogoComercial, nombreComercial } from "./stage-plot-marcas.ts";
-import { coordenada, elementoNuevo, esRiderBackline, MAX_ELEMENTOS, tipos, type Elemento, type Plano, type RiderBackline, type Tipo } from "./stage-plot-modelo.ts";
+import { coordenada, elementoNuevo, esRiderBackline, MAX_ELEMENTOS, posturaDeMusico, tipos, type Elemento, type Plano, type RiderBackline, type Tipo } from "./stage-plot-modelo.ts";
+import { limitesMontaje } from "./stage-plot-equipo.ts";
 
 interface Equipo {
   tipo: Tipo;
@@ -33,6 +34,7 @@ const alias: Partial<Record<Tipo, string[]>> = {
   luz: ["luz", "foco"], parLed: ["luz PAR LED", "luz PAR"], beam: ["beam", "luz beam"], wash: ["wash", "luz wash"], monitor: ["monitor de piso", "retorno", "cuña"],
   pa: ["PA", "altavoz", "parlante"], di: ["DI", "caja directa"], sub: ["subwoofer"], inEar: ["in ear", "in ears"],
   congas: ["conga", "par de congas"], saxofon: ["saxo"], tarima: ["tarima", "riser"], cajon: ["cajón"],
+  saxofonista: ["músico", "músico de saxo", "músico con saxo"],
   led: ["pantalla"], tom: ["tom"], tomPiso: ["tom de piso"], redoblante: ["caja de batería"], campana: ["campana"],
 };
 const indice = new Map<string, Equipo[]>();
@@ -42,6 +44,11 @@ function registrar(equipo: Equipo, nombres: string[]) {
 for (const tipo of Object.keys(tipos) as Tipo[]) {
   const nombre = tipos[tipo].nombre;
   registrar({ tipo, nombre, crear: () => elementoNuevo(tipo, 0, 0) }, [nombre, ...alias[tipo] ?? []]);
+}
+for (const saxo of ["alto", "tenor"] as const) {
+  const nombre = "Saxofonista con saxo " + saxo;
+  registrar({ tipo: "saxofonista", nombre, crear: () => ({ ...elementoNuevo("saxofonista", 0, 0), saxo }) },
+    [nombre, "saxofonista " + saxo, "saxofonista con saxofón " + saxo, "músico con saxo " + saxo, "músico con saxofón " + saxo]);
 }
 for (const ficha of catalogoComercial) {
   const nombre = nombreComercial(ficha);
@@ -64,7 +71,7 @@ for (const rider of Object.keys(listasBackline).filter(esRiderBackline)) for (co
   registrar({ tipo: ficha.tipo, nombre: ficha.nombre, rider, crear: () => elementoBackline(rider, ficha, 0, 0) }, nombres);
 }
 
-const numeros: Record<string, number> = { un: 1, uno: 1, una: 1, dos: 2, tres: 3, cuatro: 4, cinco: 5, seis: 6, siete: 7,
+const numeros: Record<string, number> = { un: 1, uno: 1, una: 1, unos: 1, unas: 1, dos: 2, tres: 3, cuatro: 4, cinco: 5, seis: 6, siete: 7,
   ocho: 8, nueve: 9, diez: 10, once: 11, doce: 12, trece: 13, catorce: 14, quince: 15, dieciseis: 16, veinte: 20 };
 const cantidadInicial = new RegExp("^(" + Object.keys(numeros).join("|") + "|[0-9]+)(?:\\s*[x×]\\s*|\\s+)", "i");
 const prefijo = /^(?:(?:por favor|necesito|quiero|quisiera|me gustaria|que|me|tambien|haya|agrega(?:r|me|s)?|anade(?:me)?|anadir|anadas|agregues|coloca(?:r|me)?|coloques|pon(?:er|me)?|pongas|incluy[ea]|ubica|monta|el|la|los|las)\s+)+/;
@@ -125,6 +132,11 @@ function interpretarParte(parte: string, personalizados: string[], rider?: Rider
   if (inicial) { cantidad = numeros[inicial[1]] ?? Number(inicial[1]); texto = texto.slice(inicial[0].length); }
   else if (final) { cantidad = Number(final[1]); texto = texto.slice(0, final.index); }
   texto = texto.trim();
+  const nombresDeMusicos: Record<string, string> = { guitarrista: "guitarra", bajista: "bajo", tecladista: "teclado",
+    baterista: "bateria", acordeonista: "acordeon", conguero: "congas", conguera: "congas", trompetista: "trompeta" };
+  const instrumentoDeMusico = nombresDeMusicos[texto.replace(/s$/, "")];
+  const conMusico = Boolean(instrumentoDeMusico) || /\s+con\s+(?:un(?:a)?\s+)?music[oa]\s*$/.test(texto);
+  if (conMusico) texto = instrumentoDeMusico || texto.replace(/\s+con\s+(?:un(?:a)?\s+)?music[oa]\s*$/, "");
   const personalizado = /^personalizado(\d+)$/.exec(texto);
   let equipo = buscar(texto, rider);
   if (personalizado) {
@@ -141,6 +153,11 @@ function interpretarParte(parte: string, personalizados: string[], rider?: Rider
     equipo = { tipo, nombre: etiqueta, crear: () => ({ ...elementoNuevo(tipo, 0, 0), etiqueta }) };
   }
   if (!equipo) return;
+  if (conMusico) {
+    if (!posturaDeMusico(equipo.tipo)) throw new Error("Este tipo no admite mostrar músico: " + equipo.nombre + ".");
+    const original = equipo;
+    equipo = { ...original, nombre: original.nombre + " · con músico", crear: () => ({ ...original.crear(), musico: {} }) };
+  }
   if (!Number.isSafeInteger(cantidad) || cantidad < 1 || cantidad > MAX_ELEMENTOS)
     throw new Error(`Usa una cantidad entre 1 y ${MAX_ELEMENTOS} para ${equipo.nombre}.`);
   return { equipo, cantidad: aLosLados && !inicial && !final ? 2 : cantidad, horizontal, profundidad, aLosLados, giro };
@@ -149,6 +166,10 @@ function interpretarParte(parte: string, personalizados: string[], rider?: Rider
 function ubicar(elemento: Elemento, pedido: Pedido, unidad: number, plano: Plano, ocupados: Elemento[]) {
   const { ancho, fondo } = plano;
   const huella = (e: Elemento) => {
+    if (e.musico || e.tipo === "saxofonista") {
+      const { min, max } = limitesMontaje(e, e.giro, plano.mostrarMusicos);
+      return { x: e.x, y: e.y, ancho: 2*Math.max(-min[0],max[0]), fondo: 2*Math.max(-min[1],max[1]) };
+    }
     const rad = e.giro * Math.PI / 180, c = Math.abs(Math.cos(rad)), s = Math.abs(Math.sin(rad));
     return { x: e.x, y: e.y, ancho: e.ancho * c + e.fondo * s, fondo: e.ancho * s + e.fondo * c };
   };

@@ -1,6 +1,6 @@
-import { caja, equipo, type Pieza } from "./stage-plot-equipo.ts";
+import { caja, equipo, limitesMontaje, montajeMusico, type Pieza } from "./stage-plot-equipo.ts";
 import { contiene, crearCamara, cruz, escalar, giroZ, producto, restar, sumar, unidad, type Camara, type Pantalla, type Vector, type Vista3d } from "./stage-plot-espacio.ts";
-import { alturaMontada, etiquetaElemento, tipos, type Elemento, type Plano } from "./stage-plot-modelo.ts";
+import { alturaMontada, musicoVisible, etiquetaElemento, tipos, type Elemento, type Plano } from "./stage-plot-modelo.ts";
 import { doc, etiquetaDocumento, texto } from "./stage-plot-idioma.ts";
 import { colorDeGrupo, conUnidad, dimensionesDelPlano } from "./stage-plot-lienzo.ts";
 import { fotoEnVista } from "./stage-plot-simbolos.ts";
@@ -27,6 +27,7 @@ interface Opciones {
   guias: boolean;
   haces?: boolean;
   fotos?: boolean;
+  musicos?: boolean;
   camaraFija?: Camara;
   seleccionado?: string;
   titulo?: string;
@@ -177,25 +178,39 @@ function etiquetas(ctx: CanvasRenderingContext2D, camara: Camara, elementos: Ele
   const dibujadas: Etiqueta[] = [];
   const { ancho, alto, seleccionado, titulo } = opciones;
   ctx.font = `600 ${ancho > 1000 ? 13 : 11}px Inter, 'Segoe UI', sans-serif`;
-  const posiciones = elementos.map(elemento => ({ elemento, marca: camara.proyectar([elemento.x, elemento.y, elemento.z + alturaMontada(elemento)]) }));
+  const cabezas: { x: number; y: number; radio: number }[] = [];
+  const posiciones = elementos.map(elemento => {
+    const montaje = montajeMusico(elemento, opciones.musicos);
+    const altura = elemento.tipo === "saxofonista" && !musicoVisible(elemento, opciones.musicos)
+      ? limitesMontaje(elemento, 0, opciones.musicos).max[2] : alturaMontada(elemento);
+    if (!montaje && !(elemento.tipo === "saxofonista" && musicoVisible(elemento, opciones.musicos)))
+      return { elemento, altura, marca: camara.proyectar([elemento.x, elemento.y, elemento.z + altura]) };
+    const proyectar = (p: Vector) => camara.proyectar(sumar(giroZ(p, elemento.giro), [elemento.x, elemento.y, elemento.z]));
+    const coronilla = montaje?.coronilla ?? [0,0,altura] as Vector;
+    const marca = proyectar(coronilla);
+    const debajo = proyectar(sumar(coronilla, [0,0,-.22]));
+    if (marca && debajo) cabezas.push({ x: (marca[0]+debajo[0])/2, y: (marca[1]+debajo[1])/2, radio: Math.max(6, Math.hypot(marca[0]-debajo[0],marca[1]-debajo[1])*.66) });
+    return { elemento, marca, altura: montaje ? limitesMontaje(elemento, 0, opciones.musicos).max[2] : altura };
+  });
   posiciones.sort((a, b) => Number(b.elemento.id === seleccionado) - Number(a.elemento.id === seleccionado) || (a.marca?.[2] ?? 0) - (b.marca?.[2] ?? 0));
 
-  for (const { elemento, marca } of posiciones) {
+  for (const { elemento, marca, altura } of posiciones) {
     const activo = elemento.id === seleccionado;
     // En lienzos angostos las miniaturas tapan el montaje: solo la lleva el seleccionado.
-    const foto = opciones.fotos && (ancho >= 460 || activo) ? fotoEnVista(elemento)?.imagen : undefined;
+    const foto = opciones.fotos && !musicoVisible(elemento, opciones.musicos) && (ancho >= 460 || activo) ? fotoEnVista(elemento)?.imagen : undefined;
     if (!marca || (!activo && !opciones.etiquetas && !foto)) continue;
     if (marca[0] < 0 || marca[0] > ancho || marca[1] < 0 || marca[1] > alto) continue;
-    const base = titulo === undefined ? etiquetaElemento(elemento, true) : etiquetaDocumento(elemento, true);
+    const base = titulo === undefined ? etiquetaElemento(elemento, true) : etiquetaDocumento(elemento, true, opciones.musicos);
     const nombre = elemento.grupo ? `${base} · ${elemento.grupo}` : base;
     const inicioTexto = foto ? 47 : 12;
-    const cota = frente ? `${conUnidad(elemento.z + alturaMontada(elemento))} ${texto("sobreTarima", titulo !== undefined)}` : "";
+    const cota = frente ? `${conUnidad(elemento.z + altura)} ${texto("sobreTarima", titulo !== undefined)}` : "";
     const altoEtiqueta = frente ? 34 : foto ? 33 : 19;
     const w = Math.min(foto ? 220 : 188, Math.max(ctx.measureText(nombre).width, ctx.measureText(cota).width) + inicioTexto + 9);
     for (const delta of [10, 33, 56, -33]) {
       const x = Math.max(5, Math.min(marca[0] - w / 2, ancho - w - 5));
       const y = marca[1] - delta - altoEtiqueta;
       if (y < (titulo === undefined ? 5 : 67) || y + altoEtiqueta > alto - 18) continue;
+      if (cabezas.some(c => x < c.x+c.radio && x+w > c.x-c.radio && y < c.y+c.radio && y+altoEtiqueta > c.y-c.radio)) continue;
       if (dibujadas.some(caja => x - 4 < caja.x + caja.ancho && x + w + 4 > caja.x && y - 3 < caja.y + caja.alto && y + altoEtiqueta + 3 > caja.y)) continue;
       const acento = activo ? "#91ebff" : tipos[elemento.tipo].color;
       ctx.beginPath();
@@ -242,7 +257,14 @@ function etiquetas(ctx: CanvasRenderingContext2D, camara: Camara, elementos: Ele
 
 export function dibujar3d(ctx: CanvasRenderingContext2D, plano: Plano, vista: Vista3d, opciones: Opciones) {
   const { ancho, alto, titulo } = opciones;
-  const camara = opciones.camaraFija ?? crearCamara(plano, vista, ancho, alto);
+  const musicos = opciones.musicos ?? plano.mostrarMusicos ?? true;
+  const volumenes: Vector[] = [];
+  for (const e of plano.elementos) if (musicoVisible(e, musicos) && e.tipo !== "saxofonista") {
+    const { min,max } = limitesMontaje(e);
+    for (const x of [min[0],max[0]]) for (const y of [min[1],max[1]]) for (const z of [min[2],max[2]])
+      volumenes.push(sumar(giroZ([x,y,z],e.giro),[e.x,e.y,e.z]));
+  }
+  const camara = opciones.camaraFija ?? crearCamara(plano, vista, ancho, alto, volumenes);
   const fondo = ctx.createRadialGradient(ancho * 0.5, alto * 0.37, 2, ancho * 0.5, alto * 0.47, Math.max(ancho, alto) * 0.71);
   fondo.addColorStop(0, "#203246");
   fondo.addColorStop(0.58, "#111d2a");
@@ -266,9 +288,9 @@ export function dibujar3d(ctx: CanvasRenderingContext2D, plano: Plano, vista: Vi
     }
   }
   if (opciones.haces) representarHaces(ctx, camara, plano);
-  const caras = plano.elementos.flatMap(elemento => superficie(camara, equipo(elemento), elemento));
+  const caras = plano.elementos.flatMap(elemento => superficie(camara, equipo(elemento, musicos), elemento));
   pintarCaras(ctx, caras, opciones.seleccionado);
-  const placas = etiquetas(ctx, camara, plano.elementos, opciones, vista.modo === "frente");
+  const placas = etiquetas(ctx, camara, plano.elementos, { ...opciones, musicos }, vista.modo === "frente");
   if (titulo !== undefined) {
     ctx.textAlign = "left";
     ctx.font = "700 26px Inter, 'Segoe UI', sans-serif";

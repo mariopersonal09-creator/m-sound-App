@@ -55,7 +55,14 @@ function restricciones(deviceId?: string): MediaStreamConstraints {
 /** Graba la entrada mientras reproduce `reproduccion` por la salida predeterminada. */
 export async function grabar(o: OpcionesGrabacion): Promise<Grabacion> {
   const flujo = await navigator.mediaDevices.getUserMedia(restricciones(o.deviceId));
-  const contexto = new AudioContext({ sampleRate: o.rate, latencyHint: "interactive" });
+  let contexto: AudioContext;
+  try {
+    contexto = new AudioContext({ sampleRate: o.rate, latencyHint: "interactive" });
+  } catch (error) {
+    // Sin contexto no hay grabación: la entrada no debe quedar abierta.
+    flujo.getTracks().forEach(t => t.stop());
+    throw error;
+  }
   try {
     await contexto.audioWorklet.addModule(o.urlWorklet);
     const pista = flujo.getAudioTracks()[0];

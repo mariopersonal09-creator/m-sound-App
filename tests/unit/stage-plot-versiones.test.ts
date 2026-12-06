@@ -71,4 +71,31 @@ describe("comparar dos versiones", () => {
     expect(cambios).toContain("Notas de montaje modificadas.");
     expect(cambios.some(c => c.startsWith("Salidas de monitor") && c.includes("Cantante"))).toBe(true);
   });
+  it("no dice «Sin cambios» si cambian las medidas, el micrófono de un canal o los músicos", () => {
+    const antes = planoNuevo();
+    const bajo = { ...elementoNuevo("bajo", 4, 3), entradas: [{ canal: 3, senal: "Bajo DI" }] };
+    antes.elementos = [bajo];
+    const ancho = copia(antes); ancho.elementos[0].ancho += 0.1;
+    expect(compararPlanos(antes, ancho).some(c => c.startsWith("Medidas de"))).toBe(true);
+    const micro = copia(antes); micro.elementos[0].entradas[0].microfono = "Shure Beta 52A";
+    expect(compararPlanos(antes, micro).some(c => c.startsWith("Canales de") && c.includes("Shure Beta 52A"))).toBe(true);
+    const general = copia(antes); general.mostrarMusicos = false;
+    expect(compararPlanos(antes, general)).toContain("Músicos en el plano: visibles → ocultos.");
+    const individual = copia(antes); individual.elementos[0].musico = { visible: true };
+    expect(compararPlanos(antes, individual).some(c => c.startsWith("Músico de") && c.includes("con músico"))).toBe(true);
+    expect(compararPlanos(antes, copia(antes))).toEqual([]);
+  });
+
+  it("nombra cualquier otro campo que cambie en vez de ocultarlo", () => {
+    const antes = planoNuevo();
+    antes.elementos = [{ ...elementoNuevo("pa", 2, 1), alturaSoporte: 1.4 }];
+    const despues = copia(antes);
+    despues.elementos[0].alturaSoporte = 1.8;
+    despues.elementos[0].referencia = "otra";
+    despues.rejilla = !antes.rejilla;
+    const cambios = compararPlanos(antes, despues);
+    expect(cambios.some(c => c.startsWith("Altura del soporte") && c.includes("1,8"))).toBe(true);
+    expect(cambios.some(c => c.startsWith("Otros ajustes de") && c.includes("referencia del catálogo"))).toBe(true);
+    expect(cambios).toContain("Otros ajustes del plano: ajuste a la rejilla.");
+  });
 });

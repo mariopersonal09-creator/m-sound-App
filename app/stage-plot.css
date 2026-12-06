@@ -109,6 +109,27 @@
 .plot-vista-pie { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--pl-espacio-2); margin-top: var(--pl-espacio-2); min-height: 23px; }
 .plot-vista-pie p { margin: 0; font-size: var(--pl-texto-pequeno); }
 .plot-vista-pie .plot-mostrar-fotos { font-size: var(--pl-texto-pequeno); color: var(--tenue); }
+.plot-vista-pie .plot-switch-musicos { gap: .55rem; font-size: var(--pl-texto-pequeno); cursor: pointer; }
+.stage-plot #musicos-escenario {
+  appearance: none; position: relative; flex: none; width: 2.35rem; height: 1.3rem;
+  border: 1px solid #788b9b; border-radius: 1rem; background: #2e3e4d; cursor: inherit;
+}
+#musicos-escenario::before {
+  content: ""; position: absolute; left: .16rem; top: .15rem; width: .88rem; height: .88rem;
+  border-radius: 50%; background: #f0f6fa;
+}
+#musicos-escenario:checked { background: #1a6479; }
+#musicos-escenario:checked::before { transform: translateX(1rem); }
+.plot-musico-instrumento { margin: .45rem 0; }
+.plot-musico-instrumento [role="group"] { display: inline-flex; }
+.plot-musico-instrumento button:first-child { border-radius: 6px 0 0 6px; }
+.plot-musico-instrumento button:last-child { border-radius: 0 6px 6px 0; }
+.plot-musico-instrumento button[aria-pressed="true"] { background: #21495b; border-color: #84d8e6; font-weight: 700; }
+.plot-musico-instrumento button:disabled { opacity: .58; }
+.plot-musico-instrumento p { margin: .3rem 0; }
+#musicos-escenario:focus-visible, .plot-musico-instrumento button:focus-visible {
+  position: relative; z-index: 1; outline: 2px solid #a8ecff; outline-offset: 3px;
+}
 .plot-foto-elemento { margin: var(--pl-espacio-2) 0 var(--pl-espacio-3); }
 .plot-foto-acciones { margin: var(--pl-espacio-1) 0 var(--pl-espacio-2); }
 .plot-filtros #lista-backline { grid-column: 1 / -1; }
@@ -241,7 +262,7 @@
   @page { size: A4 portrait; margin: 10mm; }
   #dialogo-hoja, #dialogo-hoja::backdrop { display: none; }
   :root { color-scheme: light; background: white; }
-  #plano-impreso .pagina-planta { position: relative; height: calc(var(--alto-hoja) - 1mm); break-after: page; }
+  #plano-impreso .pagina-planta { page: planta; position: relative; height: calc(var(--alto-hoja) - 1mm); break-after: page; }
   #plano-impreso .pagina-planta:last-child { break-after: auto; }
   #plano-impreso .lamina-planta { position: absolute; top: 0; left: 0; width: var(--ancho-hoja); height: var(--alto-hoja); max-width: none; }
   body.stage-plot { background: white; color: #14273a; color-scheme: light; max-width: none; margin: 0; padding: 0; font: 10pt/1.35 Arial, sans-serif; }
@@ -258,6 +279,12 @@
   #plano-impreso table { font-size: 10pt; }
   #plano-impreso tr { break-inside: avoid; }
   #plano-impreso th, #plano-impreso td { padding: 2px 8px; color: inherit; border-color: #c7d2df; overflow-wrap: anywhere; }
+  #plano-impreso .canales-impresos { margin-top: 4mm; }
+  #plano-impreso .canales-impresos thead { display: table-header-group; break-inside: avoid; }
+  #plano-impreso .canales-impresos thead td { padding: 0 0 3mm; border-bottom: 1pt solid currentColor; }
+  #plano-impreso .canales-impresos h2 { margin: 1mm 0 0; font-size: 17pt; }
+  #plano-impreso .canales-impresos :is(td, th) { padding: .65mm 2mm; vertical-align: top; }
+  #plano-impreso .canales-impresos tbody td:nth-child(-n+2) { white-space: nowrap; font-weight: 650; }
 }
 
 /* Áreas táctiles: mínimo 32 px en escritorio y 44 px en pantallas táctiles o angostas. */

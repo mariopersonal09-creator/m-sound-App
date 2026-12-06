@@ -1,0 +1,101 @@
+{
+  "formato": "msound-stage-plot",
+  "version": 2,
+  "nombre": "Noysiman · Evento saxofón",
+  "hoja": {
+    "papel": "a4",
+    "orientacion": "horizontal",
+    "escala": "50",
+    "fecha": "2026-12-06",
+    "revision": "Control de escala"
+  },
+  "alturaEscenario": 0.4,
+  "ancho": 4,
+  "fondo": 3,
+  "rejilla": true,
+  "notas": "Noysiman (saxofón alto) al centro con micrófono de instrumento en el canal 1. La Yamaha DBR12 en paral recibe la mezcla principal. Micrófono en jirafa delante y a la izquierda del músico, con la cápsula hacia la campana. Altura de la tarima supuesta: 0,40 m; confirmar en el sitio.",
+  "elementos": [
+    {
+      "id": "074e5e93-947a-401a-8830-f3f657a924e8",
+      "tipo": "saxofonista",
+      "z": 0,
+      "giro": 0,
+      "ancho": 0.62,
+      "fondo": 0.74,
+      "alto": 1.75,
+      "etiqueta": "Noysiman",
+      "saxo": "alto",
+      "x": 2,
+      "y": 1,
+      "notas": "",
+      "entradas": []
+    },
+    {
+      "id": "33252446-ef6e-4df1-8f30-d66e460cf087",
+      "tipo": "micInstrumento",
+      "z": 0,
+      "giro": 120,
+      "ancho": 0.48,
+      "fondo": 0.83,
+      "alto": 1.17,
+      "etiqueta": "Mic. saxo",
+      "x": 1.31,
+      "y": 0.33,
+      "notas": "Cápsula a unos 15 cm de la campana del saxo, apuntando a ella.",
+      "entradas": [
+        {
+          "canal": 1,
+          "senal": "Saxofón"
+        }
+      ]
+    },
+    {
+      "id": "2ba5eec1-a018-4070-9d13-4a55ab1134f8",
+      "tipo": "pa",
+      "z": 0,
+      "giro": -15,
+      "ancho": 0.376,
+      "fondo": 0.348,
+      "alto": 0.601,
+      "etiqueta": "Caja PA",
+      "modeloComercial": "Yamaha DBR12",
+      "alturaSoporte": 1.4,
+      "x": 3.5,
+      "y": 0.5,
+      "notas": "Recibe la mezcla principal.",
+      "entradas": []
+    }
+  ],
+  "salidas": [
+    {
+      "id": "8d7c65d5-d685-4e87-abb5-c3d226cf981d",
+      "tipo": "otro",
+      "elementoId": "2ba5eec1-a018-4070-9d13-4a55ab1134f8",
+      "nombre": "Principal",
+      "destino": "Yamaha DBR12",
+      "notas": "Mezcla principal de la consola a la DBR12."
+    }
+  ],
+  "cotas": [
+    {
+      "a": [
+        0,
+        0
+      ],
+      "b": [
+        4,
+        0
+      ]
+    },
+    {
+      "a": [
+        0,
+        0
+      ],
+      "b": [
+        0,
+        3
+      ]
+    }
+  ]
+}

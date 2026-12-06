@@ -1,4 +1,5 @@
-import { etiquetaElemento, gruposEquipo, tipos, type Elemento, type Tipo, type TipoSalida } from "./stage-plot-modelo.ts";
+import { etiquetaElemento, gruposEquipo, musicoVisible, nombreReferencia, tipos, type Elemento, type Tipo, type TipoSalida } from "./stage-plot-modelo.ts";
+import { conParal } from "./stage-plot-marcas.ts";
 
 /** Idioma del documento que se exporta o imprime. La pantalla de trabajo siempre está en español. */
 export type Idioma = "es" | "en";
@@ -29,6 +30,7 @@ const es = {
   creditosFotosPie: "Créditos fotográficos · Wikimedia Commons · Fotos de referencia",
   inventario: "Instrumentos y equipos en el escenario",
   canales: "Lista de canales",
+  pagina: "Página",
   canal: "Canal",
   senal: "Señal",
   elemento: "Elemento",
@@ -77,6 +79,7 @@ const en: Record<keyof typeof es, string> = {
   creditosFotosPie: "Photo credits · Wikimedia Commons · Reference photos",
   inventario: "Instruments and equipment on stage",
   canales: "Input list",
+  pagina: "Page",
   canal: "Ch",
   senal: "Source",
   elemento: "Item",
@@ -121,6 +124,7 @@ export const tiposEnIngles: Record<Tipo, string> = {
   bateriaCompacta: "Compact electronic drum kit", bateriaMalla: "Mesh electronic drum kit", pad: "Percussion multipad", congas: "Congas",
   congasTres: "Three-conga set", timbales: "Timbales", bongo: "Bongos", campana: "Percussion bell", cajaVallenata: "Caja vallenata",
   acordeon: "Accordion", guacharaca: "Guacharaca", trompeta: "Trumpet", trombon: "Trombone", saxofon: "Saxophone", monitor: "Monitor wedge",
+  saxofonista: "Saxophonist",
   pa: "PA speaker", di: "DI box", caja: "Stage box", inEar: "In-ear system", energia: "Power point", otro: "Other item", sub: "Subwoofer",
   tarima: "Auxiliary riser", led: "LED screen", truss: "Truss", micInstrumento: "Instrument microphone with boom",
   micJirafaCorta: "Microphone with short boom", micAereo: "Overhead microphone", micPinza: "Clip-on microphone",
@@ -149,7 +153,19 @@ export function traducirNombre(nombre: string, enDocumento = true): string {
 }
 
 /** Nombre del elemento para el documento. Si todavía tiene el nombre por defecto del catálogo, sale en el idioma elegido. */
-export function etiquetaDocumento(elemento: Elemento, modeloPrimero = false): string {
+export function etiquetaDocumento(elemento: Elemento, modeloPrimero = false, mostrarMusicos = true): string {
   const nombre = etiquetaElemento(elemento, modeloPrimero);
-  return traducirNombre(nombre);
+  const rotulo = traducirNombre(nombre) + (elemento.tipo === "saxofonista" ? " · " + (elemento.saxo ?? "alto") : "");
+  if (musicoVisible(elemento, mostrarMusicos)) return rotulo + (actual === "en" ? " · with musician" : " · con músico");
+  if (elemento.tipo === "saxofonista") return rotulo;
+  return conParal(traducirNombre(nombre), elemento, actual);
+}
+
+/** El nombre de uso precede al modelo aunque la etiqueta sea el modelo mismo. */
+export function nombreEnListaDeCanales(elemento: Elemento, idioma: Idioma): string {
+  const modelo = nombreReferencia(elemento).trim();
+  const etiqueta = elemento.etiqueta.trim();
+  const principal = etiqueta && etiqueta !== modelo ? etiqueta : tipos[elemento.tipo].nombre;
+  const nombre = idioma === "en" ? nombreEnIngles.get(principal) ?? principal : principal;
+  return conParal(modelo && modelo !== principal && modelo !== nombre ? `${nombre} · ${modelo}` : nombre, elemento, idioma);
 }

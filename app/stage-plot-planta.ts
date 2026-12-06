@@ -1,9 +1,12 @@
-import { tipos, type Elemento, type Tipo } from "./stage-plot-modelo.ts";
+import { musicoVisible, tipos, type Elemento, type Tipo } from "./stage-plot-modelo.ts";
+import { limitesMontaje, proyeccionesDelMontaje, usaProyeccionMusico } from "./stage-plot-equipo.ts";
+import { dibujarIlustracion } from "./stage-plot-ilustraciones.ts";
+import { esDBR12, huellaDBR12, piesParal } from "./stage-plot-marcas.ts";
 
 /** Símbolos técnicos vistos desde arriba para la Planta 2D. A 0° el frente queda hacia abajo, hacia el público. */
 export type Familia =
   | "bateria" | "tambor" | "tambores" | "platillo" | "cajon" | "guitarra" | "teclado" | "altavoz" | "sub" | "monitor"
-  | "microfono" | "amplificador" | "luz" | "barraLuz" | "tarima" | "pantalla" | "truss" | "energia" | "acordeon"
+  | "musico" | "microfono" | "amplificador" | "luz" | "barraLuz" | "tarima" | "pantalla" | "truss" | "energia" | "acordeon"
   | "viento" | "percusionMenor" | "soporte" | "conexion" | "caja";
 
 const familias: Partial<Record<Tipo, Familia>> = {
@@ -18,7 +21,7 @@ const familias: Partial<Record<Tipo, Familia>> = {
   ampliGuitarra: "amplificador", gabineteBajo: "amplificador", cabezoteBajo: "amplificador",
   luz: "luz", parLed: "luz", beam: "luz", wash: "luz", blinder: "barraLuz", barraLed: "barraLuz",
   tarima: "tarima", alfombra: "tarima", led: "pantalla", truss: "truss", energia: "energia", acordeon: "acordeon",
-  trompeta: "viento", trombon: "viento", saxofon: "viento",
+  trompeta: "viento", trombon: "viento", saxofon: "viento", saxofonista: "musico",
   campana: "percusionMenor", guacharaca: "percusionMenor", toys: "percusionMenor", percusion: "percusionMenor", pad: "percusionMenor",
   basePlatillo: "soporte", baseRedoblante: "soporte", soporteTom: "soporte", pataTom: "soporte", baseHiHat: "soporte",
   pedalBombo: "soporte", sillaBateria: "soporte", pedalSustain: "soporte", baseTeclado: "soporte", baseGuitarra: "soporte",
@@ -30,14 +33,23 @@ export const familiaDe = (tipo: Tipo): Familia => familias[tipo] ?? "caja";
 /** Estructuras que se dibujan a su tamaño real, debajo de los equipos. */
 export const esEstructura = (tipo: Tipo) => ["tarima", "pantalla", "truss"].includes(familiaDe(tipo));
 
+export function minimoVisualPlanta(tipo: Tipo, minimo: number): number {
+  return familiaDe(tipo) === "microfono" || tipo === "inEar" ? Math.round(minimo * 1.45) : minimo;
+}
+
 /** Tamaño en píxeles del símbolo: respeta la proporción real y se mantiene dentro de un rango legible. */
-export function tamanoDeSimbolo(elemento: Elemento, escala: number, minimo: number, maximo: number): [number, number] {
-  const ancho = Math.max(1, elemento.ancho * escala), fondo = Math.max(1, elemento.fondo * escala);
+export function tamanoDeSimbolo(elemento: Elemento, escala: number, minimo: number, maximo: number, mostrarMusicos = true): [number, number] {
+  const dbr = esDBR12(elemento);
+  const proyectado = usaProyeccionMusico(elemento, mostrarMusicos);
+  const [anchoReal, fondoReal] = proyectado ? marcoDeMusico(elemento, mostrarMusicos) : dbr ? huellaDBR12(elemento) : [elemento.ancho, elemento.fondo];
+  if (musicoVisible(elemento, mostrarMusicos) && elemento.tipo !== "saxofonista") { minimo *= 1.55; maximo *= 1.8; }
+  if (dbr && elemento.alturaSoporte !== undefined) { minimo *= 1.55; maximo *= 1.55; }
+  const ancho = Math.max(1, anchoReal * escala), fondo = Math.max(1, fondoReal * escala);
   if (esEstructura(elemento.tipo)) return [Math.max(12, ancho), Math.max(8, fondo)];
   const mayor = Math.max(ancho, fondo);
   const factor = Math.min(maximo, Math.max(minimo, mayor)) / mayor;
-  // La guitarra se dibuja inclinada: su caja es compacta para que el número de canal quede pegado.
-  if (familiaDe(elemento.tipo) === "guitarra") { const lado = Math.min(maximo, Math.max(minimo * 1.15, mayor)); return [lado * 0.82, lado]; }
+  // La guitarra y el bajo se reconocen por el mástil; su símbolo reserva más alto que ancho.
+  if (!proyectado && familiaDe(elemento.tipo) === "guitarra") { const lado = Math.min(maximo, Math.max(minimo * 1.15, mayor)); return [lado * 0.82, lado]; }
   const corto = minimo * 0.55;
   return [Math.max(corto, ancho * factor), Math.max(corto, fondo * factor)];
 }
@@ -47,11 +59,126 @@ export interface EstiloDeSimbolo {
   impreso: boolean;
 }
 
-export function dibujarSimbolo(ctx: CanvasRenderingContext2D, elemento: Elemento, ancho: number, alto: number, { color, impreso }: EstiloDeSimbolo) {
+const materiales: Partial<Record<Familia, string>> = {
+  tambores: "#b59473", tambor: "#a17856", platillo: "#cba771", cajon: "#ae8053",
+  acordeon: "#796457", viento: "#c6a060", percusionMenor: "#a5825f",
+  soporte: "#697277", microfono: "#515b61", luz: "#424a52", barraLuz: "#464f56",
+};
+
+function dibujarDBR12(ctx: CanvasRenderingContext2D, e: Elemento, ancho: number, alto: number, impreso: boolean) {
+  const [huellaX, huellaY] = huellaDBR12(e);
+  const sx = ancho / huellaX, sy = alto / huellaY;
+  ctx.save();
+  ctx.lineCap = "round";
+  if (e.alturaSoporte !== undefined) {
+    for (const [x, y] of piesParal) {
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(x * sx, -y * sy);
+      ctx.strokeStyle = impreso ? "#373b3e" : "#aab2b5";
+      ctx.lineWidth = Math.max(2, .032 * sx);
+      ctx.stroke();
+      ctx.fillStyle = impreso ? "#171a1c" : "#778186";
+      ctx.fillRect(x * sx - 1.5, -y * sy - 1.5, 3, 3);
+    }
+  }
+  const w = e.ancho * sx / 2, h = e.fondo * sy / 2;
+  ctx.beginPath();
+  ctx.moveTo(-w * .64, -h);
+  ctx.lineTo(w * .64, -h);
+  ctx.lineTo(w, h * .80);
+  ctx.lineTo(w * .92, h);
+  ctx.lineTo(-w * .92, h);
+  ctx.lineTo(-w, h * .80);
+  ctx.closePath();
+  ctx.fillStyle = "#34383b";
+  ctx.fill();
+  ctx.strokeStyle = impreso ? "#17191a" : "#b5bcbe";
+  ctx.lineWidth = 1.2;
+  ctx.stroke();
+  ctx.fillStyle = "#111416";
+  for (const lado of [-1, 1]) ctx.fillRect(lado * w * .70 - w * .055, -h * .29, w * .11, h * .54);
+  ctx.fillRect(-w * .44, -h * .44, w * .88, h * .44);
+  ctx.fillStyle = "#717779";
+  ctx.fillRect(-w * .38, -h * .28, w * .76, h * .13);
+  ctx.fillStyle = "#a5abad";
+  ctx.fillRect(-w * .88, h * .70, w * 1.76, h * .18);
+  ctx.restore();
+}
+
+function dibujarMusico(ctx: CanvasRenderingContext2D, ancho: number, alto: number, tenor: boolean) {
+  ctx.save();
+  ctx.scale(ancho / 64, alto / 70);
+  ctx.lineCap = ctx.lineJoin = "round";
+  const ovalo = (x: number, y: number, rx: number, ry: number, tono: string, giro = 0) => {
+    ctx.fillStyle = tono;
+    ctx.beginPath();
+    ctx.ellipse(x, y, rx, ry, giro, 0, Math.PI * 2);
+    ctx.fill();
+  };
+  const brazo = (lado: number, manoX: number, manoY: number) => {
+    ctx.strokeStyle = "#778185";
+    ctx.lineWidth = 8;
+    ctx.beginPath();
+    ctx.moveTo(lado * 16, -6);
+    ctx.quadraticCurveTo(lado * 32, 3, manoX, manoY);
+    ctx.stroke();
+    ctx.strokeStyle = "#475158";
+    ctx.lineWidth = 6;
+    ctx.stroke();
+    ovalo(manoX, manoY, 3.4, 2.7, "#c8ab90");
+  };
+  ovalo(0, -6, 24, 11, "#8b9395");
+  ovalo(0, -6, 22.8, 10, "#404b51");
+  const campanaX = tenor ? -18 : -14, campanaY = tenor ? 25 : 21;
+  ctx.beginPath();
+  ctx.moveTo(0,3);
+  ctx.quadraticCurveTo(-2,9,-5,14);
+  ctx.bezierCurveTo(-8,29,campanaX,30,campanaX,campanaY);
+  ctx.strokeStyle = "#815e34"; ctx.lineWidth = 5; ctx.stroke();
+  ctx.strokeStyle = "#deba74"; ctx.lineWidth = 3; ctx.stroke();
+  brazo(1,-2,11);
+  brazo(-1,-8,tenor ? 21 : 18);
+  ovalo(campanaX,campanaY,tenor ? 7.8 : 6,tenor ? 5.7 : 4.4,"#e4c278",-.42);
+  ovalo(campanaX,campanaY,tenor ? 5.6 : 4.2,tenor ? 3.6 : 2.7,"#62472d",-.42);
+  ovalo(0,-6,9.2,11.3,"#b79a83");
+  ovalo(0,-8,9.3,9.7,"#494440");
+  ctx.restore();
+}
+
+export function marcoDeMusico(e: Elemento, mostrarMusicos = true): [number, number] {
+  const { min, max } = limitesMontaje(e, 0, mostrarMusicos);
+  return [0,1].map(i => 2*Math.max(-min[i],max[i]) + .04) as [number,number];
+}
+
+function dibujarMontaje(ctx: CanvasRenderingContext2D, e: Elemento, ancho: number, alto: number, impreso: boolean, mostrarMusicos: boolean) {
+  const [w,h] = marcoDeMusico(e, mostrarMusicos);
+  ctx.save();
+  ctx.lineWidth = .6;
+  ctx.lineJoin = "round";
+  for (const { puntos, color, humano } of proyeccionesDelMontaje(e, mostrarMusicos)) {
+    ctx.beginPath();
+    puntos.forEach(([x,y],i) => i ? ctx.lineTo(x*ancho/w,-y*alto/h) : ctx.moveTo(x*ancho/w,-y*alto/h));
+    ctx.closePath();
+    ctx.fillStyle = color;
+    ctx.fill();
+    ctx.strokeStyle = humano ? (impreso ? "#46494a" : "#a4adae") : (impreso ? "#363737" : "#a9a39c");
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+export function dibujarSimbolo(ctx: CanvasRenderingContext2D, elemento: Elemento, ancho: number, alto: number, { color: acento, impreso }: EstiloDeSimbolo, mostrarMusicos = true) {
+  if (usaProyeccionMusico(elemento, mostrarMusicos)) return dibujarMontaje(ctx, elemento, ancho, alto, impreso, mostrarMusicos);
+  if (elemento.tipo === "saxofonista") return dibujarMusico(ctx, ancho, alto, elemento.saxo === "tenor");
+  if (esDBR12(elemento)) return dibujarDBR12(ctx, elemento, ancho, alto, impreso);
+  if (dibujarIlustracion(ctx, elemento.tipo, ancho, alto)) return;
+  const familia = familiaDe(elemento.tipo);
   const w = ancho / 2, h = alto / 2, r = Math.min(w, h);
-  const relleno = color + (impreso ? "24" : "40");
-  const suave = color + (impreso ? "12" : "1f");
-  const fondo = impreso ? "#ffffff" : "#0f1b29";
+  const relleno = materiales[familia] ?? "#454e54";
+  const suave = familia === "viento" ? "#987949" : "#606b70";
+  const fondo = "#252c31";
+  const color = impreso ? "#495158" : "#9ba6a8";
   ctx.save();
   ctx.strokeStyle = color;
   ctx.lineWidth = impreso ? 1.6 : 1.4;
@@ -64,7 +191,7 @@ export function dibujarSimbolo(ctx: CanvasRenderingContext2D, elemento: Elemento
   const raya = (x1: number, y1: number, x2: number, y2: number) => { ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke(); };
   const poligono = (puntos: [number, number][], tinte = relleno) => { ctx.beginPath(); puntos.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.closePath(); pintar(tinte); };
   const sigla = (texto: string, tam = Math.max(8, Math.min(13, r * 0.8))) => {
-    ctx.fillStyle = impreso ? "#14273a" : "#e6f1ff";
+    ctx.fillStyle = "#f0f4f5";
     ctx.font = `700 ${tam}px ui-monospace, Consolas, monospace`;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
@@ -80,116 +207,179 @@ export function dibujarSimbolo(ctx: CanvasRenderingContext2D, elemento: Elemento
     disco(0, y, 0.16, color);
   };
 
-  switch (familiaDe(elemento.tipo)) {
-    case "bateria": {
-      caja(-w, -h, ancho, alto, 8, suave);
-      circulo(0, h * 0.34, r * 0.38);                       // bombo
-      circulo(-w * 0.42, -h * 0.02, r * 0.23);              // redoblante
-      circulo(-w * 0.16, -h * 0.3, r * 0.2);                // toms
-      circulo(w * 0.2, -h * 0.3, r * 0.2);
-      circulo(w * 0.48, h * 0.06, r * 0.27);                // tom de piso
-      circulo(-w * 0.68, -h * 0.46, r * 0.24, suave);       // platillos
-      circulo(w * 0.68, -h * 0.46, r * 0.26, suave);
-      circulo(0, -h * 0.74, r * 0.15);                      // silla
+  switch (familia) {
+    case "tambor": {
+      const tipo = elemento.tipo;
+      if (tipo === "bombo" || tipo === "bomboAlto") {
+        bloque(-.72, -.60, 1.44, 1.38);
+        bloque(-.79, -.66, 1.58, .22, fondo); bloque(-.79, .64, 1.58, .22, fondo);
+        for (const x of [-.52, .52]) segmento(x, .69, x * 1.55, .99);
+        if (tipo === "bombo") bloque(-.14, -.98, .28, .32, suave);
+        else segmento(-.67, -.60, -.90, -.90);
+        break;
+      }
+      const dePiso = tipo === "tomPiso";
+      if (dePiso) {
+        for (const [x, y] of [[-.99, .48], [.99, .48], [0, -.99]]) {
+          raya(0, 0, r * x, r * y);
+          circulo(r * x, r * y, r * .08, fondo);
+        }
+      }
+      const redoblante = tipo === "redoblante" || tipo === "redoblanteAlto";
+      if (redoblante) {
+        bloque(.62, -.25, .37, .5, "#9ca4a4");
+        segmento(.88, -.17, .88, .17);
+      }
+      const alegre = tipo === "tamborAlegre";
+      const radio = alegre ? .96 : dePiso ? .72 : .86;
+      disco(0, 0, radio, alegre ? "#876447" : redoblante ? "#565e60" : "#a1aaa7");
+      disco(0, 0, radio - .16, alegre ? "#e5cfaa" : "#f1ece1");
+      const herrajes = alegre ? 7 : redoblante ? 8 : 5;
+      ctx.strokeStyle = alegre || redoblante ? "#e0d6c0" : color;
+      for (let i = 0; i < herrajes; i++) {
+        const a = i * 2 * Math.PI / herrajes;
+        const x = Math.cos(a) * r, y = Math.sin(a) * r;
+        raya(x * (radio - .07), y * (radio - .07), x * (radio + .04), y * (radio + .04));
+      }
+      ctx.strokeStyle = color;
+      if (tipo === "tom") bloque(-.16, -.93, .32, .19, fondo);
+      if (tipo === "timbalSolo") bloque(-.19, .76, .38, .18, "#858984");
+      if (tipo === "redoblanteAlto") segmento(0, .81, 0, 1);
       break;
     }
-    case "tambor": circulo(0, 0, r * 0.95); circulo(0, 0, r * 0.68, suave); break;
     case "tambores": {
       const n = elemento.tipo === "congasTres" ? 3 : 2;
-      const radio = Math.min(h, w / n) * 0.96;
-      for (let i = 0; i < n; i++) { const x = -w + (ancho / n) * (i + 0.5); circulo(x, 0, radio); circulo(x, 0, radio * 0.62, suave); }
+      const timbales = elemento.tipo === "timbales";
+      const bongo = elemento.tipo === "bongo";
+      const radio = Math.min(h, w / n) * .92;
+      segmento(-.63, 0, .63, 0);
+      for (let i = 0; i < n; i++) {
+        const x = -w + (ancho / n) * (i + 0.5);
+        const tamano = radio * (1 - (bongo ? .27 : .10) * i);
+        circulo(x, 0, tamano, timbales ? "#adb6b5" : "#805e46");
+        circulo(x, 0, tamano * .78, timbales ? "#eeeae1" : "#dbc49d");
+      }
+      if (timbales) bloque(-.19, -.94, .38, .33, "#515955");
       break;
     }
-    case "platillo": circulo(0, 0, r * 0.95, suave); circulo(0, 0, r * 0.55, suave); circulo(0, 0, r * 0.12, color); break;
+    case "platillo": {
+      const doble = elemento.tipo === "hiHat";
+      if (doble) bloque(-.15, .52, .30, .45, fondo);
+      disco(0, doble ? -.13 : 0, doble ? .72 : .94);
+      disco(0, doble ? -.13 : 0, doble ? .51 : .72, "#dcc296");
+      disco(0, doble ? -.13 : 0, .18, "#a37c49");
+      break;
+    }
     case "cajon": caja(-r, -r, 2 * r, 2 * r, 2); circulo(0, r * 0.35, r * 0.28, fondo); break;
-    case "guitarra": {
-      const l = Math.max(w, h) * 0.98;
-      ctx.rotate(-Math.PI / 5);
-      caja(-l * 0.09, -l, l * 0.18, l * 1.15, 2, fondo);    // mástil
-      caja(-l * 0.14, -l * 1.02, l * 0.28, l * 0.2, 2);     // clavijero
-      circulo(0, l * 0.2, l * 0.3);
-      circulo(0, l * 0.58, l * 0.4);
-      ctx.beginPath(); ctx.ellipse(0, l * 0.44, l * 0.26, l * 0.24, 0, 0, Math.PI * 2); ctx.fillStyle = relleno; ctx.fill();
-      circulo(0, l * 0.34, l * 0.1, fondo);
-      break;
-    }
-    case "teclado": {
-      base(); caja(-w, -h, ancho, alto, 3);
-      const teclas = Math.max(6, Math.floor(ancho / 5));
-      const top = -h + alto * 0.36;
-      caja(-w + 2, top, ancho - 4, h - top - 2, 1, impreso ? "#ffffff" : "#dfeaf5");
-      ctx.strokeStyle = impreso ? color : "#33485c"; ctx.lineWidth = 0.8;
-      for (let i = 1; i < teclas; i++) { const x = -w + 2 + ((ancho - 4) / teclas) * i; raya(x, top, x, h - 2); if (i % 7 !== 3 && i % 7 !== 0) { ctx.fillStyle = impreso ? color : "#17293a"; ctx.fillRect(x - 1.4, top, 2.8, (h - top - 2) * 0.55); } }
-      break;
-    }
-    case "altavoz": base(); caja(-w, -h, ancho, alto, 3); poligono([[-w * 0.62, h * 0.82], [-w * 0.28, -h * 0.5], [w * 0.28, -h * 0.5], [w * 0.62, h * 0.82]], suave); circulo(0, -h * 0.18, r * 0.2, color); break;
-    case "sub": base(); caja(-w, -h, ancho, alto, 3); circulo(0, 0, r * 0.68, suave); circulo(0, 0, r * 0.3); break;
-    case "monitor": poligono([[-w, h * 0.9], [-w * 0.66, -h * 0.9], [w * 0.66, -h * 0.9], [w, h * 0.9]], fondo); poligono([[-w, h * 0.9], [-w * 0.66, -h * 0.9], [w * 0.66, -h * 0.9], [w, h * 0.9]]); circulo(-w * 0.28, 0, r * 0.26, suave); circulo(w * 0.3, 0, r * 0.26, suave); break;
     case "microfono": {
       switch (elemento.tipo) {
-        case "voz":
-          disco(0, 0.18, 0.75, suave); segmento(-0.13, 0.34, 0.36, -0.46); disco(0.43, -0.58, 0.32, color);
-          break;
+        // Como en el 3D, con giro 0 la cápsula apunta al frente (abajo en la planta), hacia la fuente que capta.
         case "micInstrumento":
-          tripode(0.1); segmento(0, 0.1, 0.44, -0.52); bloque(0.34, -0.8, 0.5, 0.31, color);
+          tripode(0); segmento(0, -0.34, 0.2, 0.56); bloque(0.04, 0.52, 0.32, 0.44, "#32383e");
+          segmento(.06, .86, .34, .86);
           break;
         case "micJirafaCorta":
-          bloque(-0.75, 0.36, 1.5, 0.38, suave); segmento(-0.43, 0.37, 0.32, -0.31);
-          bloque(0.18, -0.53, 0.58, 0.36, color);
+          bloque(-0.75, -0.74, 1.5, 0.38, suave); segmento(-0.43, -0.37, 0.32, 0.31);
+          bloque(0.18, 0.22, 0.64, 0.31, "#adb2b1");
+          segmento(.63, .52, .63, .24);
           break;
         case "micAereo":
-          tripode(0.23); segmento(0, 0.23, 0, -0.83); segmento(0, -0.83, 0.64, -0.83);
-          bloque(0.47, -0.74, 0.34, 0.49, suave); segmento(0.48, -0.42, 0.8, -0.42);
+          tripode(-0.23); segmento(0, -0.23, 0, 0.83); segmento(0, 0.83, 0.64, 0.83);
+          bloque(0.47, 0.25, 0.34, 0.49, suave); segmento(0.48, 0.42, 0.8, 0.42);
           break;
         case "micPinza":
-          silueta([[-0.72, -0.36], [0.46, -0.13], [-0.59, 0.52], [-0.13, 0.01]], suave);
-          segmento(0.22, -0.07, 0.52, -0.56); disco(0.57, -0.64, 0.22, color);
+          silueta([[-0.72, 0.36], [0.46, 0.13], [-0.59, -0.52], [-0.13, -0.01]], suave);
+          segmento(0.22, 0.07, 0.52, 0.56); disco(0.57, 0.64, 0.22, color);
           break;
         case "micInalambrico":
           ctx.rotate(-Math.PI / 6);
           silueta([[-0.3, -0.46], [0.3, -0.46], [0.21, 0.82], [-0.21, 0.82]], suave);
-          disco(0, -0.48, 0.42, relleno); segmento(-0.3, -0.52, 0.3, -0.52);
+          disco(0, -0.48, 0.42, "#c2c6c4");
+          for (const y of [-.63, -.51, -.39]) segmento(-.26, y, .26, y);
+          bloque(-.17, -.08, .34, .24, fondo);
           break;
       }
       break;
     }
     case "amplificador": {
-      base(); caja(-w, -h, ancho, alto, 3);
-      caja(-w * 0.86, h * 0.05, w * 1.72, h * 0.78, 2, suave);
-      for (let i = 1; i < 5; i++) { const x = -w * 0.86 + (w * 1.72 / 5) * i; raya(x, h * 0.12, x, h * 0.76); }
-      for (const x of [-0.5, -0.17, 0.17, 0.5]) circulo(w * x, -h * 0.5, Math.min(2.2, r * 0.14), color);
+      const cabezote = elemento.tipo === "cabezoteBajo", gabinete = elemento.tipo === "gabineteBajo";
+      bloque(-.94, -.90, 1.88, 1.8, fondo);
+      if (gabinete) {
+        bloque(-.68, -.65, 1.36, 1.20, suave);
+        bloque(-.38, -.29, .76, .32, fondo);
+        for (const x of [-.65, .65]) bloque(x - .10, .55, .20, .18, color);
+      } else {
+        bloque(-.79, cabezote ? .29 : -.68, 1.58, .40, "#77715e");
+        for (const x of [-.55, -.22, .11, .44]) disco(x, cabezote ? .49 : -.48, .11, fondo);
+        if (cabezote) for (const y of [-.56, -.40, -.24]) segmento(-.63, y, .63, y);
+        else bloque(-.41, .20, .82, .36, suave);
+      }
       break;
     }
     case "luz": {
-      circulo(0, 0, r * 0.55);
-      for (let i = 0; i < 8; i++) { const a = (i * Math.PI) / 4; raya(Math.cos(a) * r * 0.7, Math.sin(a) * r * 0.7, Math.cos(a) * r, Math.sin(a) * r); }
-      circulo(0, 0, r * 0.2, color);
+      const tipo = elemento.tipo;
+      if (tipo === "parLed") {
+        disco(0, 0, .86);
+        disco(0, 0, .64, fondo);
+        for (const [x, y] of [[0, -.32], [-.28, .14], [.28, .14], [0, .34]]) disco(x, y, .14, "#bbc3bc");
+      } else if (tipo === "luz") {
+        bloque(-.60, -.76, 1.20, 1.44);
+        for (const x of [-.69, .69]) segmento(x, -.38, x, .57);
+        silueta([[-.64, .41], [.64, .41], [.83, .89], [-.83, .89]], fondo);
+        segmento(-.48, .49, .48, .49);
+      } else {
+        const beam = tipo === "beam";
+        bloque(-.82, -.81, 1.64, 1.25, fondo);
+        for (const x of [-.69, .69]) bloque(x - .12, -.37, .24, .96, suave);
+        bloque(beam ? -.31 : -.51, -.48, beam ? .62 : 1.02, 1.24);
+        disco(0, .43, beam ? .23 : .39, "#a7b1b5");
+        if (!beam) for (const x of [-.16, .16]) disco(x, .44, .11, "#d7dbd9");
+      }
       break;
     }
     case "barraLuz": {
       base(); caja(-w, -h, ancho, alto, h);
-      const n = elemento.tipo === "blinder" ? 4 : Math.max(4, Math.floor(ancho / 9));
-      for (let i = 0; i < n; i++) circulo(-w + (ancho / n) * (i + 0.5), 0, Math.min(h * 0.55, ancho / n * 0.34), color);
+      if (elemento.tipo === "blinder") {
+        for (const x of [-.43, .43]) for (const y of [-.40, .40]) disco(x, y, .28, "#d7c6a6");
+      } else {
+        const n = Math.max(5, Math.floor(ancho / 9));
+        for (let i = 0; i < n; i++) circulo(-w + (ancho / n) * (i + 0.5), 0, Math.min(h * .43, ancho / n * .28), "#bdc5c6");
+      }
       break;
     }
     case "tarima": {
-      caja(-w, -h, ancho, alto, 3, suave);
+      ctx.strokeStyle = impreso ? "#8f989a" : "#46525a";
+      const alfombra = elemento.tipo === "alfombra";
+      if (alfombra) ctx.setLineDash([4, 3]);
+      caja(-w, -h, ancho, alto, 3, impreso ? "#c3c6c51e" : "#707d8416");
+      ctx.setLineDash([]);
       ctx.save(); ctx.beginPath(); ctx.rect(-w, -h, ancho, alto); ctx.clip();
-      ctx.strokeStyle = color + "45"; ctx.lineWidth = 1;
-      for (let d = -ancho; d < ancho + alto; d += 12) raya(-w + d, -h, -w + d - alto, h);
+      ctx.strokeStyle = impreso ? "#989fa530" : "#63747c38"; ctx.lineWidth = 1;
+      if (alfombra) {
+        for (let y = -h + 6; y < h; y += 9) raya(-w, y, w, y);
+      } else {
+        for (let d = 0; d < ancho + alto; d += 13) raya(-w + d, -h, -w + d - alto, h);
+      }
       ctx.restore();
-      ctx.lineWidth = 2; raya(-w, h, w, h);
+      if (!alfombra) raya(-w, h, w, h);
       break;
     }
-    case "pantalla": caja(-w, -h, ancho, alto, 1, color + (impreso ? "70" : "90")); for (let x = -w + 14; x < w; x += 14) raya(x, -h, x, h); break;
+    case "pantalla": caja(-w, -h, ancho, alto, 1, "#4f565c"); for (let x = -w + 14; x < w; x += 14) raya(x, -h, x, h); break;
     case "truss": {
-      caja(-w, -h, ancho, alto, 1, suave);
+      ctx.strokeStyle = impreso ? "#879397" : "#526168";
+      caja(-w, -h, ancho, alto, 1, impreso ? "#b0b8bd36" : "#75828b26");
       const paso = Math.max(8, alto);
       ctx.lineWidth = 1;
       for (let x = -w, i = 0; x < w - 1; x += paso, i++) raya(x, i % 2 ? h : -h, Math.min(w, x + paso), i % 2 ? -h : h);
       break;
     }
-    case "energia": circulo(0, 0, r * 0.95); poligono([[r * 0.12, -r * 0.62], [-r * 0.38, r * 0.1], [-r * 0.02, r * 0.1], [-r * 0.14, r * 0.62], [r * 0.38, -r * 0.14], [r * 0.02, -r * 0.14]], color); break;
+    case "energia":
+      circulo(0, 0, r * 0.95);
+      ctx.strokeStyle = impreso ? "#f0f4ee" : acento;
+      ctx.lineWidth = .85;
+      poligono([[r * .12, -r * .62], [-r * .38, r * .10], [-r * .02, r * .10],
+        [-r * .14, r * .62], [r * .38, -r * .14], [r * .02, -r * .14]], "#eff4e9");
+      break;
     case "acordeon": {
       base(); caja(-w, -h, w * 0.5, alto, 2); caja(w * 0.5, -h, w * 0.5, alto, 2);
       for (let i = 1; i < 6; i++) { const x = -w * 0.5 + (w / 6) * i; raya(x, -h * 0.8, x, h * 0.8); }
@@ -270,7 +460,7 @@ export function dibujarSimbolo(ctx: CanvasRenderingContext2D, elemento: Elemento
         for (const x of [-0.53, 0, 0.53]) for (const y of [-0.36, 0.36]) disco(x, y, 0.19, fondo);
       } else {
         bloque(-0.62, -0.48, 1.24, 1.17, suave); segmento(-0.44, -0.46, -0.54, -0.89);
-        bloque(-0.44, -0.21, 0.88, 0.37); disco(0.38, 0.43, 0.13, color);
+        bloque(-0.44, -0.21, 0.88, 0.37, "#9eb0a8"); disco(0.38, 0.43, 0.13, color);
         ctx.beginPath(); ctx.arc(w * 0.53, -h * 0.48, r * 0.25, -Math.PI / 2, 0); ctx.stroke();
       }
       break;
@@ -278,12 +468,4 @@ export function dibujarSimbolo(ctx: CanvasRenderingContext2D, elemento: Elemento
     default: base(); caja(-w, -h, ancho, alto, 4); sigla(tipos[elemento.tipo].sigla);
   }
   ctx.restore();
-}
-
-/** Texto corto con los canales de un elemento: «6», «1·2» o «1–8». Vacío si no tiene. */
-export function rotuloDeCanales(elemento: Elemento): string {
-  const canales = elemento.entradas.map(entrada => entrada.canal).sort((a, b) => a - b);
-  if (canales.length <= 2) return canales.join("·");
-  const seguidos = canales.every((canal, i) => i === 0 || canal === canales[i - 1] + 1);
-  return seguidos ? `${canales[0]}–${canales.at(-1)}` : `${canales.slice(0, 2).join("·")}+${canales.length - 2}`;
 }

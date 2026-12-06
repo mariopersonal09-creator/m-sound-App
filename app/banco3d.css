@@ -1,0 +1,50 @@
+body.banco { max-width: none; padding: 16px 20px 32px; }
+.banco-cabecera { border-bottom: 1px solid var(--borde); margin-bottom: 14px; padding-bottom: 8px; }
+.banco-cabecera a { color: var(--cian); font-size: 14px; }
+.banco-cabecera h1 { font-size: 26px; margin: 4px 0 2px; }
+.banco-cabecera .sub { margin: 0; }
+
+.banco-cuerpo { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 18px; align-items: start; }
+@media (max-width: 860px) { .banco-cuerpo { grid-template-columns: minmax(0, 1fr); } .banco-panel { position: static; } }
+
+.banco-panel { display: grid; gap: 14px; position: sticky; top: 12px; }
+.banco-panel section { background: var(--tarjeta); border: 1px solid var(--borde); border-radius: 10px; padding: 12px; }
+.banco-panel section.fila { background: none; border: 0; padding: 0; }
+.banco-panel h2 { font-size: 15px; margin-bottom: 8px; }
+.banco-panel .sub { font-size: 12.5px; margin: 6px 0 0; }
+
+.fila { display: flex; flex-wrap: wrap; gap: 8px; }
+.vistas { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; margin-bottom: 10px; }
+.banco button, .banco select, .banco input[type=number] {
+  font: inherit; font-size: 13.5px; color: var(--texto); background: #18222e; border: 1px solid var(--borde);
+  border-radius: 7px; padding: 6px 10px;
+}
+.banco button { cursor: pointer; }
+.banco button:hover { border-color: var(--cian); }
+.banco button[aria-pressed="true"] { border-color: var(--cian); background: #0f3243; }
+.banco :focus-visible { outline: 2px solid var(--cian); outline-offset: 2px; }
+
+.campo { display: grid; gap: 4px; font-size: 13.5px; color: var(--tenue); margin-top: 8px; }
+.campo output { color: var(--texto); font-variant-numeric: tabular-nums; margin-left: 6px; }
+.campo.corto { flex: 1; }
+.campo.corto input { width: 100%; }
+.campo input[type=range] { width: 100%; accent-color: var(--cian); }
+.casillas { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px 10px; font-size: 14px; }
+
+.boton-archivo { display: inline-block; cursor: pointer; font-size: 13.5px; border: 1px solid var(--borde); border-radius: 7px; padding: 6px 10px; background: #18222e; margin-bottom: 8px; }
+.boton-archivo input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.boton-archivo:focus-within { outline: 2px solid var(--cian); outline-offset: 2px; }
+
+.banco-vista { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; min-width: 0; }
+#b-lienzo { width: 100%; height: auto; display: block; border: 1px solid var(--borde); border-radius: 10px; background: #101a25; }
+
+.banco-informe { background: var(--tarjeta); border: 1px solid var(--borde); border-radius: 10px; padding: 12px 14px; font-size: 13.5px; overflow-x: auto; }
+.banco-informe h3 { margin: 10px 0 6px; font-size: 14px; color: var(--cian); }
+.banco-informe h3:first-child { margin-top: 0; }
+.banco-informe table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.banco-informe th, .banco-informe td { text-align: left; padding: 4px 8px; border-bottom: 1px solid var(--borde); }
+.banco-informe th { color: var(--tenue); font-weight: 600; }
+.banco-informe .bien { color: #7fe0a0; }
+.banco-informe .mal { color: var(--error); }
+.banco-informe .ojo { color: var(--aviso); }
+.banco-informe ul { margin: 0; padding-left: 18px; }
