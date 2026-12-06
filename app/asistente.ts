@@ -173,6 +173,12 @@ function responder(ordenBase: Orden): void {
   }
 }
 
+/** La respuesta ya no corresponde a lo que se pregunta: se quita para que no se pueda aceptar. */
+function retirarRespuesta(): void {
+  propuesta = undefined;
+  $("s-sec-respuesta").hidden = true;
+}
+
 // ---------- escenario ----------
 
 function pintarEstado(extra?: HTMLElement): void {
@@ -203,9 +209,8 @@ function abrirEscenario(e: Escenario, nombre: string): void {
   actual = e;
   nombreArchivo = nombre;
   cambiosSinGuardar = false;
-  propuesta = undefined;
+  retirarRespuesta();
   $("s-sec-pregunta").hidden = false;
-  $("s-sec-respuesta").hidden = true;
   $("s-interpretacion").replaceChildren();
   prepararMenu(e);
   pintarEstado();
@@ -238,6 +243,7 @@ $("s-preguntar").addEventListener("click", () => {
   if (!actual) return;
   const i = interpretar($<HTMLInputElement>("s-texto").value, actual.receptores);
   if (i.tipo === "menu") {
+    retirarRespuesta();
     const p = el("p", `${i.motivo}`, "aviso");
     $("s-interpretacion").replaceChildren(p);
     $("s-receptor").focus();
@@ -250,6 +256,12 @@ $("s-preguntar").addEventListener("click", () => {
   responder(i.orden);
 });
 $("s-texto").addEventListener("keydown", evento => { if ((evento as KeyboardEvent).key === "Enter") $("s-preguntar").click(); });
+
+for (const id of ["s-accion", "s-receptor", "s-cota-c", "s-cota-p", "s-usar-medido"]) $(id).addEventListener("input", () => {
+  if ($("s-sec-respuesta").hidden) return;
+  retirarRespuesta();
+  $("s-interpretacion").replaceChildren(el("p", "Cambiaste la consulta. Pulsa «Calcular» para ver la nueva respuesta.", "aviso"));
+});
 
 $("s-calcular").addEventListener("click", () => {
   if (!actual) return;
@@ -314,6 +326,7 @@ entradaMedicion.addEventListener("change", async () => {
     return;
   }
   medicion = l.medicion;
+  retirarRespuesta();
   const conLazo = medicion.tomas.filter(t => t.conLazo).length;
   $("s-medicion-estado").replaceChildren(el("p", `Sesión «${medicion.nombre}»: ${medicion.tomas.length} toma(s), ${conLazo} con lazo.${medicion.tomas.some(t => t.avisos.some(a => a.includes("SIMULADA"))) ? " Contiene tomas SIMULADAS." : ""}`, "sub"));
 });
