@@ -1,0 +1,125 @@
+{
+  "formato": "msound-stage-plot",
+  "version": 2,
+  "nombre": "Montaje con músicos · fase 1",
+  "alturaEscenario": 0.12,
+  "ancho": 8.6,
+  "fondo": 4.5,
+  "rejilla": true,
+  "notas": "",
+  "elementos": [
+    {
+      "id": "b24079e5-24d9-4871-94cc-632de54a6f3c",
+      "tipo": "bateria",
+      "z": 0,
+      "giro": 0,
+      "ancho": 2,
+      "fondo": 1.6,
+      "alto": 1.65,
+      "etiqueta": "Batería",
+      "musico": {},
+      "x": 4.24,
+      "y": 2.7,
+      "notas": "",
+      "entradas": []
+    },
+    {
+      "id": "88d98c47-e5c3-4cce-93b1-326c33b0824e",
+      "tipo": "guitarra",
+      "z": 0,
+      "giro": 0,
+      "ancho": 0.85,
+      "fondo": 0.65,
+      "alto": 1.15,
+      "etiqueta": "Guitarra",
+      "musico": {},
+      "x": 0.87,
+      "y": 1,
+      "notas": "",
+      "entradas": [
+        {
+          "canal": 1,
+          "senal": ""
+        }
+      ]
+    },
+    {
+      "id": "eff0d220-169b-4fe6-a371-d814d5e0d6c8",
+      "tipo": "bajo",
+      "z": 0,
+      "giro": 0,
+      "ancho": 0.88,
+      "fondo": 0.68,
+      "alto": 1.28,
+      "etiqueta": "Bajo",
+      "musico": {},
+      "x": 2.83,
+      "y": 1.1,
+      "notas": "",
+      "entradas": []
+    },
+    {
+      "id": "ce94d6a0-1944-4ce7-845e-6b2ab304ea38",
+      "tipo": "teclado",
+      "z": 0,
+      "giro": 0,
+      "ancho": 1.45,
+      "fondo": 0.58,
+      "alto": 1.05,
+      "etiqueta": "Teclado",
+      "musico": {},
+      "x": 7.8,
+      "y": 2.75,
+      "notas": "",
+      "entradas": []
+    },
+    {
+      "id": "8be8eb54-ba27-41b4-b450-c911a87de751",
+      "tipo": "acordeon",
+      "z": 0,
+      "giro": 0,
+      "ancho": 0.53,
+      "fondo": 0.24,
+      "alto": 0.41,
+      "etiqueta": "Acordeón",
+      "musico": {},
+      "x": 5.52,
+      "y": 0.94,
+      "notas": "",
+      "entradas": []
+    },
+    {
+      "id": "e97223f6-92fb-4a3e-b704-4a66359465f9",
+      "tipo": "congas",
+      "z": 0,
+      "giro": 0,
+      "ancho": 0.88,
+      "fondo": 0.48,
+      "alto": 1.1,
+      "etiqueta": "Congas",
+      "musico": {
+        "postura": "sentado",
+        "estatura": 1.83
+      },
+      "x": 1.72,
+      "y": 2.95,
+      "notas": "",
+      "entradas": []
+    },
+    {
+      "id": "84880d7e-0070-4e8f-81c3-67e65efbc744",
+      "tipo": "trompeta",
+      "z": 0,
+      "giro": 0,
+      "ancho": 0.31,
+      "fondo": 0.34,
+      "alto": 0.63,
+      "etiqueta": "Trompeta",
+      "musico": {},
+      "x": 6.66,
+      "y": 0.94,
+      "notas": "",
+      "entradas": []
+    }
+  ]
+}

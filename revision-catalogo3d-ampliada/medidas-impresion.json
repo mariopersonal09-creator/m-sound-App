@@ -1,0 +1,28 @@
+{
+  "A4": {
+    "páginas": 2,
+    "papelMm": [
+      297.01,
+      209.89
+    ],
+    "escenarioMm": [
+      80.0,
+      60.0
+    ],
+    "barraDe2mMm": 40.0,
+    "solapeCanalPublico": false
+  },
+  "Carta": {
+    "páginas": 2,
+    "papelMm": [
+      279.4,
+      215.9
+    ],
+    "escenarioMm": [
+      80.0,
+      60.0
+    ],
+    "barraDe2mMm": 40.0,
+    "solapeCanalPublico": false
+  }
+}

@@ -1,0 +1,43 @@
+{
+  "formato": "msound-stage-plot",
+  "version": 2,
+  "nombre": "Yamaha DBR12",
+  "alturaEscenario": 0.12,
+  "ancho": 3.5,
+  "fondo": 2,
+  "rejilla": true,
+  "notas": "",
+  "elementos": [
+    {
+      "id": "f0d4757f-07cd-403a-8af2-1e64e3ceb822",
+      "tipo": "pa",
+      "z": 0,
+      "giro": 0,
+      "ancho": 0.376,
+      "fondo": 0.348,
+      "alto": 0.601,
+      "etiqueta": "Caja PA",
+      "modeloComercial": "Yamaha DBR12",
+      "x": 2.6,
+      "y": 1,
+      "notas": "",
+      "entradas": []
+    },
+    {
+      "id": "7d74768d-185f-428f-9e3a-7e337897c6f8",
+      "tipo": "pa",
+      "z": 0,
+      "giro": 0,
+      "ancho": 0.376,
+      "fondo": 0.348,
+      "alto": 0.601,
+      "etiqueta": "Caja PA",
+      "modeloComercial": "Yamaha DBR12",
+      "alturaSoporte": 1.4,
+      "x": 0.95,
+      "y": 1,
+      "notas": "",
+      "entradas": []
+    }
+  ]
+}
