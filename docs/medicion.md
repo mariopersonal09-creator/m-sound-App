@@ -53,6 +53,14 @@ ojo; el umbral se fija después de la prueba piloto.
   escenario asociado, condiciones (temperatura, preset, ganancia, notas), parámetros de captura y
   una entrada por toma (punto, cajas que sonaban, archivo WAV, lazo, llegada y avisos).
 
+- **Borrador automático:** cada toma, con su audio, queda guardada en este navegador
+  ([`app/medicion_borrador.ts`](../app/medicion_borrador.ts)). Al recargar, cerrar o volver, la página
+  la recupera con el escenario y los datos de la sesión. Si algo aún no se ha guardado, el navegador
+  pregunta antes de salir. Solo una pestaña a la vez usa el borrador. Borrar los datos del navegador
+  lo elimina: descarga la sesión y los WAV al terminar.
+- **Abrir sesión…** vuelve a cargar un `.msound-medicion.json`. El audio sigue en sus WAV.
+- **Nueva sesión** borra las tomas de la página y su borrador, después de preguntar.
+
 ## Comparación con el escenario
 
 | Dato | Cómo se obtiene |

@@ -16,6 +16,7 @@
 </header>
 
 <main>
+  <div id="m-borrador" class="ancha" aria-live="polite"></div>
   <section class="tarjeta ancha" aria-labelledby="t-escenario">
     <h2 id="t-escenario">1. Escenario para comparar (opcional)</h2>
     <div class="fila-botones">
@@ -79,6 +80,8 @@
     <div id="m-tomas"><p class="sub">Todavía no hay tomas.</p></div>
     <div class="fila-botones">
       <button type="button" id="m-guardar" disabled>Guardar sesión (.json)</button>
+      <label class="boton-archivo">Abrir sesión…<input id="m-abrir" type="file" accept=".json,application/json"></label>
+      <button type="button" id="m-nueva" disabled>Nueva sesión</button>
       <button type="button" id="m-comparar" disabled>Comparar con el escenario</button>
       <button type="button" id="m-latencias" disabled>Estimar latencias</button>
       <button type="button" id="m-llevar" disabled>Llevar al escenario</button>

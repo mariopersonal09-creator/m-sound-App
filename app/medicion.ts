@@ -4,13 +4,14 @@
 import { makeSweep, sweepBand } from "../core/barrido.ts";
 import { nivelDbfs, procesarToma, type TomaProcesada } from "../core/captura.ts";
 import { leerEscenario, type Escenario, type FuentePuntualEscenario } from "../core/escenario.ts";
-import { compararLlegadas, escribirMedicion, type Medicion, type Toma } from "../core/medicion.ts";
+import { compararLlegadas, escribirMedicion, leerMedicion, type Medicion, type Toma } from "../core/medicion.ts";
 import { aplicarLatencias, estimarLatencias } from "../core/latencia_medida.ts";
 import { escribirEscenario } from "../core/escenario.ts";
 import { NOMBRE_ESCALA, NOMBRE_ORIGEN, type Procedencia } from "../core/resultado.ts";
 import { ErrorDeEntrada } from "../core/validacion.ts";
 import { escribirWav } from "../core/wav_multicanal.ts";
 import { descargarTexto, leerArchivoElegido, nombreSeguro } from "./escenario_archivo.ts";
+import { escribirBorrador, leerBorrador, reservarBorrador } from "./medicion_borrador.ts";
 import { escuchar, grabacionSimulada, grabar, listarEntradas, type Grabacion } from "./medicion_audio.ts";
 
 // ---------- utilidades ----------
@@ -74,8 +75,12 @@ function descargarBinario(nombre: string, datos: ArrayBuffer, tipo: string): voi
 // ---------- estado ----------
 
 let escenario: Escenario | undefined;
-interface TomaEnMemoria { toma: Toma; grabacion: Grabacion; procesada: TomaProcesada; simulada: boolean }
-const tomas: TomaEnMemoria[] = [];
+/** Una toma de una sesión abierta desde un archivo no trae audio: su WAV se guardó aparte. */
+interface TomaEnMemoria { toma: Toma; grabacion?: Grabacion; procesada?: TomaProcesada; simulada: boolean }
+let tomas: TomaEnMemoria[] = [];
+/** Lo que traía la sesión abierta desde un archivo, para no perderlo al volver a guardarla. */
+let origen: { escenarioId?: string; dispositivo?: string } = {};
+let grabando = false;
 
 const modo = () => $<HTMLSelectElement>("m-modo").value as "simulado" | "real";
 
@@ -203,7 +208,7 @@ function sesion(): Medicion {
     formato: "msound-medicion", version: 1,
     id: nombreSeguro(texto("m-nombre") || "sesion", ""), nombre: texto("m-nombre") || "Sesión",
     fecha: new Date().toISOString(),
-    ...(escenario ? { escenarioId: escenario.id } : {}),
+    ...(escenario ? { escenarioId: escenario.id } : origen.escenarioId ? { escenarioId: origen.escenarioId } : {}),
     condiciones: {
       ...(Number.isFinite(temp) ? { temperaturaC: temp } : {}),
       ...(texto("m-preset") ? { preset: texto("m-preset") } : {}),
@@ -214,7 +219,8 @@ function sesion(): Medicion {
       rate: s.rate, duracionBarrido: num("m-duracion"), nivelBarridoDbfs: num("m-nivel"), espera: num("m-espera"),
       banda: { low: s.banda.low, high: s.banda.high }, umbralLlegada: num("m-umbral"),
       canalMicrofono: c.mic, canalLazo: c.lazo,
-      ...(modo() === "real" && $<HTMLSelectElement>("m-entrada").selectedOptions[0] ? { dispositivo: $<HTMLSelectElement>("m-entrada").selectedOptions[0].text } : {}),
+      ...(modo() === "real" && $<HTMLSelectElement>("m-entrada").selectedOptions[0] ? { dispositivo: $<HTMLSelectElement>("m-entrada").selectedOptions[0].text }
+        : origen.dispositivo ? { dispositivo: origen.dispositivo } : {}),
     },
     tomas: tomas.map(t => t.toma),
   };
@@ -222,14 +228,18 @@ function sesion(): Medicion {
 
 function pintarTomas(): void {
   $<HTMLButtonElement>("m-guardar").disabled = tomas.length === 0;
+  $<HTMLButtonElement>("m-nueva").disabled = tomas.length === 0;
   $<HTMLButtonElement>("m-comparar").disabled = tomas.length === 0 || !escenario;
   $<HTMLButtonElement>("m-latencias").disabled = tomas.length === 0 || !escenario;
   $<HTMLButtonElement>("m-llevar").disabled = tomas.length === 0 || !escenario;
   if (!tomas.length) { $("m-tomas").replaceChildren(el("p", "Todavía no hay tomas.", "sub")); return; }
   $("m-tomas").replaceChildren(tabla(["Toma", "Punto", "Cajas", "Llegada", "Lazo", "Avisos", "WAV"], tomas.map(t => {
-    const boton = el("button", "Descargar") as HTMLButtonElement;
-    boton.type = "button";
-    boton.addEventListener("click", () => descargarBinario(t.toma.archivoWav, escribirWav(t.grabacion.canales, t.grabacion.rate), "audio/wav"));
+    const { grabacion } = t;
+    const boton = el(grabacion ? "button" : "span", grabacion ? "Descargar" : t.toma.archivoWav);
+    if (grabacion) {
+      (boton as HTMLButtonElement).type = "button";
+      boton.addEventListener("click", () => descargarBinario(t.toma.archivoWav, escribirWav(grabacion.canales, grabacion.rate), "audio/wav"));
+    }
     const nombre = el("span", t.toma.id);
     if (t.simulada) nombre.append(el("span", "simulada", "simulado"));
     return [nombre, t.toma.punto.nombre, t.toma.cajasActivas.join(", "), ms(t.toma.llegada),
@@ -237,11 +247,126 @@ function pintarTomas(): void {
   })));
 }
 
+// ---------- borrador: las tomas sobreviven a una recarga ----------
+
+interface SesionBorrador { campos: Record<string, string>; cajas: string[]; escenario?: Escenario; origen: typeof origen }
+
+const enBorrador = new WeakSet<TomaEnMemoria>();
+let borradorPropio = false;
+
+/** Campos de texto, número y menú de la página. La lista de entradas de audio se vuelve a pedir cada vez. */
+const campos = () => [...document.querySelectorAll<HTMLInputElement | HTMLSelectElement>("main input[id]:not([type=file]), main select[id]")]
+  .filter(c => c.id !== "m-entrada");
+
+function ponerCampos(valores: Record<string, string>): void {
+  for (const c of campos()) if (valores[c.id] !== undefined) c.value = valores[c.id];
+}
+
+function avisarBorrador(...partes: HTMLElement[]): void { $("m-borrador").replaceChildren(...partes); }
+
+async function guardarBorrador(reemplazar = false): Promise<void> {
+  if (!borradorPropio || (!tomas.length && !reemplazar)) return;
+  const nuevas = [...tomas.entries()].filter(([, t]) => !enBorrador.has(t));
+  const datos: SesionBorrador = { campos: Object.fromEntries(campos().map(c => [c.id, c.value])), cajas: cajasActivas(), escenario, origen };
+  try {
+    await escribirBorrador(datos, nuevas, reemplazar);
+    for (const [, t] of nuevas) enBorrador.add(t);
+  } catch {
+    avisarBorrador(el("p", "Este navegador no pudo guardar el borrador. Descarga la sesión y los WAV antes de cerrar la página.", "error"));
+  }
+}
+
+async function prepararBorrador(): Promise<void> {
+  const turno = reservarBorrador();
+  if (await Promise.race([turno.then(() => true), new Promise<boolean>(listo => setTimeout(listo, 2000, false))])) return recuperarBorrador();
+  avisarBorrador(el("p", "Medición está abierta en otra pestaña. Las tomas de esta no quedan en el borrador: descárgalas antes de cerrar.", "aviso"));
+  void turno.then(() => { if (!tomas.length && !grabando) return recuperarBorrador(); });
+}
+
+async function recuperarBorrador(): Promise<void> {
+  borradorPropio = true;
+  avisarBorrador();
+  try {
+    const b = await Promise.race([
+      leerBorrador<SesionBorrador, TomaEnMemoria>(),
+      new Promise<never>((_, falla) => setTimeout(falla, 10_000)),
+    ]);
+    if (!b?.tomas.length) return;
+    tomas = b.tomas;
+    for (const t of tomas) enBorrador.add(t);
+    origen = b.sesion.origen;
+    if (b.sesion.escenario) usarEscenario(b.sesion.escenario);
+    ponerCampos(b.sesion.campos);
+    for (const c of document.querySelectorAll<HTMLInputElement>("#m-cajas input")) c.checked = b.sesion.cajas.includes(c.value);
+    const ultima = tomas.at(-1)!.procesada;
+    if (ultima) dibujarImpulso(ultima);
+    avisarBorrador(el("p", `Se recuperaron ${tomas.length} toma(s) de «${$<HTMLInputElement>("m-nombre").value}».${
+      modo() === "real" ? " Vuelve a elegir la entrada de audio antes de grabar." : ""}`, "aviso"));
+  } catch {
+    borradorPropio = false; // para no escribir encima de unas tomas que no se pudieron leer
+    avisarBorrador(el("p", "No se pudo leer el borrador de este navegador. Recarga la página; si sigue igual, descarga la sesión y los WAV antes de cerrar.", "error"));
+  } finally {
+    $("m-modo").dispatchEvent(new Event("input"));
+    pintarTomas();
+  }
+}
+
+/** Cambia las tomas por otras (o ninguna) y limpia los resultados de las anteriores. */
+function reemplazarTomas(nuevas: TomaEnMemoria[], nuevoOrigen: typeof origen): void {
+  tomas = nuevas;
+  origen = nuevoOrigen;
+  ultimaProcesada = undefined;
+  const lienzo = $<HTMLCanvasElement>("m-impulso");
+  lienzo.width = lienzo.width; // borra el dibujo
+  lienzo.setAttribute("aria-label", "Impulso de la última toma");
+  for (const id of ["m-toma-salida", "m-comparacion", "m-latencias-salida", "m-borrador"]) $(id).replaceChildren();
+  pintarTomas();
+  void guardarBorrador(true);
+}
+
+const confirmarReemplazo = () => !tomas.length || window.confirm(
+  `Se van a borrar ${tomas.length} toma(s) de esta página, con su audio. Lo que ya descargaste se conserva. ¿Continuar?`);
+
+function usarEscenario(e: Escenario): void {
+  escenario = e;
+  $("m-escenario-estado").replaceChildren(el("p", `Abierto: «${e.nombre}». Receptores: ${e.receptores.map(r => r.nombre).join(", ")}.`, "grande"));
+  prepararPuntosYCajas();
+}
+
 // ---------- eventos ----------
+
+document.querySelector("main")!.addEventListener("input", () => void guardarBorrador());
+window.addEventListener("beforeunload", evento => { if (grabando || tomas.some(t => !enBorrador.has(t))) evento.preventDefault(); });
+
+$("m-nueva").addEventListener("click", () => { if (confirmarReemplazo()) reemplazarTomas([], {}); });
+
+const entradaSesion = $<HTMLInputElement>("m-abrir");
+entradaSesion.addEventListener("change", async () => {
+  const archivo = await leerArchivoElegido(entradaSesion);
+  await recuperado;
+  entradaSesion.value = "";
+  if (!archivo) return;
+  const { medicion: m, errores } = leerMedicion(archivo.texto);
+  if (!m) {
+    $("m-comparacion").replaceChildren(mensajeDe(new ErrorDeEntrada("Sesión", `No se abrió «${archivo.nombre}»: ${errores.slice(0, 5).join(" ")}`)));
+    return;
+  }
+  if (grabando || !confirmarReemplazo()) return;
+  const c = m.captura, d = m.condiciones;
+  ponerCampos({
+    "m-nombre": m.nombre, "m-temp": String(d.temperaturaC ?? ""), "m-preset": d.preset ?? "", "m-ganancia": d.ganancia ?? "", "m-notas": d.notas ?? "",
+    "m-rate": String(c.rate), "m-duracion": String(c.duracionBarrido), "m-nivel": String(c.nivelBarridoDbfs), "m-espera": String(c.espera),
+    "m-umbral": String(c.umbralLlegada), "m-canal-mic": String(c.canalMicrofono), "m-canal-lazo": String(c.canalLazo ?? ""),
+  });
+  reemplazarTomas(m.tomas.map(toma => ({ toma, simulada: toma.avisos.some(a => a.includes("SIMULADA")) })), { escenarioId: m.escenarioId, dispositivo: c.dispositivo });
+  avisarBorrador(el("p", `Sesión «${m.nombre}» abierta con ${m.tomas.length} toma(s).${
+    m.escenarioId && m.escenarioId !== escenario?.id ? ` Para comparar, abre su escenario: «${m.escenarioId}».` : ""}`, "aviso"));
+});
 
 const entradaEscenario = $<HTMLInputElement>("m-escenario");
 entradaEscenario.addEventListener("change", async () => {
   const archivo = await leerArchivoElegido(entradaEscenario);
+  await recuperado;
   entradaEscenario.value = "";
   if (!archivo) return;
   const l = leerEscenario(archivo.texto);
@@ -250,10 +375,9 @@ entradaEscenario.addEventListener("change", async () => {
       l.escenario ? "Escenario: para medir llegadas hace falta un escenario de cajas puntuales (retardos o interferencias)." : `Escenario: ${l.errores.slice(0, 5).join(" ")}`)));
     return;
   }
-  escenario = l.escenario;
-  $("m-escenario-estado").replaceChildren(el("p", `Abierto: «${escenario.nombre}». Receptores: ${escenario.receptores.map(r => r.nombre).join(", ")}.`, "grande"));
-  prepararPuntosYCajas();
+  usarEscenario(l.escenario);
   pintarTomas();
+  void guardarBorrador();
 });
 
 $("m-punto").addEventListener("input", () => {
@@ -308,7 +432,9 @@ $("m-medidor").addEventListener("click", async () => {
 
 $("m-grabar").addEventListener("click", async () => {
   const salida = $("m-toma-salida"), boton = $<HTMLButtonElement>("m-grabar");
-  boton.disabled = true;
+  boton.disabled = grabando = true;
+  $<HTMLButtonElement>("m-nueva").disabled = true;
+  await recuperado;
   try {
     const s = leerSenal(), c = canales();
     const activas = cajasActivas();
@@ -324,7 +450,9 @@ $("m-grabar").addEventListener("click", async () => {
     if (c.mic >= g.canales.length) throw new ErrorDeEntrada("Canales", `Canales: el navegador entregó ${g.canales.length} canal(es); no existe el canal ${c.mic + 1} del micrófono.`);
     const lazo = c.lazo !== null && c.lazo < g.canales.length ? g.canales[c.lazo] : null;
     const p = procesarToma(g.canales[c.mic], lazo, { rate: s.rate, barrido: s.barrido, espera: s.espera, banda: s.banda, umbralLlegada: num("m-umbral") });
-    const id = `t${tomas.length + 1}`;
+    let numero = tomas.length + 1;
+    while (tomas.some(t => t.toma.id === `t${numero}`)) numero++;
+    const id = `t${numero}`;
     const avisos = [...(simulada ? ["Toma SIMULADA: no es una medición."] : []),
       ...(c.lazo !== null && !lazo ? ["Se pidió lazo, pero el navegador no entregó ese canal."] : []), ...p.avisos];
     const toma: Toma = {
@@ -333,17 +461,18 @@ $("m-grabar").addEventListener("click", async () => {
       conLazo: p.conLazo, latenciaLazo: p.latenciaLazo, llegada: p.llegada, avisos, fecha: new Date().toISOString(),
     };
     tomas.push({ toma, grabacion: g, procesada: p, simulada });
+    void guardarBorrador();
     dibujarImpulso(p);
     salida.replaceChildren(
       el("p", `Toma ${id}: primera llegada ${ms(p.llegada)}${p.conLazo ? ` (latencia de la cadena cancelada: ${ms(p.latenciaLazo!)})` : " (sin lazo)"}.`, "grande"),
       ...avisos.map(a => el("p", a, "aviso")),
       bloqueProcedencia(p.procedencia),
     );
-    pintarTomas();
   } catch (e) {
     salida.replaceChildren(mensajeDe(e));
   } finally {
-    boton.disabled = false;
+    boton.disabled = grabando = false;
+    pintarTomas();
   }
 });
 
@@ -421,6 +550,7 @@ $("m-llevar").addEventListener("click", () => {
     const s = sesion();
     const nuevo = aplicarLatencias(escenario, estimarLatencias(s, escenario, "A"), s.nombre);
     escenario = nuevo; // las comparaciones siguientes ya usan la latencia
+    void guardarBorrador();
     const nombre = nombreSeguro(nuevo.id);
     descargarTexto(nombre, escribirEscenario(nuevo));
     salida.replaceChildren(
@@ -432,5 +562,5 @@ $("m-llevar").addEventListener("click", () => {
   }
 });
 
-$("m-modo").dispatchEvent(new Event("input"));
-pintarTomas();
+/** Abrir archivos y grabar esperan a que termine, para no mezclarse con las tomas recuperadas. */
+const recuperado = prepararBorrador();

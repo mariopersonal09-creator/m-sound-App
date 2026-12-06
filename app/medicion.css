@@ -1,4 +1,7 @@
 /* Estilos propios de la página de medición (se suman a estilos.css y escenario.css). */
+#m-borrador:empty { display: none; }
+#m-borrador p { margin: 0; }
+.fila-botones .boton-archivo { margin-top: 0; }
 .lienzo { display: block; width: 100%; height: 260px; border-radius: 8px; background: #0d1520; }
 .cajas { border: 1px solid var(--borde); border-radius: 8px; padding: 8px 12px; margin: 12px 0; }
 .cajas legend { color: var(--tenue); font-size: 14px; padding: 0 4px; }
