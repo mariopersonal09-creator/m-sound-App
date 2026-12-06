@@ -96,7 +96,7 @@ async function leer(ruta) {
 }
 const original = await leer("../../Evento saxofón/Evento saxofón.msound-stage.json");
 const musicos = await leer("../revision-musicos/Montaje-siete-musicos.msound-stage.json");
-const denso = await leer("../../Evidencia Stage Plot fase 1/montaje-prueba-36.stage-plot.json");
+const denso = await leer("../../Revisiones/Evidencia Stage Plot fase 1/montaje-prueba-36.stage-plot.json");
 const montajes = [
   escena("Ejemplo 3D", planoDemostracion3d()),
   escena("Evento Noysiman", original),

@@ -1,5 +1,5 @@
 // ARCHIVO GENERADO por tools/extraer_prototipo.mjs. No lo edites a mano.
-// Origen: MSound_para_Claude/MSound_Analizador_de_Impulso.html
+// Origen: Documentos del proyecto/MSound_para_Claude/MSound_Analizador_de_Impulso.html
 // SHA-256 del HTML: eaa54057c857fdff92c66df02932ba40246a949d03b34132b8d4af92371ae2bf
 // Las funciones se copian literalmente; solo se añade la línea export al final.
 "use strict";

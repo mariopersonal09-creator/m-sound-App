@@ -1,7 +1,7 @@
 # Archivos patrón (golden)
 
 Estos dos archivos fijan el comportamiento del prototipo
-`MSound_para_Claude/MSound_Analizador_de_Impulso.html`. El núcleo en TypeScript debe
+`Documentos del proyecto/MSound_para_Claude/MSound_Analizador_de_Impulso.html`. El núcleo en TypeScript debe
 reproducirlos. **No los edites a mano.**
 
 | Archivo | Contenido | SHA-256 |

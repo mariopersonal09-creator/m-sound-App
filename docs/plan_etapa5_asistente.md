@@ -11,7 +11,7 @@
 
 | Fuente | Qué pide o qué ya existe |
 |---|---|
-| [Briefing](../../MSound_para_Claude/MSound_Proyecto_para_Claude.md), «Función del asistente de IA» | Preguntar «¿qué pasa al frente y al fondo si alineo las cajas en el centro?». El asistente lee el escenario A, calcula las llegadas, simula el ajuste en B y devuelve una tabla por receptor con el antes y el después. Identifica la caja que recibe el retardo, muestra los supuestos y señala qué medición resolvería una incertidumbre. Sin fase común puede dar llegadas geométricas, pero deja pendiente la predicción medida del nulo. Mario decide si conserva la variante. |
+| [Briefing](../../Documentos%20del%20proyecto/MSound_para_Claude/MSound_Proyecto_para_Claude.md), «Función del asistente de IA» | Preguntar «¿qué pasa al frente y al fondo si alineo las cajas en el centro?». El asistente lee el escenario A, calcula las llegadas, simula el ajuste en B y devuelve una tabla por receptor con el antes y el después. Identifica la caja que recibe el retardo, muestra los supuestos y señala qué medición resolvería una incertidumbre. Sin fase común puede dar llegadas geométricas, pero deja pendiente la predicción medida del nulo. Mario decide si conserva la variante. |
 | Briefing, fila P4 | Depende del motor probado y de escenarios versionados. **Se cierra cuando las cifras de una comparación A/B se reproducen sin IA.** |
 | Briefing, «Arquitectura» | El asistente entrega «propuestas con los parámetros y resultados que permiten reproducirlas». El proyecto debe abrirse y calcular sin conexión ni asistente. |
 | [README](../README.md) | Etapas 0 a 4 hechas. Comandos `npm test`, `npx tsc --noEmit` y `npm run app`. Sin dependencias en ejecución. |

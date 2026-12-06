@@ -4,7 +4,7 @@ Unidades y signos: ver [convenciones.md](convenciones.md). Todas las calculadora
 rechazan entradas no finitas, divisiones por cero y valores fuera de dominio con un
 mensaje que nombra el campo (`ErrorDeEntrada`).
 
-**Fuente de las fórmulas:** briefing del proyecto (`MSound_para_Claude/MSound_Proyecto_para_Claude.md`)
+**Fuente de las fórmulas:** briefing del proyecto (`Documentos del proyecto/MSound_para_Claude/MSound_Proyecto_para_Claude.md`)
 y `fases/fase_1_fundamentos_tools/MVP.md`. **Revisión contra fuente primaria (norma o libro de
 acústica): pendiente.** No se ha registrado ninguna revisión técnica externa.
 

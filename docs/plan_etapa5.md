@@ -4,7 +4,7 @@
 
 ## Punto de partida
 
-- El briefing define la consulta «¿qué pasa al frente y al fondo si alineo las cajas en el centro?». El asistente debe identificar la fuente que recibe retardo, mostrar el efecto por receptor y señalar qué medición resolvería una incertidumbre. P4 se cierra cuando **las cifras A/B se reproducen sin IA**. [Briefing, fila P4 y «Función del asistente de IA»](../../MSound_para_Claude/MSound_Proyecto_para_Claude.md)
+- El briefing define la consulta «¿qué pasa al frente y al fondo si alineo las cajas en el centro?». El asistente debe identificar la fuente que recibe retardo, mostrar el efecto por receptor y señalar qué medición resolvería una incertidumbre. P4 se cierra cuando **las cifras A/B se reproducen sin IA**. [Briefing, fila P4 y «Función del asistente de IA»](../../Documentos%20del%20proyecto/MSound_para_Claude/MSound_Proyecto_para_Claude.md)
 - La calculadora local ya usa `compararAntesDespues`. El núcleo calcula llegadas, obtiene los ajustes para el receptor objetivo, aplica esos ajustes y vuelve a evaluar todos los receptores. También existen una prueba y un caso de aceptación con 10 m frente a 13,43 m. [README](../README.md) · [Núcleo de retardo](../core/retardo.ts) · [Prueba existente](../tests/aceptacion/caso_10_13.test.ts) · [Caso de aceptación](caso_aceptacion.md)
 - La [tarea 4](propuesta_escenario.md) dejó propuesta la persistencia en JSON versionado. Para P4 todavía hace falta que ese flujo esté implementado y probado en la app.
 

@@ -11,7 +11,7 @@ import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
 
 export const HTML_PATH = fileURLToPath(
-  new URL("../../MSound_para_Claude/MSound_Analizador_de_Impulso.html", import.meta.url),
+  new URL("../../Documentos del proyecto/MSound_para_Claude/MSound_Analizador_de_Impulso.html", import.meta.url),
 );
 const OUT_JS = fileURLToPath(new URL("./prototipo_extraido.mjs", import.meta.url));
 const OUT_DTS = fileURLToPath(new URL("./prototipo_extraido.d.mts", import.meta.url));
@@ -66,7 +66,7 @@ function main() {
   const bodies = NAMES.map(name => extractFunction(html, name));
   const js = [
     "// ARCHIVO GENERADO por tools/extraer_prototipo.mjs. No lo edites a mano.",
-    "// Origen: MSound_para_Claude/MSound_Analizador_de_Impulso.html",
+    "// Origen: Documentos del proyecto/MSound_para_Claude/MSound_Analizador_de_Impulso.html",
     `// SHA-256 del HTML: ${sha256}`,
     "// Las funciones se copian literalmente; solo se añade la línea export al final.",
     '"use strict";',
