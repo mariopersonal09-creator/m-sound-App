@@ -1,4 +1,4 @@
-import { estaturaInicial, type Elemento } from "./stage-plot-modelo.ts";
+import { esBateria, estaturaInicial, type Elemento } from "./stage-plot-modelo.ts";
 import { figuraHumana, segmentosDelBrazo, tramo, type PoseHumana } from "./stage-plot-humano.ts";
 import { sumar, type Vector } from "./stage-plot-espacio.ts";
 import type { Pieza } from "./stage-plot-equipo.ts";
@@ -16,7 +16,7 @@ export function montarMusico(e: Elemento, instrumentoOriginal: Pieza[], aMedida:
   const estatura = e.musico?.estatura ?? estaturaInicial, s = estatura / estaturaInicial;
   // El modelo de mano se ajusta a la talla baja; el equipo apoyado conserva su medida.
   const tallaInstrumento = Math.min(1,s);
-  const sentado = e.tipo === "bateria" || e.musico?.postura === "sentado";
+  const sentado = esBateria(e.tipo) || e.musico?.postura === "sentado";
   let instrumento = instrumentoOriginal;
   let y = 0;
   let contactos: [Vector, Vector];
@@ -55,7 +55,7 @@ export function montarMusico(e: Elemento, instrumentoOriginal: Pieza[], aMedida:
     const z = aMedida ? (e.alturaSoporte ?? .84) + .915*e.alto : .986*e.alto;
     const teclas = aMedida ? .165*e.fondo : .28*e.fondo;
     contactos = [[.15*e.ancho,teclas,z],[-.15*e.ancho,teclas,z]];
-  } else if (e.tipo === "bateria") {
+  } else if (esBateria(e.tipo)) {
     const cajas = limitesPiezas(instrumento);
     y = cajas.max[1] + .33*s;
     const superficies = instrumento.filter(p => p.golpe);

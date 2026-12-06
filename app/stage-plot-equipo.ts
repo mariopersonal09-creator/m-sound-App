@@ -1,4 +1,4 @@
-import { musicoVisible, type Elemento } from "./stage-plot-modelo.ts";
+import { esBateria, musicoVisible, type Elemento } from "./stage-plot-modelo.ts";
 import { limitesPiezas, montarMusico } from "./stage-plot-poses.ts";
 import { figuraSaxofonista } from "./stage-plot-saxofonista.ts";
 import { esDBR12, piesParal } from "./stage-plot-marcas.ts";
@@ -361,18 +361,20 @@ function truss(elemento: Elemento): Pieza[] {
   return piezas;
 }
 
-function bateriaElectronica(malla: boolean, td17: boolean): Pieza[] {
+/** Con `trono` en falso se omite el banco: lo pone el montaje del baterista, a su estatura. */
+function bateriaElectronica(malla: boolean, td17: boolean, trono = true): Pieza[] {
   const goma = "#232b37";
   const soporte = "#909eae";
   const piezas = [
     barra([-0.43, -0.13, 0.03], [-0.43, -0.13, 0.59], 0.029, soporte), barra([0.43, -0.13, 0.03], [0.43, -0.13, 0.59], 0.029, soporte),
     barra([-0.43, 0.29, 0.03], [-0.43, 0.29, 0.59], 0.029, soporte), barra([0.43, 0.29, 0.03], [0.43, 0.29, 0.59], 0.029, soporte),
     barra([-0.43, -0.13, 0.59], [0.43, -0.13, 0.59], 0.025, soporte), barra([-0.43, -0.13, 0.59], [-0.43, 0.29, 0.59], 0.025, soporte),
-    barra([0.43, -0.13, 0.59], [0.43, 0.29, 0.59], 0.025, soporte), caja(0, 0.18, 0.03, 0.14, 0.19, 0.045, negro),
-    caja(0, 0.31, 0.04, 0.16, 0.08, 0.27, chasis), cilindro([0, 0.268, 0.23], 0.063, 0.062, 0.018, goma, true),
+    barra([0.43, -0.13, 0.59], [0.43, 0.29, 0.59], 0.025, soporte), caja(0, 0.20, 0.03, 0.14, 0.19, 0.045, negro),
+    // Torre del bombo: el parche mira al baterista y el pedal queda de su lado.
+    caja(0, 0.19, 0.04, 0.16, 0.08, 0.27, chasis), cilindro([0, 0.248, 0.23], 0.063, 0.062, 0.018, goma, true),
     caja(-0.38, 0.25, 0.63, 0.19, 0.20, 0.087, negro), caja(-0.38, 0.26, 0.718, 0.116, 0.080, 0.009, "#49b9dd", 0.25),
-    cilindro([0, 0.42, 0.35], 0.11, 0.10, 0.05, goma), barra([0, 0.42, 0.04], [0, 0.42, 0.35], 0.025),
   ];
+  if (trono) piezas.push(cilindro([0, 0.42, 0.35], 0.11, 0.10, 0.05, goma), barra([0, 0.42, 0.04], [0, 0.42, 0.35], 0.025));
   const pads = [[-0.23, 0.10, 0.54], [-0.17, -0.12, 0.65], [0.09, -0.14, 0.66], [0.29, 0.14, 0.57]];
   if (malla && !td17) pads.push([0.25, -0.14, 0.63]);
   for (const [i, [x, y, z]] of pads.entries()) {
@@ -381,7 +383,7 @@ function bateriaElectronica(malla: boolean, td17: boolean): Pieza[] {
     piezas.push(caja(anclaje[0], anclaje[1], 0.568, 0.045, 0.047, 0.044, negro),
       barra(anclaje, [x, y, z - 0.025], 0.018, soporte), barra([x, y, z - 0.025], [x, y, z], 0.023, chasis));
     piezas.push(cilindro([x, y, z], radio, radio * 1.15, malla ? 0.068 : 0.043, negro));
-    piezas.push(cilindro([x, y, z + (malla ? 0.069 : 0.044)], radio * 0.82, radio * 0.94, 0.005, malla ? "#c0c7cc" : "#454c58"));
+    piezas.push(superficieDeGolpe(cilindro([x, y, z + (malla ? 0.069 : 0.044)], radio * 0.82, radio * 0.94, 0.005, malla ? "#c0c7cc" : "#454c58")));
     if (td17) for (let k = 0; k < 6; k++) {
       const angulo = k * Math.PI / 3;
       piezas.push(caja(x + radio * 0.91 * Math.cos(angulo), y + radio * 1.04 * Math.sin(angulo), z + 0.018,
@@ -403,15 +405,17 @@ function bateriaElectronica(malla: boolean, td17: boolean): Pieza[] {
         barra([anclaje[0], anclaje[1], z - 0.068], [x, y, z + 0.028], 0.014, soporte));
     }
     const radio = td17 && i === 3 ? 0.15 : hiHat ? 0.11 : 0.133;
-    piezas.push(cilindro([x, y, z], radio, radio * 1.1, 0.018, "#323c49", false, 0.91));
+    // Las baquetas van a los pads y al hi-hat (el tercer plato), no a los platos altos.
+    const plato = cilindro([x, y, z], radio, radio * 1.1, 0.018, "#323c49", false, 0.91);
+    piezas.push(i === 2 ? superficieDeGolpe(plato) : plato);
     piezas.push(cilindro([x, y, z + 0.02], 0.042, 0.048, 0.019, goma, false, 0.68));
   }
   for (const x of [-0.43, 0.43]) for (const y of [-0.13, 0.29])
     piezas.push(visibleEnPlanta(caja(x, y, 0, 0.062, 0.082, 0.034, negro), "soporte"));
   piezas.push(barra([-0.43, 0.25, 0.59], [-0.38, 0.25, 0.636], 0.026, chasis),
-    caja(0, 0.13, 0.005, 0.061, 0.16, 0.032, metal), barra([0, 0.18, 0.038], [0, 0.241, 0.228], 0.012),
-    cilindro([0, 0.256, 0.23], 0.022, 0.023, 0.027, "#bcae99", true));
-  for (const [dx, dy] of [[-0.09, -0.045], [0.09, -0.045], [0, 0.073]])
+    caja(0, 0.33, 0.005, 0.061, 0.16, 0.032, metal), barra([0, 0.30, 0.038], [0, 0.262, 0.228], 0.012),
+    cilindro([0, 0.275, 0.23], 0.022, 0.023, 0.027, "#bcae99", true));
+  if (trono) for (const [dx, dy] of [[-0.09, -0.045], [0.09, -0.045], [0, 0.073]])
     piezas.push(visibleEnPlanta(barra([0, 0.42, 0.12], [dx, 0.42 + dy, 0.012], 0.017), "soporte"));
   return piezas;
 }
@@ -974,10 +978,12 @@ function modeloLocal(elemento: Elemento, mostrarMusicos = true): ModeloLocal {
     if (visible && (tipo === "guitarra" || tipo === "bajo")) formasBase = () => guitarra(tipo === "bajo", false);
     if (visible && tipo === "trompeta") formasBase = () => viento(false, false);
     if (musico && tipo === "bateria" && !medido) formasBase = () => bateria().filter((_, i) => i !== 4);
+    if (musico && (tipo === "bateriaMalla" || tipo === "bateriaCompacta") && !medido)
+      formasBase = () => bateriaElectronica(tipo === "bateriaMalla", elemento.modeloComercial === "Roland TD-17KVX2", false);
     const instrumento = medido ?? formasBase().map(pieza => tipo === "truss" ? pieza : {
       ...pieza, vertices: pieza.vertices.map(([x, y, z]): Vector => [x * ancho, y * fondo, z * alto]),
     });
-    const montaje = tipo !== "saxofonista" && (visible || (musico && tipo === "bateria"))
+    const montaje = tipo !== "saxofonista" && (visible || (musico && esBateria(tipo)))
       ? montarMusico(elemento, instrumento, Boolean(medido)) : undefined;
     const piezas = montaje ? [...montaje.instrumento, ...montaje.asiento,
       ...(visible ? [...montaje.cuerpo, ...montaje.manos, ...montaje.baquetas] : [])] : instrumento;
@@ -1011,7 +1017,7 @@ export function limitesMontaje(elemento: Elemento, giro = 0, mostrarMusicos = tr
 
 export function usaProyeccionMusico(e: Elemento, mostrarMusicos = true) {
   if (e.tipo === "saxofonista") return !musicoVisible(e, mostrarMusicos);
-  return musicoVisible(e, mostrarMusicos) || Boolean(e.musico && ["bateria","guitarra","bajo","trompeta"].includes(e.tipo));
+  return musicoVisible(e, mostrarMusicos) || Boolean(e.musico && (esBateria(e.tipo) || ["guitarra","bajo","trompeta"].includes(e.tipo)));
 }
 
 export function proyeccionesDelMontaje(elemento: Elemento, mostrarMusicos = true) {

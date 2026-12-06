@@ -13,6 +13,8 @@ type Desviacion = { medidas: Partial<Record<Eje, number>>; motivo: string };
 // describiendo el instrumento. Se registra cada eje que supera el 10 %.
 const conocidos: Partial<Record<`${Tipo}:${Pose}`, Desviacion>> = {
   "bateria:sentado": { medidas: { fondo: 1.9790 }, motivo: "El banco y el baterista se extienden por detrás del kit." },
+  "bateriaCompacta:sentado": { medidas: { fondo: 1.5712 }, motivo: "El banco y el baterista se extienden por detrás del rack." },
+  "bateriaMalla:sentado": { medidas: { fondo: 1.8071 }, motivo: "El banco y el baterista se extienden por detrás del rack." },
   "guitarra:pie": { medidas: { alto: 1.7500 }, motivo: "La estatura del guitarrista supera la altura del instrumento en su base." },
   "bajo:pie": { medidas: { ancho: 1.0201, alto: 1.7500 }, motivo: "El mástil de lado y la estatura del bajista amplían la caja." },
   "teclado:pie": { medidas: { fondo: 1.0406, alto: 1.7500 }, motivo: "El tecladista añade fondo al quedar detrás de las teclas y altura sobre el teclado." },

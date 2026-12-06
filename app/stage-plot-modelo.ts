@@ -160,9 +160,12 @@ export const aparienciasRapidas: Required<Apariencia>[] = [
 export const aparienciaCompleta = (a?: Apariencia): Required<Apariencia> => ({ ...aparienciaInicial, ...a });
 const colorHex = /^#[0-9a-f]{6}$/i;
 
+/** Batería acústica o electrónica: el músico va sentado detrás del kit. */
+export const esBateria = (tipo: Tipo) => tipo === "bateria" || tipo === "bateriaMalla" || tipo === "bateriaCompacta";
+
 export function posturaDeMusico(tipo: Tipo): "pie" | "sentado" | "ambas" | undefined {
   switch (tipo) {
-    case "bateria": return "sentado";
+    case "bateria": case "bateriaMalla": case "bateriaCompacta": return "sentado";
     case "congas": return "ambas";
     case "guitarra": case "bajo": case "teclado": case "acordeon": case "trompeta": case "saxofonista": return "pie";
   }
