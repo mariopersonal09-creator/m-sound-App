@@ -128,7 +128,37 @@ export interface Musico {
   visible?: boolean;
   postura?: "pie" | "sentado";
   estatura?: number;
+  apariencia?: Apariencia;
 }
+
+/** Rasgos del músico. Lo que falta usa el valor inicial, que reproduce la figura de siempre. */
+export const tonosPiel = { clara: "#e3c2a5", trigueña: "#c99c7a", media: "#b59a84", morena: "#8a5c40", oscura: "#5a3a28" } as const;
+export const coloresCabello = { negro: "#1e1b1a", castaño: "#433e3b", "castaño claro": "#7a5636", rubio: "#c6a05e", canoso: "#b8b5ae", rojizo: "#86391f" } as const;
+export const estilosCabello = ["corto", "largo", "recogido", "sin cabello"] as const;
+export const gorros = ["ninguno", "gorra", "sombrero vueltiao", "sombrero de ala", "boina"] as const;
+export type Apariencia = {
+  piel?: keyof typeof tonosPiel;
+  cabello?: typeof estilosCabello[number];
+  colorCabello?: keyof typeof coloresCabello;
+  gorro?: typeof gorros[number];
+  camisa?: string;
+  pantalon?: string;
+};
+export const aparienciaInicial: Required<Apariencia> = {
+  piel: "media", cabello: "corto", colorCabello: "castaño", gorro: "ninguno", camisa: "#485359", pantalon: "#373a40",
+};
+/** Combinaciones que recorre la tecla U, en orden. */
+export const aparienciasRapidas: Required<Apariencia>[] = [
+  aparienciaInicial,
+  { piel: "trigueña", cabello: "corto", colorCabello: "negro", gorro: "sombrero vueltiao", camisa: "#f2f0ea", pantalon: "#2b2e33" },
+  { piel: "morena", cabello: "sin cabello", colorCabello: "negro", gorro: "gorra", camisa: "#1f3a5f", pantalon: "#3b3f45" },
+  { piel: "clara", cabello: "largo", colorCabello: "castaño claro", gorro: "ninguno", camisa: "#7a1f2b", pantalon: "#23262a" },
+  { piel: "oscura", cabello: "recogido", colorCabello: "negro", gorro: "ninguno", camisa: "#e0a526", pantalon: "#2b2e33" },
+  { piel: "media", cabello: "corto", colorCabello: "canoso", gorro: "sombrero de ala", camisa: "#2c2f33", pantalon: "#1d1f22" },
+  { piel: "trigueña", cabello: "largo", colorCabello: "rojizo", gorro: "boina", camisa: "#3f6b4f", pantalon: "#3a3530" },
+];
+export const aparienciaCompleta = (a?: Apariencia): Required<Apariencia> => ({ ...aparienciaInicial, ...a });
+const colorHex = /^#[0-9a-f]{6}$/i;
 
 export function posturaDeMusico(tipo: Tipo): "pie" | "sentado" | "ambas" | undefined {
   switch (tipo) {
@@ -477,6 +507,28 @@ export function numeroDisponible(plano: Plano): number | undefined {
   return undefined;
 }
 
+function leerApariencia(valor: unknown, campo: string): Apariencia {
+  const dato = registro(valor, campo + ": apariencia del músico");
+  const salida: Apariencia = {};
+  const lista = (clave: keyof Apariencia, opciones: readonly string[], nombre: string) => {
+    const v = dato[clave];
+    if (v === undefined) return;
+    if (typeof v !== "string" || !opciones.includes(v)) throw new Error(`${campo}: ${nombre} del músico no reconocido.`);
+    (salida as Record<string, string>)[clave] = v;
+  };
+  lista("piel", Object.keys(tonosPiel), "tono de piel");
+  lista("cabello", estilosCabello, "cabello");
+  lista("colorCabello", Object.keys(coloresCabello), "color de cabello");
+  lista("gorro", gorros, "gorro");
+  for (const [clave, nombre] of [["camisa", "color de camisa"], ["pantalon", "color de pantalón"]] as const) {
+    const v = dato[clave];
+    if (v === undefined) continue;
+    if (typeof v !== "string" || !colorHex.test(v)) throw new Error(`${campo}: ${nombre} del músico no válido.`);
+    salida[clave] = v.toLowerCase();
+  }
+  return salida;
+}
+
 function registro(valor: unknown, campo: string): Record<string, unknown> {
   if (typeof valor !== "object" || valor === null || Array.isArray(valor)) throw new Error(`${campo} debe ser un objeto.`);
   return valor as Record<string, unknown>;
@@ -544,6 +596,7 @@ export function leerPlano(contenido: string): Plano {
         ...(dato.visible === undefined ? {} : { visible: dato.visible }),
         ...(postura === undefined ? {} : { postura }),
         ...(dato.estatura === undefined ? {} : { estatura: numero(dato.estatura, campo + ": la estatura del músico", estaturaMinima, estaturaMaxima) }),
+        ...(dato.apariencia === undefined ? {} : { apariencia: leerApariencia(dato.apariencia, campo) }),
       };
     }
     if (item.saxo !== undefined && (tipo !== "saxofonista" || (item.saxo !== "alto" && item.saxo !== "tenor")))

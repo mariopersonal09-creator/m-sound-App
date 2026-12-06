@@ -23,7 +23,7 @@ export function figuraSaxofonista(e: Elemento, instrumento: Pieza[]) {
     muñeca: sumar(contactos[i], [lado > 0 ? .088 : -.060,lado > 0 ? -.025 : .056,.021]),
     codo: [lado*(lado > 0 ? .238 : .229),-.062,lado > 0 ? 1.185 : 1.115],
   })) as PoseHumana["brazos"];
-  const persona = figuraHumana({ origen: [0,0], escala: [1,1,1], brazos });
+  const persona = figuraHumana({ origen: [0,0], escala: [1,1,1], brazos, apariencia: e.musico?.apariencia });
   // La correa toca cuerpo e instrumento adrede.
   const ojal = puntoDelSaxo([-.13,.04,.61],saxo);
   const correa = [-1,1].map(lado => tramo([lado*.05,-.027,1.488],ojal,.009,.007,"#24272a"));

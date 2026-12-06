@@ -106,7 +106,7 @@ export function montarMusico(e: Elemento, instrumentoOriginal: Pieza[], aMedida:
     }
     return { mano, codo, muñeca };
   }) as PoseHumana["brazos"];
-  const persona = figuraHumana({ origen: [0,y], escala:[s,s,s], sentado, brazos });
+  const persona = figuraHumana({ origen: [0,y], escala:[s,s,s], sentado, brazos, apariencia: e.musico?.apariencia });
   const asiento: Pieza[] = [];
   if (sentado) {
     asiento.push(tramo([0,y+.09*s,.505*s],[0,y+.09*s,.549*s],.167*s,.177*s,"#26282b"),

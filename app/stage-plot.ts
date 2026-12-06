@@ -3,6 +3,7 @@ import {
   esFotoLocal, esRiderBackline, etiquetaElemento, gruposEquipo, inventarioPlano, leerPlano, listaCanales, numeroDisponible, planoDemostracion3d,
   AREA_MINIMA, areaValida, girarGrupo, planoNuevo, planoVisible, recortarPlano, salidaNueva, esTipoSalida, tipos, tiposSalida, type Elemento, type Entrada, type GrupoEquipo, type Plano, type Tipo,
   estaturaInicial, posturaDeMusico, tieneMusico,
+  aparienciaCompleta, aparienciasRapidas, coloresCabello, estilosCabello, gorros, tonosPiel, type Apariencia,
 } from "./stage-plot-modelo.ts";
 import { coordenadasEscenario, conUnidad as medidaConUnidad, dibujarPlano, distanciaEntre, type Medicion, elementoEnPunto, elementosEnRectangulo, dimensionesDelPlano, manijaGiro, metros, usarUnidad, vistaPlano } from "./stage-plot-lienzo.ts";
 import { acercarCamara, aplicarCamara, camaraEncuadrada, centroYDistancia, factorDeRueda, limitarCamara, rectanguloEntre, zoomMaximo, zoomMinimo, type Punto2d } from "./stage-plot-camara-2d.ts";
@@ -68,6 +69,17 @@ usarUnidad(unidadVista.value === "ft" ? "ft" : "m");
 
 let temporizadorAviso: ReturnType<typeof setTimeout> | undefined;
 // El aviso es una notificación flotante: los mensajes normales se retiran solos; los errores quedan hasta el siguiente aviso.
+/** Atajo de una letra: sin Ctrl/Alt/Cmd, fuera de campos de texto y sin diálogos abiertos.
+ * Las listas del panel del elemento aceptan el atajo, para seguir girando o cambiando músicos tras usarlas. */
+function teclaDeAtajo(evento: KeyboardEvent) {
+  if (evento.ctrlKey || evento.altKey || evento.metaKey || evento.isComposing) return false;
+  const destino = evento.target;
+  if (destino instanceof HTMLTextAreaElement || (destino instanceof HTMLElement && destino.isContentEditable)) return false;
+  if (destino instanceof HTMLSelectElement && !destino.closest(".plot-inspector")) return false;
+  if (destino instanceof HTMLInputElement && !["checkbox", "radio", "range", "button", "color"].includes(destino.type)) return false;
+  return !document.querySelector("dialog[open]");
+}
+
 function avisar(mensaje: string, error = false) {
   clearTimeout(temporizadorAviso);
   estado.textContent = mensaje;
@@ -401,6 +413,9 @@ function mostrarInspector() {
   // El saxofonista independiente conserva su estatura en Dimensiones del modelo.
   control("campo-estatura-musico").hidden = !visor.musicos || !conMusico || elemento.tipo === "saxofonista";
   control<HTMLInputElement>("estatura-musico").value = String(elemento.musico?.estatura ?? estaturaInicial);
+  control("campo-apariencia-musico").hidden = !visor.musicos || !conMusico || !posturas;
+  const apariencia = aparienciaCompleta(elemento.musico?.apariencia);
+  for (const [id, clave] of camposApariencia) control<HTMLSelectElement | HTMLInputElement>(id).value = apariencia[clave];
   selector.replaceChildren(new Option("Sin modelo especificado", ""));
   for (const ficha of opciones) selector.add(new Option(nombreComercial(ficha), nombreComercial(ficha)));
   selector.value = elemento.modeloComercial ?? "";
@@ -1681,6 +1696,22 @@ estaturaMusico.addEventListener("change", () => {
   repintar();
   persistir();
 });
+const camposApariencia = [["piel-musico", "piel"], ["cabello-musico", "cabello"], ["color-cabello-musico", "colorCabello"],
+  ["gorro-musico", "gorro"], ["camisa-musico", "camisa"], ["pantalon-musico", "pantalon"]] as const;
+const mayuscula = (t: string) => t[0].toUpperCase() + t.slice(1);
+for (const [id, opciones] of [["piel-musico", Object.keys(tonosPiel)], ["cabello-musico", estilosCabello],
+  ["color-cabello-musico", Object.keys(coloresCabello)], ["gorro-musico", gorros]] as const)
+  for (const valor of opciones) control<HTMLSelectElement>(id).add(new Option(mayuscula(valor), valor));
+for (const [id, clave] of camposApariencia) {
+  const campo = control<HTMLSelectElement | HTMLInputElement>(id);
+  campo.addEventListener(campo instanceof HTMLInputElement ? "input" : "change", () => {
+    const e = elementoActual();
+    if (!e || !posturaDeMusico(e.tipo)) return;
+    e.musico = { ...e.musico, apariencia: { ...e.musico?.apariencia, [clave]: campo.value } as Apariencia };
+    repintar();
+  });
+  campo.addEventListener("change", () => persistir());
+}
 control<HTMLSelectElement>("saxo-musico").addEventListener("change", evento => {
   const elemento = elementoActual();
   if (elemento?.tipo !== "saxofonista") return;
@@ -1767,9 +1798,11 @@ campoGiro.addEventListener("change", () => {
     avisar("Ingresa un giro entero entre −360° y 360°.", true);
   }
 });
-for (const canvas of [lienzo, lienzo3d]) canvas.addEventListener("keydown", evento => {
-  if (evento.key.toLowerCase() !== "r" || evento.ctrlKey || evento.altKey || evento.metaKey || evento.isComposing || !elementoActual()) return;
-  if (canvas === lienzo && (modoMultiple || marcados.size || midiendo || poniendoCota || definiendoArea || gestoPlanta || multitactil)) return;
+// R gira el objeto seleccionado desde el escenario o desde el panel (también con el músico puesto),
+// salvo mientras se escribe en un campo o hay un diálogo abierto.
+window.addEventListener("keydown", evento => {
+  if (evento.key.toLowerCase() !== "r" || !teclaDeAtajo(evento) || !elementoActual()) return;
+  if (!lienzo.hidden && (modoMultiple || marcados.size || midiendo || poniendoCota || definiendoArea || gestoPlanta || multitactil)) return;
   evento.preventDefault();
   girarPaso(evento.shiftKey ? -15 : 15);
 });
@@ -2915,16 +2948,51 @@ interruptorMusicos.addEventListener("change", () => {
   repintar();
   persistir();
 });
-// La tecla M alterna el interruptor general, salvo mientras se escribe en un campo o hay un diálogo abierto.
+// Teclas de músicos: M los pone o quita en todos los instrumentos, I solo en el seleccionado y U cambia su apariencia.
+const conMusicoPosible = () => plano.elementos.filter(e => posturaDeMusico(e.tipo));
+function cambioDeMusicos(mensaje: string) {
+  sincronizarMusicos();
+  mostrarInspector();
+  mostrarCreditos();
+  repintar();
+  persistir();
+  avisar(mensaje);
+}
 window.addEventListener("keydown", evento => {
-  if (evento.key.toLowerCase() !== "m" || evento.ctrlKey || evento.altKey || evento.metaKey || evento.isComposing || evento.repeat) return;
-  const destino = evento.target;
-  if (destino instanceof HTMLTextAreaElement || destino instanceof HTMLSelectElement || (destino instanceof HTMLElement && destino.isContentEditable)) return;
-  if (destino instanceof HTMLInputElement && !["checkbox", "radio", "range", "button"].includes(destino.type)) return;
-  if (document.querySelector("dialog[open]")) return;
+  const tecla = evento.key.toLowerCase();
+  if (!["m", "i", "u"].includes(tecla) || !teclaDeAtajo(evento) || (evento.repeat && tecla !== "u")) return;
   evento.preventDefault();
-  interruptorMusicos.click();
-  avisar(visor.musicos ? "Músicos visibles en el plano." : "Músicos ocultos en el plano.");
+  if (tecla === "m") {
+    const instrumentos = conMusicoPosible();
+    if (!instrumentos.length) { avisar("Ningún equipo del plano admite músico.", true); return; }
+    if (visor.musicos && instrumentos.every(tieneMusico)) {
+      plano.mostrarMusicos = false;
+      cambioDeMusicos("Músicos ocultos en todo el plano.");
+    } else {
+      plano.mostrarMusicos = true;
+      for (const e of instrumentos) e.musico = { ...e.musico, visible: true };
+      cambioDeMusicos(`Músico puesto en ${instrumentos.length === 1 ? "el instrumento" : `los ${instrumentos.length} instrumentos`} que lo admiten.`);
+    }
+    return;
+  }
+  const e = elementoActual();
+  if (!e) { avisar("Selecciona primero un instrumento.", true); return; }
+  if (!posturaDeMusico(e.tipo)) { avisar(`${etiquetaElemento(e)} no admite músico.`, true); return; }
+  const visible = visor.musicos && tieneMusico(e);
+  if (tecla === "i") {
+    if (!visor.musicos) plano.mostrarMusicos = true;
+    e.musico = { ...e.musico, visible: !visible };
+    cambioDeMusicos(visible ? `Músico quitado de ${etiquetaElemento(e)}.` : `Músico puesto en ${etiquetaElemento(e)}.`);
+    return;
+  }
+  if (!visible) { avisar("Este instrumento no tiene músico. Pulsa I para ponerlo.", true); return; }
+  const actual = JSON.stringify(aparienciaCompleta(e.musico?.apariencia));
+  const indice = aparienciasRapidas.findIndex(a => JSON.stringify(aparienciaCompleta(a)) === actual);
+  const n = aparienciasRapidas.length;
+  const siguiente = (indice < 0 ? 0 : indice + (evento.shiftKey ? n - 1 : 1)) % n;
+  const a = aparienciasRapidas[siguiente];
+  e.musico = { ...e.musico, apariencia: { ...a } };
+  cambioDeMusicos(`Apariencia ${siguiente + 1} de ${n}: piel ${a.piel}, ${a.cabello === "sin cabello" ? "sin cabello" : `cabello ${a.cabello} ${a.colorCabello}`}, ${a.gorro === "ninguno" ? "sin gorro" : a.gorro}.`);
 });
 new ResizeObserver(repintar).observe(lienzo);
 refrescarPlano();
