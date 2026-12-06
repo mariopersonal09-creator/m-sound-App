@@ -68,26 +68,85 @@ function cilindro(centro: Vector, radioX: number, radioY: number, largo: number,
   return { color, brillo, vertices, caras };
 }
 
+interface PanelAltavoz {
+  x: number;
+  z: number;
+  radioX: number;
+  radioZ: number;
+  y: number;
+  color: string;
+}
+
+function superficieAltavoz(exterior: PanelAltavoz, interiores: readonly PanelAltavoz[] = [], circular = false): Pieza[] {
+  const lados = circular ? 16 : 4;
+  const borde = (p: PanelAltavoz, recto: boolean): Vector[] => Array.from({ length: lados }, (_, i) => {
+    const a = (i / lados + (circular ? 0 : .125)) * 2 * Math.PI;
+    const x = Math.cos(a), z = Math.sin(a);
+    const escala = recto ? Math.max(Math.abs(x), Math.abs(z)) : 1;
+    return [p.x + p.radioX * x / escala, p.y, p.z + p.radioZ * z / escala];
+  });
+  const paneles = [exterior, ...interiores];
+  return paneles.map((p, i) => {
+    const vertices = borde(p, !circular || i === 0);
+    const interior = paneles[i + 1];
+    if (!interior) return { vertices, caras: [vertices.map((_, j) => j)], color: p.color };
+    const caras = vertices.map((_, j) => {
+      const k = (j + 1) % lados;
+      return [j, k, k + lados, j + lados];
+    });
+    return { vertices: [...vertices, ...borde(interior, !circular)], caras, color: p.color };
+  });
+}
+
 function altavoz(tipo: "pa" | "sub" | "monitor"): Pieza[] {
   if (tipo === "monitor") {
     const cuna = caja(0, 0, 0, 1, 1, 1, chasis);
     cuna.vertices[4][2] = 0.40;
     cuna.vertices[5][2] = 0.40;
-    const rejilla = caja(0, 0, 0, 0.86, 0.88, 1, negro);
-    rejilla.vertices.forEach(v => { v[2] = 0.714 + 0.6 * v[1]; });
-    return [cuna, { ...rejilla, caras: [[4, 5, 6, 7]] }, barra([-0.30, 0.29, 0.90], [0.30, 0.29, 0.90], 0.021, "#66bde5")];
+    cuna.caras = cuna.caras.filter(cara => cara !== carasCubo[1]);
+    const panel = (x1: number, x2: number, y1: number, y2: number, color: string): Pieza => ({
+      color, caras: [[0, 1, 2, 3]], vertices: [
+        [x1, y1, .7 + .6 * y1], [x2, y1, .7 + .6 * y1],
+        [x2, y2, .7 + .6 * y2], [x1, y2, .7 + .6 * y2],
+      ],
+    });
+    const piezas = [cuna,
+      panel(-.5, -.44, -.5, .5, "#515b67"), panel(.44, .5, -.5, .5, "#515b67"),
+      panel(-.44, .44, -.5, -.43, "#515b67"), panel(-.44, .44, .43, .5, "#515b67"),
+    ];
+    for (let i = 0; i < 8; i++) piezas.push(panel(-.44, .44, -.43 + i * .1075, -.43 + (i + 1) * .1075, i % 2 ? "#26303a" : "#303a46"));
+    return piezas;
   }
-  const piezas = [caja(0, 0, 0, 1, 1, 1, chasis), caja(0, -0.491, 0.048, 0.91, 0.024, 0.904, negro)];
-  if (tipo === "pa") {
-    for (const nivel of [0.2, 0.47, 0.74]) {
-      piezas.push(cilindro([0, -0.504, nivel], 0.34, 0.112, 0.012, "#405069", true));
-      piezas.push(cilindro([0, -0.517, nivel], 0.11, 0.035, 0.008, "#718096", true));
-    }
-    piezas.push(caja(0, -0.511, 0.91, 0.40, 0.012, 0.017, "#5dceff", 0.2));
+  const gabinete = caja(0, 0, 0, 1, 1, 1, "#353b43");
+  // El relieve y el marco comparten sus bordes. Así el pintor no dibuja franjas por encima del cono.
+  gabinete.caras = gabinete.caras.filter(cara => cara !== carasCubo[2]);
+  const panel = (z: number, radioZ: number, color: string, radioX = .455, y = -.5, x = 0): PanelAltavoz =>
+    ({ x, z, radioX, radioZ, y, color });
+  const piezas = [gabinete,
+    ...superficieAltavoz(panel(.5, .5, "#343b45", .5), [panel(.5, .452, "#171d24")]).slice(0, -1),
+  ];
+  const pa = tipo === "pa";
+  const centro = pa ? .345 : .575;
+  piezas.push(...superficieAltavoz(panel(centro, pa ? .297 : .377, "#171d24"), [
+    panel(centro, pa ? .255 : .332, "#5c6875", .394, -.509),
+    panel(centro, pa ? .232 : .302, "#343e47", .354, -.52),
+    panel(centro, pa ? .088 : .128, "#767f88", .135, -.517),
+    panel(centro, pa ? .063 : .102, "#505862", .105, -.525),
+  ], true));
+  if (pa) {
+    piezas.push(...superficieAltavoz(panel(.797, .155, "#171d24"), [
+      panel(.78, .096, "#596674", .365, -.507),
+      panel(.78, .072, "#35424e", .298, -.518),
+      panel(.78, .036, "#0a1017", .144, -.509),
+    ]));
   } else {
-    piezas.push(cilindro([0, -0.504, 0.49], 0.37, 0.38, 0.012, "#3d4a5f", true));
-    piezas.push(cilindro([0, -0.517, 0.49], 0.15, 0.16, 0.008, "#718096", true));
-    piezas.push(caja(0, -0.519, 0.11, 0.46, 0.008, 0.062, "#080d16"));
+    for (const x of [-.2275, .2275]) piezas.push(...superficieAltavoz(panel(.123, .075, "#171d24", .2275, -.5, x), [
+      panel(.123, .051, "#525c67", .189, -.512, x),
+      panel(.123, .034, "#080c11", .156, -.522, x),
+    ]));
+  }
+  for (const x of [-.424, .424]) for (const z of [.067, .933]) {
+    piezas.push(cilindro([x, -.506, z], .010, .008, .012, "#78838c", true));
   }
   return piezas;
 }
@@ -820,11 +879,17 @@ function formas(elemento: Elemento): Pieza[] {
     case "soporteTom": return [barra([0, 0.32, 0.035], [0, 0.32, 0.69], 0.13), barra([0, 0.32, 0.69], [0.27, -0.35, 0.95], 0.12)];
     case "pataTom": return [barra([0, 0.37, 0.046], [0, 0, 0.24], 0.10), barra([0, 0, 0.24], [0, 0, 0.95], 0.10)];
     case "led": {
-      const piezas = [caja(0, 0, 0, 1, 1, 1, negro)];
+      const marco = caja(0, 0, 0, 1, 1, 1, "#252d38");
+      marco.caras = marco.caras.filter(cara => cara !== carasCubo[2]);
+      const panel: PanelAltavoz = { x: 0, z: .5, radioX: .5, radioZ: .5, y: -.5, color: "#252d38" };
+      const piezas = [marco, ...superficieAltavoz(panel, [{ ...panel, radioX: .474, radioZ: .475 }]).slice(0, -1)];
       for (let i = 0; i < 12; i++) for (let j = 0; j < 5; j++) {
         const nivel = Math.sin(i * 0.39 + j * 0.67) ** 4;
-        const color = "#" + [Math.round(10 + 45 * nivel), Math.round(38 + 111 * nivel), Math.round(92 + 139 * nivel)].map(v => v.toString(16).padStart(2, "0")).join("");
-        piezas.push(caja((i - 5.5) * 0.079, -0.5, 0.028 + j * 0.19, 0.078, 0.015, 0.187, color, 0.44));
+        const color = "#" + [21 + 16 * nivel, 37 + 33 * nivel, 56 + 48 * nivel]
+          .map(v => Math.round(v).toString(16).padStart(2, "0")).join("");
+        const modulo = { ...panel, x: (i - 5.5) * .079, z: (j + .5) * .19 + .025, radioX: .0395, radioZ: .095, color: "#17202b" };
+        const [junta, pixeles] = superficieAltavoz(modulo, [{ ...modulo, radioX: .0386, radioZ: .093, y: -.5075, color }]);
+        piezas.push(junta, { ...pixeles, brillo: .08 });
       }
       return piezas;
     }
