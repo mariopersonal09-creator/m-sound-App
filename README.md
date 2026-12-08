@@ -71,6 +71,15 @@ de manera esquemática la dirección de las luces que están en el montaje. El i
 el escenario agrupa los modelos añadidos y cuenta sus unidades. Puedes asociar varias señales
 y números de canal a cada elemento para armar la lista de canales.
 
+El panel **Asistente** trabaja sin IA y tiene dos modos. **Escribir o pegar** agrega equipos
+a partir de un pedido en texto. **Revisar el plano** aplica controles con reglas fijas y
+lista los avisos por gravedad: canales repetidos o sin señal, micrófonos sin canal, músicos
+sin monitor, monitores que no apuntan a su músico, equipos encimados o fuera de la tarima,
+PA asimétrico, voces delante del PA, cables largos y circuitos cargados. Cada aviso tiene
+**Ir al equipo**, y algunos tienen una corrección que no puede empeorar nada (se deshace
+con **Deshacer**). La lista se actualiza sola con cada cambio. Los límites están en
+`app/stage-plot-revision.ts` y son provisionales hasta que se verifiquen con fuentes.
+
 El navegador conserva el borrador local. **Guardar plano** descarga un archivo editable
 `.msound-stage.json` que puedes recuperar con **Abrir plano**. La app abre los planos de la
 versión 1 y completa sus medidas 3D al importarlos. **Exportar PNG** descarga la vista activa.

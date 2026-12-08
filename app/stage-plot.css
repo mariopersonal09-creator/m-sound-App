@@ -38,6 +38,25 @@
 .plot-asistente p { margin: var(--pl-espacio-2) 0 0; overflow-wrap: anywhere; }
 .plot-asistente p[data-error="true"] { color: var(--error); }
 @media (max-width: 540px) { .plot-pedido { flex-direction: column; align-items: stretch; gap: var(--pl-espacio-2); } }
+.stage-plot .plot-pestanas-asistente { grid-template-columns: repeat(2, 1fr); max-width: 24rem; margin: var(--pl-espacio-2) 0 0; }
+.plot-revision-barra { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--pl-espacio-2); margin-top: var(--pl-espacio-2); }
+.plot-asistente #resumen-revision { margin: 0; font-weight: 650; }
+.plot-asistente #resumen-revision:focus { outline: none; }
+.plot-asistente #resumen-revision[data-error="true"] { color: var(--error); }
+#lista-revision { display: grid; gap: 4px; max-height: 20rem; overflow: auto; margin: var(--pl-espacio-2) 0 0; padding: 0; list-style: none; }
+#lista-revision li { display: grid; grid-template-columns: 3.6rem minmax(0, 1fr) auto; align-items: center; gap: var(--pl-espacio-2); padding: 5px 8px; background: #0d1520; border: 1px solid var(--pl-borde); border-left: 3px solid var(--pl-tenue); border-radius: 6px; }
+#lista-revision li[data-gravedad="alta"] { border-left-color: var(--error); }
+#lista-revision li[data-gravedad="media"] { border-left-color: var(--aviso); }
+.plot-gravedad { font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--pl-tenue); }
+li[data-gravedad="alta"] .plot-gravedad { color: var(--error); }
+li[data-gravedad="media"] .plot-gravedad { color: var(--aviso); }
+.plot-hallazgo { overflow-wrap: anywhere; }
+.plot-hallazgo-acciones { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+.plot-revision > .sub { margin-top: var(--pl-espacio-2); font-size: 12px; }
+@media (max-width: 630px) {
+  #lista-revision li { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  .plot-hallazgo-acciones { justify-content: flex-start; }
+}
 .plot-editor { display: grid; grid-template-columns: 220px minmax(0, 1fr) 268px; grid-template-areas: "biblioteca lienzo inspector"; gap: var(--pl-espacio-3); align-items: start; }
 .plot-biblioteca { grid-area: biblioteca; }
 .plot-escena-columna { grid-area: lienzo; display: grid; gap: var(--pl-espacio-3); min-width: 0; }

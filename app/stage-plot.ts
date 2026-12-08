@@ -27,6 +27,7 @@ import { nombreRiderEnIngles, elementoBackline, inventarioRider, listasBackline,
 import { alturaParalInicial, catalogoComercial, conParal, esDBR12, fichaComercial, medidasDBR12, nombreComercial } from "./stage-plot-marcas.ts";
 import { LIMITE_FICHA, leerFicha, proponerFicha, type FichaMusico } from "./stage-plot-ficha.ts";
 import { EquipoSinCatalogo, prepararAdiciones } from "./stage-plot-asistente.ts";
+import { resumenRevision, revisarPlano, type Gravedad, type Hallazgo } from "./stage-plot-revision.ts";
 
 function control<T extends HTMLElement>(id: string): T {
   const nodo = document.getElementById(id);
@@ -69,6 +70,7 @@ try {
 usarUnidad(unidadVista.value === "ft" ? "ft" : "m");
 
 let temporizadorAviso: ReturnType<typeof setTimeout> | undefined;
+let revisionPendiente: ReturnType<typeof setTimeout> | undefined;
 // El aviso es una notificación flotante: los mensajes normales se retiran solos; los errores quedan hasta el siguiente aviso.
 /** Atajo de una letra: sin Ctrl/Alt/Cmd, fuera de campos de texto y sin diálogos abiertos.
  * Las listas del panel del elemento aceptan el atajo, para seguir girando o cambiando músicos tras usarlas. */
@@ -148,6 +150,7 @@ function persistir(mensaje = "Borrador guardado en este navegador.") {
   actualizarRetardos();
   actualizarEnergia();
   if (!restaurando) anotarCambio();
+  programarRevision();
   try {
     localStorage.setItem(CLAVE_PLANO, JSON.stringify(plano));
     avisar(mensaje);
@@ -1423,6 +1426,109 @@ pedidoAsistente.addEventListener("input", () => {
   personalizadosAsistente.hidden = true;
   respuestaAsistente.hidden = true;
 });
+
+// Asistente, modo «Revisar el plano»: controles con reglas fijas sobre el plano actual.
+const modosAsistente = ["escribir", "revisar"] as const;
+const panelAsistente = control<HTMLDetailsElement>("vista-asistente-revisar").closest("details")!;
+const listaRevision = control<HTMLOListElement>("lista-revision");
+const resumenRevisionPlano = control("resumen-revision");
+const nombresGravedad: Record<Gravedad, string> = { alta: "Alta", media: "Media", baja: "Baja" };
+
+function mostrarModoAsistente(modo: typeof modosAsistente[number], enfocar = false) {
+  for (const otro of modosAsistente) {
+    const boton = control<HTMLButtonElement>("pestana-asistente-" + otro);
+    const activo = otro === modo;
+    boton.setAttribute("aria-selected", String(activo));
+    boton.tabIndex = activo ? 0 : -1;
+    control("vista-asistente-" + otro).hidden = !activo;
+    if (activo && enfocar) boton.focus();
+  }
+  if (modo === "revisar") revisarPlanoActual();
+}
+modosAsistente.forEach((modo, i) => {
+  const boton = control<HTMLButtonElement>("pestana-asistente-" + modo);
+  boton.addEventListener("click", () => mostrarModoAsistente(modo));
+  boton.addEventListener("keydown", evento => {
+    const paso = evento.key === "ArrowRight" ? 1 : evento.key === "ArrowLeft" ? -1 : 0;
+    if (!paso) return;
+    evento.preventDefault();
+    mostrarModoAsistente(modosAsistente[(i + paso + modosAsistente.length) % modosAsistente.length], true);
+  });
+});
+
+/** La revisión está a la vista. Lee el DOM directamente porque persistir() puede llamarla antes de que existan las constantes del panel. */
+function revisionVisible() {
+  const vista = document.getElementById("vista-asistente-revisar");
+  return !!vista && !vista.hidden && !!vista.closest("details")?.open;
+}
+
+/** Vuelve a revisar poco después de cada cambio guardado, solo si la revisión está a la vista. */
+function programarRevision() {
+  clearTimeout(revisionPendiente);
+  if (revisionVisible()) revisionPendiente = setTimeout(revisarPlanoActual, 250);
+}
+
+function irAlEquipo(id: string) {
+  const elemento = plano.elementos.find(e => e.id === id);
+  if (!elemento) return;
+  const grupo = tipos[elemento.tipo].grupo;
+  if (plano.capas && !capaVisible(plano, grupo)) { plano.capas.push(grupo); actualizarCapas(); }
+  seleccionar(id);
+  control("titulo-escenario").closest("section")?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+}
+
+function corregirHallazgo(hallazgo: Hallazgo) {
+  hallazgo.correccion?.aplicar(plano);
+  mostrarInspector();
+  actualizarLista();
+  actualizarInventario();
+  repintar();
+  persistir("Corrección aplicada: " + hallazgo.correccion?.texto.toLowerCase() + ".");
+  revisarPlanoActual();
+  resumenRevisionPlano.focus({ preventScroll: true });
+}
+
+function filaDeHallazgo(hallazgo: Hallazgo) {
+  const fila = document.createElement("li");
+  fila.dataset.gravedad = hallazgo.gravedad;
+  const gravedad = document.createElement("span");
+  gravedad.className = "plot-gravedad";
+  gravedad.textContent = nombresGravedad[hallazgo.gravedad];
+  const mensaje = document.createElement("span");
+  mensaje.className = "plot-hallazgo";
+  mensaje.textContent = hallazgo.mensaje;
+  const acciones = document.createElement("span");
+  acciones.className = "plot-hallazgo-acciones";
+  const [primero] = hallazgo.elementos;
+  if (primero && plano.elementos.some(e => e.id === primero)) {
+    const ir = document.createElement("button");
+    ir.type = "button";
+    ir.textContent = "Ir al equipo";
+    ir.addEventListener("click", () => irAlEquipo(primero));
+    acciones.append(ir);
+  }
+  if (hallazgo.correccion) {
+    const corregir = document.createElement("button");
+    corregir.type = "button";
+    corregir.className = "plot-primario";
+    corregir.textContent = hallazgo.correccion.texto;
+    corregir.addEventListener("click", () => corregirHallazgo(hallazgo));
+    acciones.append(corregir);
+  }
+  fila.append(gravedad, mensaje, acciones);
+  return fila;
+}
+
+function revisarPlanoActual() {
+  clearTimeout(revisionPendiente);
+  const hallazgos = revisarPlano(plano);
+  resumenRevisionPlano.textContent = resumenRevision(hallazgos);
+  resumenRevisionPlano.dataset.error = String(hallazgos.some(h => h.gravedad === "alta"));
+  listaRevision.replaceChildren(...hallazgos.map(filaDeHallazgo));
+  listaRevision.hidden = hallazgos.length === 0;
+}
+control("revisar-plano").addEventListener("click", revisarPlanoActual);
+panelAsistente.addEventListener("toggle", () => { if (revisionVisible()) revisarPlanoActual(); });
 pedidoAsistente.addEventListener("keydown", evento => {
   if (evento.key === "Enter" && !evento.isComposing && (evento.ctrlKey || evento.metaKey)) {
     evento.preventDefault();

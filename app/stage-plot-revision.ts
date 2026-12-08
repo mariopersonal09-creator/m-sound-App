@@ -1,0 +1,250 @@
+// Revisión del plano (asistente, fase 1): controles con reglas fijas, sin IA.
+// Cada control mira datos del plano (posición, giro, tipo, canales, patch, consumo) y devuelve hallazgos con su
+// gravedad, los equipos implicados y, cuando existe, una corrección que no puede empeorar nada.
+// Los límites son provisionales ("práctica común") hasta que llegue la lista de revisión con fuentes
+// (Documentos del proyecto/Asistente/datos/revision.csv, prompt C3).
+
+import { analizarPlano, nombreDe } from "./banco3d-analisis.ts";
+import { filasDePatch } from "./stage-plot-cableado.ts";
+import { cargasPorCircuito } from "./stage-plot-energia.ts";
+import { montajeMusico } from "./stage-plot-equipo.ts";
+import { giroZ, type Vector } from "./stage-plot-espacio.ts";
+import { MAX_CANAL, posturaDeMusico, type Elemento, type Plano, type Tipo } from "./stage-plot-modelo.ts";
+
+export type Gravedad = "alta" | "media" | "baja";
+
+export interface Hallazgo {
+  control: string;
+  gravedad: Gravedad;
+  mensaje: string;
+  /** Equipos implicados; el primero es al que lleva «Ir al equipo». */
+  elementos: string[];
+  correccion?: { texto: string; aplicar: (plano: Plano) => void };
+}
+
+/** Límites provisionales; se reemplazan por los de revision.csv cuando estén verificados. */
+export const LIMITES = {
+  /** Distancia máxima de un monitor de piso a su músico, en metros. */
+  alcanceMonitor: 2.6,
+  /** Medio ángulo del cono que cubre un monitor de piso, en grados. */
+  conoMonitor: 60,
+  /** Distancia máxima de un in-ear a su músico, en metros. */
+  alcanceInEar: 3,
+  /** Diferencia máxima entre las posiciones espejo de dos cajas de PA, en metros. */
+  simetriaPA: 0.5,
+  /** Distancia por delante del PA a partir de la cual un micrófono de voz queda frente a la caja, en metros. */
+  delanteDelPA: 0.3,
+  /** Distancia lateral máxima entre un micrófono de voz y una caja de PA para considerar el riesgo, en metros. */
+  ladoDelPA: 3,
+  /** Cable más largo que se acepta entre un equipo y la caja de escenario, en metros. */
+  cableLargo: 25,
+  /** Cuánto puede salir un equipo de la tarima antes de avisar, en metros. */
+  fueraDeTarima: 0.05,
+} as const;
+
+const orden: Record<Gravedad, number> = { alta: 0, media: 1, baja: 2 };
+const microfonos = new Set<Tipo>(["voz", "micInstrumento", "micJirafaCorta", "micAereo", "micPinza", "micInalambrico"]);
+const voces = new Set<Tipo>(["voz", "micInalambrico"]);
+/** Instrumentos que alguien toca aunque el plano no dibuje su figura. */
+const tocados = new Set<Tipo>(["cajaVallenata", "guacharaca", "timbales", "bongo", "congasTres", "trombon", "cajon",
+  "tamborAlegre", "percusion", "pad", "saxofon", "timbalSolo"]);
+
+const vuelta = (g: number) => ((g % 360) + 360) % 360;
+const distancia = (a: [number, number], b: [number, number]) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+/** Hacia dónde mira un equipo en planta: con giro 0 mira al público (−y). */
+const mirada = (giro: number): [number, number] => { const [x, y] = giroZ([0, -1, 0], giro); return [x, y]; };
+/** Giro con el que un equipo en `desde` mira hacia `hacia`. */
+export const giroHacia = (desde: [number, number], hacia: [number, number]) =>
+  Math.round(vuelta(Math.atan2(hacia[0] - desde[0], -(hacia[1] - desde[1])) * 180 / Math.PI));
+
+function angulo(desde: [number, number], giro: number, hacia: [number, number]) {
+  const [mx, my] = mirada(giro);
+  const dx = hacia[0] - desde[0], dy = hacia[1] - desde[1];
+  const largo = Math.hypot(dx, dy) || 1;
+  return Math.acos(Math.max(-1, Math.min(1, (mx * dx + my * dy) / largo))) * 180 / Math.PI;
+}
+
+interface Persona { elemento: Elemento; punto: [number, number] }
+
+/** Dónde está la persona que usa el equipo: su cabeza si hay figura; si no, detrás del instrumento. */
+function personaDe(e: Elemento): Persona | undefined {
+  if (voces.has(e.tipo)) return { elemento: e, punto: [e.x, e.y] };
+  if (posturaDeMusico(e.tipo)) {
+    const montaje = montajeMusico({ ...e, musico: { ...e.musico, visible: true } });
+    if (montaje?.coronilla) {
+      const [x, y] = giroZ(montaje.coronilla as Vector, e.giro);
+      return { elemento: e, punto: [e.x + x, e.y + y] };
+    }
+  }
+  if (posturaDeMusico(e.tipo) || tocados.has(e.tipo)) {
+    const [x, y] = giroZ([0, e.fondo / 2 + 0.3, 0], e.giro);
+    return { elemento: e, punto: [e.x + x, e.y + y] };
+  }
+  return undefined;
+}
+
+/** Reúne a las personas: un cantante junto a su instrumento cuenta como la misma persona. */
+function personas(plano: Plano): Persona[] {
+  const todas = plano.elementos.flatMap(e => personaDe(e) ?? []);
+  const instrumentos = todas.filter(p => !voces.has(p.elemento.tipo));
+  return todas.filter(p => !voces.has(p.elemento.tipo) || !instrumentos.some(i => distancia(i.punto, p.punto) < 0.9));
+}
+
+function sidefills(plano: Plano) {
+  return new Set((plano.salidas ?? []).filter(s => s.tipo === "sidefill" && s.elementoId).map(s => s.elementoId!));
+}
+
+const nombre = (e: Elemento) => `«${nombreDe(e)}»`;
+
+function revisarCanales(plano: Plano): Hallazgo[] {
+  const hallazgos: Hallazgo[] = [];
+  const porCanal = new Map<number, Elemento[]>();
+  for (const e of plano.elementos) for (const entrada of e.entradas) porCanal.set(entrada.canal, [...(porCanal.get(entrada.canal) ?? []), e]);
+  for (const [canal, equipos] of [...porCanal].sort((a, b) => a[0] - b[0])) {
+    if (equipos.length < 2) continue;
+    hallazgos.push({
+      control: "canal-repetido", gravedad: "alta",
+      mensaje: `El canal ${canal} está en ${equipos.length} entradas: ${[...new Set(equipos.map(nombre))].join(", ")}.`,
+      elementos: [...new Set(equipos.map(e => e.id))],
+      correccion: {
+        texto: "Pasar las repetidas a canales libres",
+        aplicar: p => {
+          const usados = new Set(p.elementos.flatMap(e => e.entradas.map(x => x.canal)));
+          let siguiente = 1;
+          let primera = true;
+          for (const e of p.elementos) for (const entrada of e.entradas) {
+            if (entrada.canal !== canal) continue;
+            if (primera) { primera = false; continue; }
+            while (usados.has(siguiente) && siguiente <= MAX_CANAL) siguiente++;
+            if (siguiente > MAX_CANAL) return;
+            entrada.canal = siguiente;
+            usados.add(siguiente);
+          }
+        },
+      },
+    });
+  }
+  for (const e of plano.elementos) {
+    if (e.entradas.some(x => !x.senal.trim()))
+      hallazgos.push({ control: "canal-sin-fuente", gravedad: "baja", mensaje: `${nombre(e)} tiene un canal sin nombre de señal.`, elementos: [e.id] });
+    if (microfonos.has(e.tipo) && !e.entradas.length && !canalEnInstrumentoVecino(plano, e))
+      hallazgos.push({ control: "microfono-sin-canal", gravedad: "media", mensaje: `${nombre(e)} no tiene canal asignado.`, elementos: [e.id] });
+  }
+  return hallazgos;
+}
+
+/** Un micrófono sin canal propio puede llevar el canal en el instrumento que capta (por ejemplo, el de la guitarra). */
+function canalEnInstrumentoVecino(plano: Plano, mic: Elemento) {
+  return plano.elementos.some(o => o !== mic && !microfonos.has(o.tipo) && o.entradas.length > 0
+    && Math.hypot(o.x - mic.x, o.y - mic.y) <= 1.5);
+}
+
+function revisarMonitores(plano: Plano): Hallazgo[] {
+  const hallazgos: Hallazgo[] = [];
+  const gente = personas(plano);
+  const monitores = plano.elementos.filter(e => e.tipo === "monitor");
+  const inEars = plano.elementos.filter(e => e.tipo === "inEar");
+  const laterales = sidefills(plano);
+  if (!gente.length) return hallazgos;
+  if (!monitores.length && !inEars.length) {
+    return [{ control: "sin-monitores", gravedad: "media", mensaje: `El plano tiene ${gente.length} músico(s) y ningún monitor ni in-ear.`, elementos: [gente[0].elemento.id] }];
+  }
+  const vinculados = new Set((plano.salidas ?? []).flatMap(s => s.elementoId ? [s.elementoId] : []));
+  const cubre = (m: Elemento, p: Persona) => distancia([m.x, m.y], p.punto) <= LIMITES.alcanceMonitor
+    && angulo([m.x, m.y], m.giro, p.punto) <= LIMITES.conoMonitor;
+
+  for (const p of gente) {
+    const con = monitores.some(m => laterales.has(m.id) || cubre(m, p))
+      || inEars.some(i => distancia([i.x, i.y], p.punto) <= LIMITES.alcanceInEar)
+      || vinculados.has(p.elemento.id);
+    if (!con) hallazgos.push({ control: "musico-sin-monitor", gravedad: "media", mensaje: `${nombre(p.elemento)} no tiene un monitor que lo apunte ni un in-ear cerca.`, elementos: [p.elemento.id] });
+  }
+  for (const m of monitores) {
+    if (laterales.has(m.id) || gente.some(p => cubre(m, p))) continue;
+    const cercana = gente.map(p => ({ p, d: distancia([m.x, m.y], p.punto) })).filter(x => x.d <= LIMITES.alcanceMonitor + 0.5).sort((a, b) => a.d - b.d)[0];
+    if (!cercana) {
+      hallazgos.push({ control: "monitor-sin-musico", gravedad: "baja", mensaje: `${nombre(m)} no tiene ningún músico cerca.`, elementos: [m.id] });
+      continue;
+    }
+    const giro = giroHacia([m.x, m.y], cercana.p.punto);
+    hallazgos.push({
+      control: "monitor-no-apunta", gravedad: "media",
+      mensaje: `${nombre(m)} no apunta a ${nombre(cercana.p.elemento)}.`,
+      elementos: [m.id, cercana.p.elemento.id],
+      correccion: { texto: `Girarlo hacia ${nombre(cercana.p.elemento)} (${giro}°)`, aplicar: p => { const e = p.elementos.find(x => x.id === m.id); if (e) e.giro = giro; } },
+    });
+  }
+  return hallazgos;
+}
+
+function revisarEspacio(plano: Plano): Hallazgo[] {
+  const informe = analizarPlano(plano);
+  const porId = new Map(plano.elementos.map(e => [e.id, e]));
+  const hallazgos: Hallazgo[] = [];
+  for (const c of informe.cruces) {
+    const a = porId.get(c.a)!, b = porId.get(c.b)!;
+    // Un micrófono de pinza va sujeto a su instrumento a propósito.
+    if (a.tipo === "micPinza" || b.tipo === "micPinza") continue;
+    if (a.tipo === "alfombra" || b.tipo === "alfombra" || a.tipo === "tarima" || b.tipo === "tarima") continue;
+    hallazgos.push({ control: "equipos-encimados", gravedad: "alta", mensaje: `${nombre(a)} y ${nombre(b)} ocupan el mismo espacio.`, elementos: [a.id, b.id] });
+  }
+  for (const aviso of informe.avisos) {
+    const centimetros = /sale de la tarima (\d+) cm/.exec(aviso.texto);
+    if (!centimetros || Number(centimetros[1]) / 100 <= LIMITES.fueraDeTarima) continue;
+    const e = porId.get(aviso.elemento)!;
+    hallazgos.push({ control: "fuera-de-tarima", gravedad: "alta", mensaje: `${nombre(e)} sale ${centimetros[1]} cm de la tarima.`, elementos: [e.id] });
+  }
+  return hallazgos;
+}
+
+function revisarPA(plano: Plano): Hallazgo[] {
+  const hallazgos: Hallazgo[] = [];
+  const pa = plano.elementos.filter(e => e.tipo === "pa");
+  if (pa.length >= 2) {
+    const izquierda = pa.filter(e => e.x < plano.ancho / 2).sort((a, b) => a.y - b.y);
+    const derecha = pa.filter(e => e.x > plano.ancho / 2).sort((a, b) => a.y - b.y);
+    if (izquierda.length !== derecha.length) {
+      hallazgos.push({ control: "pa-asimetrico", gravedad: "baja", mensaje: `El PA tiene ${izquierda.length} caja(s) a la izquierda y ${derecha.length} a la derecha.`, elementos: pa.map(e => e.id) });
+    } else {
+      izquierda.forEach((l, i) => {
+        const r = derecha[i];
+        if (Math.abs(l.x - (plano.ancho - r.x)) > LIMITES.simetriaPA || Math.abs(l.y - r.y) > LIMITES.simetriaPA)
+          hallazgos.push({ control: "pa-asimetrico", gravedad: "baja", mensaje: `${nombre(l)} y ${nombre(r)} no quedan en posiciones espejo.`, elementos: [l.id, r.id] });
+      });
+    }
+  }
+  for (const mic of plano.elementos.filter(e => voces.has(e.tipo))) {
+    const caja = pa.find(c => mic.y < c.y - c.fondo / 2 - LIMITES.delanteDelPA && Math.abs(mic.x - c.x) <= LIMITES.ladoDelPA);
+    if (caja) hallazgos.push({ control: "voz-delante-del-pa", gravedad: "alta", mensaje: `${nombre(mic)} está delante de ${nombre(caja)}: riesgo de realimentación.`, elementos: [mic.id, caja.id] });
+  }
+  return hallazgos;
+}
+
+function revisarCableYEnergia(plano: Plano): Hallazgo[] {
+  const hallazgos: Hallazgo[] = [];
+  for (const fila of filasDePatch(plano)) {
+    if (fila.metros <= LIMITES.cableLargo) continue;
+    hallazgos.push({ control: "cable-largo", gravedad: "media", mensaje: `El cable de ${nombre(fila.equipo)} (canal ${fila.entrada.canal}) a ${nombre(fila.caja)} mide ${fila.metros.toFixed(1)} m.`, elementos: [fila.equipo.id, fila.caja.id] });
+  }
+  for (const c of cargasPorCircuito(plano)) {
+    const ids = c.equipos.map(e => e.id);
+    if (c.estado === "excedido") hallazgos.push({ control: "circuito-excedido", gravedad: "alta", mensaje: `El circuito ${c.circuito} pide ${Math.round(c.uso * 100)} % de su breaker.`, elementos: ids });
+    else if (c.estado === "alto") hallazgos.push({ control: "circuito-alto", gravedad: "media", mensaje: `El circuito ${c.circuito} pasa del 80 % de su breaker (${Math.round(c.uso * 100)} %).`, elementos: ids });
+    else if (c.estado === "sin-circuito") hallazgos.push({ control: "consumo-sin-circuito", gravedad: "baja", mensaje: `${c.equipos.length} equipo(s) con consumo no tienen circuito asignado.`, elementos: ids });
+  }
+  return hallazgos;
+}
+
+/** Revisa el plano completo. No lo modifica. */
+export function revisarPlano(plano: Plano): Hallazgo[] {
+  return [...revisarCanales(plano), ...revisarEspacio(plano), ...revisarMonitores(plano), ...revisarPA(plano), ...revisarCableYEnergia(plano)]
+    .sort((a, b) => orden[a.gravedad] - orden[b.gravedad]);
+}
+
+export function resumenRevision(hallazgos: Hallazgo[]) {
+  if (!hallazgos.length) return "Sin avisos: no encontré problemas con estos controles.";
+  const cuenta = (g: Gravedad) => hallazgos.filter(h => h.gravedad === g).length;
+  const partes = ([["alta", "alto"], ["media", "medio"], ["baja", "bajo"]] as const)
+    .filter(([g]) => cuenta(g)).map(([g, n]) => `${cuenta(g)} ${n}${cuenta(g) === 1 ? "" : "s"}`);
+  return `${hallazgos.length} aviso${hallazgos.length === 1 ? "" : "s"}: ${partes.join(", ")}.`;
+}

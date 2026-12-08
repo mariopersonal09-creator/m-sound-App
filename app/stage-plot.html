@@ -63,7 +63,12 @@
       </div>
     </details>
     <p id="estado-plano" class="plot-estado sub" role="status" aria-live="polite"></p>
-    <details class="tarjeta plot-asistente"><summary>Asistente de montaje</summary>
+    <details class="tarjeta plot-asistente"><summary>Asistente</summary>
+    <div class="plot-pestanas plot-pestanas-asistente" role="tablist" aria-label="Modo del asistente">
+      <button id="pestana-asistente-escribir" type="button" role="tab" aria-selected="true" aria-controls="vista-asistente-escribir">Escribir o pegar</button>
+      <button id="pestana-asistente-revisar" type="button" role="tab" aria-selected="false" aria-controls="vista-asistente-revisar" tabindex="-1">Revisar el plano</button>
+    </div>
+    <div id="vista-asistente-escribir" role="tabpanel" aria-labelledby="pestana-asistente-escribir">
     <form id="asistente-plano">
       <div class="plot-pedido">
         <label for="pedido-asistente">Pedido</label>
@@ -75,6 +80,15 @@
       <button type="button" id="personalizados-asistente" hidden>Agregar usando modelos genéricos</button>
       <button type="button" id="deshacer-asistente" hidden>Deshacer este pedido</button>
     </form>
+    </div>
+    <div id="vista-asistente-revisar" class="plot-revision" role="tabpanel" aria-labelledby="pestana-asistente-revisar" hidden>
+      <div class="plot-revision-barra">
+        <p id="resumen-revision" role="status" aria-live="polite" tabindex="-1"></p>
+        <button type="button" id="revisar-plano">Revisar de nuevo</button>
+      </div>
+      <ol id="lista-revision"></ol>
+      <p class="sub">Revisa canales, monitores, espacio, PA, cables y energía con reglas fijas. Los límites son provisionales hasta verificarlos con fuentes.</p>
+    </div>
     </details>
 
     <div class="plot-editor">
@@ -120,7 +134,7 @@
             </div>
           </details>
           <div class="plot-superficie">
-            <p id="pista-vacia" class="plot-pista" hidden>Escenario vacío. Elige un equipo en la Biblioteca o descríbelo en el Asistente de montaje.</p>
+            <p id="pista-vacia" class="plot-pista" hidden>Escenario vacío. Elige un equipo en la Biblioteca o descríbelo en el Asistente.</p>
             <canvas id="lienzo-3d" class="plot-canvas" tabindex="0" aria-label="Escenario tridimensional. Usa las flechas para girar la cámara en perspectiva." aria-describedby="ayuda-3d ayuda-teclado"></canvas>
             <canvas id="lienzo-plano" class="plot-canvas" tabindex="0" aria-label="Plano del escenario. Usa las flechas para mover la selección." aria-describedby="ayuda-plano ayuda-teclado" hidden></canvas>
           </div>
