@@ -165,15 +165,17 @@ export const esBateria = (tipo: Tipo) => tipo === "bateria" || tipo === "bateria
 
 export function posturaDeMusico(tipo: Tipo): "pie" | "sentado" | "ambas" | undefined {
   switch (tipo) {
-    case "bateria": case "bateriaMalla": case "bateriaCompacta": return "sentado";
-    case "congas": return "ambas";
-    case "guitarra": case "bajo": case "teclado": case "acordeon": case "trompeta": case "saxofonista": return "pie";
+    case "bateria": case "bateriaMalla": case "bateriaCompacta": case "cajaVallenata": case "tamborAlegre": case "cajon": return "sentado";
+    case "congas": case "congasTres": case "percusion": case "bongo": return "ambas";
+    case "guitarra": case "bajo": case "teclado": case "acordeon": case "trompeta": case "saxofonista": case "voz":
+    case "trombon": case "saxofon": case "guacharaca": case "campana": case "toys": case "timbales": case "pad": return "pie";
   }
 }
 
-/** Preferencia del instrumento. Los saxofonistas guardados antes del interruptor empiezan visibles. */
+/** Los saxofonistas y las voces con SM58 traen músico si el plano no tiene una preferencia. */
 export function tieneMusico(e: Elemento): boolean {
-  return e.musico?.visible ?? (e.tipo === "saxofonista" || e.musico !== undefined);
+  return e.musico?.visible ?? (e.tipo === "saxofonista" || e.musico !== undefined
+    || (e.tipo === "voz" && e.modeloComercial === "Shure SM58"));
 }
 
 export function musicoVisible(e: Elemento, mostrarMusicos = true): boolean {

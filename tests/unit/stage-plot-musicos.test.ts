@@ -5,20 +5,55 @@ import { equipo, limitesMontaje, montajeMusico } from "../../app/stage-plot-equi
 import { coordenadasEscenario, elementoEnPunto, vistaPlano } from "../../app/stage-plot-lienzo.ts";
 import { elementoNuevo, leerPlano, planoNuevo, type Elemento, type Tipo } from "../../app/stage-plot-modelo.ts";
 import { limitesPiezas } from "../../app/stage-plot-poses.ts";
+import { analizarPlano, encoger, seCruzan, TOLERANCIA_CRUCE } from "../../app/banco3d-analisis.ts";
 import { giroZ, type Vector } from "../../app/stage-plot-espacio.ts";
 
 const casos: [Tipo, "pie" | "sentado"][] = [
   ["bateria","sentado"], ["guitarra","pie"], ["bajo","pie"], ["teclado","pie"],
   ["acordeon","pie"], ["congas","pie"], ["congas","sentado"], ["trompeta","pie"],
+  ["percusion","pie"], ["percusion","sentado"], ["congasTres","pie"], ["congasTres","sentado"],
+  ["bongo","pie"], ["bongo","sentado"], ["timbales","pie"], ["pad","pie"],
+  ["cajaVallenata","sentado"], ["tamborAlegre","sentado"], ["cajon","sentado"],
+  ["trombon","pie"], ["saxofon","pie"], ["guacharaca","pie"], ["campana","pie"], ["toys","pie"],
 ];
 const distancia = (a: Vector,b: Vector) => Math.hypot(...a.map((v,i) => v-b[i]));
 const caja = (p: Parameters<typeof limitesPiezas>[0][number]) => limitesPiezas([p]);
-const cruza = (a: ReturnType<typeof caja>, b: ReturnType<typeof caja>) =>
-  a.min.every((v,i) => Math.min(a.max[i],b.max[i])-Math.max(v,b.min[i]) > .0004);
 const distanciaCaja = (q: Vector,{ min,max }: ReturnType<typeof caja>) =>
   Math.hypot(...q.map((v,i)=>Math.max(min[i]-v,v-max[i],0)));
 
 describe("Músicos en el escenario", () => {
+  it("muestra al vocalista de un SM58 guardado, frente a la cápsula, y permite ocultarlo", () => {
+    const mic = { ...elementoNuevo("voz", 4, 3), modeloComercial: "Shure SM58", giro: 90 };
+    const cargar = (elemento: Elemento) => leerPlano(JSON.stringify({ ...planoNuevo(), elementos: [elemento] })).elementos[0];
+    const e = cargar(mic);
+    const cantante = montajeMusico(e)!;
+    const capsula = caja(cantante.instrumento.at(-1)!);
+    expect(cantante.boca[0]).toBeCloseTo((capsula.min[0] + capsula.max[0]) / 2);
+    expect(cantante.boca[1] - capsula.max[1]).toBeGreaterThan(.06);
+    expect(cantante.boca[1]).toBeLessThan(cantante.coronilla[1]);
+    expect(cantante.boca[2]).toBeCloseTo((capsula.min[2] + capsula.max[2]) / 2);
+    expect(montajeMusico(e, false)).toBeUndefined();
+    expect(montajeMusico(cargar({ ...e, musico: { visible: false } }))).toBeUndefined();
+    expect(montajeMusico(cargar({ ...e, modeloComercial: "Sennheiser e 935" }))).toBeUndefined();
+  });
+
+  it("conserva el lado de las teclas al mostrar el intérprete en el teclado y en el MONTAGE 8", () => {
+    const referencia = listasBackline.pipe.equipos.find(e => e.modelo === "montage")!;
+    const instrumentos = [elementoNuevo("teclado", 0, 0), elementoBackline("pipe", referencia, 0, 0)];
+    for (const [indice, e] of instrumentos.entries()) {
+      e.giro = 90;
+      const visibles = { ...e, musico: { visible: true } };
+      const montaje = montajeMusico(visibles)!;
+      const base = equipo(e);
+      expect(equipo(visibles).slice(0, base.length)).toEqual(base);
+      const tecla = montaje.instrumento.find(p => p.color === (indice === 0 ? "#e7e5d9" : "#eae7dc"))!;
+      const { min, max } = caja(tecla);
+      expect((min[1] + max[1]) / 2).toBeGreaterThan(0);
+      expect(montaje.coronilla[1]).toBeGreaterThan(max[1]);
+      expect(montaje.boca[1]).toBeLessThan(montaje.coronilla[1]);
+    }
+  });
+
   it.each(casos)("%s (%s): guarda pose y estatura; respeta planos sin músico", (tipo, postura) => {
     const e = elementoNuevo(tipo, 4, 3);
     const cargar = (elemento: Elemento) => leerPlano(JSON.stringify({ ...planoNuevo(), elementos: [elemento] })).elementos[0];
@@ -44,9 +79,24 @@ describe("Músicos en el escenario", () => {
         expect(distancia(centros[1],m.manosCentro[i])).toBeLessThan(.03);
       });
     }
-    if (tipo === "trompeta") expect(distancia(m.boca,m.boquilla!)).toBeLessThan(.03);
-    expect([...m.cuerpo,...m.asiento].map(caja).some(a => instrumentos.some(b => cruza(a,b)))).toBe(false);
-    expect(m.asiento.length > 0).toBe(postura === "sentado");
+    if (["trompeta","trombon","saxofon"].includes(tipo)) expect(distancia(m.boca,m.boquilla!)).toBeLessThan(.03);
+    // Cuerpo contra instrumento con el detector exacto del banco 3D (GJK con 3 mm de holgura).
+    const encogidas = (piezas: typeof m.cuerpo) => piezas.map(p => encoger(p.vertices, TOLERANCIA_CRUCE));
+    const objetos = encogidas(m.instrumento);
+    expect(encogidas([...m.cuerpo,...m.asiento]).some(a => objetos.some(b => seCruzan(a,b)))).toBe(false);
+    // El cajonero se sienta en el propio cajón.
+    expect(m.asiento.length > 0).toBe(postura === "sentado" && tipo !== "cajon");
+  });
+
+  it.each(casos)("%s (%s): la pose aguanta estaturas de 1,20 a 2,20 m", (tipo, postura) => {
+    for (const estatura of [1.2, 1.5, 1.95, 2.2]) {
+      const e = { ...elementoNuevo(tipo,5,5), musico: { postura, estatura } };
+      const informe = analizarPlano({ ...planoNuevo(), ancho: 10, fondo: 10, elementos: [e] });
+      expect(informe.internos, `${estatura} m`).toEqual([]);
+      expect(informe.avisos, `${estatura} m`).toEqual([]);
+      for (const c of informe.contactos) expect(c.distancia, `${c.que} a ${estatura} m`).toBeLessThanOrEqual(.03);
+      expect(montajeMusico(e)!.coronilla[2], `${estatura} m`).toBeCloseTo(postura === "sentado" ? 0 : estatura, postura === "sentado" ? -1 : 2);
+    }
   });
 
   it("las dos baterías de rider también sitúan las baquetas sobre parches reales", () => {
@@ -83,5 +133,8 @@ describe("Músicos en el escenario", () => {
     const tipos = prepararAdiciones("un guitarrista, un bajista y unas congas con músico",planoNuevo()).elementos;
     expect(tipos.map(e=>e.tipo)).toEqual(["guitarra","bajo","congas"]);
     expect(tipos.every(e=>Boolean(e.musico))).toBe(true);
+    const regionales = prepararAdiciones("un cajero, un guacharaquero, una tamborera, un cajonero, un timbalero, un bongosero, un percusionista, un trombonista, un saxofón con músico y un multipad con músico",planoNuevo()).elementos;
+    expect(regionales.map(e=>e.tipo)).toEqual(["cajaVallenata","guacharaca","tamborAlegre","cajon","timbales","bongo","percusion","trombon","saxofon","pad"]);
+    expect(regionales.every(e=>Boolean(e.musico))).toBe(true);
   });
 });

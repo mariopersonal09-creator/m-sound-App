@@ -133,7 +133,10 @@ function interpretarParte(parte: string, personalizados: string[], rider?: Rider
   else if (final) { cantidad = Number(final[1]); texto = texto.slice(0, final.index); }
   texto = texto.trim();
   const nombresDeMusicos: Record<string, string> = { guitarrista: "guitarra", bajista: "bajo", tecladista: "teclado",
-    baterista: "bateria", acordeonista: "acordeon", conguero: "congas", conguera: "congas", trompetista: "trompeta" };
+    baterista: "bateria", acordeonista: "acordeon", conguero: "congas", conguera: "congas", trompetista: "trompeta",
+    percusionista: "percusion", timbalero: "timbales", timbalera: "timbales", bongosero: "bongo", bongosera: "bongo",
+    cajero: "caja vallenata", cajera: "caja vallenata", tamborero: "tambor alegre", tamborera: "tambor alegre",
+    cajonero: "cajon", cajonera: "cajon", trombonista: "trombon", guacharaquero: "guacharaca", guacharaquera: "guacharaca" };
   const instrumentoDeMusico = nombresDeMusicos[texto.replace(/s$/, "")];
   const conMusico = Boolean(instrumentoDeMusico) || /\s+con\s+(?:un(?:a)?\s+)?music[oa]\s*$/.test(texto);
   if (conMusico) texto = instrumentoDeMusico || texto.replace(/\s+con\s+(?:un(?:a)?\s+)?music[oa]\s*$/, "");

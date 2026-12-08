@@ -133,3 +133,12 @@ Ya existe `deshacer` en `stage-plot.ts` y el plano se guarda en `localStorage`. 
 - [ ] Imprimir en papel y probar en un teléfono real.
 - [x] ZIP y página en línea actualizados (el archivo único no incluye la muestra de símbolos; la página en línea no ofrece imprimir).
 - [x] Barra compacta en celular: cabecera y herramientas en filas deslizables; el escenario pasó de 463 a 323 px (390 y 412 px de ancho) y de 567 a 375 px a 320. Escritorio sin cambios. Incluido en el ZIP y en la página en línea.
+
+## J. Músico en los instrumentos que no lo tenían (2026-12-08)
+- [x] De pie o sentado: percusión, juego de tres congas y bongó. Solo de pie: timbales y multipad (a 1,1 m quedaban a la altura de la cara sentado), con baquetas en los parches o pads.
+- [x] Sentado detrás del tambor: caja vallenata y tambor alegre. El cajonero se sienta en el cajón, sin banco: la cadera baja hasta la tapa, las rodillas quedan por encima, los pies al frente y las manos en el borde alto de la tapa.
+- [x] En las manos: trombón (boquilla en la boca, vara cerrada al público, izquierda en la campana y derecha en el travesaño), guacharaca cruzada frente al vientre con trinche, campana con baqueta y percusión menor (bloque y guache). El saxofón suelto usa la figura del saxofonista.
+- [x] El asistente entiende percusionista, timbalero, bongosero, cajero, tamborero, cajonero, trombonista y guacharaquero (y sus femeninos).
+- [x] Pruebas: cada instrumento nuevo en el catálogo 3D (sin cruces, manos ≤ 3 cm, boquilla en la boca) y en estaturas de 1,20 a 2,20 m. La holgura cuerpo–instrumento de la prueba de músicos usa el detector exacto del banco 3D: con un tubo en diagonal, las cajas alineadas marcaban choques que no existen.
+- Siguen sin músico, a propósito: piezas sueltas de batería, platillos, soportes, micrófonos de instrumento y amplificación.
+- [ ] Revisar con Mario cómo se ven guacharaca, cajón y percusión menor; son las poses más simplificadas.

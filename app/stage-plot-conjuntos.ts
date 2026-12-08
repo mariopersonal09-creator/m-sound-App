@@ -54,9 +54,9 @@ export const conjuntos: Conjunto[] = [
     { tipo: "alfombra", dx: 0, dy: 0, etiqueta: "Alfombra de batería" },
     { tipo: "bateria", dx: 0, dy: 0, musico: true, etiqueta: "Batería" },
     { tipo: "micJirafaCorta", dx: -0.05, dy: -0.95, etiqueta: "Mic. bombo", modelo: "AKG D112 MkII", senales: ["Bombo"] },
-    { tipo: "micInstrumento", dx: -0.75, dy: -0.35, giro: 40, etiqueta: "Mic. redoblante", modelo: "Shure SM57", senales: ["Redoblante"] },
+    { tipo: "micInstrumento", dx: -0.95, dy: -0.6, giro: 40, etiqueta: "Mic. redoblante", modelo: "Shure SM57", senales: ["Redoblante"] },
     { tipo: "micAereo", dx: -0.85, dy: 0.65, giro: -30, etiqueta: "Aéreo izq.", modelo: "Shure SM81", senales: ["Aéreo L"] },
-    { tipo: "micAereo", dx: 0.85, dy: 0.65, giro: 30, etiqueta: "Aéreo der.", modelo: "Shure SM81", senales: ["Aéreo R"] },
+    { tipo: "micAereo", dx: 1.05, dy: 0.8, giro: 30, etiqueta: "Aéreo der.", modelo: "Shure SM81", senales: ["Aéreo R"] },
     monitor(1.15, 0.2, "Monitor batería"),
   ] },
   { id: "percusion-latina", nombre: "Percusión latina", descripcion: "Congas con músico, timbales y bongó con sus micrófonos y monitor.", piezas: [
@@ -82,7 +82,7 @@ export const conjuntos: Conjunto[] = [
   ] },
   { id: "acordeonero", nombre: "Acordeonero", descripcion: "Acordeón con músico que canta: micrófono de voz y monitor.", piezas: [
     { tipo: "acordeon", dx: 0, dy: 0, musico: true, etiqueta: "Acordeón", modelo: "HOHNER Corona III", senales: ["Acordeón"] },
-    { tipo: "voz", dx: 0, dy: -0.45, etiqueta: "Voz acordeonero", modelo: "Shure SM58", senales: ["Voz acordeonero"] },
+    { tipo: "voz", dx: 0, dy: -0.62, etiqueta: "Voz acordeonero", modelo: "Shure SM58", musico: false, senales: ["Voz acordeonero"] },
     monitor(0, -1.15, "Monitor acordeón"),
   ] },
   { id: "caja-guacharaca", nombre: "Caja y guacharaca", descripcion: "Caja vallenata y guacharaca con sus micrófonos y monitor.", piezas: [
@@ -145,7 +145,7 @@ export function crearConjunto(conjunto: Conjunto, plano: Plano, x: number, y: nu
     if (p.z !== undefined) e.z = p.z;
     if (p.etiqueta) e.etiqueta = p.etiqueta;
     if (p.modelo) e.modeloComercial = p.modelo;
-    if (p.musico) e.musico = { visible: true };
+    if (p.musico !== undefined) e.musico = { visible: p.musico };
     e.grupo = grupo;
     for (const senal of p.senales ?? []) {
       const numero = canal();
@@ -201,7 +201,7 @@ export const escenarios: Escenario[] = [
       { conjunto: "baterista", x: 4, y: 3.7 },
       { conjunto: "bajista", x: 6.1, y: 2.45, giro: 10 },
       { conjunto: "guitarrista", x: 1.9, y: 2.45, giro: -10 },
-      { conjunto: "tecladista", x: 1.3, y: 3.95, giro: -15 },
+      { conjunto: "tecladista", x: 1.05, y: 4.15, giro: -15 },
       { conjunto: "cantante", x: 4, y: 1.35 },
     ] },
   { id: "salsa", nombre: "Orquesta de salsa", descripcion: "Percusión al fondo, bajo y piano, vientos a la derecha y dos voces al frente. 10 × 6 m.",

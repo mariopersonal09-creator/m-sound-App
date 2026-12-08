@@ -13,6 +13,12 @@ export interface PoseHumana {
   origen: [number, number];
   escala: Vector;
   sentado?: boolean;
+  /** Metros (en la talla base) que baja la cadera bajo el cojín de 0,549 m, p. ej. al sentarse en un cajón. */
+  bajada?: number;
+  /** Metros que los pies avanzan hacia el frente cuando está sentado. */
+  avancePies?: number;
+  /** Altura de las rodillas sentado (talla base); por defecto 0,625 m. */
+  alturaRodillas?: number;
   brazos: [Brazo, Brazo];
   apariencia?: Apariencia;
 }
@@ -88,6 +94,7 @@ function cabezaYAccesorios(a: Required<Apariencia>, c: Colores): Pieza[] {
 export function figuraHumana(pose: PoseHumana) {
   const apariencia = aparienciaCompleta(pose.apariencia), c = colores(pose.apariencia);
   const { piel, camisa, pantalon } = c;
+  const bajada = pose.sentado ? pose.bajada ?? 0 : 0, avance = pose.sentado ? pose.avancePies ?? 0 : 0;
   const piezas: Pieza[] = [];
   for (const lado of [-1,1]) {
     const pie = lado * .137, paso = lado * .043;
@@ -96,9 +103,9 @@ export function figuraHumana(pose: PoseHumana) {
       [pie,paso+.022,.080,.057,.096],[pie,paso+.040,.101,.045,.058]], zapatos));
     if (pose.sentado) {
       // El borde inferior del muslo descansa sobre el cojín a 0,549 m.
-      const cadera: Vector = [lado*.092,.084,.648], rodilla: Vector = [lado*.145,-.205,.625];
-      piezas[basePie].vertices = piezas[basePie].vertices.map(v => sumar(v,[0,-.20,0]));
-      piezas.push(tramo(cadera,rodilla,.095,.072,pantalon), tramo(rodilla,[pie,paso-.166,.085],.068,.052,pantalon));
+      const cadera: Vector = [lado*.092,.084,.648 - bajada], rodilla: Vector = [lado*.145,-.205,pose.alturaRodillas ?? .625];
+      piezas[basePie].vertices = piezas[basePie].vertices.map(v => sumar(v,[0,-.20-avance,0]));
+      piezas.push(tramo(cadera,rodilla,.095,.072,pantalon), tramo(rodilla,[pie,paso-.166-avance,.085],.068,.052,pantalon));
       continue;
     }
     piezas.push(volumen([[pie,paso+.034,.071,.053,.060],[pie,paso+.028,.22,.060,.070],
@@ -116,20 +123,20 @@ export function figuraHumana(pose: PoseHumana) {
   piezas.push(...cabezaYAccesorios(apariencia, c));
 
   if (pose.sentado) {
-    for (const p of piezas.slice(inicioTorso)) p.vertices = p.vertices.map(([x,y,z]) => [x,y,Math.max(.58,z-.39)]);
+    for (const p of piezas.slice(inicioTorso)) p.vertices = p.vertices.map(([x,y,z]) => [x,y,Math.max(.58,z-.39)-bajada]);
   }
   const [sx,sy,sz] = pose.escala;
   const transformar = ([x,y,z]: Vector): Vector => [x*sx + pose.origen[0], y*sy + pose.origen[1], z*sz];
   for (const pieza of piezas) pieza.vertices = pieza.vertices.map(transformar);
   const manos: Pieza[] = [];
   for (const [i,lado] of [1,-1].entries()) {
-    const hombro = transformar([lado*.178,.054,pose.sentado ? 1.01 : 1.40]);
+    const hombro = transformar([lado*.178,.054,pose.sentado ? 1.01 - bajada : 1.40]);
     const { mano, codo, muñeca = mano } = pose.brazos[i];
     piezas.push(...segmentosDelBrazo(hombro,codo,muñeca,sz,c));
     if (muñeca !== mano) manos.push(tramo(muñeca,mano,.017*sz,.019*sz,piel));
     manos.push(volumen([[mano[0],mano[1],mano[2]-.023*sz,.016*sz,.017*sz],
       [mano[0],mano[1],mano[2],.028*sz,.024*sz],[mano[0],mano[1],mano[2]+.025*sz,.017*sz,.016*sz]],piel));
   }
-  return { cuerpo: piezas, manos, boca: transformar([0,-.098,pose.sentado ? 1.185 : 1.575]),
-    coronilla: transformar([0,.011,pose.sentado ? 1.36 : 1.75]) };
+  return { cuerpo: piezas, manos, boca: transformar([0,-.098,pose.sentado ? 1.185 - bajada : 1.575]),
+    coronilla: transformar([0,.011,pose.sentado ? 1.36 - bajada : 1.75]) };
 }

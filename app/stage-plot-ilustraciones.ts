@@ -276,6 +276,7 @@ export function dibujarIlustracion(ctx: CanvasRenderingContext2D, tipo: Tipo, an
   const [pintar, x, y, anchoArte, altoArte] = ilustracion;
   const escala = Math.min(ancho / anchoArte, alto / altoArte);
   ctx.save();
+  if (tipo === "teclado") ctx.rotate(Math.PI);
   ctx.scale(escala, escala);
   ctx.translate(-x - anchoArte / 2, -y - altoArte / 2);
   ctx.lineCap = "round";

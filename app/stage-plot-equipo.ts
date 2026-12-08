@@ -1,5 +1,5 @@
-import { esBateria, musicoVisible, type Elemento } from "./stage-plot-modelo.ts";
-import { limitesPiezas, montarMusico } from "./stage-plot-poses.ts";
+import { esBateria, estaturaInicial, medidasIniciales, musicoVisible, type Elemento } from "./stage-plot-modelo.ts";
+import { capsulaDeVoz, limitesPiezas, montarMusico } from "./stage-plot-poses.ts";
 import { figuraSaxofonista } from "./stage-plot-saxofonista.ts";
 import { esDBR12, piesParal } from "./stage-plot-marcas.ts";
 import { cruz, escalar, giroZ, restar, sumar, unidad, type Vector } from "./stage-plot-espacio.ts";
@@ -449,11 +449,12 @@ function tripodeMedido(ancho: number, fondo: number, altura: number): Pieza[] {
 function microfono(tipo: Elemento["tipo"], modelo?: string): Pieza[] {
   if (tipo === "voz") {
     // Se modela hacia el frente y se gira 180°: con giro 0 la cápsula mira al cantante, detrás del pie.
-    const x = -0.06, z = 0.944;
+    const [cx, cy, z] = capsulaDeVoz;
+    const x = -cx;
     const brazo = [barra([0, 0, 0.70], [x, -0.29, z], 0.034), cilindro([x, -0.23, z], 0.018, 0.012, 0.16, negro, true, 1.65)];
     const capsula = modelo === "Shure SM58" ? [cilindro([x, -0.39, z], 0.030, 0.013, 0.020, metal, true, 1.55),
       cilindro([x, -0.41, z], 0.047, 0.020, 0.025, "#a6a9a8", true),
-      cilindro([x, -0.435, z], 0.047, 0.020, 0.022, metal, true, 0.52)]
+      cilindro([x, -cy, z], 0.047, 0.020, 0.022, metal, true, 0.52)]
       : [cilindro([x, -0.39, z], 0.032, 0.014, 0.032, "#35383e", true, 1.40),
         cilindro([x, -0.422, z], 0.045, 0.020, 0.047, "#35383e", true, 0.82)];
     return [...tripode(), barra([0, 0, 0.04], [0, 0, 0.70], 0.040), ...haciaElCantante([...brazo, ...capsula])];
@@ -973,6 +974,14 @@ function modeloLocal(elemento: Elemento, mostrarMusicos = true): ModeloLocal {
       cache.set(elemento, registro);
       return registro;
     }
+    if (tipo === "saxofon" && visible) {
+      // El saxofón suelto toma la figura del saxofonista, con la estatura elegida.
+      const base = medidasIniciales("saxofonista"), talla = (musico?.estatura ?? estaturaInicial) / estaturaInicial;
+      const montaje = figuraSaxofonista({ ...elemento, ancho: base.ancho * talla, fondo: base.fondo * talla, alto: base.alto * talla }, saxofon(true));
+      registro = { clave, piezas: [...montaje.cuerpo, ...montaje.manos, ...montaje.correa, ...montaje.instrumento], musico: montaje };
+      cache.set(elemento, registro);
+      return registro;
+    }
     const medido = modeloMedido(elemento);
     let formasBase = () => formas(elemento);
     if (visible && (tipo === "guitarra" || tipo === "bajo")) formasBase = () => guitarra(tipo === "bajo", false);
@@ -980,9 +989,13 @@ function modeloLocal(elemento: Elemento, mostrarMusicos = true): ModeloLocal {
     if (musico && tipo === "bateria" && !medido) formasBase = () => bateria().filter((_, i) => i !== 4);
     if (musico && (tipo === "bateriaMalla" || tipo === "bateriaCompacta") && !medido)
       formasBase = () => bateriaElectronica(tipo === "bateriaMalla", elemento.modeloComercial === "Roland TD-17KVX2", false);
-    const instrumento = medido ?? formasBase().map(pieza => tipo === "truss" ? pieza : {
+    let instrumento = medido ?? formasBase().map(pieza => tipo === "truss" ? pieza : {
       ...pieza, vertices: pieza.vertices.map(([x, y, z]): Vector => [x * ancho, y * fondo, z * alto]),
     });
+    // Las teclas quedan del lado del intérprete, en el fondo local, con músico o sin él.
+    if (tipo === "teclado") instrumento = instrumento.map(pieza => ({
+      ...pieza, vertices: pieza.vertices.map(([x, y, z]): Vector => [-x, -y, z]),
+    }));
     const montaje = tipo !== "saxofonista" && (visible || (musico && esBateria(tipo)))
       ? montarMusico(elemento, instrumento, Boolean(medido)) : undefined;
     const piezas = montaje ? [...montaje.instrumento, ...montaje.asiento,
