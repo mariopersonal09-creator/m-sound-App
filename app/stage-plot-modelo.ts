@@ -136,27 +136,44 @@ export const tonosPiel = { clara: "#e3c2a5", trigueña: "#c99c7a", media: "#b59a
 export const coloresCabello = { negro: "#1e1b1a", castaño: "#433e3b", "castaño claro": "#7a5636", rubio: "#c6a05e", canoso: "#b8b5ae", rojizo: "#86391f" } as const;
 export const estilosCabello = ["corto", "largo", "recogido", "sin cabello"] as const;
 export const gorros = ["ninguno", "gorra", "sombrero vueltiao", "sombrero de ala", "boina"] as const;
+export const siluetas = ["hombre", "mujer"] as const;
+/** Paleta fija de zapatos. */
+export const coloresZapatos = { negro: "#141516", grafito: "#26292d", café: "#5b3a24", miel: "#9a6a3a", blanco: "#e6e3dc", crema: "#efe9dc", dorado: "#c9a34a", rojo: "#8e1f24" } as const;
+/** Falda: la parte de abajo toma el color del pantalón. Vestido: toda la prenda toma el color de la camisa. */
+export const prendas = ["pantalón", "falda", "vestido"] as const;
 export type Apariencia = {
+  silueta?: typeof siluetas[number];
   piel?: keyof typeof tonosPiel;
   cabello?: typeof estilosCabello[number];
   colorCabello?: keyof typeof coloresCabello;
   gorro?: typeof gorros[number];
+  gafas?: boolean;
+  prenda?: typeof prendas[number];
   camisa?: string;
   pantalon?: string;
+  zapatos?: string;
 };
 export const aparienciaInicial: Required<Apariencia> = {
-  piel: "media", cabello: "corto", colorCabello: "castaño", gorro: "ninguno", camisa: "#485359", pantalon: "#373a40",
+  silueta: "hombre", piel: "media", cabello: "corto", colorCabello: "castaño", gorro: "ninguno", gafas: false,
+  prenda: "pantalón", camisa: "#485359", pantalon: "#373a40", zapatos: "#26292d",
 };
-/** Combinaciones que recorre la tecla U, en orden. */
-export const aparienciasRapidas: Required<Apariencia>[] = [
-  aparienciaInicial,
-  { piel: "trigueña", cabello: "corto", colorCabello: "negro", gorro: "sombrero vueltiao", camisa: "#f2f0ea", pantalon: "#2b2e33" },
-  { piel: "morena", cabello: "sin cabello", colorCabello: "negro", gorro: "gorra", camisa: "#1f3a5f", pantalon: "#3b3f45" },
-  { piel: "clara", cabello: "largo", colorCabello: "castaño claro", gorro: "ninguno", camisa: "#7a1f2b", pantalon: "#23262a" },
-  { piel: "oscura", cabello: "recogido", colorCabello: "negro", gorro: "ninguno", camisa: "#e0a526", pantalon: "#2b2e33" },
-  { piel: "media", cabello: "corto", colorCabello: "canoso", gorro: "sombrero de ala", camisa: "#2c2f33", pantalon: "#1d1f22" },
-  { piel: "trigueña", cabello: "largo", colorCabello: "rojizo", gorro: "boina", camisa: "#3f6b4f", pantalon: "#3a3530" },
+/** Diseños listos: elegir uno llena todos los campos y después se puede cambiar cualquiera. */
+export const disenosMusico: { nombre: string; apariencia: Required<Apariencia> }[] = [
+  { nombre: "Vallenato", apariencia: { silueta: "hombre", piel: "trigueña", cabello: "corto", colorCabello: "negro", gorro: "sombrero vueltiao", gafas: false, prenda: "pantalón", camisa: "#f2f0ea", pantalon: "#2b2e33", zapatos: "#5b3a24" } },
+  { nombre: "Jazz", apariencia: { silueta: "hombre", piel: "oscura", cabello: "sin cabello", colorCabello: "negro", gorro: "boina", gafas: true, prenda: "pantalón", camisa: "#2c2f33", pantalon: "#1d1f22", zapatos: "#141516" } },
+  { nombre: "Rock", apariencia: { silueta: "hombre", piel: "clara", cabello: "largo", colorCabello: "castaño", gorro: "ninguno", gafas: false, prenda: "pantalón", camisa: "#1b1c1e", pantalon: "#2f4a6b", zapatos: "#141516" } },
+  { nombre: "Salsa", apariencia: { silueta: "hombre", piel: "morena", cabello: "corto", colorCabello: "negro", gorro: "sombrero de ala", gafas: false, prenda: "pantalón", camisa: "#a3262e", pantalon: "#efe9dc", zapatos: "#efe9dc" } },
+  { nombre: "Gala", apariencia: { silueta: "hombre", piel: "media", cabello: "corto", colorCabello: "canoso", gorro: "ninguno", gafas: true, prenda: "pantalón", camisa: "#17191c", pantalon: "#17191c", zapatos: "#141516" } },
+  { nombre: "Casual", apariencia: { silueta: "hombre", piel: "trigueña", cabello: "corto", colorCabello: "castaño claro", gorro: "gorra", gafas: false, prenda: "pantalón", camisa: "#3f6b4f", pantalon: "#4a5d7a", zapatos: "#e6e3dc" } },
+  { nombre: "Vallenato (mujer)", apariencia: { silueta: "mujer", piel: "trigueña", cabello: "largo", colorCabello: "negro", gorro: "sombrero vueltiao", gafas: false, prenda: "falda", camisa: "#f2f0ea", pantalon: "#b0322f", zapatos: "#5b3a24" } },
+  { nombre: "Jazz (mujer)", apariencia: { silueta: "mujer", piel: "oscura", cabello: "recogido", colorCabello: "negro", gorro: "ninguno", gafas: true, prenda: "vestido", camisa: "#5a1f3a", pantalon: "#1d1f22", zapatos: "#141516" } },
+  { nombre: "Rock (mujer)", apariencia: { silueta: "mujer", piel: "clara", cabello: "largo", colorCabello: "rojizo", gorro: "ninguno", gafas: false, prenda: "pantalón", camisa: "#1b1c1e", pantalon: "#2a2c30", zapatos: "#141516" } },
+  { nombre: "Salsa (mujer)", apariencia: { silueta: "mujer", piel: "morena", cabello: "recogido", colorCabello: "castaño", gorro: "ninguno", gafas: false, prenda: "vestido", camisa: "#c2402c", pantalon: "#1d1f22", zapatos: "#c9a34a" } },
+  { nombre: "Gala (mujer)", apariencia: { silueta: "mujer", piel: "media", cabello: "recogido", colorCabello: "castaño", gorro: "ninguno", gafas: false, prenda: "vestido", camisa: "#141618", pantalon: "#141618", zapatos: "#141516" } },
+  { nombre: "Casual (mujer)", apariencia: { silueta: "mujer", piel: "clara", cabello: "largo", colorCabello: "rubio", gorro: "gorra", gafas: true, prenda: "pantalón", camisa: "#e0a526", pantalon: "#4a5d7a", zapatos: "#e6e3dc" } },
 ];
+/** Combinaciones que recorre la tecla U, en orden: la inicial y los diseños listos. */
+export const aparienciasRapidas: Required<Apariencia>[] = [aparienciaInicial, ...disenosMusico.map(d => d.apariencia)];
 export const aparienciaCompleta = (a?: Apariencia): Required<Apariencia> => ({ ...aparienciaInicial, ...a });
 const colorHex = /^#[0-9a-f]{6}$/i;
 
@@ -525,6 +542,17 @@ function leerApariencia(valor: unknown, campo: string): Apariencia {
   lista("cabello", estilosCabello, "cabello");
   lista("colorCabello", Object.keys(coloresCabello), "color de cabello");
   lista("gorro", gorros, "gorro");
+  lista("silueta", siluetas, "silueta");
+  lista("prenda", prendas, "prenda");
+  if (dato.gafas !== undefined) {
+    if (typeof dato.gafas !== "boolean") throw new Error(`${campo}: gafas del músico no válidas.`);
+    salida.gafas = dato.gafas;
+  }
+  if (dato.zapatos !== undefined) {
+    if (typeof dato.zapatos !== "string" || !(Object.values(coloresZapatos) as string[]).includes(dato.zapatos.toLowerCase()))
+      throw new Error(`${campo}: color de zapatos del músico no reconocido.`);
+    salida.zapatos = dato.zapatos.toLowerCase();
+  }
   for (const [clave, nombre] of [["camisa", "color de camisa"], ["pantalon", "color de pantalón"]] as const) {
     const v = dato[clave];
     if (v === undefined) continue;

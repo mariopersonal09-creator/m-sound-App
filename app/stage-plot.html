@@ -295,15 +295,21 @@
           <label id="campo-estatura-musico" hidden>Estatura del músico (m)<input id="estatura-musico" type="number" min="1.20" max="2.20" step="0.01" required></label>
           <fieldset id="campo-apariencia-musico" class="plot-apariencia" hidden>
             <legend>Apariencia del músico</legend>
+            <label>Diseño listo<select id="diseno-musico"></select></label>
             <div class="plot-coordenadas">
+              <label>Silueta<select id="silueta-musico"></select></label>
+              <label>Prenda<select id="prenda-musico"></select></label>
               <label>Piel<select id="piel-musico"></select></label>
               <label>Cabello<select id="cabello-musico"></select></label>
               <label>Color del cabello<select id="color-cabello-musico"></select></label>
               <label>Gorro o sombrero<select id="gorro-musico"></select></label>
               <label>Camisa<input id="camisa-musico" type="color"></label>
-              <label>Pantalón<input id="pantalon-musico" type="color"></label>
+              <label>Pantalón o falda<input id="pantalon-musico" type="color"></label>
+              <label>Zapatos<select id="zapatos-musico"></select></label>
+              <label class="casilla"><input id="gafas-musico" type="checkbox"> Gafas</label>
             </div>
-            <p class="sub">Pulsa <strong>U</strong> para probar otra apariencia completa.</p>
+            <button id="apariencia-a-todos" type="button">Aplicar a todos los músicos</button>
+            <p class="sub">Pulsa <strong>U</strong> para recorrer los diseños listos.</p>
           </fieldset>
           <p id="detalle-modelo-comercial" class="sub plot-origen" hidden></p>
           <h3>Posición y giro</h3>

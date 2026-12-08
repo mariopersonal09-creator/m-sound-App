@@ -3,7 +3,8 @@ import {
   esFotoLocal, esRiderBackline, etiquetaElemento, gruposEquipo, inventarioPlano, leerPlano, listaCanales, numeroDisponible, planoDemostracion3d,
   AREA_MINIMA, areaValida, girarGrupo, planoNuevo, planoVisible, recortarPlano, salidaNueva, esTipoSalida, tipos, tiposSalida, type Elemento, type Entrada, type GrupoEquipo, type Plano, type Tipo,
   estaturaInicial, posturaDeMusico, tieneMusico,
-  aparienciaCompleta, aparienciasRapidas, coloresCabello, estilosCabello, gorros, tonosPiel, type Apariencia,
+  aparienciaCompleta, aparienciaInicial, aparienciasRapidas, coloresCabello, coloresZapatos, disenosMusico, estilosCabello, gorros, prendas, siluetas, tonosPiel,
+  type Apariencia,
 } from "./stage-plot-modelo.ts";
 import { coordenadasEscenario, conUnidad as medidaConUnidad, dibujarPlano, distanciaEntre, type Medicion, elementoEnPunto, elementosEnRectangulo, dimensionesDelPlano, manijaGiro, metros, usarUnidad, vistaPlano } from "./stage-plot-lienzo.ts";
 import { acercarCamara, aplicarCamara, camaraEncuadrada, centroYDistancia, factorDeRueda, limitarCamara, rectanguloEntre, zoomMaximo, zoomMinimo, type Punto2d } from "./stage-plot-camara-2d.ts";
@@ -419,7 +420,7 @@ function mostrarInspector() {
   control<HTMLInputElement>("estatura-musico").value = String(elemento.musico?.estatura ?? estaturaInicial);
   control("campo-apariencia-musico").hidden = !visor.musicos || !conMusico || !posturas;
   const apariencia = aparienciaCompleta(elemento.musico?.apariencia);
-  for (const [id, clave] of camposApariencia) control<HTMLSelectElement | HTMLInputElement>(id).value = apariencia[clave];
+  mostrarApariencia(apariencia);
   selector.replaceChildren(new Option("Sin modelo especificado", ""));
   for (const ficha of opciones) selector.add(new Option(nombreComercial(ficha), nombreComercial(ficha)));
   selector.value = elemento.modeloComercial ?? "";
@@ -1948,22 +1949,60 @@ estaturaMusico.addEventListener("change", () => {
   repintar();
   persistir();
 });
-const camposApariencia = [["piel-musico", "piel"], ["cabello-musico", "cabello"], ["color-cabello-musico", "colorCabello"],
-  ["gorro-musico", "gorro"], ["camisa-musico", "camisa"], ["pantalon-musico", "pantalon"]] as const;
+const camposApariencia = [["silueta-musico", "silueta"], ["prenda-musico", "prenda"], ["piel-musico", "piel"],
+  ["cabello-musico", "cabello"], ["color-cabello-musico", "colorCabello"], ["gorro-musico", "gorro"],
+  ["camisa-musico", "camisa"], ["pantalon-musico", "pantalon"], ["zapatos-musico", "zapatos"]] as const;
 const mayuscula = (t: string) => t[0].toUpperCase() + t.slice(1);
-for (const [id, opciones] of [["piel-musico", Object.keys(tonosPiel)], ["cabello-musico", estilosCabello],
-  ["color-cabello-musico", Object.keys(coloresCabello)], ["gorro-musico", gorros]] as const)
+for (const [id, opciones] of [["silueta-musico", siluetas], ["prenda-musico", prendas], ["piel-musico", Object.keys(tonosPiel)],
+  ["cabello-musico", estilosCabello], ["color-cabello-musico", Object.keys(coloresCabello)], ["gorro-musico", gorros]] as const)
   for (const valor of opciones) control<HTMLSelectElement>(id).add(new Option(mayuscula(valor), valor));
+for (const [nombre, color] of Object.entries(coloresZapatos)) control<HTMLSelectElement>("zapatos-musico").add(new Option(mayuscula(nombre), color));
+const selectorDiseno = control<HTMLSelectElement>("diseno-musico");
+selectorDiseno.add(new Option("Personalizado", ""));
+selectorDiseno.add(new Option("Inicial", "inicial"));
+for (const [i, d] of disenosMusico.entries()) selectorDiseno.add(new Option(d.nombre, String(i)));
+/** Nombre del diseño listo que coincide con la apariencia, si alguno coincide. */
+const disenoDe = (a: Required<Apariencia>) =>
+  disenosMusico.findIndex(d => JSON.stringify(aparienciaCompleta(d.apariencia)) === JSON.stringify(a));
+function mostrarApariencia(a: Required<Apariencia>) {
+  for (const [id, clave] of camposApariencia) control<HTMLSelectElement | HTMLInputElement>(id).value = a[clave];
+  control<HTMLInputElement>("gafas-musico").checked = a.gafas;
+  const i = disenoDe(a);
+  selectorDiseno.value = i >= 0 ? String(i) : JSON.stringify(a) === JSON.stringify(aparienciaInicial) ? "inicial" : "";
+}
+function cambiarApariencia(cambio: Apariencia) {
+  const e = elementoActual();
+  if (!e || !posturaDeMusico(e.tipo)) return;
+  e.musico = { ...e.musico, apariencia: { ...e.musico?.apariencia, ...cambio } };
+  mostrarApariencia(aparienciaCompleta(e.musico.apariencia));
+  repintar();
+}
 for (const [id, clave] of camposApariencia) {
   const campo = control<HTMLSelectElement | HTMLInputElement>(id);
-  campo.addEventListener(campo instanceof HTMLInputElement ? "input" : "change", () => {
-    const e = elementoActual();
-    if (!e || !posturaDeMusico(e.tipo)) return;
-    e.musico = { ...e.musico, apariencia: { ...e.musico?.apariencia, [clave]: campo.value } as Apariencia };
-    repintar();
-  });
+  campo.addEventListener(campo instanceof HTMLInputElement ? "input" : "change", () =>
+    cambiarApariencia({ [clave]: campo.value } as Apariencia));
   campo.addEventListener("change", () => persistir());
 }
+control<HTMLInputElement>("gafas-musico").addEventListener("change", evento => {
+  cambiarApariencia({ gafas: (evento.currentTarget as HTMLInputElement).checked });
+  persistir();
+});
+selectorDiseno.addEventListener("change", () => {
+  const e = elementoActual();
+  const diseno = selectorDiseno.value === "inicial" ? { nombre: "Inicial", apariencia: aparienciaInicial } : disenosMusico[Number(selectorDiseno.value)];
+  if (!e || !posturaDeMusico(e.tipo) || selectorDiseno.value === "" || !diseno) return;
+  e.musico = { ...e.musico, apariencia: { ...diseno.apariencia } };
+  cambioDeMusicos(`Diseño «${diseno.nombre}» puesto en ${etiquetaElemento(e)}. Puedes cambiar cualquier campo.`);
+});
+control("apariencia-a-todos").addEventListener("click", () => {
+  const e = elementoActual();
+  if (!e || !posturaDeMusico(e.tipo)) return;
+  const apariencia = aparienciaCompleta(e.musico?.apariencia);
+  const otros = plano.elementos.filter(o => o !== e && posturaDeMusico(o.tipo));
+  if (!otros.length) { avisar("No hay otros instrumentos con músico en el plano.", true); return; }
+  for (const o of otros) o.musico = { ...o.musico, apariencia: { ...apariencia } };
+  cambioDeMusicos(`Apariencia de ${etiquetaElemento(e)} aplicada a ${otros.length} músico${otros.length === 1 ? "" : "s"} más. Ctrl+Z la deshace.`);
+});
 control<HTMLSelectElement>("saxo-musico").addEventListener("change", evento => {
   const elemento = elementoActual();
   if (elemento?.tipo !== "saxofonista") return;
@@ -3244,7 +3283,7 @@ window.addEventListener("keydown", evento => {
   const siguiente = (indice < 0 ? 0 : indice + (evento.shiftKey ? n - 1 : 1)) % n;
   const a = aparienciasRapidas[siguiente];
   e.musico = { ...e.musico, apariencia: { ...a } };
-  cambioDeMusicos(`Apariencia ${siguiente + 1} de ${n}: piel ${a.piel}, ${a.cabello === "sin cabello" ? "sin cabello" : `cabello ${a.cabello} ${a.colorCabello}`}, ${a.gorro === "ninguno" ? "sin gorro" : a.gorro}.`);
+  cambioDeMusicos(`Apariencia ${siguiente + 1} de ${n}: ${siguiente === 0 ? "la inicial" : `diseño «${disenosMusico[siguiente - 1].nombre}»`}.`);
 });
 new ResizeObserver(repintar).observe(lienzo);
 refrescarPlano();

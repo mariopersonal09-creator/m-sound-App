@@ -2,11 +2,10 @@ import { cruz, escalar, restar, sumar, unidad, type Vector } from "./stage-plot-
 import type { Pieza } from "./stage-plot-equipo.ts";
 import { aparienciaCompleta, coloresCabello, tonosPiel, type Apariencia } from "./stage-plot-modelo.ts";
 
-const zapatos = "#26292d";
-type Colores = { piel: string; camisa: string; pantalon: string; cabello: string };
+type Colores = { piel: string; camisa: string; pantalon: string; cabello: string; zapatos: string };
 function colores(a?: Apariencia): Colores {
   const c = aparienciaCompleta(a);
-  return { piel: tonosPiel[c.piel], camisa: c.camisa, pantalon: c.pantalon, cabello: coloresCabello[c.colorCabello] };
+  return { piel: tonosPiel[c.piel], camisa: c.camisa, pantalon: c.pantalon, cabello: coloresCabello[c.colorCabello], zapatos: c.zapatos };
 }
 type Brazo = { mano: Vector; codo: Vector; muñeca?: Vector };
 export interface PoseHumana {
@@ -88,34 +87,69 @@ function cabezaYAccesorios(a: Required<Apariencia>, c: Colores): Pieza[] {
       piezas.push(volumen([[0,.012,1.676,.098,.105],[0,.004,1.733,.114,.120],[0,.004,1.768,.056,.058]], "#2f3136"));
       break;
   }
+  if (a.gafas) {
+    // Dos lentes verticales delante de los ojos, el puente y las patillas hacia las orejas.
+    const montura = "#18191b";
+    for (const lado of [-1,1]) piezas.push(tramo([lado*.036,-.098,1.655],[lado*.036,-.106,1.655],.021,.021,montura),
+      tramo([lado*.056,-.100,1.662],[lado*.089,-.010,1.664],.0035,.0035,montura));
+    piezas.push(tramo([-.016,-.104,1.660],[.016,-.104,1.660],.004,.004,montura));
+  }
   return piezas;
 }
 
+/** Perfiles del torso (cadera a cuello) y de cada pierna de pie, según la silueta. */
+const torsoHombre: Anillo[] = [[0,.077,.87,.153,.102],[0,.071,.98,.166,.118],
+  [0,.070,1.14,.154,.116],[0,.056,1.31,.184,.131],
+  [0,.061,1.405,.214,.115],[0,.054,1.449,.187,.094],[0,.041,1.48,.080,.067]];
+const torsoMujer: Anillo[] = [[0,.077,.87,.184,.110],[0,.072,.96,.176,.112],
+  [0,.068,1.12,.126,.100],[0,.050,1.27,.160,.138],[0,.056,1.33,.170,.126],
+  [0,.060,1.405,.188,.108],[0,.054,1.449,.168,.088],[0,.041,1.48,.072,.062]];
+const piernaHombre = (lado: number, pie: number, paso: number): Anillo[] => [[pie,paso+.034,.071,.053,.060],[pie,paso+.028,.22,.060,.070],
+  [lado*.111,paso+.010,.50,.068,.080],[lado*.105,.066,.74,.081,.096],
+  [lado*.081,.075,.93,.088,.107],[lado*.075,.080,1.00,.081,.090]];
+const piernaMujer = (lado: number, pie: number, paso: number): Anillo[] => [[pie,paso+.034,.071,.046,.052],[pie,paso+.028,.22,.055,.062],
+  [lado*.106,paso+.010,.50,.060,.072],[lado*.108,.066,.74,.080,.092],
+  [lado*.096,.075,.90,.094,.104],[lado*.088,.080,1.00,.088,.090]];
+/** Bajo la falda la pierna termina justo en el ruedo: así ninguna tapa interior se asoma por la tela. */
+const piernaBajoFalda = (lado: number, pie: number, paso: number, mujer: boolean): Anillo[] =>
+  [...(mujer ? piernaMujer : piernaHombre)(lado, pie, paso).slice(0, 2), [lado*.112,paso+.012,.445,.058,.068]];
+
 export function figuraHumana(pose: PoseHumana) {
   const apariencia = aparienciaCompleta(pose.apariencia), c = colores(pose.apariencia);
-  const { piel, camisa, pantalon } = c;
+  const { piel, camisa } = c;
+  const mujer = apariencia.silueta === "mujer", prenda = apariencia.prenda;
+  // Con falda o vestido la tela cubre hasta la rodilla y debajo se ve la pierna.
+  const conFalda = prenda !== "pantalón";
+  const tela = prenda === "vestido" ? camisa : c.pantalon, pantalon = conFalda ? piel : c.pantalon;
   const bajada = pose.sentado ? pose.bajada ?? 0 : 0, avance = pose.sentado ? pose.avancePies ?? 0 : 0;
   const piezas: Pieza[] = [];
   for (const lado of [-1,1]) {
     const pie = lado * .137, paso = lado * .043;
     const basePie = piezas.length;
     piezas.push(volumen([[pie, paso, 0, .060,.121],[pie,paso-.006,.034,.067,.135],
-      [pie,paso+.022,.080,.057,.096],[pie,paso+.040,.101,.045,.058]], zapatos));
+      [pie,paso+.022,.080,.057,.096],[pie,paso+.040,.101,.045,.058]], c.zapatos));
     if (pose.sentado) {
       // El borde inferior del muslo descansa sobre el cojín a 0,549 m.
       const cadera: Vector = [lado*.092,.084,.648 - bajada], rodilla: Vector = [lado*.145,-.205,pose.alturaRodillas ?? .625];
       piezas[basePie].vertices = piezas[basePie].vertices.map(v => sumar(v,[0,-.20-avance,0]));
-      piezas.push(tramo(cadera,rodilla,.095,.072,pantalon), tramo(rodilla,[pie,paso-.166-avance,.085],.068,.052,pantalon));
+      // Sentada con falda, la tela cubre el muslo y cae un poco sobre la rodilla.
+      piezas.push(tramo(cadera,rodilla,conFalda ? .099 : .095,conFalda ? .077 : .072,conFalda ? tela : pantalon),
+        tramo(rodilla,[pie,paso-.166-avance,.085],mujer ? .062 : .068,.052,pantalon));
       continue;
     }
-    piezas.push(volumen([[pie,paso+.034,.071,.053,.060],[pie,paso+.028,.22,.060,.070],
-      [lado*.111,paso+.010,.50,.068,.080],[lado*.105,.066,.74,.081,.096],
-      [lado*.081,.075,.93,.088,.107],[lado*.075,.080,1.00,.081,.090]], pantalon));
+    piezas.push(volumen(conFalda ? piernaBajoFalda(lado, pie, paso, mujer) : (mujer ? piernaMujer : piernaHombre)(lado, pie, paso), pantalon));
+  }
+  if (conFalda && !pose.sentado) {
+    // Falda en campana, de la cintura a la rodilla, por fuera de las piernas.
+    piezas.push(volumen(mujer
+      ? [[0,.066,.45,.240,.172],[0,.068,.62,.228,.162],[0,.072,.80,.210,.146],[0,.076,.93,.192,.124],[0,.072,1.02,.165,.112]]
+      : [[0,.066,.45,.230,.170],[0,.068,.62,.218,.162],[0,.072,.80,.202,.150],[0,.076,.93,.186,.136],[0,.072,1.02,.178,.128]], tela));
   }
   const inicioTorso = piezas.length;
-  piezas.push(volumen([[0,.077,.87,.153,.102],[0,.071,.98,.166,.118],
-    [0,.070,1.14,.154,.116],[0,.056,1.31,.184,.131],
-    [0,.061,1.405,.214,.115],[0,.054,1.449,.187,.094],[0,.041,1.48,.080,.067]], camisa));
+  // Con falda de pie, el torso nace en la cintura de la falda y no por dentro de ella.
+  const torso = mujer ? torsoMujer : torsoHombre;
+  piezas.push(volumen(conFalda && !pose.sentado
+    ? [[0,.071,1.0, mujer ? .158 : .163, mujer ? .106 : .117], ...torso.filter(a => a[2] > 1.0)] : torso, camisa));
   piezas.push(volumen([[0,.041,1.44,.059,.061],[0,.026,1.535,.056,.062]], piel));
   piezas.push(volumen([[0,-.005,1.504,.043,.060],[0,-.014,1.534,.066,.077],
     [0,-.009,1.581,.084,.091],[0,-.002,1.642,.091,.100],

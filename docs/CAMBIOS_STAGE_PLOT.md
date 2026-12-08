@@ -143,3 +143,12 @@ Ya existe `deshacer` en `stage-plot.ts` y el plano se guarda en `localStorage`. 
 - Siguen sin músico, a propósito: piezas sueltas de batería, platillos, soportes, micrófonos de instrumento y amplificación.
 - [ ] Revisar con Mario cómo se ven guacharaca, cajón y percusión menor; son las poses más simplificadas.
 - [x] Conjunto «Saxofonista»: el micrófono de pinza queda agarrado al borde de la campana del saxo alto, con el cuello de ganso sobre la boca (antes flotaba frente al abdomen). Prueba en tres giros: sobre la campana y sin cruces.
+
+## K. Apariencia del músico, segunda parte (2026-12-08)
+- [x] Silueta «mujer» con proporciones propias: hombros más estrechos, cintura marcada, cadera más ancha y piernas más finas. Los hombros quedan en el mismo punto, así que todas las poses de brazos sirven igual.
+- [x] Prenda: pantalón, falda (toma el color del pantalón) o vestido (toma el de la camisa). De pie la falda va en campana hasta la rodilla y debajo se ve la pierna; sentada, la tela cubre los muslos. La pierna y el torso no entran en la falda, para que ninguna tapa interior se asome al dibujar.
+- [x] Gafas (sí o no) y zapatos de una paleta fija de 8 colores (negro, grafito, café, miel, blanco, crema, dorado, rojo). Al abrir un plano se rechazan colores de zapatos fuera de la paleta.
+- [x] 12 diseños listos: Vallenato, Jazz, Rock, Salsa, Gala y Casual, en hombre y en mujer. Elegir uno llena todos los campos; luego se cambia cualquiera y el selector pasa a «Personalizado». «Inicial» devuelve la figura de siempre. La tecla U recorre la inicial y los 12 diseños.
+- [x] Botón «Aplicar a todos los músicos»: copia la apariencia del seleccionado a los demás instrumentos que admiten músico; Deshacer lo revierte.
+- [x] Prueba física: cada diseño en los 24 instrumentos con músico y en cada postura posible da cero cruces con el instrumento, manos ≤ 3 cm y nada bajo el piso. Sin apariencia o con la inicial, la figura sigue idéntica.
+- Capturas en `revision-apariencia/` (público y 3/4 de los 12 diseños; inspector a 1440 y 390 px).

@@ -206,6 +206,9 @@ li[data-gravedad="media"] .plot-gravedad { color: var(--aviso); }
 .plot-dimensiones { margin: var(--pl-espacio-2) 0 var(--pl-espacio-3); border: 1px solid var(--borde); border-radius: 6px; padding: var(--pl-espacio-2) var(--pl-espacio-2); }
 .plot-dimensiones summary { cursor: pointer; font-size: var(--pl-texto-normal); color: var(--pl-claro); }
 .plot-dimensiones .plot-coordenadas { margin-top: var(--pl-espacio-2); }
+.plot-apariencia .casilla { align-self: end; }
+.plot-apariencia > label, .plot-apariencia > button { margin-block: var(--pl-espacio-2); }
+.plot-apariencia > button { width: 100%; }
 .stage-plot textarea { width: 100%; max-width: 100%; min-width: 0; resize: vertical; font: inherit; color: var(--texto); background: var(--fondo); border: 1px solid var(--pl-borde); border-radius: 6px; padding: var(--pl-espacio-2) var(--pl-espacio-2); }
 .plot-inspector textarea { font-size: var(--pl-texto-normal); }
 .plot-entrada { display: grid; grid-template-columns: 4.4rem minmax(0, 1fr) auto; align-items: end; gap: var(--pl-espacio-1); margin-bottom: var(--pl-espacio-2); }
