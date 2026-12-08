@@ -2,8 +2,27 @@ import { describe, expect, it } from "vitest";
 import { conjuntos, crearConjunto, escenarios, planoDeEscenario } from "../../app/stage-plot-conjuntos.ts";
 import { fichaComercial } from "../../app/stage-plot-marcas.ts";
 import { leerPlano, planoNuevo } from "../../app/stage-plot-modelo.ts";
+import { analizarPlano } from "../../app/banco3d-analisis.ts";
+import { equipo } from "../../app/stage-plot-equipo.ts";
+import { limitesPiezas } from "../../app/stage-plot-poses.ts";
 
 describe("Pre-posiciones y pre-escenarios", () => {
+  it("el micrófono de pinza del saxofonista queda en la campana, sin atravesarla", () => {
+    const plano = { ...planoNuevo(), ancho: 6, fondo: 6 };
+    for (const giro of [0, 90, -135]) {
+      const elementos = crearConjunto(conjuntos.find(c => c.id === "saxofonista")!, plano, 3, 3, giro);
+      const [saxo, pinza] = elementos;
+      const aro = limitesPiezas(equipo(saxo).filter(p => p.color === "#e3b66a"));
+      const clip = limitesPiezas(equipo(pinza).slice(0, 1));
+      const centro = (c: typeof aro, k: number) => (c.min[k] + c.max[k]) / 2;
+      // El clip se apoya en el borde del aro y el cuello de ganso sube sobre la boca de la campana.
+      expect(Math.hypot(centro(clip, 0) - centro(aro, 0), centro(clip, 1) - centro(aro, 1)), `giro ${giro}`).toBeLessThan(.12);
+      expect(clip.min[2] - aro.max[2], `giro ${giro}`).toBeGreaterThan(-.005);
+      expect(clip.min[2] - aro.max[2], `giro ${giro}`).toBeLessThan(.02);
+      expect(analizarPlano({ ...plano, elementos }).cruces, `giro ${giro}`).toEqual([]);
+    }
+  });
+
   it.each(conjuntos.map(c => [c.nombre, c] as const))("%s: se agrega en grupo, con canales libres y se abre de nuevo", (_, c) => {
     const plano = planoNuevo();
     plano.elementos.push(...crearConjunto(c, plano, 5, 3));

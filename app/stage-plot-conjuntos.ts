@@ -70,7 +70,8 @@ export const conjuntos: Conjunto[] = [
   ] },
   { id: "saxofonista", nombre: "Saxofonista", descripcion: "Saxofonista con micrófono de pinza y monitor.", piezas: [
     { tipo: "saxofonista", dx: 0, dy: 0, etiqueta: "Saxofonista" },
-    { tipo: "micPinza", dx: 0.05, dy: -0.25, z: 0.9, etiqueta: "Mic. saxo", modelo: "Shure BETA 98H/C", senales: ["Saxofón"] },
+    // Pinza en el borde trasero de la campana del saxo alto; el cuello de ganso queda sobre la boca.
+    { tipo: "micPinza", dx: -0.22, dy: -0.235, z: 1.334, etiqueta: "Mic. saxo", modelo: "Shure BETA 98H/C", senales: ["Saxofón"] },
     monitor(0, -0.95, "Monitor saxo"),
   ] },
   { id: "vientos", nombre: "Trompeta y trombón", descripcion: "Trompeta y trombón con músico o atril, micrófonos y monitor compartido.", piezas: [

@@ -142,3 +142,4 @@ Ya existe `deshacer` en `stage-plot.ts` y el plano se guarda en `localStorage`. 
 - [x] Pruebas: cada instrumento nuevo en el catálogo 3D (sin cruces, manos ≤ 3 cm, boquilla en la boca) y en estaturas de 1,20 a 2,20 m. La holgura cuerpo–instrumento de la prueba de músicos usa el detector exacto del banco 3D: con un tubo en diagonal, las cajas alineadas marcaban choques que no existen.
 - Siguen sin músico, a propósito: piezas sueltas de batería, platillos, soportes, micrófonos de instrumento y amplificación.
 - [ ] Revisar con Mario cómo se ven guacharaca, cajón y percusión menor; son las poses más simplificadas.
+- [x] Conjunto «Saxofonista»: el micrófono de pinza queda agarrado al borde de la campana del saxo alto, con el cuello de ganso sobre la boca (antes flotaba frente al abdomen). Prueba en tres giros: sobre la campana y sin cruces.
