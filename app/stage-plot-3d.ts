@@ -25,6 +25,8 @@ interface Opciones {
   haces?: boolean;
   fotos?: boolean;
   musicos?: boolean;
+  /** Sin tarima las alturas se miden desde el piso del salón. */
+  sinTarima?: boolean;
   camaraFija?: Camara;
   seleccionado?: string;
   titulo?: string;
@@ -218,9 +220,9 @@ function etiquetas(ctx: CanvasRenderingContext2D, camara: Camara, elementos: Ele
     const base = titulo === undefined ? etiquetaElemento(elemento, true) : etiquetaDocumento(elemento, true, opciones.musicos);
     const nombre = elemento.grupo ? `${base} · ${elemento.grupo}` : base;
     const inicioTexto = foto ? 47 : 12;
-    const cota = frente ? `${conUnidad(elemento.z + altura)} ${texto("sobreTarima", titulo !== undefined)}` : "";
+    const cota = frente ? `${conUnidad(elemento.z + altura)} ${texto(opciones.sinTarima ? "sobrePiso" : "sobreTarima", titulo !== undefined)}` : "";
     const altoEtiqueta = frente ? 34 : foto ? 33 : 19;
-    const w = Math.min(ancho - 10, foto ? 220 : 188, Math.max(ctx.measureText(nombre).width, ctx.measureText(cota).width) + inicioTexto + 9);
+    const w = Math.min(ancho - 10, foto ? 300 : 270, Math.max(ctx.measureText(nombre).width, ctx.measureText(cota).width) + inicioTexto + 9);
     const caja = ubicarRotulo([marca[0], marca[1]], { ancho: w, alto: altoEtiqueta }, { ancho, alto, arriba: titulo === undefined ? 5 : 67 }, ocupadas);
     if (caja) {
       const { x, y } = caja;
@@ -325,7 +327,7 @@ export function dibujar3d(ctx: CanvasRenderingContext2D, plano: Plano, vista: Vi
   const caras = porObjeto.flat();
   pintarCaras(ctx, caras, opciones.seleccionado);
   const siluetas = opciones.etiquetas || opciones.seleccionado ? porObjeto.flatMap(zonaDeObjeto) : [];
-  const placas = etiquetas(ctx, camara, plano.elementos, { ...opciones, musicos }, vista.modo === "frente", siluetas);
+  const placas = etiquetas(ctx, camara, plano.elementos, { ...opciones, musicos, sinTarima: plano.alturaEscenario === 0 }, vista.modo === "frente", siluetas);
   if (titulo !== undefined) {
     ctx.textAlign = "left";
     ctx.font = "700 26px Inter, 'Segoe UI', sans-serif";

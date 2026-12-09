@@ -36,7 +36,9 @@ export const cota = (valor: number) => (unidadVista === "ft" ? piesPulgadas(valo
 /** Medida con su unidad. */
 export const conUnidad = (valor: number) => (unidadVista === "ft" ? piesPulgadas(valor) : `${metros(valor)} m`);
 /** Ancho × fondo · tarima, para encabezados. */
-export const dimensionesDelPlano = (plano: Plano, enDocumento = false) => unidadVista === "ft"
+export const dimensionesDelPlano = (plano: Plano, enDocumento = false) => plano.alturaEscenario === 0
+  ? `${cota(plano.ancho)} × ${cota(plano.fondo)}${unidadVista === "ft" ? "" : " m"} · ${texto("sinTarima", enDocumento)}`
+  : unidadVista === "ft"
   ? `${piesPulgadas(plano.ancho)} × ${piesPulgadas(plano.fondo)} · ${texto("tarima", enDocumento)} ${piesPulgadas(plano.alturaEscenario)}`
   : `${metros(plano.ancho)} × ${metros(plano.fondo)} m · ${texto("tarima", enDocumento)} ${metros(plano.alturaEscenario)} m`;
 

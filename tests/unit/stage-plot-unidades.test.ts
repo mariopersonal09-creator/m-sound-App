@@ -19,6 +19,13 @@ describe("unidades de las cotas", () => {
     expect(conUnidad(0.65)).toBe("2′ 2″");
     expect(dimensionesDelPlano({ ...planoNuevo(), ancho: 10, fondo: 6.5, alturaEscenario: 0.65 })).toBe("32′ 10″ × 21′ 4″ · Tarima 2′ 2″");
   });
+
+  it("sin tarima no escribe «Tarima 0 m»", () => {
+    const plano = { ...planoNuevo(), ancho: 6, fondo: 4, alturaEscenario: 0 };
+    expect(dimensionesDelPlano(plano)).toBe("6 × 4 m · sin tarima");
+    usarUnidad("ft");
+    expect(dimensionesDelPlano(plano)).toBe("19′ 8″ × 13′ 1″ · sin tarima");
+  });
 });
 
 import { elementoNuevo, leerPlano } from "../../app/stage-plot-modelo.ts";
