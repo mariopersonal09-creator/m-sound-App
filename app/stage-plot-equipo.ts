@@ -1,6 +1,6 @@
 import { esBateria, estaturaInicial, medidasIniciales, musicoVisible, type Elemento } from "./stage-plot-modelo.ts";
 import { capsulaDeVoz, limitesPiezas, montarMusico } from "./stage-plot-poses.ts";
-import { figuraSaxofonista } from "./stage-plot-saxofonista.ts";
+import { alFrenteDelTubo, figuraSaxofonista, giroDelPabellon } from "./stage-plot-saxofonista.ts";
 import { esDBR12, piesParal } from "./stage-plot-marcas.ts";
 import { cruz, escalar, giroZ, restar, sumar, unidad, type Vector } from "./stage-plot-espacio.ts";
 import { cascosBateria, referenciaDeEquipo } from "./stage-plot-backline.ts";
@@ -757,8 +757,14 @@ function campana(): Pieza[] {
 }
 
 function saxofon(enManos = false): Pieza[] {
-  const ruta: Vector[] = [[-0.25, 0, 0.89], [-0.17, 0.04, 0.82], [-0.13, 0.04, 0.27], [-0.07, 0.07, 0.12],
-    [0.09, -0.02, 0.09], [0.23, -0.16, 0.18], [0.24, -0.20, 0.34]];
+  // En las manos, la culata y la campana giran alrededor del pie del tubo hacia el frente del músico.
+  const alPabellon = ([x, y, z]: Vector): Vector => {
+    if (!enManos) return [x, y, z];
+    const [dx, dy] = giroZ([x + 0.13, y - 0.04, 0], giroDelPabellon);
+    return [dx - 0.13, dy + 0.04, z];
+  };
+  const ruta: Vector[] = [[-0.25, 0, 0.89], [-0.17, 0.04, 0.82], [-0.13, 0.04, 0.27], ...([[-0.07, 0.07, 0.12],
+    [0.09, -0.02, 0.09], [0.23, -0.16, 0.18], [0.24, -0.20, 0.34]] as Vector[]).map(alPabellon)];
   const piezas: Pieza[] = [];
   if (enManos) {
     // Tramos que comparten anillos: no quedan costuras y cada tramo tiene su propia envolvente convexa.
@@ -785,12 +791,15 @@ function saxofon(enManos = false): Pieza[] {
   if (enManos) {
     // El eje de la campana apunta hacia la derecha del músico y hacia el público.
     const angulo = Math.PI / 6;
-    for (const pieza of piezas.slice(-3)) pieza.vertices = pieza.vertices.map(([x,y,z]) => [
+    for (const pieza of piezas.slice(-3)) pieza.vertices = pieza.vertices.map(([x,y,z]): Vector => [
       .24 + (x-.24)*Math.cos(angulo) + (z-.29)*Math.sin(angulo), y,
       .29 - (x-.24)*Math.sin(angulo) + (z-.29)*Math.cos(angulo),
-    ]);
+    ]).map(alPabellon);
   }
-  for (const z of [0.36, 0.45, 0.54, 0.63, 0.72]) piezas.push(cilindro([-0.128, -0.038, z], 0.056, 0.024, 0.04, metal, true));
+  for (const z of [0.36, 0.45, 0.54, 0.63, 0.72]) {
+    const llave = cilindro([-0.128, -0.038, z], 0.056, 0.024, 0.04, metal, true);
+    piezas.push(enManos ? { ...llave, vertices: llave.vertices.map(alFrenteDelTubo) } : llave);
+  }
   return piezas;
 }
 

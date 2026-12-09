@@ -35,7 +35,7 @@ const conocidos: Partial<Record<`${Tipo}:${Pose}`, Desviacion>> = {
   "tamborAlegre:sentado": { medidas: { ancho: 0.5934, fondo: 0.9651, alto: 1.36 }, motivo: "El tamborero sentado detrás del tambor ocupa más que el tambor." },
   "cajon:sentado": { medidas: { ancho: 0.5934, fondo: 0.7743, alto: 1.303 }, motivo: "El cajonero sentado encima, con las piernas al frente." },
   "trombon:pie": { medidas: { ancho: 0.6024, fondo: 1.362, alto: 1.75 }, motivo: "El trombonista queda detrás de la vara, que se extiende hacia el público." },
-  "saxofon:pie": { medidas: { ancho: 0.5945, fondo: 0.5768, alto: 1.75 }, motivo: "El saxofón suelto se muestra con la figura del saxofonista." },
+  "saxofon:pie": { medidas: { ancho: 0.5734, fondo: 0.6799, alto: 1.75 }, motivo: "El saxofón suelto se muestra con la figura del saxofonista." },
   "guacharaca:pie": { medidas: { ancho: 0.6079, fondo: 0.5213, alto: 1.75 }, motivo: "La guacharaca va en las manos, cruzada frente al vientre del músico." },
   "campana:pie": { medidas: { ancho: 0.6076, fondo: 0.6296, alto: 1.75 }, motivo: "La campana va en la mano, frente al pecho del músico." },
   "toys:pie": { medidas: { ancho: 0.6083, fondo: 0.5682, alto: 1.75 }, motivo: "La percusión menor va en las manos, frente al pecho del músico." },

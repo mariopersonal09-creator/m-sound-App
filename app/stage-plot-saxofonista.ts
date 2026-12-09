@@ -6,6 +6,20 @@ import { figuraHumana, tramo, type PoseHumana } from "./stage-plot-humano.ts";
 type Variante = NonNullable<Elemento["saxo"]>;
 const boquilla: Vector = [0, -.109, 1.575];
 
+// Eje del tubo en coordenadas del instrumento, a la altura z (de [-.17,.04,.82] a [-.13,.04,.27]).
+const ejeDelTubo = (z: number) => [-.13 - (z - .27) / .55 * .04, .04];
+
+// Las llaves y los dedos van en la cara del tubo opuesta a la boquilla: con el saxo en las
+// manos esa cara mira al público, no al pecho del músico.
+export function alFrenteDelTubo([x, y, z]: Vector): Vector {
+  const [cx, cy] = ejeDelTubo(z);
+  return [2 * cx - x, 2 * cy - y, z];
+}
+
+// Giro de la culata y el pabellón alrededor del pie del tubo, para que la campana quede delante
+// y a la derecha del cuerpo del saxo, como se ve desde el público.
+export const giroDelPabellon = 50;
+
 
 // El instrumento se ancla por la punta de su boquilla. Ambas manos usan la misma
 // transformación que las llaves, incluso cuando cambia el largo del tenor.
@@ -17,7 +31,7 @@ export function puntoDelSaxo([x, y, z]: Vector, saxo: Variante): Vector {
 
 export function figuraSaxofonista(e: Elemento, instrumento: Pieza[]) {
   const saxo = e.saxo ?? "alto";
-  const contactos = [.70, .44].map(z => puntoDelSaxo([-.128,-.062,z], saxo));
+  const contactos = [.70, .44].map(z => puntoDelSaxo(alFrenteDelTubo([-.128,-.062,z]), saxo));
   const brazos = [1, -1].map((lado, i) => ({
     mano: sumar(contactos[i], [lado*.018,-.013,.006]),
     muñeca: sumar(contactos[i], [lado > 0 ? .088 : -.060,lado > 0 ? -.025 : .056,.021]),
