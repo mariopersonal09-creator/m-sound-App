@@ -11,7 +11,7 @@ import { caso1013, frenteCentroFondo } from "./ayudas_escenario.ts";
 const RAIZ = fileURLToPath(new URL("../../", import.meta.url));
 const herramienta = (archivo: string) => {
   try {
-    return { salida: 0, texto: execFileSync(process.execPath, ["tools/reproducir_ab.mjs", archivo], { cwd: RAIZ, encoding: "utf8" }) };
+    return { salida: 0, texto: execFileSync(process.execPath, ["scripts/reproducir_ab.mjs", archivo], { cwd: RAIZ, encoding: "utf8" }) };
   } catch (e) {
     const x = e as { status: number; stdout: string; stderr: string };
     return { salida: x.status, texto: x.stdout + x.stderr };
@@ -46,7 +46,7 @@ describe("verificación sin IA", () => {
   });
 });
 
-describe("herramienta de terminal (tools/reproducir_ab.mjs)", () => {
+describe("herramienta de terminal (scripts/reproducir_ab.mjs)", () => {
   it("imprime la tabla y verifica el ejemplo (salida 0)", () => {
     const r = herramienta("escenarios/10m-frente-a-13-43m.msound.json");
     expect(r.salida).toBe(0);

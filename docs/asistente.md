@@ -16,8 +16,8 @@ Plan adoptado: [plan_etapa5_asistente.md](plan_etapa5_asistente.md). Formato del
 | Analizador | `core/asistente_analisis.ts` | Supuestos, sensibilidad, mediciones sugeridas y nulo ideal |
 | Redactor | `core/asistente_redactor.ts` | Texto con plantillas fijas: la misma entrada da siempre el mismo texto |
 
-Además: `core/asistente_verificacion.ts` (verificar sin IA), `app/asistente.html` (página) y
-`tools/reproducir_ab.mjs` (terminal). La orden del menú y la del texto dan **la misma tabla**;
+Además: `core/asistente_verificacion.ts` (verificar sin IA), `frontend/asistente.html` (página) y
+`scripts/reproducir_ab.mjs` (terminal). La orden del menú y la del texto dan **la misma tabla**;
 hay una prueba que lo comprueba carácter por carácter.
 
 ## Reglas del intérprete
@@ -78,7 +78,7 @@ posición exacta) y receptor por receptor. Responde «Coincide» o enumera las d
 Desde la terminal, sin navegador:
 
 ```powershell
-node tools/reproducir_ab.mjs escenarios/10m-frente-a-13-43m.msound.json
+node scripts/reproducir_ab.mjs escenarios/10m-frente-a-13-43m.msound.json
 ```
 
 Sale con 0 si coincide, con 1 si el archivo no se puede usar y con 2 si la B guardada no coincide

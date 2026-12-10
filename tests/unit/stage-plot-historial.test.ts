@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { Historial } from "../../app/stage-plot-historial.ts";
+import { Historial } from "../../frontend/stage-plot-historial.ts";
 
 describe("deshacer y rehacer", () => {
   it("vuelve atrás y adelante en orden", () => {

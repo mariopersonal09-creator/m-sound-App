@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>M Sound · Calculadoras</title>
+<link rel="stylesheet" href="./estilos.css">
+</head>
+<body>
+<header class="cabecera">
+  <p class="marca">M<span>-SOUND</span></p>
+  <h1>Calculadoras de campo directo</h1>
+  <p class="sub">Etapa 1 · Todo se calcula en este equipo, sin conexión. Unidades internas: m, s, Hz y rad.</p>
+  <p class="sub"><a href="./interferencias.html">Interferencias entre dos cajas (Etapa 3) →</a></p>
+  <p class="sub"><a href="./arreglo.html">Arreglo vertical genérico (Etapa 4) →</a></p>
+  <p class="sub"><a href="./escenario.html">Escenario guardado: abrir y reproducir A/B (Etapa 5A) →</a></p>
+  <p class="sub"><a href="./asistente.html">Asistente de retardos, sin IA (Etapa 5B) →</a></p>
+  <p class="sub"><a href="./medicion.html">Medición de tomas con lazo de referencia (Etapa 6) →</a></p>
+  <p class="sub"><a href="./stage-plot.html">Stage Plot Designer · montaje 3D →</a></p>
+  <p class="sub"><a href="./cuenta.html">Mi cuenta · planos y escenarios guardados en el servidor →</a></p>
+</header>
+
+<main>
+  <section class="tarjeta ancha" aria-labelledby="t-retardo">
+    <h2 id="t-retardo">Retardo entre cajas</h2>
+    <p class="aviso" id="aviso-geometria">Geometría de prueba <strong>inventada</strong> (caso 10 m frente a 13,43 m). Reemplázala con tus medidas reales.</p>
+    <div class="fila-controles">
+      <label>Velocidad del sonido (m/s)<input id="r-c" type="number" step="any" value="343"></label>
+      <label>Alinear en el receptor<select id="r-alinear"></select></label>
+    </div>
+
+    <h3>Cajas (fuentes)</h3>
+    <div class="tabla-desplazable">
+      <table class="editable" id="tabla-fuentes">
+        <thead><tr><th>Nombre</th><th>x (m)</th><th>y (m)</th><th>z (m)</th><th>Retardo actual (ms)</th><th><span class="oculto">Quitar</span></th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+    <button type="button" id="mas-fuente">+ Añadir caja</button>
+
+    <h3>Receptores</h3>
+    <div class="tabla-desplazable">
+      <table class="editable" id="tabla-receptores">
+        <thead><tr><th>Nombre</th><th>x (m)</th><th>y (m)</th><th>z (m)</th><th><span class="oculto">Quitar</span></th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+    <button type="button" id="mas-receptor">+ Añadir receptor</button>
+
+    <div id="r-salida" aria-live="polite"></div>
+  </section>
+
+  <section class="tarjeta ancha" aria-labelledby="t-mapa">
+    <h2 id="t-mapa">Mapa de una caja (planta)</h2>
+    <p class="aviso">Polar <strong>sintética</strong>: no representa a la DBR12 ni a ninguna caja real. Nivel relativo, una sola frecuencia.</p>
+    <h3>Caja</h3>
+    <div class="fila-controles">
+      <label>x (m)<input id="m-x" type="number" step="any" value="0"></label>
+      <label>y (m)<input id="m-y" type="number" step="any" value="0"></label>
+      <label>Altura z (m)<input id="m-z" type="number" step="any" value="3"></label>
+      <label>Giro horizontal (°)<input id="m-az" type="number" step="any" value="0"></label>
+      <label>Inclinación (°, − hacia abajo)<input id="m-el" type="number" step="any" value="-8"></label>
+    </div>
+    <h3>Polar</h3>
+    <div class="fila-controles">
+      <label>Tipo<select id="m-polar">
+        <option value="gauss">Gaussiana sintética</option>
+        <option value="omni">Omnidireccional</option>
+      </select></label>
+      <label>Frecuencia (Hz)<input id="m-f" type="number" step="any" value="1000"></label>
+      <label>Apertura horizontal −6 dB (°)<input id="m-ah" type="number" step="any" value="90"></label>
+      <label>Apertura vertical −6 dB (°)<input id="m-av" type="number" step="any" value="60"></label>
+    </div>
+    <h3>Zona de público</h3>
+    <div class="fila-controles">
+      <label>x mín (m)<input id="m-xmin" type="number" step="any" value="-12"></label>
+      <label>x máx (m)<input id="m-xmax" type="number" step="any" value="12"></label>
+      <label>y mín (m)<input id="m-ymin" type="number" step="any" value="3"></label>
+      <label>y máx (m)<input id="m-ymax" type="number" step="any" value="25"></label>
+      <label>Paso de la malla (m)<input id="m-paso" type="number" step="any" value="0.25"></label>
+      <label>Altura de oído (m)<input id="m-oido" type="number" step="any" value="1.2"></label>
+      <label>Tolerancia (dB)<input id="m-tol" type="number" step="any" value="6"></label>
+    </div>
+    <div class="lienzo-caja">
+      <canvas id="m-lienzo" role="img" aria-label="Mapa de nivel en planta"></canvas>
+      <div id="m-emergente" class="emergente" hidden></div>
+    </div>
+    <p class="sub">Vista desde arriba: el escenario queda arriba y el fondo del público abajo. El punto blanco es la caja y la línea, su eje.</p>
+    <div id="m-salida" aria-live="polite"></div>
+    <h3>Ancho de cobertura (croquis)</h3>
+    <div class="fila-controles">
+      <label>Distancia axial d (m)<input id="m-d" type="number" step="any" value="10"></label>
+      <label>Apertura total θ (°)<input id="m-theta" type="number" step="any" value="90"></label>
+    </div>
+    <div id="m-ancho-salida" aria-live="polite"></div>
+  </section>
+
+  <section class="tarjeta" aria-labelledby="t-onda">
+    <h2 id="t-onda">Longitud de onda</h2>
+    <div class="fila-controles">
+      <label>Frecuencia (Hz)<input id="o-f" type="number" step="any" value="100"></label>
+      <label>Velocidad (m/s)<input id="o-c" type="number" step="any" value="343"></label>
+      <label>o temperatura (°C)<input id="o-t" type="number" step="any" placeholder="Opcional"></label>
+    </div>
+    <div id="o-salida" aria-live="polite"></div>
+  </section>
+
+  <section class="tarjeta" aria-labelledby="t-fase">
+    <h2 id="t-fase">Diferencia de fase</h2>
+    <div class="fila-controles">
+      <label>Frecuencia (Hz)<input id="f-f" type="number" step="any" value="100"></label>
+      <label>Δt = t₂ − t₁ (ms)<input id="f-dt" type="number" step="any" value="1"></label>
+      <label>Fase propia 1 (°)<input id="f-p1" type="number" step="any" value="0"></label>
+      <label>Fase propia 2 (°)<input id="f-p2" type="number" step="any" value="0"></label>
+      <label class="casilla"><input id="f-pol" type="checkbox"> Polaridad invertida</label>
+    </div>
+    <div id="f-salida" aria-live="polite"></div>
+  </section>
+
+  <section class="tarjeta" aria-labelledby="t-spl">
+    <h2 id="t-spl">Nivel (SPL)</h2>
+    <h3>Desde presión eficaz</h3>
+    <div class="fila-controles">
+      <label>Presión eficaz (Pa)<input id="s-p" type="number" step="any" value="1"></label>
+    </div>
+    <div id="s-salida-p" aria-live="polite"></div>
+    <h3>Con la distancia</h3>
+    <div class="fila-controles">
+      <label>Nivel L₀ (dB)<input id="s-l0" type="number" step="any" value="100"></label>
+      <label>a r₀ (m)<input id="s-r0" type="number" step="any" value="1"></label>
+      <label>Distancia r (m)<input id="s-r" type="number" step="any" value="10"></label>
+      <label>L₀ es…<select id="s-escala">
+        <option value="calibrada">dB SPL (calibrado)</option>
+        <option value="relativa">Nivel digital (relativo)</option>
+      </select></label>
+    </div>
+    <div id="s-salida-d" aria-live="polite"></div>
+  </section>
+</main>
+
+<footer class="pie">
+  Resultados de <strong>modelo ideal</strong> salvo que se indique otra cosa. Revisa los supuestos de cada cálculo antes de usarlos en un evento.
+</footer>
+
+<script type="module" src="./dist/frontend/main.js"></script>
+</body>
+</html>

@@ -1,12 +1,13 @@
 {
-  // Compila la interfaz (app/) y el núcleo (core/) a JavaScript para el navegador.
-  // Salida: app/dist/app/main.js y app/dist/core/*.js. Se ejecuta con `npm run build:app`.
+  // Compila la interfaz (frontend/) y el núcleo (core/) a JavaScript para el navegador.
+  // Salida: frontend/dist/frontend/*.js y frontend/dist/core/*.js. Se ejecuta con `npm run build`.
   "extends": "./tsconfig.json",
   "compilerOptions": {
     "noEmit": false,
-    "outDir": "app/dist",
+    "outDir": "frontend/dist",
     "rootDir": ".",
     "rewriteRelativeImportExtensions": true
   },
-  "include": ["app/**/*.ts", "core/**/*.ts"]
+  "include": ["frontend/**/*.ts", "core/**/*.ts"],
+  "exclude": ["frontend/dist/**"]
 }

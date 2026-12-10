@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { cargasPorCircuito, vatiosTotales } from "../../app/stage-plot-energia.ts";
-import { elementoNuevo, leerPlano, planoNuevo } from "../../app/stage-plot-modelo.ts";
-import { arrastrarEn3d, capturarPosturas, cargaDeTarima, moverEnGrupo, restaurarPosturas } from "../../app/stage-plot-movimiento.ts";
-import { compararPlanos } from "../../app/stage-plot-versiones.ts";
+import { cargasPorCircuito, vatiosTotales } from "../../frontend/stage-plot-energia.ts";
+import { elementoNuevo, leerPlano, planoNuevo } from "../../frontend/stage-plot-modelo.ts";
+import { arrastrarEn3d, capturarPosturas, cargaDeTarima, moverEnGrupo, restaurarPosturas } from "../../frontend/stage-plot-movimiento.ts";
+import { compararPlanos } from "../../frontend/stage-plot-versiones.ts";
 
 const equipo = (vatios?: number, circuito?: string) => ({ ...elementoNuevo("pa", 1, 1), ...(vatios === undefined ? {} : { vatios }), ...(circuito ? { circuito } : {}) });
 
@@ -90,7 +90,7 @@ describe("la tarima lleva lo que sostiene", () => {
   });
 });
 
-import { girarConCarga } from "../../app/stage-plot-movimiento.ts";
+import { girarConCarga } from "../../frontend/stage-plot-movimiento.ts";
 
 describe("girar una tarima con su carga", () => {
   function montaje() {

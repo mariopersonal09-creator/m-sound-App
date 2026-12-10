@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { doc, etiquetaDocumento, nombreEnListaDeCanales, pantalla, tipoDeSalida, tiposEnIngles, traducirNombre, usarIdioma } from "../../app/stage-plot-idioma.ts";
-import { elementoNuevo, gruposEquipo, tipos, type Tipo } from "../../app/stage-plot-modelo.ts";
+import { doc, etiquetaDocumento, nombreEnListaDeCanales, pantalla, tipoDeSalida, tiposEnIngles, traducirNombre, usarIdioma } from "../../frontend/stage-plot-idioma.ts";
+import { elementoNuevo, gruposEquipo, tipos, type Tipo } from "../../frontend/stage-plot-modelo.ts";
 
 afterEach(() => usarIdioma("es"));
 

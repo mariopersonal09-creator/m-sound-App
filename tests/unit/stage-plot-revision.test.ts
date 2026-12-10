@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { escenarios, planoDeEscenario } from "../../app/stage-plot-conjuntos.ts";
-import { elementoNuevo, planoNuevo, type Elemento, type Plano, type Tipo } from "../../app/stage-plot-modelo.ts";
-import { giroHacia, resumenRevision, revisarPlano } from "../../app/stage-plot-revision.ts";
+import { escenarios, planoDeEscenario } from "../../frontend/stage-plot-conjuntos.ts";
+import { elementoNuevo, planoNuevo, type Elemento, type Plano, type Tipo } from "../../frontend/stage-plot-modelo.ts";
+import { giroHacia, resumenRevision, revisarPlano } from "../../frontend/stage-plot-revision.ts";
 
 const controles = (plano: Plano) => revisarPlano(plano).map(h => h.control);
 const escenario = (id: string) => planoDeEscenario(escenarios.find(e => e.id === id)!);

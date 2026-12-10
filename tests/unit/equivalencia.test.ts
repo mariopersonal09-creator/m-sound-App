@@ -1,7 +1,7 @@
 // Prueba extra: el núcleo TypeScript da resultados IDÉNTICOS (bit a bit) a la copia de
-// trabajo extraída del HTML (tools/prototipo_extraido.mjs) y lanza los mismos mensajes.
+// trabajo extraída del HTML (scripts/prototipo_extraido.mjs) y lanza los mismos mensajes.
 import { describe, expect, it } from "vitest";
-import * as proto from "../../tools/prototipo_extraido.mjs";
+import * as proto from "../../scripts/prototipo_extraido.mjs";
 import { readWav } from "../../core/wav.ts";
 import { fft } from "../../core/fft.ts";
 import { spectrum, magnitudeAt, phaseAt } from "../../core/spectrum.ts";

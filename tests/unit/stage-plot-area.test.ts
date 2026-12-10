@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { areaValida, elementoNuevo, leerPlano, planoNuevo, recortarPlano } from "../../app/stage-plot-modelo.ts";
+import { areaValida, elementoNuevo, leerPlano, planoNuevo, recortarPlano } from "../../frontend/stage-plot-modelo.ts";
 
 describe("área de impresión", () => {
   it("solo sirve si mide al menos 1 m por lado y cabe en el escenario", () => {

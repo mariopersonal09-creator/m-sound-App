@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { cotaValida, lineaDeCota, longitudCota } from "../../app/stage-plot-cotas.ts";
-import { guiasDeArrastre } from "../../app/stage-plot-guias.ts";
-import { elementoNuevo, leerPlano, planoNuevo, recortarPlano } from "../../app/stage-plot-modelo.ts";
+import { cotaValida, lineaDeCota, longitudCota } from "../../frontend/stage-plot-cotas.ts";
+import { guiasDeArrastre } from "../../frontend/stage-plot-guias.ts";
+import { elementoNuevo, leerPlano, planoNuevo, recortarPlano } from "../../frontend/stage-plot-modelo.ts";
 
 describe("guías de la Planta 2D", () => {
   it("encuentra el centro del escenario y el eje de otro equipo, excluyendo lo que se mueve junto", () => {

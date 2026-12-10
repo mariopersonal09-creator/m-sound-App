@@ -5,7 +5,7 @@
 ## Hechos verificados
 
 - El [briefing](../../Documentos%20del%20proyecto/MSound_para_Claude/MSound_Proyecto_para_Claude.md) pide un proyecto JSON versionado con fuentes, receptores, zonas de audiencia, ambiente y variantes A/B. P4 depende de que las cifras de la comparación se puedan reproducir con el motor local, sin IA.
-- Las páginas de [calculadoras](../app/main.ts), [interferencias](../app/interferencias.ts) y [arreglo](../app/arreglo.ts) leen sus propios formularios. La página de arreglo ya calcula A/B, pero los parámetros de cada página no se guardan en un archivo común. La app se sirve al navegador desde un [servidor local](../tools/servidor.mjs).
+- Las páginas de [calculadoras](../frontend/main.ts), [interferencias](../frontend/interferencias.ts) y [arreglo](../frontend/arreglo.ts) leen sus propios formularios. La página de arreglo ya calcula A/B, pero los parámetros de cada página no se guardan en un archivo común. La app se sirve al navegador desde un [servidor local](../backend/servidor.ts).
 - El núcleo ya separa los contratos de cálculo. [FuenteCoherente](../core/interferencia.ts) incluye posición, orientación, nivel, polar, fase y retardo. [ConfiguracionArreglo](../core/arreglo.ts) ubica los elementos a partir del colgado, las dimensiones y los ángulos. [Malla](../core/mapa.ts) representa un rectángulo a una altura fija. [Espectro](../core/mapa_multi.ts) representa una frecuencia o una banda con excitación. [Procedencia](../core/resultado.ts) registra origen, escala y supuestos.
 - La [comparación de arreglos](../core/uniformidad.ts) usa la misma malla, el mismo espectro y el mismo modo de suma. La directividad de un arreglo se evalúa mediante una función creada en memoria. El [perfil comercial](../core/perfil_arreglo.ts) tiene su propio formato y guarda ángulos y fase en grados. [Directividad de un elemento](../core/elemento.ts) · [Conversión de arreglos a fuentes](../core/motor_arreglo.ts)
 
@@ -112,12 +112,12 @@ Las llegadas de la tabla se muestran redondeadas. La prueba compara valores del 
 |---|---|
 | `core/escenario.ts` | Contrato de la versión 1, lectura, validación y escritura, con reutilización de las reglas del núcleo. |
 | `core/escenario_motor.ts` | Adaptar los datos del archivo a retardos, interferencias y arreglos. Reconstruir directividades, resolver referencias y producir resultados con el motor existente. |
-| `app/escenario_archivo.ts` | Compartir los controles de abrir y guardar, la descarga y los avisos en la interfaz local. |
+| `frontend/escenario_archivo.ts` | Compartir los controles de abrir y guardar, la descarga y los avisos en la interfaz local. |
 | `escenarios/10m-frente-a-13-43m.msound.json` | Ejemplo sintético para abrir y reutilizar en la prueba de aceptación. |
 | `tests/unit/escenario.test.ts` | Versiones, validación, conservación de datos y conversión de unidades y perfiles. |
 | `tests/aceptacion/escenario_ab.test.ts` | Reproducción del ejemplo y comparaciones antes y después de guardar y abrir. |
 | `docs/escenarios.md` | Guía de uso sin conexión y referencia del formato aprobado. |
 
-Tras la aprobación se integrarían los controles en `app/index.html`, `app/interferencias.html` y `app/arreglo.html`, con sus controladores actuales. Primero se cerraría el ciclo de retardos con el ejemplo de aceptación. Luego se incorporaría la persistencia de polares y arreglos. P4 usaría el contrato cuando los dos flujos de comparación se puedan reproducir con el archivo local.
+Tras la aprobación se integrarían los controles en `frontend/index.html`, `frontend/interferencias.html` y `frontend/arreglo.html`, con sus controladores actuales. Primero se cerraría el ciclo de retardos con el ejemplo de aceptación. Luego se incorporaría la persistencia de polares y arreglos. P4 usaría el contrato cuando los dos flujos de comparación se puedan reproducir con el archivo local.
 
 **Decisión para aprobar:** versión 1 en un solo JSON, A y B completas, condiciones compartidas y recursos acústicos incluidos. Se propone habilitar primero el guardado y la reapertura del caso de retardos y usar su resultado de ida y vuelta como criterio para continuar con las otras vistas.

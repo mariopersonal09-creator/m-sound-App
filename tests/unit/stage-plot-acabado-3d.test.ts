@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { apoyoEnPiso, fotoEnRotulo, iluminarCara, rotuloVisible, ubicarRotulo } from "../../app/stage-plot-acabado-3d.ts";
-import { caja } from "../../app/stage-plot-equipo.ts";
+import { apoyoEnPiso, fotoEnRotulo, iluminarCara, rotuloVisible, ubicarRotulo } from "../../frontend/stage-plot-acabado-3d.ts";
+import { caja } from "../../frontend/stage-plot-equipo.ts";
 
 describe("acabado del escenario 3D", () => {
   it("ilumina de forma distinta una tapa y un frente oscuro y conserva colores RGB válidos", () => {

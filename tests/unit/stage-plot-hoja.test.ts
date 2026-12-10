@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { canalesDeHoja, distribuirHoja, leerHoja, referenciasHoja } from "../../app/stage-plot-hoja.ts";
-import { elementoNuevo, leerPlano, planoDemostracion3d, planoEjemplo, planoNuevo, planoVisible, recortarPlano } from "../../app/stage-plot-modelo.ts";
+import { canalesDeHoja, distribuirHoja, leerHoja, referenciasHoja } from "../../frontend/stage-plot-hoja.ts";
+import { elementoNuevo, leerPlano, planoDemostracion3d, planoEjemplo, planoNuevo, planoVisible, recortarPlano } from "../../frontend/stage-plot-modelo.ts";
 
 describe("Hoja técnica en planta", () => {
   it("abre el plano anterior sin inventar datos y conserva el cajetín escrito", () => {

@@ -189,8 +189,8 @@ La IA, si se usa, solo produce la orden. Todo lo demás sale del motor. Para dem
    escenario, alinear desde el menú, aceptar y guardar; cerrar la pestaña, reabrir el archivo y
    pulsar **Reproducir A/B**. La tabla debe ser la misma.
 5. **Opcional sin navegador:** el equipo tiene Node v26.13.0, que ejecuta TypeScript sin
-   compilar. Un `tools/reproducir_ab.mjs` podría imprimir la tabla desde el archivo con
-   `node tools/reproducir_ab.mjs escenario.msound.json`. No instala nada, pero hay que comprobarlo el
+   compilar. Un `scripts/reproducir_ab.mjs` podría imprimir la tabla desde el archivo con
+   `node scripts/reproducir_ab.mjs escenario.msound.json`. No instala nada, pero hay que comprobarlo el
    día 1 (decisión D8).
 
 **Cierre:** todas las pruebas en verde con `npm test`, la reproducción manual del punto 4
@@ -225,7 +225,7 @@ sin implementar. Esto es lo que P4 necesita de él:
 | Supuestos y procedencia | `procedencia` | Sí |
 | Saber si hay fase o referencia común medida | No hay un campo explícito. Se podría deducir de `procedencia.origen` y de los recursos, pero sería frágil | **Falta** (D2) |
 | Guardar la orden y su origen (`menu`/`texto`) para reproducir | No existe | **Falta** (D2) |
-| Leer y escribir el archivo en la app | `core/escenario.ts` y `app/escenario_archivo.ts` de esa propuesta | Sí |
+| Leer y escribir el archivo en la app | `core/escenario.ts` y `frontend/escenario_archivo.ts` de esa propuesta | Sí |
 
 **Se puede hacer antes de tener el formato** (días 1 a 4): orden, ejecutor, analizador, redactor e
 intérprete por reglas, trabajando con los tipos que ya existen (`Fuente`, `Receptor`) y escenarios
@@ -246,8 +246,8 @@ Todos los archivos son **nuevos**; no se modifica ninguno existente sin pedir pe
 | **3 · Analizador** | `core/asistente_analisis.ts`: unión de supuestos, sensibilidad (c y posiciones), tabla supuesto → medición, nulo ideal con rótulo de pendiente, marca de 0,5 ms. `tests/unit/asistente_analisis.test.ts`: 1 ms → nulo ideal de 500 Hz (ejemplo del briefing), sensibilidad a c del ejemplo (≈ ±0,10 ms), latencia sin cota reportada como tal. | `npx vitest run tests/unit/asistente_analisis.test.ts` · `npx tsc --noEmit` | Cada incertidumbre trae su medición sugerida y su efecto o «sin cota». |
 | **4 · Intérprete y redactor** | `core/asistente_interprete.ts` (reglas, sin IA) y `core/asistente_redactor.ts` (plantillas). `tests/unit/asistente_interprete.test.ts`: la pregunta del briefing, sin tildes, receptor ambiguo, receptor inexistente, frase fuera del conjunto. `tests/unit/asistente_redactor.test.ts`: misma entrada, mismo texto. | `npx vitest run tests/unit/asistente_interprete.test.ts tests/unit/asistente_redactor.test.ts` · `npm test` | La pregunta del briefing da la orden `alinear_en centro` con frente y fondo destacados. Las 183 pruebas anteriores siguen en verde. |
 | **5 · Adaptador y propuesta** *(requiere el formato implementado)* | `core/asistente_escenario.ts`: escenario ↔ tipos del motor (IDs ↔ nombres), propuesta reproducible y `verificarPropuesta`. `escenarios/asistente-frente-centro-fondo.msound.json` con el caso de la sección 3. `tests/unit/asistente_escenario.test.ts`. | `npx vitest run tests/unit/asistente_escenario.test.ts tests/aceptacion/caso_p4.test.ts` | Abrir el archivo, simular, guardar A+B y verificar da «coincide». Reabrir no suma el ajuste dos veces. |
-| **6 · Interfaz local** | `app/asistente.html`, `app/asistente.ts`, `app/asistente.css`: abrir escenario, campo de pregunta y menú «Alinear en», tabla, ajuste por caja, supuestos, mediciones sugeridas, aceptar/descartar, guardar, **Reproducir A/B**. Enlazarla desde `index.html` cambia un archivo existente: pedir permiso antes (D9). | `npm run app` → <http://127.0.0.1:5173/asistente.html> · `npx tsc --noEmit` | Con internet desconectado: abrir, alinear, aceptar, guardar, cerrar, reabrir y obtener la misma tabla. |
-| **7 · Aceptación y entrega** | `docs/caso_aceptacion_p4.md` al estilo del caso P3: comando, tablas, pasos en la interfaz, límites. Si se aprueba D8, `tools/reproducir_ab.mjs`. Proponer el texto para el README (cambio que necesita permiso). | `npm test` · `npx tsc --noEmit` · `npm run app` | Pruebas en verde y reproducción manual sin conexión anotada. |
+| **6 · Interfaz local** | `frontend/asistente.html`, `frontend/asistente.ts`, `frontend/asistente.css`: abrir escenario, campo de pregunta y menú «Alinear en», tabla, ajuste por caja, supuestos, mediciones sugeridas, aceptar/descartar, guardar, **Reproducir A/B**. Enlazarla desde `index.html` cambia un archivo existente: pedir permiso antes (D9). | `npm run app` → <http://127.0.0.1:5173/asistente.html> · `npx tsc --noEmit` | Con internet desconectado: abrir, alinear, aceptar, guardar, cerrar, reabrir y obtener la misma tabla. |
+| **7 · Aceptación y entrega** | `docs/caso_aceptacion_p4.md` al estilo del caso P3: comando, tablas, pasos en la interfaz, límites. Si se aprueba D8, `scripts/reproducir_ab.mjs`. Proponer el texto para el README (cambio que necesita permiso). | `npm test` · `npx tsc --noEmit` · `npm run app` | Pruebas en verde y reproducción manual sin conexión anotada. |
 | *8 · Opcional* | Solo si apruebas D1 con un modelo de lenguaje: adaptador en el servidor local que pide al modelo **únicamente** la orden en el formato fijo, la valida y, si falla, deja el menú. Pruebas con un intérprete simulado, sin red. | `npx vitest run tests/unit/asistente_interprete_ia.test.ts` | La orden del modelo y la del menú dan la misma tabla. Sin conexión, todo sigue funcionando. |
 
 ## 9. Decisiones que necesitan a Mario
@@ -261,7 +261,7 @@ Todos los archivos son **nuevos**; no se modifica ninguno existente sin pedir pe
 | **D5** | Tolerancia para «empate» y para «recibe retardo». | 10⁻¹² s, la del caso existente, aplicada en el código nuevo sin tocar `retardo.ts`. |
 | **D6** | A partir de qué separación se deja de hablar de nulo y se habla de eco. | Propongo discutirlo con datos; mientras tanto, mostrar el nulo ideal solo por debajo de un valor que tú fijes. |
 | **D7** | Cotas para la sensibilidad: ±1,2 m/s en c (≈ ±2 °C) y ±0,05 m en posiciones. | Usarlas como valores por defecto editables y mostrar siempre cuáles se usaron. |
-| **D8** | ¿Se agrega `tools/reproducir_ab.mjs` para reproducir sin navegador? | Sí, si el día 1 confirma que Node ejecuta los `.ts` sin instalar nada. |
+| **D8** | ¿Se agrega `scripts/reproducir_ab.mjs` para reproducir sin navegador? | Sí, si el día 1 confirma que Node ejecuta los `.ts` sin instalar nada. |
 | **D9** | Cambios a archivos existentes al final: enlace en `index.html` y sección en `README.md`. | Pedirlos aparte cuando la página funcione. |
 | **D10** | Cuál de los dos planes se adopta (`plan_etapa5.md` o este). | Ver la tabla siguiente. |
 

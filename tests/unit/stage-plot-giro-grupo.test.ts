@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { elementoNuevo, girarGrupo, planoNuevo } from "../../app/stage-plot-modelo.ts";
+import { elementoNuevo, girarGrupo, planoNuevo } from "../../frontend/stage-plot-modelo.ts";
 
 function conGrupo() {
   const plano = planoNuevo();
