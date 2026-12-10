@@ -1,8 +1,8 @@
 // Día 36: escribir y leer WAV de varios canales.
 import { describe, expect, it } from "vitest";
-import { readWav } from "../../core/wav.ts";
-import { escribirWav, leerWavMulticanal } from "../../core/wav_multicanal.ts";
-import { ErrorDeEntrada } from "../../core/validacion.ts";
+import { readWav } from "../../backend/core/wav.ts";
+import { escribirWav, leerWavMulticanal } from "../../backend/core/wav_multicanal.ts";
+import { ErrorDeEntrada } from "../../backend/core/validacion.ts";
 
 const senal = (n: number, f: (i: number) => number) => Float32Array.from({ length: n }, (_, i) => f(i));
 

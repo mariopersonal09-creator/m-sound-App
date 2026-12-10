@@ -16,13 +16,4 @@ export function procedencia(origen: Origen, escala: Escala, supuestos: string[])
   return { origen, escala, supuestos: [...supuestos] };
 }
 
-export const NOMBRE_ORIGEN: Record<Origen, string> = {
-  modelo_ideal: "Modelo ideal",
-  medicion: "Medición",
-  perfil_fabricante: "Perfil de fabricante",
-};
-
-export const NOMBRE_ESCALA: Record<Escala, string> = {
-  relativa: "Escala relativa",
-  calibrada: "Escala calibrada",
-};
+export { NOMBRE_ESCALA, NOMBRE_ORIGEN } from "../../compartido/etiquetas.ts";

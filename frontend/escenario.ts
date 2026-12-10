@@ -1,16 +1,13 @@
 // Página del escenario (Etapa 5A). Abre un .msound.json, muestra qué contiene, reproduce sus
-// cifras A/B con el núcleo y lo guarda. No calcula nada por su cuenta: todo pasa por
-// core/escenario.ts y core/escenario_motor.ts, que tienen pruebas.
+// cifras A/B y lo guarda. No calcula nada: lee, valida, reproduce y alinea el backend
+// (backend/servicios/escenario.ts). Esta página solo muestra.
 
-import { NOMBRE_EXCITACION } from "../core/bandas.ts";
-import { escribirEscenario, leerEscenario, type Escenario } from "../core/escenario.ts";
-import {
-  alinearEscenario, fuentesInterferencia, reproducirArregloAB, reproducirRetardoAB, type ReproduccionRetardo,
-} from "../core/escenario_motor.ts";
-import { NOMBRE_MODO, nivelEnBanda, sumaEnPunto } from "../core/interferencia.ts";
-import { NOMBRE_ESCALA, NOMBRE_ORIGEN, type Procedencia } from "../core/resultado.ts";
-import type { EvaluacionReceptor } from "../core/retardo.ts";
-import { ErrorDeEntrada } from "../core/validacion.ts";
+import type { Escenario } from "../.contrato/backend/core/escenario";
+import type { ReproduccionRetardo } from "../.contrato/backend/core/escenario_motor";
+import type { Procedencia } from "../.contrato/backend/core/resultado";
+import type { EvaluacionReceptor } from "../.contrato/backend/core/retardo";
+import { NOMBRE_ESCALA, NOMBRE_EXCITACION, NOMBRE_MODO, NOMBRE_ORIGEN } from "../compartido/etiquetas.ts";
+import { mensajeDeError, servicio } from "./servidor.ts";
 import { descargarTexto, leerArchivoElegido, nombreSeguro } from "./escenario_archivo.ts";
 
 // ---------- utilidades ----------
@@ -59,15 +56,15 @@ function bloqueProcedencia(p: Procedencia): HTMLElement {
 }
 
 function mensajeDe(error: unknown): HTMLElement {
-  const texto = error instanceof ErrorDeEntrada ? error.message : `Error inesperado: ${(error as Error).message}`;
+  const texto = mensajeDeError(error);
   const p = el("p", texto, "error");
   p.setAttribute("role", "alert");
   return p;
 }
 
 /** Pinta el resultado de `calcular` en `id`; si falla, muestra el mensaje ahí mismo. */
-function pintar(id: string, calcular: () => HTMLElement[]): void {
-  try { $(id).replaceChildren(...calcular()); } catch (e) { $(id).replaceChildren(mensajeDe(e)); }
+async function pintar(id: string, calcular: () => HTMLElement[] | Promise<HTMLElement[]>): Promise<void> {
+  try { $(id).replaceChildren(...await calcular()); } catch (e) { $(id).replaceChildren(mensajeDe(e)); }
 }
 
 // ---------- estado ----------
@@ -167,33 +164,28 @@ function tablaRetardo(r: ReproduccionRetardo): HTMLElement[] {
   return salida;
 }
 
-function reproduccion(e: Escenario): HTMLElement[] {
-  if (e.analisis.tipo === "retardo") return tablaRetardo(reproducirRetardoAB(e));
+async function reproduccion(e: Escenario): Promise<HTMLElement[]> {
+  const rep = await servicio.escenario.reproducir(e);
+  if (rep.tipo === "retardo") return tablaRetardo(rep.retardo);
 
-  if (e.analisis.tipo === "interferencia") {
-    const esp = e.analisis.espectro!, modo = e.analisis.modoSuma!, c = e.ambiente.velocidadSonido;
-    const variantes = (["A", "B"] as const).filter(v => e.variantes[v]);
-    const fuentes = Object.fromEntries(variantes.map(v => [v, fuentesInterferencia(e, v)]));
-    const nivel = (v: "A" | "B", punto: { x: number; y: number; z: number }, m: typeof modo) => (esp.tipo === "frecuencia"
-      ? sumaEnPunto(fuentes[v], punto, esp.frecuencia, m, c)
-      : nivelEnBanda(fuentes[v], punto, esp.banda, m, esp.excitacion, c));
-    const filas = e.receptores.map(r => {
-      const celdas = variantes.flatMap(v => [fmtDb(nivel(v, r.posicion, "coherente").nivel), fmtDb(nivel(v, r.posicion, "incoherente").nivel)]);
-      const dif = variantes.length === 2 ? [fmtDif(nivel("B", r.posicion, modo).nivel - nivel("A", r.posicion, modo).nivel)] : [];
-      return [r.nombre, ...celdas, ...dif];
-    });
+  if (rep.tipo === "interferencia") {
+    const { espectro: esp, modo, variantes } = rep;
+    const filas = rep.filas.map(f => [
+      f.receptor,
+      ...f.niveles.flatMap(n => [fmtDb(n.coherente), fmtDb(n.incoherente)]),
+      ...(f.diferencia === undefined ? [] : [fmtDif(f.diferencia)]),
+    ]);
     const cabecera = ["Receptor", ...variantes.flatMap(v => [`${v} coherente`, `${v} incoherente`]), ...(variantes.length === 2 ? [`B − A, suma ${modo}`] : [])];
-    const muestra = nivel("A", e.receptores[0].posicion, modo);
     return [
       el("p", esp.tipo === "frecuencia" ? `Niveles a ${fmtHz(esp.frecuencia)}.` : `Niveles en la banda ${fmtHz(esp.banda.inferior)}–${fmtHz(esp.banda.superior)}.`, "sub"),
       tabla(cabecera, filas),
-      bloqueProcedencia({ ...muestra.procedencia, supuestos: [...muestra.procedencia.supuestos, ...e.procedencia.supuestos] }),
+      bloqueProcedencia(rep.procedencia),
     ];
   }
 
   // arreglo
-  if (!e.variantes.B) return [el("p", "El escenario solo tiene la variante A: no hay nada que comparar.", "sub")];
-  const r = reproducirArregloAB(e);
+  if (!rep.comparacion) return [el("p", "El escenario solo tiene la variante A: no hay nada que comparar.", "sub")];
+  const r = rep.comparacion;
   const pct = (n: number) => `${fmt(n, 1)} %`;
   const disp = (n: number) => (Number.isFinite(n) ? `${fmt(n, 1)} dB` : n === Infinity ? "∞" : "—");
   return [
@@ -252,8 +244,8 @@ function pintarTodo(): void {
   for (const id of ["e-sec-contenido", "e-sec-ab"]) $(id).hidden = !actual;
   if (!actual) { $("e-sec-alinear").hidden = true; return; }
   const e = actual;
-  pintar("e-contenido", () => contenido(e));
-  pintar("e-ab", () => reproduccion(e));
+  void pintar("e-contenido", () => contenido(e));
+  void pintar("e-ab", () => reproduccion(e));
   prepararAlinear(e);
 }
 
@@ -265,7 +257,13 @@ entrada.addEventListener("change", async () => {
   entrada.value = ""; // permite volver a elegir el mismo archivo
   if (!archivo) return;
   if (cambiosSinGuardar && !window.confirm("El escenario abierto tiene cambios sin guardar. ¿Abrir otro y descartarlos?")) return;
-  const l = leerEscenario(archivo.texto);
+  let l: Awaited<ReturnType<typeof servicio.escenario.abrir>>;
+  try {
+    l = await servicio.escenario.abrir(archivo.texto);
+  } catch (error) {
+    pintarEstado(mensajeDe(error));
+    return;
+  }
   if (!l.escenario) {
     const caja = el("div", undefined, "error");
     caja.setAttribute("role", "alert");
@@ -284,11 +282,11 @@ entrada.addEventListener("change", async () => {
   pintarTodo();
 });
 
-$("e-guardar").addEventListener("click", () => {
+$("e-guardar").addEventListener("click", async () => {
   if (!actual) return;
   try {
     const nombre = nombreSeguro(actual.id);
-    descargarTexto(nombre, escribirEscenario(actual));
+    descargarTexto(nombre, await servicio.escenario.escribir(actual));
     cambiosSinGuardar = false;
     migradoDesde = undefined;
     nombreArchivo = nombre;
@@ -301,11 +299,12 @@ $("e-guardar").addEventListener("click", () => {
 $("e-proponer").addEventListener("click", () => {
   if (!actual) return;
   const receptorId = $<HTMLSelectElement>("e-receptor").value;
-  pintar("e-propuesta", () => {
-    propuesta = alinearEscenario(actual!, receptorId, "menu");
+  void pintar("e-propuesta", async () => {
+    const r = await servicio.escenario.alinear(actual!, receptorId);
+    propuesta = r.propuesta;
     $("e-aceptar").hidden = false;
     $("e-descartar").hidden = false;
-    return [el("h3", "Propuesta (todavía no se aplicó)"), ...tablaRetardo(reproducirRetardoAB(propuesta))];
+    return [el("h3", "Propuesta (todavía no se aplicó)"), ...tablaRetardo(r.retardo)];
   });
 });
 

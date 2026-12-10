@@ -2,9 +2,9 @@
 // trabajo extraída del HTML (scripts/prototipo_extraido.mjs) y lanza los mismos mensajes.
 import { describe, expect, it } from "vitest";
 import * as proto from "../../scripts/prototipo_extraido.mjs";
-import { readWav } from "../../core/wav.ts";
-import { fft } from "../../core/fft.ts";
-import { spectrum, magnitudeAt, phaseAt } from "../../core/spectrum.ts";
+import { readWav } from "../../backend/core/wav.ts";
+import { fft } from "../../backend/core/fft.ts";
+import { spectrum, magnitudeAt, phaseAt } from "../../backend/core/spectrum.ts";
 import { buildWav, seededRandom } from "./ayudas_wav.ts";
 
 const random = seededRandom(20261129);

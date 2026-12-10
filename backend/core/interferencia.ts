@@ -46,10 +46,7 @@ export interface FuenteCoherente {
 
 export type ModoSuma = "coherente" | "incoherente";
 
-export const NOMBRE_MODO: Record<ModoSuma, string> = {
-  coherente: "Coherente (misma señal)",
-  incoherente: "Incoherente (señales independientes)",
-};
+export { NOMBRE_MODO } from "../../compartido/etiquetas.ts";
 
 /** Lo que no depende de la frecuencia: amplitud, llegada y fase inicial de una caja en un punto. */
 export interface Contribucion {

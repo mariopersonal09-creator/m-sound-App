@@ -6,8 +6,8 @@
 
 - El [briefing](../../Documentos%20del%20proyecto/MSound_para_Claude/MSound_Proyecto_para_Claude.md) pide un proyecto JSON versionado con fuentes, receptores, zonas de audiencia, ambiente y variantes A/B. P4 depende de que las cifras de la comparación se puedan reproducir con el motor local, sin IA.
 - Las páginas de [calculadoras](../frontend/main.ts), [interferencias](../frontend/interferencias.ts) y [arreglo](../frontend/arreglo.ts) leen sus propios formularios. La página de arreglo ya calcula A/B, pero los parámetros de cada página no se guardan en un archivo común. La app se sirve al navegador desde un [servidor local](../backend/servidor.ts).
-- El núcleo ya separa los contratos de cálculo. [FuenteCoherente](../core/interferencia.ts) incluye posición, orientación, nivel, polar, fase y retardo. [ConfiguracionArreglo](../core/arreglo.ts) ubica los elementos a partir del colgado, las dimensiones y los ángulos. [Malla](../core/mapa.ts) representa un rectángulo a una altura fija. [Espectro](../core/mapa_multi.ts) representa una frecuencia o una banda con excitación. [Procedencia](../core/resultado.ts) registra origen, escala y supuestos.
-- La [comparación de arreglos](../core/uniformidad.ts) usa la misma malla, el mismo espectro y el mismo modo de suma. La directividad de un arreglo se evalúa mediante una función creada en memoria. El [perfil comercial](../core/perfil_arreglo.ts) tiene su propio formato y guarda ángulos y fase en grados. [Directividad de un elemento](../core/elemento.ts) · [Conversión de arreglos a fuentes](../core/motor_arreglo.ts)
+- El núcleo ya separa los contratos de cálculo. [FuenteCoherente](../backend/core/interferencia.ts) incluye posición, orientación, nivel, polar, fase y retardo. [ConfiguracionArreglo](../backend/core/arreglo.ts) ubica los elementos a partir del colgado, las dimensiones y los ángulos. [Malla](../backend/core/mapa.ts) representa un rectángulo a una altura fija. [Espectro](../backend/core/mapa_multi.ts) representa una frecuencia o una banda con excitación. [Procedencia](../backend/core/resultado.ts) registra origen, escala y supuestos.
+- La [comparación de arreglos](../backend/core/uniformidad.ts) usa la misma malla, el mismo espectro y el mismo modo de suma. La directividad de un arreglo se evalúa mediante una función creada en memoria. El [perfil comercial](../backend/core/perfil_arreglo.ts) tiene su propio formato y guarda ángulos y fase en grados. [Directividad de un elemento](../backend/core/elemento.ts) · [Conversión de arreglos a fuentes](../backend/core/motor_arreglo.ts)
 
 ## Propuesta para aprobación
 
@@ -110,8 +110,8 @@ Las llegadas de la tabla se muestran redondeadas. La prueba compara valores del 
 
 | Archivo nuevo | Responsabilidad |
 |---|---|
-| `core/escenario.ts` | Contrato de la versión 1, lectura, validación y escritura, con reutilización de las reglas del núcleo. |
-| `core/escenario_motor.ts` | Adaptar los datos del archivo a retardos, interferencias y arreglos. Reconstruir directividades, resolver referencias y producir resultados con el motor existente. |
+| `backend/core/escenario.ts` | Contrato de la versión 1, lectura, validación y escritura, con reutilización de las reglas del núcleo. |
+| `backend/core/escenario_motor.ts` | Adaptar los datos del archivo a retardos, interferencias y arreglos. Reconstruir directividades, resolver referencias y producir resultados con el motor existente. |
 | `frontend/escenario_archivo.ts` | Compartir los controles de abrir y guardar, la descarga y los avisos en la interfaz local. |
 | `escenarios/10m-frente-a-13-43m.msound.json` | Ejemplo sintético para abrir y reutilizar en la prueba de aceptación. |
 | `tests/unit/escenario.test.ts` | Versiones, validación, conservación de datos y conversión de unidades y perfiles. |

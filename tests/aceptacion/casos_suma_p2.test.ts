@@ -3,8 +3,8 @@
 //  +3,01 dB. Con 1 ms de diferencia, igual amplitud e igual fase inicial, el primer nulo
 //  ideal cae a 500 Hz.»
 import { describe, expect, it } from "vitest";
-import { frecuenciasLogaritmicas, curvaEnPunto, nulosIdeales, sumaEnPunto, type FuenteCoherente } from "../../core/interferencia.ts";
-import { polarOmnidireccional } from "../../core/polar.ts";
+import { frecuenciasLogaritmicas, curvaEnPunto, nulosIdeales, sumaEnPunto, type FuenteCoherente } from "../../backend/core/interferencia.ts";
+import { polarOmnidireccional } from "../../backend/core/polar.ts";
 
 const caja = (nombre: string, x: number, retardo = 0): FuenteCoherente => ({
   nombre, posicion: { x, y: 0, z: 0 }, orientacion: { azimut: 0, elevacion: 0 }, polar: polarOmnidireccional(1000),

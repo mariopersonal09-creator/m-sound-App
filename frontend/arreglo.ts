@@ -1,21 +1,15 @@
-// Página del arreglo vertical (Etapa 4). Solo lee campos, llama al núcleo y dibuja.
-// Ningún cálculo físico vive aquí: están en core/arreglo.ts, core/elemento.ts,
-// core/motor_arreglo.ts, core/corte.ts y core/uniformidad.ts, con pruebas.
-// La interfaz muestra grados; el núcleo usa radianes.
+// Página del arreglo vertical (Etapa 4). Solo lee campos, los envía al backend
+// (backend/servicios/arreglo.ts) y dibuja lo que responde. Ningún cálculo vive aquí.
+// La interfaz muestra grados; el backend devuelve radianes.
 
-import { ubicarElementos, type ConfiguracionArreglo, type ElementoUbicado } from "../core/arreglo.ts";
-import { bandasTercioOctava, type Excitacion } from "../core/bandas.ts";
-import { corteVertical, perfilFrenteFondo, type Corte, type Perfil } from "../core/corte.ts";
-import { directividadLinea } from "../core/elemento.ts";
-import { gradosARadianes as rad } from "../core/fase.ts";
-import { NOMBRE_MODO, type ModoSuma } from "../core/interferencia.ts";
-import type { Malla } from "../core/mapa.ts";
-import type { Espectro } from "../core/mapa_multi.ts";
-import { fuentesDeArreglo, mapaArreglo, type FuenteArreglo, type MapaArreglo } from "../core/motor_arreglo.ts";
-import { polarGaussiana } from "../core/polar.ts";
-import { NOMBRE_ESCALA, NOMBRE_ORIGEN, type Procedencia } from "../core/resultado.ts";
-import { compararMapas, type ComparacionAB, type Rango } from "../core/uniformidad.ts";
-import { ErrorDeEntrada, exigirFinito, exigirPositivo } from "../core/validacion.ts";
+import type { Excitacion } from "../.contrato/backend/core/bandas";
+import type { Corte, Perfil } from "../.contrato/backend/core/corte";
+import type { ModoSuma } from "../.contrato/backend/core/interferencia";
+import type { MapaArreglo } from "../.contrato/backend/core/motor_arreglo";
+import type { Procedencia } from "../.contrato/backend/core/resultado";
+import type { EntradaArreglo } from "../.contrato/backend/servicios/arreglo";
+import { NOMBRE_ESCALA, NOMBRE_MODO, NOMBRE_ORIGEN } from "../compartido/etiquetas.ts";
+import { mensajeDeError, servicio, type ResultadoDe } from "./servidor.ts";
 
 // ---------- utilidades ----------
 
@@ -48,7 +42,7 @@ function bloqueProcedencia(p: Procedencia): HTMLElement {
 }
 
 function mensajeDe(error: unknown): HTMLElement {
-  const mensaje = error instanceof ErrorDeEntrada ? error.message : `Error inesperado: ${(error as Error).message}`;
+  const mensaje = mensajeDeError(error);
   const p = el("p", mensaje, "error");
   p.setAttribute("role", "alert");
   return p;
@@ -121,65 +115,31 @@ function leyendaRampa(referencia: number, nota: string): HTMLElement {
 
 // ---------- lectura de la escena ----------
 
-/** «0 1 2,5» → [0, 1, 2.5] (grados). Separadores: espacios o punto y coma. */
-function leerAngulos(texto: string, campo: string): number[] {
-  const partes = texto.trim() ? texto.trim().split(/[\s;]+/) : [];
-  return partes.map((p, k) => {
-    const v = Number(p.replace(",", "."));
-    if (!Number.isFinite(v)) throw new ErrorDeEntrada(campo, `${campo}: «${p}» (ángulo ${k + 1}) no es un número.`);
-    return v;
-  });
-}
-
-interface Escena {
-  cfg: Record<"A" | "B", ConfiguracionArreglo>;
-  elementos: Record<"A" | "B", ElementoUbicado[]>;
-  fuentes: Record<"A" | "B", FuenteArreglo[]>;
-  malla: Malla;
-  espectro: Espectro;
-  modo: ModoSuma;
-  rango: Rango;
-  c: number;
-}
-
-function leerEscena(): Escena {
-  const h = num("a-h");
-  // En la página se escribe en grados: se valida aquí para que el mensaje hable de grados, no de radianes.
-  const aperturaH = exigirPositivo(num("a-ah"), "Apertura horizontal (°)");
-  const directividad = directividadLinea(h, polarGaussiana(1000, rad(aperturaH), rad(40)));
-  const opciones = { directividad, nivelEje: 0, distanciaReferencia: 1, escala: "relativa" as const };
-  const cfg = {} as Escena["cfg"], elementos = {} as Escena["elementos"], fuentes = {} as Escena["fuentes"];
-  for (const fila of document.querySelectorAll<HTMLTableRowElement>("#a-config tbody tr")) {
-    const nombre = fila.dataset.arreglo as "A" | "B";
-    const campo = (k: string) => fila.querySelector(`[data-k="${k}"]`) as HTMLInputElement;
-    const angulos = leerAngulos(campo("angulos").value, `Arreglo ${nombre}: ángulos`);
-    const z = exigirFinito(campo("z").valueAsNumber, `Arreglo ${nombre}: altura de colgado (m)`);
-    const inclinacion = exigirFinito(campo("incl").valueAsNumber, `Arreglo ${nombre}: inclinación del 1.er elemento (°)`);
-    cfg[nombre] = {
-      nombre, colgado: { x: 0, y: 0, z }, azimut: 0,
-      inclinacionSuperior: rad(inclinacion), angulos: angulos.map(rad),
-      altura: h, retrocesoCentro: num("a-ret"),
-    };
-    (fila.querySelector('[data-k="n"]') as HTMLElement).textContent = String(angulos.length + 1);
-    elementos[nombre] = ubicarElementos(cfg[nombre]);
-    fuentes[nombre] = fuentesDeArreglo(cfg[nombre], opciones);
-  }
-  const banda = bandasTercioOctava(125, 8000)[Number(sel("a-banda"))];
+/** Los campos de la página, tal como los escribió la persona. */
+function leerEntrada(): EntradaArreglo {
   return {
-    cfg, elementos, fuentes,
+    alturaElemento: num("a-h"), retrocesoCentro: num("a-ret"), aperturaHGrados: num("a-ah"),
+    configuraciones: [...document.querySelectorAll<HTMLTableRowElement>("#a-config tbody tr")].map(fila => {
+      const campo = (k: string) => fila.querySelector(`[data-k="${k}"]`) as HTMLInputElement;
+      return {
+        nombre: fila.dataset.arreglo as "A" | "B", angulos: campo("angulos").value,
+        z: campo("z").valueAsNumber, inclinacionGrados: campo("incl").valueAsNumber,
+      };
+    }),
+    banda: Number(sel("a-banda")), excitacion: sel("a-exc") as Excitacion, modo: sel("a-modo") as ModoSuma,
     malla: { xMin: num("a-xmin"), xMax: num("a-xmax"), yMin: num("a-ymin"), yMax: num("a-ymax"), paso: num("a-paso"), alturaOido: num("a-oido") },
-    espectro: { tipo: "banda", banda, excitacion: sel("a-exc") as Excitacion },
-    modo: sel("a-modo") as ModoSuma,
     rango: { minimo: num("a-rmin"), maximo: num("a-rmax") },
-    c: num("a-c"),
+    velocidad: num("a-c"),
   };
 }
 
-// ---------- estado ----------
+// ---------- estado (lo último que respondió el backend) ----------
 
-let escena: Escena | undefined;
-let comparacion: (ComparacionAB & { mapaA: MapaArreglo; mapaB: MapaArreglo }) | undefined;
-let perfiles: Record<"A" | "B", Perfil> | undefined;
+type Resultado = ResultadoDe<"arreglo", "calcular">;
+let entrada: EntradaArreglo | undefined;
+let escena: Pick<Resultado, "elementos" | "malla" | "referenciaPerfil"> | undefined;
+let comparacion: Resultado["comparacion"] | undefined;
+let perfiles: Resultado["perfiles"] | undefined;
 let corte: { corte: Corte; referencia: number; nombre: "A" | "B" } | undefined;
 
 // ---------- comparación A/B ----------
@@ -335,29 +295,11 @@ function dibujarCorte(): void {
   ctx.lineWidth = 1;
 }
 
-function calcularCorte(): HTMLElement[] {
-  if (!escena || !perfiles) return [];
+async function calcularCorte(): Promise<HTMLElement[]> {
+  if (!escena || !entrada) return [];
   const nombre = sel("a-ver-corte") as "A" | "B";
-  const fuentes = escena.fuentes[nombre];
-  const zArriba = Math.max(...escena.elementos[nombre].map(e => e.aristaSuperior.z));
-  const uAtras = Math.min(...escena.elementos[nombre].map(e => Math.min(e.aristaSuperior.y, e.aristaInferior.y, e.centro.y)));
-  const uMax = escena.malla.yMax;
-  const pasoInicial = Math.max(0.05, Math.ceil((uMax / 160) * 20) / 20);
-  // El paso del corte lo elige la página. Si el cálculo pasa del límite de trabajo (muchos
-  // elementos en una banda aguda), se duplica el paso hasta 4 veces y se avisa. Cada vez que
-  // se duplica, el trabajo baja a la cuarta parte.
-  let paso = pasoInicial, c: Corte | undefined;
-  for (let intento = 0; !c; intento++) {
-    try {
-      c = corteVertical(fuentes, {
-        origen: { x: 0, y: 0 }, azimut: 0, uMin: Math.floor(uAtras - 1), uMax, zMin: Math.min(0, escena.malla.alturaOido - 1), zMax: Math.ceil(zArriba + 2), paso,
-      }, escena.espectro, escena.modo, escena.c, PRESUPUESTO_ETAPA);
-    } catch (error) {
-      if (!(error instanceof ErrorDeEntrada) || error.campo !== "Corte" || intento >= 4) throw error;
-      paso *= 2;
-    }
-  }
-  const referencia = Math.max(...perfiles[nombre].niveles.filter(Number.isFinite));
+  const { corte: c, paso, pasoInicial } = await servicio.arreglo.corte(entrada, nombre);
+  const referencia = escena.referenciaPerfil[nombre];
   corte = { corte: c, referencia, nombre };
   dibujarCorte();
   $("a-corte").setAttribute("aria-label",
@@ -423,12 +365,14 @@ function dibujarPlanta(): void {
   ctx.fillStyle = color("--texto"); ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = "#0b0f14"; ctx.stroke();
 }
 
-function calcularPlanta(): HTMLElement[] {
+let referenciaPlanta = 0;
+
+async function calcularPlanta(): Promise<HTMLElement[]> {
   if (!comparacion) return [];
   const nombre = sel("a-ver-planta") as "A" | "B";
   const mapa = nombre === "A" ? comparacion.mapaA : comparacion.mapaB;
-  // Misma referencia de color para A y B: el mayor de los dos máximos, para poder compararlos a la vista.
-  const referencia = Math.max(comparacion.mapaA.maximo, comparacion.mapaB.maximo);
+  // Misma referencia de color para A y B (la da el backend): así se comparan a la vista.
+  const referencia = referenciaPlanta;
   planta = { mapa, referencia };
   dibujarPlanta();
   $("a-planta").setAttribute("aria-label",
@@ -471,47 +415,19 @@ function limpiarGraficos(): void {
   }
 }
 
-/**
- * Límite de trabajo de cada etapa en esta página: 10 millones de evaluaciones. Medido en Node,
- * eso es de 1 a 2 s (unos 5 a 11 millones por segundo). El núcleo admite hasta 60 millones,
- * pero con eso la página se congelaría varios segundos. La solución de fondo sería un Web Worker.
- */
-const PRESUPUESTO_ETAPA = 10_000_000;
-
-/** Número del cálculo en curso: si cambias un dato a mitad de camino, el cálculo viejo se abandona. */
+/** Número del cálculo en curso: si cambias un dato a mitad de camino, la respuesta vieja se descarta. */
 let generacion = 0;
-/** Devuelve el control al navegador un momento, para que la página no se congele entre etapas. */
-const ceder = () => new Promise<void>(resolver => setTimeout(resolver, 0));
 
-/**
- * Calcula por etapas (mapa A, mapa B, perfiles, planta y corte) y cede el turno entre una y
- * otra: la página sigue respondiendo mientras tanto. Si llega un cambio nuevo, este cálculo se
- * abandona. Todo sigue en el hilo principal: cada etapa, por separado, puede tardar algunas
- * décimas de segundo con arreglos grandes.
- */
+/** Pide al backend mapas, comparación y perfiles, y luego la planta y el corte. */
 async function calcularTodo(): Promise<void> {
   const mia = ++generacion;
   const vigente = () => mia === generacion;
   const estado = $("a-config-salida");
   estado.replaceChildren(el("p", "Calculando…", "sub"));
+  const e = leerEntrada();
+  let r: Resultado;
   try {
-    const e = leerEscena();
-    await ceder(); if (!vigente()) return;
-    const mapaA = mapaArreglo(e.fuentes.A, e.malla, e.espectro, e.modo, e.c, PRESUPUESTO_ETAPA);
-    await ceder(); if (!vigente()) return;
-    const mapaB = mapaArreglo(e.fuentes.B, e.malla, e.espectro, e.modo, e.c, PRESUPUESTO_ETAPA);
-    await ceder(); if (!vigente()) return;
-    const linea = { origen: { x: 0, y: 0 }, azimut: 0, desde: e.malla.yMin, hasta: e.malla.yMax, paso: Math.min(0.25, e.malla.paso), alturaOido: e.malla.alturaOido };
-    const nuevos = {
-      A: perfilFrenteFondo(e.fuentes.A, linea, e.espectro, e.modo, e.c, PRESUPUESTO_ETAPA),
-      B: perfilFrenteFondo(e.fuentes.B, linea, e.espectro, e.modo, e.c, PRESUPUESTO_ETAPA),
-    };
-    if (!vigente()) return;
-    comparacion = { ...compararMapas(mapaA, mapaB, e.rango), mapaA, mapaB };
-    perfiles = nuevos;
-    escena = e;
-    estado.replaceChildren(el("p",
-      `A: ${e.elementos.A.length} elementos, B: ${e.elementos.B.length}. Banda ${fmtHz(e.espectro.tipo === "banda" ? e.espectro.banda.centro : 0)}, suma ${NOMBRE_MODO[e.modo].toLowerCase()}.`, "sub"));
+    r = await servicio.arreglo.calcular(e);
   } catch (error) {
     if (!vigente()) return;
     limpiarGraficos();
@@ -519,6 +435,18 @@ async function calcularTodo(): Promise<void> {
     for (const id of SALIDAS) $(id).replaceChildren();
     return;
   }
+  if (!vigente()) return;
+  entrada = e;
+  escena = { elementos: r.elementos, malla: r.malla, referenciaPerfil: r.referenciaPerfil };
+  comparacion = r.comparacion;
+  perfiles = r.perfiles;
+  referenciaPlanta = r.referenciaPlanta;
+  for (const fila of document.querySelectorAll<HTMLTableRowElement>("#a-config tbody tr")) {
+    const nombre = fila.dataset.arreglo as "A" | "B";
+    (fila.querySelector('[data-k="n"]') as HTMLElement).textContent = String(r.elementos[nombre].length);
+  }
+  estado.replaceChildren(el("p",
+    `A: ${r.elementos.A.length} elementos, B: ${r.elementos.B.length}. Banda ${fmtHz(r.centroBanda)}, suma ${NOMBRE_MODO[e.modo].toLowerCase()}.`, "sub"));
   $("a-ab-salida").replaceChildren(...bloqueComparacion());
   dibujarPerfil();
   $("a-perfil").setAttribute("aria-label",
@@ -528,14 +456,14 @@ async function calcularTodo(): Promise<void> {
     ["Nivel al fondo", fmtDb(perfiles.A.niveles[perfiles.A.niveles.length - 1]), fmtDb(perfiles.B.niveles[perfiles.B.niveles.length - 1])],
     ["Fondo − frente (+ = más fuerte al fondo)", fmtDif(-perfiles.A.caidaFrenteFondo), fmtDif(-perfiles.B.caidaFrenteFondo)],
   ]));
-  recalcularVista("a-planta-salida", calcularPlanta);
-  await ceder(); if (!vigente()) return;
-  recalcularVista("a-corte-salida", calcularCorte);
+  await recalcularVista("a-planta-salida", calcularPlanta);
+  if (!vigente()) return;
+  await recalcularVista("a-corte-salida", calcularCorte);
 }
 
-function recalcularVista(id: string, calcular: () => HTMLElement[]): void {
+async function recalcularVista(id: string, calcular: () => Promise<HTMLElement[]>): Promise<void> {
   try {
-    $(id).replaceChildren(...calcular());
+    $(id).replaceChildren(...await calcular());
   } catch (error) {
     $(id).replaceChildren(mensajeDe(error));
   }
@@ -551,21 +479,25 @@ function programar(): void {
 // ---------- arranque ----------
 
 const selectorBanda = $<HTMLSelectElement>("a-banda");
-bandasTercioOctava(125, 8000).forEach((b, k) => {
-  const opcion = el("option", `${fmtHz(b.centro)} (${fmtHz(b.inferior)}–${fmtHz(b.superior)})`) as HTMLOptionElement;
-  opcion.value = String(k);
-  if (Math.abs(b.centro - 1995.26) < 1) opcion.selected = true;
-  selectorBanda.append(opcion);
-});
 
 document.querySelectorAll("#a-config input").forEach(e => e.addEventListener("input", programar));
 for (const id of ["a-h", "a-ret", "a-ah", "a-c", "a-modo", "a-banda", "a-exc", "a-xmin", "a-xmax", "a-ymin", "a-ymax", "a-paso", "a-oido", "a-rmin", "a-rmax"]) {
   $(id).addEventListener("input", programar);
 }
-$("a-ver-corte").addEventListener("input", () => recalcularVista("a-corte-salida", calcularCorte));
-$("a-ver-planta").addEventListener("input", () => recalcularVista("a-planta-salida", calcularPlanta));
+$("a-ver-corte").addEventListener("input", () => void recalcularVista("a-corte-salida", calcularCorte));
+$("a-ver-planta").addEventListener("input", () => void recalcularVista("a-planta-salida", calcularPlanta));
 window.addEventListener("resize", () => { dibujarPerfil(); dibujarCorte(); dibujarPlanta(); });
 iniciarEmergentePerfil();
 iniciarEmergenteCorte();
 iniciarEmergentePlanta();
-void calcularTodo();
+
+// Las bandas del selector también las da el backend.
+servicio.arreglo.bandas().then(lista => {
+  lista.forEach((b, k) => {
+    const opcion = el("option", `${fmtHz(b.centro)} (${fmtHz(b.inferior)}–${fmtHz(b.superior)})`) as HTMLOptionElement;
+    opcion.value = String(k);
+    if (Math.abs(b.centro - 1995.26) < 1) opcion.selected = true;
+    selectorBanda.append(opcion);
+  });
+  void calcularTodo();
+}).catch(error => $("a-config-salida").replaceChildren(mensajeDe(error)));

@@ -38,7 +38,7 @@ Regla práctica: si un archivo nuevo, leído con las reglas anteriores, podría 
 
 ### Qué guarda la app para poder migrar
 
-- Una tabla en `core/escenario_migracion.ts` con un paso por versión. En la versión 1 está vacía, porque no hay nada que migrar.
+- Una tabla en `backend/core/escenario_migracion.ts` con un paso por versión. En la versión 1 está vacía, porque no hay nada que migrar.
 - Por cada versión que se publique, un archivo de ejemplo en `tests/fixtures/escenarios/` (por ejemplo `v1_caso_10_13.msound.json`) que **no se edita nunca**. Sirve para demostrar que los archivos viejos se siguen abriendo.
 
 ### Pruebas de migración (además de las del punto 7 de la propuesta)
@@ -58,7 +58,7 @@ Se suman a la tabla del punto 8 de la propuesta:
 
 | Archivo nuevo | Responsabilidad |
 |---|---|
-| `core/escenario_migracion.ts` | Tabla de pasos de versión y función que aplica la cadena. |
+| `backend/core/escenario_migracion.ts` | Tabla de pasos de versión y función que aplica la cadena. |
 | `tests/unit/escenario_migracion.test.ts` | Las pruebas de la tabla anterior. |
 | `tests/fixtures/escenarios/v1_caso_10_13.msound.json` | Ejemplo congelado de la versión 1. Puede ser el mismo contenido de `escenarios/10m-frente-a-13-43m.msound.json`. |
 
@@ -86,7 +86,7 @@ Todos se ejecutan en PowerShell, dentro de la carpeta `msound-app`. No hace falt
 
 ## Orden sugerido
 
-1. `core/escenario.ts` y `core/escenario_migracion.ts` (con la tabla vacía) con sus pruebas unitarias.
+1. `backend/core/escenario.ts` y `backend/core/escenario_migracion.ts` (con la tabla vacía) con sus pruebas unitarias.
 2. El ejemplo 10–13 y su prueba de aceptación de ida y vuelta.
 3. Los controles **Guardar** y **Abrir** en `frontend/index.html`.
 4. Polares, interferencias y arreglos, como indica la propuesta.

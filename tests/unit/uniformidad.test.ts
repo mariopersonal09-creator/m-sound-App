@@ -1,12 +1,12 @@
 // Día 22: percentiles ponderados por área, resumen de uniformidad y comparación A/B.
 import { describe, expect, it } from "vitest";
-import { bandaTercio } from "../../core/bandas.ts";
-import { directividadDesdePolar } from "../../core/elemento.ts";
-import type { Malla } from "../../core/mapa.ts";
-import { fuentesDeArreglo, mapaArreglo } from "../../core/motor_arreglo.ts";
-import { polarOmnidireccional } from "../../core/polar.ts";
-import { compararMapas, percentilPonderado, pesosDeArea, resumenUniformidad } from "../../core/uniformidad.ts";
-import { ErrorDeEntrada } from "../../core/validacion.ts";
+import { bandaTercio } from "../../backend/core/bandas.ts";
+import { directividadDesdePolar } from "../../backend/core/elemento.ts";
+import type { Malla } from "../../backend/core/mapa.ts";
+import { fuentesDeArreglo, mapaArreglo } from "../../backend/core/motor_arreglo.ts";
+import { polarOmnidireccional } from "../../backend/core/polar.ts";
+import { compararMapas, percentilPonderado, pesosDeArea, resumenUniformidad } from "../../backend/core/uniformidad.ts";
+import { ErrorDeEntrada } from "../../backend/core/validacion.ts";
 
 describe("percentil ponderado", () => {
   it("con pesos iguales toma el primer valor que alcanza p %", () => {

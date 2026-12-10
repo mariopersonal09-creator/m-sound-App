@@ -1,12 +1,12 @@
 // Día 14: suma coherente e incoherente de dos cajas en un punto.
 import { describe, expect, it } from "vitest";
-import { exponencial, fase, magnitud, multiplicar, sumar } from "../../core/complejo.ts";
-import { diferenciaDeFase, envolver } from "../../core/fase.ts";
+import { exponencial, fase, magnitud, multiplicar, sumar } from "../../backend/core/complejo.ts";
+import { diferenciaDeFase, envolver } from "../../backend/core/fase.ts";
 import {
   contribuciones, nulosIdeales, presionDe, sumaEnPunto, type FuenteCoherente,
-} from "../../core/interferencia.ts";
-import { polarGaussiana, polarOmnidireccional } from "../../core/polar.ts";
-import { ErrorDeEntrada } from "../../core/validacion.ts";
+} from "../../backend/core/interferencia.ts";
+import { polarGaussiana, polarOmnidireccional } from "../../backend/core/polar.ts";
+import { ErrorDeEntrada } from "../../backend/core/validacion.ts";
 
 const SEIS = 20 * Math.log10(2); // 6,0206 dB
 const TRES = 10 * Math.log10(2); // 3,0103 dB

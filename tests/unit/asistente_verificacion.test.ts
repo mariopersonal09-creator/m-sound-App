@@ -3,9 +3,9 @@ import { execFileSync } from "node:child_process";
 import { readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { ejecutarOrden } from "../../core/asistente_ejecutor.ts";
-import { verificarPropuesta } from "../../core/asistente_verificacion.ts";
-import type { FuentePuntualEscenario } from "../../core/escenario.ts";
+import { ejecutarOrden } from "../../backend/core/asistente_ejecutor.ts";
+import { verificarPropuesta } from "../../backend/core/asistente_verificacion.ts";
+import type { FuentePuntualEscenario } from "../../backend/core/escenario.ts";
 import { caso1013, frenteCentroFondo } from "./ayudas_escenario.ts";
 
 const RAIZ = fileURLToPath(new URL("../../", import.meta.url));
@@ -63,7 +63,7 @@ describe("herramienta de terminal (scripts/reproducir_ab.mjs)", () => {
 
 describe("el núcleo no usa la red", () => {
   it("ningún archivo de core/ llama a fetch ni a XMLHttpRequest", () => {
-    const carpeta = new URL("../../core/", import.meta.url);
+    const carpeta = new URL("../../backend/core/", import.meta.url);
     for (const nombre of readdirSync(carpeta).filter((n: string) => n.endsWith(".ts"))) {
       const texto = readFileSync(new URL(nombre, carpeta), "utf8");
       expect(/\bfetch\s*\(|XMLHttpRequest|WebSocket/.test(texto), nombre).toBe(false);

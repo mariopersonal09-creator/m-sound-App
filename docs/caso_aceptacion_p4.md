@@ -19,7 +19,7 @@ npx vitest run tests/aceptacion/caso_p4.test.ts tests/unit/asistente_ejecutor.te
 | B guardada alterada a mano (10,5 ms) | «No coincide», con la caja y las dos cifras |
 | Sensibilidad a c ±1,2 m/s | ±0,102 ms en el retardo añadido (exacto: d/(c − 1,2) − d/c) |
 | Latencia propia | «No se puede acotar», sin un número inventado |
-| El núcleo no usa la red | Ningún archivo de `core/` llama a `fetch`, `XMLHttpRequest` ni `WebSocket` |
+| El núcleo no usa la red | Ningún archivo de `backend/core/` llama a `fetch`, `XMLHttpRequest` ni `WebSocket` |
 
 ## 2. Herramienta de terminal
 

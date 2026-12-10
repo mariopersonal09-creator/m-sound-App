@@ -22,10 +22,7 @@ export interface BandaFrecuencia {
 
 export type Excitacion = "rosa" | "blanca";
 
-export const NOMBRE_EXCITACION: Record<Excitacion, string> = {
-  rosa: "ruido rosa (igual energía por octava)",
-  blanca: "ruido blanco (igual energía por hercio)",
-};
+export { NOMBRE_EXCITACION } from "../../compartido/etiquetas.ts";
 
 export function bandaTercio(k: number): BandaFrecuencia {
   const centro = 1000 * 10 ** (k / 10);

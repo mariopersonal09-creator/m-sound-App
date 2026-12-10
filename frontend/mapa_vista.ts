@@ -1,15 +1,12 @@
-// Vista en planta del mapa de una caja. Solo dibuja: el cálculo está en core/mapa.ts.
+// Vista en planta del mapa de una caja. Solo dibuja: el cálculo lo hace el backend
+// (servicio calculadoras.mapaCaja, con backend/core/mapa.ts).
 //
 // Color: escala SECUENCIAL de un solo tono (azul de la marca), en escalones de 3 dB por
 // debajo del punto más fuerte del público. Sobre fondo oscuro, más nivel = más claro.
 // Lo que queda por debajo del último escalón va en gris neutro.
 
-import { anchoCobertura } from "../core/cobertura.ts";
-import { gradosARadianes as rad } from "../core/fase.ts";
-import { mapaUnaCaja, porcentajeEnRango, type Mapa } from "../core/mapa.ts";
-import { polarGaussiana, polarOmnidireccional } from "../core/polar.ts";
-import type { Procedencia } from "../core/resultado.ts";
-import { ErrorDeEntrada } from "../core/validacion.ts";
+import type { Procedencia } from "../.contrato/backend/core/resultado";
+import { servicio, type ResultadoDe } from "./servidor.ts";
 
 /** De más nivel (claro) a menos nivel (oscuro). Un tono, luminosidad monótona. */
 const RAMPA = ["#d6ebff", "#a6d2ff", "#72b6ff", "#3d97ff", "#0f78f0", "#0a5fc2", "#0a4891", "#0b3263"];
@@ -20,12 +17,12 @@ export interface Contexto {
   valor: (id: string) => number;
   fmt: (n: number, decimales: number) => string;
   el: (tag: string, texto?: string, clase?: string) => HTMLElement;
-  pintar: (id: string, calcular: () => HTMLElement[]) => void;
+  pintar: (id: string, calcular: () => Promise<HTMLElement[]>) => Promise<void>;
   bloqueProcedencia: (p: Procedencia) => HTMLElement;
   tabla: (cabecera: string[], filas: (string | HTMLElement)[][]) => HTMLElement;
 }
 
-let ultimo: { mapa: Mapa; caja: { x: number; y: number; azimut: number } } | undefined;
+let ultimo: ResultadoDe<"calculadoras", "mapaCaja"> | undefined;
 
 function colorDe(nivel: number, maximo: number): string {
   if (!Number.isFinite(nivel)) return BAJO_RANGO;
@@ -126,25 +123,17 @@ export function iniciarMapa(c: Contexto): void {
   const canvas = document.getElementById("m-lienzo") as HTMLCanvasElement;
   const emergente = document.getElementById("m-emergente")!;
 
-  const calcular = () => c.pintar("m-salida", () => {
-    const tipo = (document.getElementById("m-polar") as HTMLSelectElement).value;
-    const frecuencia = c.valor("m-f");
-    const polar = tipo === "omni"
-      ? polarOmnidireccional(frecuencia)
-      : polarGaussiana(frecuencia, rad(c.valor("m-ah")), rad(c.valor("m-av")));
-    const caja = {
-      posicion: { x: c.valor("m-x"), y: c.valor("m-y"), z: c.valor("m-z") },
-      orientacion: { azimut: rad(c.valor("m-az")), elevacion: rad(c.valor("m-el")) },
-      nivelEje: 0, distanciaReferencia: 1, escala: "relativa" as const,
-    };
-    const mapa = mapaUnaCaja(caja, polar, {
-      xMin: c.valor("m-xmin"), xMax: c.valor("m-xmax"), yMin: c.valor("m-ymin"), yMax: c.valor("m-ymax"),
-      paso: c.valor("m-paso"), alturaOido: c.valor("m-oido"),
-    });
+  const calcular = () => c.pintar("m-salida", async () => {
     const tolerancia = c.valor("m-tol");
-    if (!(tolerancia >= 0)) throw new ErrorDeEntrada("Tolerancia (dB)", "Tolerancia (dB): debe ser 0 o mayor.");
-    const cobertura = porcentajeEnRango(mapa, mapa.maximo - tolerancia, mapa.maximo);
-    ultimo = { mapa, caja: { x: caja.posicion.x, y: caja.posicion.y, azimut: caja.orientacion.azimut } };
+    const r = await servicio.calculadoras.mapaCaja({
+      x: c.valor("m-x"), y: c.valor("m-y"), z: c.valor("m-z"), azimutGrados: c.valor("m-az"), elevacionGrados: c.valor("m-el"),
+      polar: (document.getElementById("m-polar") as HTMLSelectElement).value === "omni" ? "omni" : "gaussiana",
+      frecuencia: c.valor("m-f"), aperturaHGrados: c.valor("m-ah"), aperturaVGrados: c.valor("m-av"),
+      xMin: c.valor("m-xmin"), xMax: c.valor("m-xmax"), yMin: c.valor("m-ymin"), yMax: c.valor("m-ymax"),
+      paso: c.valor("m-paso"), alturaOido: c.valor("m-oido"), tolerancia,
+    });
+    const { mapa, cobertura } = r;
+    ultimo = r;
     dibujar(canvas);
     canvas.setAttribute("aria-label",
       `Mapa de nivel relativo de una caja en planta. Máximo ${c.fmt(mapa.maximo, 1)} dB, mínimo ${c.fmt(mapa.minimo, 1)} dB. ` +
@@ -162,8 +151,8 @@ export function iniciarMapa(c: Contexto): void {
     return [leyenda(c, mapa.maximo), resumen, c.bloqueProcedencia(mapa.procedencia)];
   });
 
-  const calcularAncho = () => c.pintar("m-ancho-salida", () => {
-    const w = anchoCobertura(c.valor("m-d"), rad(c.valor("m-theta")));
+  const calcularAncho = () => c.pintar("m-ancho-salida", async () => {
+    const w = await servicio.calculadoras.anchoCobertura({ distancia: c.valor("m-d"), aperturaGrados: c.valor("m-theta") });
     return [c.el("p", `W = ${c.fmt(w, 2)} m`, "grande")];
   });
 
@@ -193,6 +182,6 @@ export function iniciarMapa(c: Contexto): void {
   });
   canvas.addEventListener("pointerleave", () => { emergente.hidden = true; });
 
-  calcular();
-  calcularAncho();
+  void calcular();
+  void calcularAncho();
 }

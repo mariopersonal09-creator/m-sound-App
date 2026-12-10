@@ -9,6 +9,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { codificar, decodificar } from "../../compartido/codec.ts";
 import { crearServidor } from "../../backend/app.ts";
 import { leerConfiguracion } from "../../backend/config.ts";
 
@@ -227,5 +228,44 @@ describe("cálculos", () => {
     const r = await api("POST", "/api/calculos/escenario", { escenario: ESCENARIO });
     expect(r.estado).toBe(200);
     expect(r.datos.escenario.nombre).toBe(ESCENARIO.nombre);
+  });
+});
+
+describe("servicios para la interfaz", () => {
+  const llamar = async (ruta: string, args: unknown[]) => {
+    const r = await fetch(`${base}/api/servicios/${ruta}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: codificar({ args }) });
+    const texto = await r.text();
+    return { estado: r.status, datos: r.ok ? decodificar(texto) as Record<string, unknown> : JSON.parse(texto) };
+  };
+
+  it("calcula con los valores tal como los escribe la persona", async () => {
+    const r = await llamar("calculadoras/fase", [{ frecuencia: 100, diferenciaTiempoMs: 2.5, fase1Grados: 0, fase2Grados: 0, polaridadInvertida: false }]);
+    expect(r.estado).toBe(200);
+    expect(Math.abs(r.datos.envueltaGrados as number)).toBeCloseTo(90, 6);
+  });
+
+  it("conserva NaN y arreglos tipados en el viaje", async () => {
+    const vacio = await llamar("calculadoras/onda", [{ frecuencia: Number.NaN, velocidad: 343, temperatura: Number.NaN }]);
+    expect(vacio).toMatchObject({ estado: 400, datos: { campo: "Frecuencia (Hz)" } });
+    const r = await llamar("interferencias/receptor", [{
+      polar: "omni", aperturaHGrados: 90, aperturaVGrados: 40, velocidad: 343, excitacion: "rosa",
+      receptor: { x: 0, y: 10, z: 1.6 },
+      cajas: ["A", "B"].map((nombre, i) => ({ nombre, x: i * 4 - 2, y: 0, z: 2, azimutGrados: 0, elevacionGrados: 0, nivel: 0, retardoMs: 0, faseGrados: 0, polaridadInvertida: false })),
+    }]);
+    expect(r.estado).toBe(200);
+    expect((r.datos.curvas as { fs: unknown }).fs).toBeInstanceOf(Float64Array);
+  });
+
+  it("solo expone los servicios registrados", async () => {
+    expect((await llamar("calculadoras/constructor", [])).estado).toBe(404);
+    expect((await llamar("nada/onda", [])).estado).toBe(404);
+  });
+
+  it("lee un escenario y devuelve sus cifras A/B", async () => {
+    const texto = readFileSync(join(RAIZ, "escenarios/10m-frente-a-13-43m.msound.json"), "utf8");
+    const abierto = await llamar("escenario/abrir", [texto]);
+    expect(abierto.estado).toBe(200);
+    const r = await llamar("escenario/reproducir", [abierto.datos.escenario]);
+    expect(r.datos.tipo).toBe("retardo");
   });
 });

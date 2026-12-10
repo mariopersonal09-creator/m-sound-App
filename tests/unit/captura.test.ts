@@ -1,7 +1,7 @@
 // Día 37: impulso con lazo de referencia, sobre capturas SIMULADAS.
 import { describe, expect, it } from "vitest";
-import { nivelDbfs, procesarToma } from "../../core/captura.ts";
-import { ErrorDeEntrada } from "../../core/validacion.ts";
+import { nivelDbfs, procesarToma } from "../../backend/core/captura.ts";
+import { ErrorDeEntrada } from "../../backend/core/validacion.ts";
 import { BANDA, capturaSimulada, LEAD, RATE, SWEEP } from "./ayudas_captura.ts";
 
 const p = { rate: RATE, barrido: SWEEP, espera: LEAD, banda: BANDA };

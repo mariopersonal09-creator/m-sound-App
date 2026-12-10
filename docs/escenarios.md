@@ -3,9 +3,9 @@
 Un escenario guarda una escena completa en un solo archivo JSON para volver a abrirla sin
 conexión y reproducir sus cifras con el motor, sin IA. Lo usará también el asistente (Etapa 5B).
 
-- **Código:** [`core/escenario.ts`](../core/escenario.ts) (contrato, lectura, validación y
-  escritura), [`core/escenario_migracion.ts`](../core/escenario_migracion.ts) (versiones) y
-  [`core/escenario_motor.ts`](../core/escenario_motor.ts) (del archivo al motor).
+- **Código:** [`backend/core/escenario.ts`](../backend/core/escenario.ts) (contrato, lectura, validación y
+  escritura), [`backend/core/escenario_migracion.ts`](../backend/core/escenario_migracion.ts) (versiones) y
+  [`backend/core/escenario_motor.ts`](../backend/core/escenario_motor.ts) (del archivo al motor).
 - **Página:** `frontend/escenario.html` (abrir, revisar, reproducir A/B, proponer B y guardar).
 - **Ejemplos** en [`escenarios/`](../escenarios/): el caso de 10 m frente a 13,43 m, dos cajas (P2)
   y la columna recta frente a la J (P3). Todos con geometría **inventada**.

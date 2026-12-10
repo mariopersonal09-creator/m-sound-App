@@ -3,7 +3,7 @@
 El briefing pide, para el Elite210 u otro arreglo comercial, «obtener geometría, ángulos
 permitidos y directividad con referencia de fase antes de identificar la simulación con ese
 modelo». **Hoy no tenemos ninguno de esos datos.** El programa ya sabe leerlos y comprobarlos
-(`core/perfil_arreglo.ts`), pero la plantilla [perfiles/plantilla_perfil.json](../perfiles/plantilla_perfil.json)
+(`backend/core/perfil_arreglo.ts`), pero la plantilla [perfiles/plantilla_perfil.json](../perfiles/plantilla_perfil.json)
 está vacía a propósito: ningún dato se inventa.
 
 Mientras falte algún dato, el programa lo dice y **no deja usar el perfil**. Las simulaciones

@@ -1,6 +1,6 @@
 # Convenciones del proyecto
 
-Estas reglas valen para todo el código de `core/` y para las pruebas.
+Estas reglas valen para todo el código de `backend/core/` y para las pruebas.
 
 ## Unidades internas
 

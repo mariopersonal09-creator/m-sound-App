@@ -10,7 +10,7 @@
 
 import { readFileSync } from "node:fs";
 
-const nucleo = nombre => new URL(`../core/${nombre}.ts`, import.meta.url).href;
+const nucleo = nombre => new URL(`../backend/core/${nombre}.ts`, import.meta.url).href;
 const { leerEscenario } = await import(nucleo("escenario"));
 const { reproducirRetardoAB } = await import(nucleo("escenario_motor"));
 const { verificarPropuesta } = await import(nucleo("asistente_verificacion"));

@@ -12,7 +12,7 @@ npm run dev          # recompila la interfaz y reinicia el servidor al guardar
 
 - Sirve la interfaz (`frontend/`) en `/`.
 - Ofrece una API JSON en `/api`: usuarios y sesiones, planos y escenarios por usuario, y
-  cálculos con el mismo núcleo (`core/`) que usa la interfaz.
+  todos los cálculos de la interfaz con el núcleo `backend/core/`.
 - Guarda los datos en archivos JSON dentro de `datos/` (no se sube a Git).
 
 ## Archivos
@@ -27,7 +27,9 @@ npm run dev          # recompila la interfaz y reinicia el servidor al guardar
 | `almacen.ts` | Almacén en archivos JSON con escrituras atómicas y en cola. |
 | `estaticos.ts` | Archivos de `frontend/` (sin salir de la carpeta ni publicar los `.ts`). |
 | `contexto.ts` | Lo que recibe cada ruta (petición, usuario, almacén…). |
-| `rutas/` | `salud`, `auth`, `documentos` (planos y escenarios) y `calculos`. |
+| `rutas/` | `salud`, `auth`, `documentos` (planos y escenarios), `calculos` y `servicios`. |
+| `servicios/` | Lo que pide cada página: `calculadoras`, `interferencias`, `arreglo`, `escenario`, `asistente` y `visor`. `registro.ts` lista los que se pueden pedir. |
+| `core/` | Núcleo de cálculo acústico, con sus pruebas en `tests/unit/` y `tests/aceptacion/`. |
 
 Las pruebas están en `tests/backend/` y se ejecutan con `npm run test:backend`.
 
@@ -85,7 +87,17 @@ Cada usuario solo ve los suyos.
 Los escenarios se validan con `core/escenario.ts`. De los planos solo se comprueban el formato
 y la versión; la interfaz hace la validación completa al abrirlos.
 
-### Cálculos (no necesitan sesión)
+### Servicios de la interfaz (no necesitan sesión)
+
+`POST /api/servicios/<grupo>/<nombre>` con el cuerpo `{ "args": [...] }`. Es lo que usa el
+frontend: cada página envía los campos tal como los escribe la persona (ms, grados) y recibe
+el resultado listo para dibujar. Cuerpo y respuesta usan `compartido/codec.ts`, que conserva
+`NaN`, `Infinity` y los arreglos tipados (`Float64Array`…). Solo se pueden pedir los servicios
+de `servicios/registro.ts`; sus tipos forman el contrato que lee el frontend (`npm run contrato`).
+
+Un dato inválido responde `400` con el `campo` a corregir; un archivo inválido, `422`.
+
+### Cálculos sueltos (no necesitan sesión)
 
 Todos son `POST` y devuelven el resultado del núcleo con su `procedencia`. Un dato fuera de
 rango responde `400` con el `campo` a corregir.

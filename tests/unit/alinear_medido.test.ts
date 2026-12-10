@@ -1,13 +1,13 @@
 // Día 44: alinear con llegadas medidas y el asistente con latencias medidas (datos SIMULADOS).
 import { describe, expect, it } from "vitest";
-import { analizar } from "../../core/asistente_analisis.ts";
-import { ejecutarOrden } from "../../core/asistente_ejecutor.ts";
-import { explicar } from "../../core/asistente_redactor.ts";
-import { verificarPropuesta } from "../../core/asistente_verificacion.ts";
-import { ajustesDesdeLlegadas, llegadasMedidasEn } from "../../core/alinear_medido.ts";
-import { escribirEscenario, leerEscenario, type FuentePuntualEscenario } from "../../core/escenario.ts";
-import { aplicarLatencias, estimarLatencias } from "../../core/latencia_medida.ts";
-import type { Medicion, Toma } from "../../core/medicion.ts";
+import { analizar } from "../../backend/core/asistente_analisis.ts";
+import { ejecutarOrden } from "../../backend/core/asistente_ejecutor.ts";
+import { explicar } from "../../backend/core/asistente_redactor.ts";
+import { verificarPropuesta } from "../../backend/core/asistente_verificacion.ts";
+import { ajustesDesdeLlegadas, llegadasMedidasEn } from "../../backend/core/alinear_medido.ts";
+import { escribirEscenario, leerEscenario, type FuentePuntualEscenario } from "../../backend/core/escenario.ts";
+import { aplicarLatencias, estimarLatencias } from "../../backend/core/latencia_medida.ts";
+import type { Medicion, Toma } from "../../backend/core/medicion.ts";
 import { caso1013 } from "./ayudas_escenario.ts";
 
 const C = 343;

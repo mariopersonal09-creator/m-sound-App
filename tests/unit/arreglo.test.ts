@@ -1,7 +1,7 @@
 // Día 19: geometría del arreglo vertical.
 import { describe, expect, it } from "vitest";
-import { elevaciones, radioDeArco, ubicarElementos, type ConfiguracionArreglo } from "../../core/arreglo.ts";
-import { ErrorDeEntrada } from "../../core/validacion.ts";
+import { elevaciones, radioDeArco, ubicarElementos, type ConfiguracionArreglo } from "../../backend/core/arreglo.ts";
+import { ErrorDeEntrada } from "../../backend/core/validacion.ts";
 
 const g = (grados: number) => (grados * Math.PI) / 180;
 function arreglo(angulosGrados: number[], extra: Partial<ConfiguracionArreglo> = {}): ConfiguracionArreglo {

@@ -8,7 +8,7 @@
 import { describe, expect, it } from "vitest";
 import {
   alinearEnReceptor, aplicarAjustes, compararAntesDespues, evaluarReceptores, type Fuente, type Receptor,
-} from "../../core/retardo.ts";
+} from "../../backend/core/retardo.ts";
 
 const fuentes: Fuente[] = [
   { nombre: "A", posicion: { x: -10, y: 0, z: 0 } },

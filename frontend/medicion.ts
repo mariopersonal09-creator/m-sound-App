@@ -1,15 +1,15 @@
 // Página de medición (Etapa 6). Graba (o simula) tomas, las procesa con core/captura.ts, arma la
 // sesión con core/medicion.ts y compara con un escenario. No calcula nada por su cuenta.
 
-import { makeSweep, sweepBand } from "../core/barrido.ts";
-import { nivelDbfs, procesarToma, type TomaProcesada } from "../core/captura.ts";
-import { leerEscenario, type Escenario, type FuentePuntualEscenario } from "../core/escenario.ts";
-import { compararLlegadas, escribirMedicion, leerMedicion, type Medicion, type Toma } from "../core/medicion.ts";
-import { aplicarLatencias, estimarLatencias } from "../core/latencia_medida.ts";
-import { escribirEscenario } from "../core/escenario.ts";
-import { NOMBRE_ESCALA, NOMBRE_ORIGEN, type Procedencia } from "../core/resultado.ts";
-import { ErrorDeEntrada } from "../core/validacion.ts";
-import { escribirWav } from "../core/wav_multicanal.ts";
+import { makeSweep, sweepBand } from "../backend/core/barrido.ts";
+import { nivelDbfs, procesarToma, type TomaProcesada } from "../backend/core/captura.ts";
+import { leerEscenario, type Escenario, type FuentePuntualEscenario } from "../backend/core/escenario.ts";
+import { compararLlegadas, escribirMedicion, leerMedicion, type Medicion, type Toma } from "../backend/core/medicion.ts";
+import { aplicarLatencias, estimarLatencias } from "../backend/core/latencia_medida.ts";
+import { escribirEscenario } from "../backend/core/escenario.ts";
+import { NOMBRE_ESCALA, NOMBRE_ORIGEN, type Procedencia } from "../backend/core/resultado.ts";
+import { ErrorDeEntrada } from "../backend/core/validacion.ts";
+import { escribirWav } from "../backend/core/wav_multicanal.ts";
 import { descargarTexto, leerArchivoElegido, nombreSeguro } from "./escenario_archivo.ts";
 import { escribirBorrador, leerBorrador, reservarBorrador } from "./medicion_borrador.ts";
 import { escuchar, grabacionSimulada, grabar, listarEntradas, type Grabacion } from "./medicion_audio.ts";

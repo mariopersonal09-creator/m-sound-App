@@ -1,7 +1,7 @@
 // Día 9: barrido, recuperación del impulso y referencia temporal común.
 import { describe, expect, it } from "vitest";
 import * as proto from "../../scripts/prototipo_extraido.mjs";
-import { impulsoConReferenciaComun, makeSweep, primeraLlegada, recoverImpulse, sweepBand } from "../../core/barrido.ts";
+import { impulsoConReferenciaComun, makeSweep, primeraLlegada, recoverImpulse, sweepBand } from "../../backend/core/barrido.ts";
 import { BANDA, capturaSimulada, LEAD, RATE, SWEEP } from "./ayudas_captura.ts";
 
 const LATENCIA = 211; // muestras de latencia simulada de la cadena (valor arbitrario de prueba)

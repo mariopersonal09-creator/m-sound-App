@@ -1,14 +1,11 @@
-// Interfaz de las calculadoras. Aquí solo se leen campos, se llama al núcleo (core/) y se
-// muestran resultados. Ningún cálculo físico vive en este archivo: todos están probados
-// en core/. La interfaz muestra ms y grados; el núcleo trabaja en s y rad.
+// Interfaz de las calculadoras. Aquí solo se leen campos, se envían al backend
+// (backend/servicios/calculadoras.ts) y se muestra lo que responde. Ningún cálculo vive en
+// el frontend. La interfaz muestra ms y grados; el backend devuelve s y rad.
 
-import { diferenciaDeFase, gradosARadianes } from "../core/fase.ts";
-import { longitudDeOnda, velocidadSonidoPorTemperatura } from "../core/onda.ts";
-import { compararAntesDespues, type Fuente, type Receptor } from "../core/retardo.ts";
-import { NOMBRE_ESCALA, NOMBRE_ORIGEN, type Procedencia } from "../core/resultado.ts";
-import { nivelADistancia, splDesdePresion } from "../core/spl.ts";
-import { ErrorDeEntrada } from "../core/validacion.ts";
+import type { Procedencia } from "../.contrato/backend/core/resultado";
+import { NOMBRE_ESCALA, NOMBRE_ORIGEN } from "../compartido/etiquetas.ts";
 import { iniciarMapa } from "./mapa_vista.ts";
+import { mensajeDeError, servicio, ultimaPeticion } from "./servidor.ts";
 
 // ---------- utilidades de interfaz ----------
 
@@ -36,17 +33,20 @@ function bloqueProcedencia(p: Procedencia): HTMLElement {
   return caja;
 }
 
-/** Ejecuta un cálculo y pinta su resultado o su error en el contenedor. */
-function pintar(id: string, calcular: () => HTMLElement[]): void {
+const turno = ultimaPeticion();
+
+/** Pide el cálculo al backend y pinta su resultado o su error en el contenedor. */
+async function pintar(id: string, calcular: () => Promise<HTMLElement[]>): Promise<void> {
+  const r = await turno(id, calcular);
+  if (!r.vigente) return; // llegó una respuesta más nueva
   const salida = $(id);
-  try {
-    salida.replaceChildren(...calcular());
-  } catch (error) {
-    const mensaje = error instanceof ErrorDeEntrada ? error.message : `Error inesperado: ${(error as Error).message}`;
-    const p = el("p", mensaje, "error");
-    p.setAttribute("role", "alert");
-    salida.replaceChildren(p);
+  if (r.valor) {
+    salida.replaceChildren(...r.valor);
+    return;
   }
+  const p = el("p", mensajeDeError(r.error), "error");
+  p.setAttribute("role", "alert");
+  salida.replaceChildren(p);
 }
 
 function tabla(cabecera: string[], filas: (string | HTMLElement)[][]): HTMLElement {
@@ -127,19 +127,14 @@ function leerFilas(idTabla: string): Record<string, string | number>[] {
   });
 }
 
-function leerFuentes(): Fuente[] {
+function leerFuentes() {
   return leerFilas("tabla-fuentes").map(d => ({
-    nombre: String(d.nombre),
-    posicion: { x: Number(d.x), y: Number(d.y), z: Number(d.z) },
-    retardo: Number(d.retardoMs) / 1000, // ms → s
+    nombre: String(d.nombre), x: Number(d.x), y: Number(d.y), z: Number(d.z), retardoMs: Number(d.retardoMs),
   }));
 }
 
-function leerReceptores(): Receptor[] {
-  return leerFilas("tabla-receptores").map(d => ({
-    nombre: String(d.nombre),
-    posicion: { x: Number(d.x), y: Number(d.y), z: Number(d.z) },
-  }));
+function leerReceptores() {
+  return leerFilas("tabla-receptores").map(d => ({ nombre: String(d.nombre), x: Number(d.x), y: Number(d.y), z: Number(d.z) }));
 }
 
 function actualizarSelector(): void {
@@ -155,8 +150,10 @@ function actualizarSelector(): void {
 }
 
 function calcularRetardo(): void {
-  pintar("r-salida", () => {
-    const informe = compararAntesDespues(leerFuentes(), leerReceptores(), $<HTMLSelectElement>("r-alinear").value, valor("r-c"));
+  void pintar("r-salida", async () => {
+    const informe = await servicio.calculadoras.retardo({
+      fuentes: leerFuentes(), receptores: leerReceptores(), alinearEn: $<HTMLSelectElement>("r-alinear").value, velocidad: valor("r-c"),
+    });
     const { alineacion } = informe;
     const ms = (s: number) => fmt(s * 1000, 3);
 
@@ -194,32 +191,26 @@ function calcularRetardo(): void {
 // ---------- longitud de onda ----------
 
 function calcularOnda(): void {
-  pintar("o-salida", () => {
+  void pintar("o-salida", async () => {
     const temperatura = valor("o-t");
-    const usaTemperatura = Number.isFinite(temperatura);
-    const velocidad = usaTemperatura ? velocidadSonidoPorTemperatura(temperatura) : undefined;
-    const c = velocidad?.velocidad ?? valor("o-c");
-    const r = longitudDeOnda(valor("o-f"), c);
+    const r = await servicio.calculadoras.onda({ frecuencia: valor("o-f"), velocidad: valor("o-c"), temperatura });
     const caja = el("div", undefined, "resultado");
     caja.append(el("p", `λ = ${fmt(r.lambda, 4)} m`, "grande"));
     caja.append(el("p", `λ/2 = ${fmt(r.mediaLambda, 4)} m · λ/4 = ${fmt(r.cuartoLambda, 4)} m`));
-    if (velocidad) caja.append(el("p", `Velocidad usada: ${fmt(velocidad.velocidad, 2)} m/s (desde ${fmt(temperatura, 1)} °C)`, "sub"));
-    const supuestos = velocidad
-      ? { ...r.procedencia, supuestos: [...velocidad.procedencia.supuestos, ...r.procedencia.supuestos] }
-      : r.procedencia;
-    return [caja, bloqueProcedencia(supuestos)];
+    if (r.velocidadUsada !== undefined) caja.append(el("p", `Velocidad usada: ${fmt(r.velocidadUsada, 2)} m/s (desde ${fmt(temperatura, 1)} °C)`, "sub"));
+    return [caja, bloqueProcedencia(r.procedencia)];
   });
 }
 
 // ---------- fase ----------
 
 function calcularFase(): void {
-  pintar("f-salida", () => {
-    const d = diferenciaDeFase({
+  void pintar("f-salida", async () => {
+    const d = await servicio.calculadoras.fase({
       frecuencia: valor("f-f"),
-      diferenciaTiempo: valor("f-dt") / 1000, // ms → s
-      fase1: gradosARadianes(valor("f-p1")),
-      fase2: gradosARadianes(valor("f-p2")),
+      diferenciaTiempoMs: valor("f-dt"),
+      fase1Grados: valor("f-p1"),
+      fase2Grados: valor("f-p2"),
       polaridadInvertida: $<HTMLInputElement>("f-pol").checked,
     });
     const caja = el("div", undefined, "resultado");
@@ -236,20 +227,21 @@ function calcularFase(): void {
 // ---------- SPL ----------
 
 function calcularSpl(): void {
-  pintar("s-salida-p", () => {
-    const r = splDesdePresion(valor("s-p"));
+  void pintar("s-salida-p", async () => {
+    const r = await servicio.calculadoras.splPresion(valor("s-p"));
     const caja = el("div", undefined, "resultado");
     caja.append(el("p", `${fmt(r.nivel, 2)} dB SPL`, "grande"));
     return [caja, bloqueProcedencia(r.procedencia)];
   });
-  pintar("s-salida-d", () => {
+  void pintar("s-salida-d", async () => {
     const escala = $<HTMLSelectElement>("s-escala").value as "calibrada" | "relativa";
-    const l0 = valor("s-l0");
-    const r = nivelADistancia(l0, valor("s-r0"), valor("s-r"), escala);
+    const r = await servicio.calculadoras.splDistancia({
+      nivelReferencia: valor("s-l0"), distanciaReferencia: valor("s-r0"), distancia: valor("s-r"), escala,
+    });
     const unidad = escala === "calibrada" ? "dB SPL" : "dB (relativo)";
     const caja = el("div", undefined, "resultado");
     caja.append(el("p", `${fmt(r.nivel, 2)} ${unidad}`, "grande"));
-    caja.append(el("p", `Cambio: ${fmt(r.nivel - l0, 2)} dB`));
+    caja.append(el("p", `Cambio: ${fmt(r.cambio, 2)} dB`));
     return [caja, bloqueProcedencia(r.procedencia)];
   });
 }

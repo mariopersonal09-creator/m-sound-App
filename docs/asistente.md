@@ -11,12 +11,12 @@ Plan adoptado: [plan_etapa5_asistente.md](plan_etapa5_asistente.md). Formato del
 
 | Pieza | Archivo | Qué hace |
 |---|---|---|
-| Intérprete | `core/asistente_interprete.ts` | Convierte la pregunta en una **orden**: `{ accion, receptorId, destacar, origen, texto }` |
-| Ejecutor | `core/asistente_ejecutor.ts` | Valida la orden y llama al motor (`alinearEscenario` y `reproducirRetardoAB`). Arma la tabla por receptor y el retardo de cada caja |
-| Analizador | `core/asistente_analisis.ts` | Supuestos, sensibilidad, mediciones sugeridas y nulo ideal |
-| Redactor | `core/asistente_redactor.ts` | Texto con plantillas fijas: la misma entrada da siempre el mismo texto |
+| Intérprete | `backend/core/asistente_interprete.ts` | Convierte la pregunta en una **orden**: `{ accion, receptorId, destacar, origen, texto }` |
+| Ejecutor | `backend/core/asistente_ejecutor.ts` | Valida la orden y llama al motor (`alinearEscenario` y `reproducirRetardoAB`). Arma la tabla por receptor y el retardo de cada caja |
+| Analizador | `backend/core/asistente_analisis.ts` | Supuestos, sensibilidad, mediciones sugeridas y nulo ideal |
+| Redactor | `backend/core/asistente_redactor.ts` | Texto con plantillas fijas: la misma entrada da siempre el mismo texto |
 
-Además: `core/asistente_verificacion.ts` (verificar sin IA), `frontend/asistente.html` (página) y
+Además: `backend/core/asistente_verificacion.ts` (verificar sin IA), `frontend/asistente.html` (página) y
 `scripts/reproducir_ab.mjs` (terminal). La orden del menú y la del texto dan **la misma tabla**;
 hay una prueba que lo comprueba carácter por carácter.
 

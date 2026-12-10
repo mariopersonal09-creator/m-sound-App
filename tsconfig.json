@@ -12,7 +12,7 @@
     "skipLibCheck": true,
     "forceConsistentCasingInFileNames": true
   },
-  "include": ["core/**/*.ts", "frontend/**/*.ts", "tests/**/*.ts", "vitest.config.ts"],
+  "include": ["frontend/**/*.ts", "compartido/**/*.ts", "tests/**/*.ts", "vitest.config.ts"],
   // El backend y sus pruebas usan los tipos de Node: se comprueban con tsconfig.backend.json.
-  "exclude": ["tests/backend/**", "frontend/dist/**"]
+  "exclude": ["tests/backend/**", "frontend/dist/**", "backend/**"]
 }

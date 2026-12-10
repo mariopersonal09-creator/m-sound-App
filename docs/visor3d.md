@@ -7,13 +7,13 @@ entre A y B y leer el nivel de cada punto de la audiencia.
 
 - **Página:** `frontend/visor3d.html` (con `visor3d.css` y `visor3d.ts`). Solo dibuja en un canvas 2D,
   con una proyección propia. No usa three.js ni ninguna biblioteca, y **no calcula nada**.
-- **Geometría:** [`core/visor3d_geometria.ts`](../core/visor3d_geometria.ts): cámara orbital,
+- **Geometría:** [`backend/core/visor3d_geometria.ts`](../backend/core/visor3d_geometria.ts): cámara orbital,
   proyección en perspectiva, rayo del cursor contra el plano de oído, prismas de cajas y elementos,
   orden de pintado y color por escalón.
-- **Escena:** [`core/visor3d_escena.ts`](../core/visor3d_escena.ts): del escenario a la escena. Los
+- **Escena:** [`backend/core/visor3d_escena.ts`](../backend/core/visor3d_escena.ts): del escenario a la escena. Los
   niveles salen de `mapaArreglo`, `mapaVariasCajas` y `corteVertical`, a través de
   `fuentesArreglo`, `fuentesInterferencia` y `condicionesMapa` de
-  [`core/escenario_motor.ts`](../core/escenario_motor.ts). La geometría de los arreglos sale de
+  [`backend/core/escenario_motor.ts`](../backend/core/escenario_motor.ts). La geometría de los arreglos sale de
   `ubicarElementos`.
 - **Pruebas:** `tests/unit/visor3d_geometria.test.ts` y `tests/unit/visor3d_escena.test.ts`.
   Comprueban, entre otras cosas, que el mapa del visor es el mismo que usa la comparación A/B del

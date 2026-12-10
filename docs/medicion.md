@@ -18,7 +18,7 @@ Los dos pasan por la misma interfaz y el mismo navegador, así que su latencia e
 El cero se toma en el pico del lazo y esa latencia, desconocida y cambiante, se cancela. Lo que
 queda en el micrófono es el **recorrido acústico más el procesado (DSP) de la caja**.
 
-- Fórmulas en [`core/captura.ts`](../core/captura.ts): impulso h[n] = h_mic[n + k_lazo] y
+- Fórmulas en [`backend/core/captura.ts`](../backend/core/captura.ts): impulso h[n] = h_mic[n + k_lazo] y
   llegada t = (cruce del umbral en el micrófono − cruce del umbral en el lazo) / fs. El mismo
   detector en los dos canales cancela el adelanto que tiene el umbral sobre un impulso limitado
   en banda.
@@ -48,8 +48,8 @@ ojo; el umbral se fija después de la prueba piloto.
 ## Archivos
 
 - **WAV por toma:** dos canales (micrófono y lazo) en flotante de 32 bits,
-  [`core/wav_multicanal.ts`](../core/wav_multicanal.ts). Los descarga el navegador.
-- **Sesión** `.msound-medicion.json` (versión 1, [`core/medicion.ts`](../core/medicion.ts)): fecha,
+  [`backend/core/wav_multicanal.ts`](../backend/core/wav_multicanal.ts). Los descarga el navegador.
+- **Sesión** `.msound-medicion.json` (versión 1, [`backend/core/medicion.ts`](../backend/core/medicion.ts)): fecha,
   escenario asociado, condiciones (temperatura, preset, ganancia, notas), parámetros de captura y
   una entrada por toma (punto, cajas que sonaban, archivo WAV, lazo, llegada y avisos).
 

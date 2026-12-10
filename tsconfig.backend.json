@@ -16,5 +16,5 @@
     "skipLibCheck": true,
     "forceConsistentCasingInFileNames": true
   },
-  "include": ["backend/**/*.ts", "tests/backend/**/*.ts"]
+  "include": ["backend/**/*.ts", "compartido/**/*.ts", "tests/backend/**/*.ts"]
 }

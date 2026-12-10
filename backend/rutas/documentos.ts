@@ -1,7 +1,7 @@
 // Planos del Stage Plot (.msound-stage.json) y escenarios (.msound.json) de cada usuario.
 // Cada usuario solo ve, cambia y borra los suyos.
 
-import { leerEscenario } from "../../core/escenario.ts";
+import { leerEscenario } from "../core/escenario.ts";
 import type { TipoDocumento } from "../almacen.ts";
 import { cuerpo, exigirUsuario, type Contexto } from "../contexto.ts";
 import type { Enrutador } from "../http.ts";

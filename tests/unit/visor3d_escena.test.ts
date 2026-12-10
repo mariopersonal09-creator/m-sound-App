@@ -1,11 +1,11 @@
 // Visor 3D: escena a partir de los escenarios de ejemplo. GEOMETRÍAS INVENTADAS.
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { corteVertical, type MallaCorte } from "../../core/corte.ts";
-import { copiarEscenario, leerEscenario, type Escenario } from "../../core/escenario.ts";
-import { fuentesArreglo, fuentesInterferencia, reproducirArregloAB } from "../../core/escenario_motor.ts";
-import { mapaVariasCajas } from "../../core/mapa_multi.ts";
-import { esquinasCorte, prepararVisor } from "../../core/visor3d_escena.ts";
+import { corteVertical, type MallaCorte } from "../../backend/core/corte.ts";
+import { copiarEscenario, leerEscenario, type Escenario } from "../../backend/core/escenario.ts";
+import { fuentesArreglo, fuentesInterferencia, reproducirArregloAB } from "../../backend/core/escenario_motor.ts";
+import { mapaVariasCajas } from "../../backend/core/mapa_multi.ts";
+import { esquinasCorte, prepararVisor } from "../../backend/core/visor3d_escena.ts";
 
 function ejemplo(nombre: string): Escenario {
   const l = leerEscenario(readFileSync(new URL(`../../escenarios/${nombre}.msound.json`, import.meta.url), "utf8"));

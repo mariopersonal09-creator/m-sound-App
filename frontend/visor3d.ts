@@ -1,19 +1,17 @@
-// Visor 3D acústico. Abre un .msound.json y dibuja en canvas 2D, con la proyección propia de
-// core/visor3d_geometria.ts, la escena que arma core/visor3d_escena.ts. Esta página NO calcula:
-// los niveles, las posiciones, la cámara, el rayo del cursor y los colores salen de core/.
+// Visor 3D acústico. Abre un .msound.json, se lo pasa al backend (backend/servicios/visor.ts),
+// que calcula niveles, posiciones, prismas, celdas y colores, y dibuja eso en canvas 2D con la
+// cámara de frontend/camara3d.ts. Esta página NO calcula: solo pone la cámara y dibuja.
 
-import { leerEscenario } from "../core/escenario.ts";
-import type { Punto3D } from "../core/geometria.ts";
-import { NOMBRE_MODO } from "../core/interferencia.ts";
-import { describirEspectro } from "../core/motor_arreglo.ts";
-import { NOMBRE_ESCALA, NOMBRE_ORIGEN, type Procedencia } from "../core/resultado.ts";
-import { puntoDelPlano } from "../core/corte.ts";
-import { prepararVisor, type EscenaVisor, type NombreVariante, type Visor } from "../core/visor3d_escena.ts";
+import type { Punto3D } from "../.contrato/backend/core/geometria";
+import type { Procedencia } from "../.contrato/backend/core/resultado";
+import type { EscenaVisor, NombreVariante, Visor } from "../.contrato/backend/core/visor3d_escena";
+import type { Cara, Celda } from "../.contrato/backend/core/visor3d_geometria";
+import { NOMBRE_ESCALA, NOMBRE_MODO, NOMBRE_ORIGEN } from "../compartido/etiquetas.ts";
 import {
-  acercar, baseCamara, camaraInicial, caraVisible, celdaEnPunto, celdasCorte, celdasPlanta, centroDe, colorDeNivel,
-  escalonesLeyenda, orbitar, ordenarPorProfundidad, prismaCaja, prismaElemento, proyectar, puntaOrientacion,
-  rayoAlPlano, type BaseCamara, type Camara, type Cara, type Celda, type Lienzo,
-} from "../core/visor3d_geometria.ts";
+  acercar, baseCamara, camaraInicial, caraVisible, celdaEnPunto, orbitar, ordenarPorProfundidad, proyectar, rayoAlPlano,
+  type BaseCamara, type Camara, type Lienzo,
+} from "./camara3d.ts";
+import { mensajeDeError, servicio, type ResultadoDe } from "./servidor.ts";
 import { leerArchivoElegido } from "./escenario_archivo.ts";
 
 // ---------- utilidades ----------
@@ -62,7 +60,11 @@ let camaraBase: Camara | undefined;
 let lienzo: Lienzo = { ancho: 1, alto: 1 };
 let cursor: { x: number; y: number } | undefined;
 let pendiente = false;
-let celdasDe: { escena: EscenaVisor; planta: Celda[]; corte: Celda[] } | undefined;
+type Abierto = ResultadoDe<"visor", "abrir">;
+type Geometria = NonNullable<Abierto["geometria"]>["A"];
+let geometria: { A: Geometria; B?: Geometria } | undefined;
+let leyenda: NonNullable<Abierto["leyenda"]> = [];
+let textoEspectro = "";
 
 const lienzoEl = $<HTMLCanvasElement>("v-lienzo");
 const ctx = lienzoEl.getContext("2d")!;
@@ -70,16 +72,8 @@ const emergente = $("v-emergente");
 
 const escenaActual = (): EscenaVisor | undefined => (visor ? (variante === "B" && visor.B ? visor.B : visor.A) : undefined);
 
-function celdasActuales(s: EscenaVisor) {
-  if (celdasDe?.escena !== s) {
-    celdasDe = {
-      escena: s,
-      planta: s.planta ? celdasPlanta(s.planta.xs, s.planta.ys, s.planta.niveles, s.planta.malla.paso, s.planta.malla.alturaOido) : [],
-      corte: s.corte ? celdasCorte(s.corte.us, s.corte.zs, s.corte.niveles, s.corte.malla.paso, (u, z) => puntoDelPlano(s.corte!.malla, u, z)) : [],
-    };
-  }
-  return celdasDe;
-}
+/** Geometría ya calculada por el backend para la variante a la vista. */
+const geometriaActual = (): Geometria | undefined => (geometria ? (variante === "B" && geometria.B ? geometria.B : geometria.A) : undefined);
 
 const pedirDibujo = () => {
   if (pendiente) return;
@@ -128,7 +122,7 @@ function suelo(b: BaseCamara): void {
 
 type Pieza =
   | { tipo: "cara"; cara: Cara; relleno: string; borde: string; centro: Punto3D }
-  | { tipo: "celda"; celda: Celda; centro: Punto3D };
+  | { tipo: "celda"; celda: Celda & { color: string }; centro: Punto3D };
 
 function dibujar(): void {
   const dpr = window.devicePixelRatio || 1;
@@ -136,12 +130,13 @@ function dibujar(): void {
   ctx.fillStyle = C.fondo;
   ctx.fillRect(0, 0, lienzo.ancho, lienzo.alto);
   const s = escenaActual();
-  if (!visor || !s || !camara) return;
+  const g = geometriaActual();
+  if (!visor || !s || !g || !camara) return;
   const b = baseCamara(camara);
   const ref = visor.referencia;
   const verMapa = $<HTMLInputElement>("v-mapa").checked, verCorte = $<HTMLInputElement>("v-corte").checked;
   const verNombres = $<HTMLInputElement>("v-nombres").checked;
-  const { planta, corte } = celdasActuales(s);
+  const { planta, corte } = g;
 
   suelo(b);
 
@@ -149,7 +144,7 @@ function dibujar(): void {
   if (verMapa && ref !== undefined) {
     for (const c of planta) {
       if (!trazar(b, c.esquinas)) continue;
-      ctx.fillStyle = colorDeNivel(c.nivel, ref);
+      ctx.fillStyle = c.color;
       ctx.strokeStyle = ctx.fillStyle; ctx.lineWidth = 0.6;
       ctx.fill(); ctx.stroke();
     }
@@ -164,16 +159,16 @@ function dibujar(): void {
 
   // Cajas, elementos y corte: se ordenan juntos de lo más lejano a lo más cercano.
   const piezas: Pieza[] = [];
-  for (const caja of s.cajas) {
-    prismaCaja(caja.posicion, caja.orientacion).forEach((cara, k) => {
-      if (caraVisible(b, cara)) piezas.push({ tipo: "cara", cara, relleno: k === 0 && caja.orientacion ? C.cajaFrente : C.cajaLado, borde: C.cajaBorde, centro: centroDe(cara.esquinas) });
+  s.cajas.forEach((caja, i) => {
+    g.cajas[i].caras.forEach((cara, k) => {
+      if (caraVisible(b, cara)) piezas.push({ tipo: "cara", cara, relleno: k === 0 && caja.orientacion ? C.cajaFrente : C.cajaLado, borde: C.cajaBorde, centro: cara.centro });
     });
-  }
-  for (const e of s.elementos) {
-    prismaElemento(e).forEach((cara, k) => {
-      if (caraVisible(b, cara)) piezas.push({ tipo: "cara", cara, relleno: k === 0 ? C.elemFrente : C.elemLado, borde: C.cajaBorde, centro: centroDe(cara.esquinas) });
+  });
+  g.elementos.forEach(caras => {
+    caras.forEach((cara, k) => {
+      if (caraVisible(b, cara)) piezas.push({ tipo: "cara", cara, relleno: k === 0 ? C.elemFrente : C.elemLado, borde: C.cajaBorde, centro: cara.centro });
     });
-  }
+  });
   if (verCorte && ref !== undefined) for (const c of corte) piezas.push({ tipo: "celda", celda: c, centro: c.centro });
   for (const p of ordenarPorProfundidad(b, piezas, x => x.centro)) {
     if (p.tipo === "cara") {
@@ -183,7 +178,7 @@ function dibujar(): void {
     } else {
       if (!trazar(b, p.celda.esquinas)) continue;
       ctx.globalAlpha = 0.85;
-      ctx.fillStyle = colorDeNivel(p.celda.nivel, ref!);
+      ctx.fillStyle = p.celda.color;
       ctx.strokeStyle = ctx.fillStyle; ctx.lineWidth = 0.6;
       ctx.fill(); ctx.stroke();
       ctx.globalAlpha = 1;
@@ -191,9 +186,9 @@ function dibujar(): void {
   }
 
   // Flechas de orientación, nombres y receptores, siempre encima.
-  for (const caja of s.cajas) {
-    if (caja.orientacion) {
-      const punta = puntaOrientacion(caja.posicion, caja.orientacion, 1.5);
+  for (const [i, caja] of s.cajas.entries()) {
+    const punta = g.cajas[i].punta;
+    if (punta) {
       linea(b, caja.posicion, punta, C.flecha, 2);
       const q = proyectar(b, lienzo, punta);
       if (q.visible) { ctx.fillStyle = C.flecha; ctx.beginPath(); ctx.arc(q.x, q.y, 3.5, 0, 2 * Math.PI); ctx.fill(); }
@@ -389,7 +384,7 @@ function mostrarLeyenda(): void {
   if (!visor || visor.referencia === undefined) return;
   const ley = el("div", undefined, "leyenda");
   ley.setAttribute("aria-label", "Leyenda de colores");
-  for (const e of escalonesLeyenda(visor.referencia)) {
+  for (const e of leyenda) {
     const it = el("span", undefined, "leyenda-item"), muestra = el("span", undefined, "muestra");
     muestra.style.background = e.color;
     const t = e.hasta === Infinity ? `≥ ${fmt(e.desde, 0)} dB`
@@ -416,7 +411,7 @@ function mostrarInfo(): void {
   if (s.planta) { cifra("Máximo en la audiencia", fmtDb(s.planta.maximo)); cifra("Mínimo en la audiencia", fmtDb(s.planta.minimo)); }
   caja.append(cifras);
   if (k && visor.referencia !== undefined) {
-    caja.append(el("p", `Mapa a ${fmt(k.malla.alturaOido, 2)} m de altura de oído en «${k.zonaNombre}», paso ${fmt(k.malla.paso, 2)} m. ${describirEspectro(k.espectro).replace(/\.$/, "")}. Suma: ${NOMBRE_MODO[k.modo].toLowerCase()}. Los colores de A${visor.B ? ", de B" : ""} y del corte se miden desde el nivel más alto en la audiencia${visor.B ? " entre A y B" : ""}: ${fmtDb(visor.referencia)}.`, "sub"));
+    caja.append(el("p", `Mapa a ${fmt(k.malla.alturaOido, 2)} m de altura de oído en «${k.zonaNombre}», paso ${fmt(k.malla.paso, 2)} m. ${textoEspectro}. Suma: ${NOMBRE_MODO[k.modo].toLowerCase()}. Los colores de A${visor.B ? ", de B" : ""} y del corte se miden desde el nivel más alto en la audiencia${visor.B ? " entre A y B" : ""}: ${fmtDb(visor.referencia)}.`, "sub"));
   }
   caja.append(el("p", "Las cajas puntuales se dibujan como símbolos de tamaño fijo (el escenario no trae su tamaño); la cara azul es el frente. En los arreglos, la altura de cada elemento es la del escenario o su perfil; el ancho y el fondo son simbólicos.", "sub"));
   const avisos = [...visor.avisos, ...s.avisos];
@@ -435,13 +430,15 @@ $<HTMLInputElement>("v-abrir").addEventListener("change", async e => {
   // Deja que el navegador pinte el mensaje antes del cálculo.
   await new Promise(r => setTimeout(r, 20));
   try {
-    const l = leerEscenario(archivo.texto);
-    if (!l.escenario) {
+    const l = await servicio.visor.abrir(archivo.texto);
+    if (!l.visor || !l.geometria) {
       estado.replaceChildren(el("p", `No se pudo abrir «${archivo.nombre}»:`, "error"), lista(l.errores));
       return;
     }
-    visor = prepararVisor(l.escenario);
-    celdasDe = undefined;
+    visor = l.visor;
+    geometria = l.geometria;
+    leyenda = l.leyenda ?? [];
+    textoEspectro = l.espectro ?? "";
     cursor = undefined;
     const p = el("p");
     p.append(el("strong", visor.nombre), document.createTextNode(` · ${archivo.nombre}`));
@@ -453,6 +450,6 @@ $<HTMLInputElement>("v-abrir").addEventListener("change", async e => {
     ajustarTamano();
     vistaInicial();
   } catch (error) {
-    estado.replaceChildren(el("p", error instanceof Error ? error.message : String(error), "error"));
+    estado.replaceChildren(el("p", mensajeDeError(error), "error"));
   }
 });

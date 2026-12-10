@@ -1,9 +1,9 @@
 // Días 42 y 43: latencia propia medida y su uso en el escenario y el motor (datos SIMULADOS).
 import { describe, expect, it } from "vitest";
-import { escribirEscenario, leerEscenario, validarEscenario, type FuentePuntualEscenario } from "../../core/escenario.ts";
-import { alinearEscenario, reproducirRetardoAB } from "../../core/escenario_motor.ts";
-import { aplicarLatencias, estimarLatencias } from "../../core/latencia_medida.ts";
-import { compararLlegadas, type Medicion, type Toma } from "../../core/medicion.ts";
+import { escribirEscenario, leerEscenario, validarEscenario, type FuentePuntualEscenario } from "../../backend/core/escenario.ts";
+import { alinearEscenario, reproducirRetardoAB } from "../../backend/core/escenario_motor.ts";
+import { aplicarLatencias, estimarLatencias } from "../../backend/core/latencia_medida.ts";
+import { compararLlegadas, type Medicion, type Toma } from "../../backend/core/medicion.ts";
 import { caso1013 } from "./ayudas_escenario.ts";
 
 const C = 343;

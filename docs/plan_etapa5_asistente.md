@@ -15,8 +15,8 @@
 | Briefing, fila P4 | Depende del motor probado y de escenarios versionados. **Se cierra cuando las cifras de una comparación A/B se reproducen sin IA.** |
 | Briefing, «Arquitectura» | El asistente entrega «propuestas con los parámetros y resultados que permiten reproducirlas». El proyecto debe abrirse y calcular sin conexión ni asistente. |
 | [README](../README.md) | Etapas 0 a 4 hechas. Comandos `npm test`, `npx tsc --noEmit` y `npm run app`. Sin dependencias en ejecución. |
-| [`core/retardo.ts`](../core/retardo.ts) | Ya hace el cálculo de fondo: `llegadas`, `alinearEnReceptor` (con `recibenRetardo` y `procedencia`), `aplicarAjustes`, `compararAntesDespues` y `evaluarReceptores`. |
-| [`core/resultado.ts`](../core/resultado.ts) | `Procedencia` con origen, escala y supuestos en lenguaje claro. |
+| [`backend/core/retardo.ts`](../backend/core/retardo.ts) | Ya hace el cálculo de fondo: `llegadas`, `alinearEnReceptor` (con `recibenRetardo` y `procedencia`), `aplicarAjustes`, `compararAntesDespues` y `evaluarReceptores`. |
+| [`backend/core/resultado.ts`](../backend/core/resultado.ts) | `Procedencia` con origen, escala y supuestos en lenguaje claro. |
 | [Caso P3](caso_aceptacion_p3.md) | Modelo de documento de cierre: comando, tabla de cifras, pasos en la interfaz y límites. |
 | [Propuesta de escenario](propuesta_escenario.md) | Formato `msound-escenario` versión 1, con IDs, `ambiente`, `receptores`, `analisis.receptorAlineacionId`, `variantes` A/B y `procedencia`. **Está propuesto, no implementado ni aprobado.** |
 | [Protocolo DBR12](ensayo_dbr12_p2.md) y [preguntas abiertas](ensayo_dbr12/preguntas_abiertas.md) | Qué datos faltan (latencia del DSP, polaridad, polar, temperatura) y cómo se medirían. Sirven de base para la parte «qué medición resolvería la incertidumbre». |
@@ -46,7 +46,7 @@ iniciales 0 s. Pregunta: «¿qué pasa al frente y al fondo si alineo las cajas 
 
 1. La app abre el `.msound.json` con el lector de la tarea del escenario y lo valida (formato,
    versión, `modeloCalculo`, IDs).
-2. Un **adaptador** pasa de IDs a los nombres que usa `core/retardo.ts` y guarda la tabla de
+2. Un **adaptador** pasa de IDs a los nombres que usa `backend/core/retardo.ts` y guarda la tabla de
    correspondencia ID ↔ nombre. Toma una copia congelada de A: si A cambia mientras se revisa la
    propuesta, la propuesta se descarta.
 3. Si el escenario trae una fuente que no es `puntual` (por ejemplo un arreglo), el asistente lo
@@ -113,7 +113,7 @@ nunca guarda B por su cuenta.
 ### 4.1 Qué caja recibe el retardo
 
 - Se usa `alineacion.recibenRetardo` del motor y se traduce de nombre a ID.
-- `core/retardo.ts` marca como «recibe retardo» todo ajuste **> 0**, sin tolerancia. Un residuo
+- `backend/core/retardo.ts` marca como «recibe retardo» todo ajuste **> 0**, sin tolerancia. Un residuo
   numérico de 10⁻¹⁸ s contaría. Propongo filtrar en el código nuevo con la misma tolerancia del
   caso existente (10⁻¹² s) **sin cambiar `retardo.ts`** (decisión D5).
 - Casos que la explicación cubre de forma explícita: ninguna caja recibe retardo (ya estaba
@@ -184,7 +184,7 @@ La IA, si se usa, solo produce la orden. Todo lo demás sale del motor. Para dem
    - la orden del menú y la orden del intérprete dan **la misma tabla, byte por byte**;
    - con el intérprete desactivado (o con uno simulado que falla) la tabla se obtiene igual;
    - reabrir A+B guardado y evaluarlo con `evaluarReceptores` no vuelve a sumar el ajuste;
-   - una prueba que revisa que `core/` no hace llamadas de red (`fetch`, `XMLHttpRequest`).
+   - una prueba que revisa que `backend/core/` no hace llamadas de red (`fetch`, `XMLHttpRequest`).
 4. **En la interfaz**, con internet desconectado y el servidor local encendido: abrir el
    escenario, alinear desde el menú, aceptar y guardar; cerrar la pestaña, reabrir el archivo y
    pulsar **Reproducir A/B**. La tabla debe ser la misma.
@@ -225,7 +225,7 @@ sin implementar. Esto es lo que P4 necesita de él:
 | Supuestos y procedencia | `procedencia` | Sí |
 | Saber si hay fase o referencia común medida | No hay un campo explícito. Se podría deducir de `procedencia.origen` y de los recursos, pero sería frágil | **Falta** (D2) |
 | Guardar la orden y su origen (`menu`/`texto`) para reproducir | No existe | **Falta** (D2) |
-| Leer y escribir el archivo en la app | `core/escenario.ts` y `frontend/escenario_archivo.ts` de esa propuesta | Sí |
+| Leer y escribir el archivo en la app | `backend/core/escenario.ts` y `frontend/escenario_archivo.ts` de esa propuesta | Sí |
 
 **Se puede hacer antes de tener el formato** (días 1 a 4): orden, ejecutor, analizador, redactor e
 intérprete por reglas, trabajando con los tipos que ya existen (`Fuente`, `Receptor`) y escenarios
@@ -241,11 +241,11 @@ Todos los archivos son **nuevos**; no se modifica ninguno existente sin pedir pe
 
 | Día | Trabajo y archivos nuevos | Comandos | Evidencia para cerrar el día |
 |---|---|---|---|
-| **1 · Contrato y caso** | `core/asistente_orden.ts`: tipos de la orden y de la respuesta (tabla, ajustes, supuestos, incertidumbres, procedencia). `tests/aceptacion/caso_p4.test.ts` con los dos casos de la sección 5 y sus cifras esperadas escritas a mano (fallan hasta el día 2). Revisar `node --version` y si Node ejecuta `core/*.ts` directamente. | `npx vitest run tests/aceptacion/caso_10_13.test.ts` · `npx tsc --noEmit` | La prueba existente sigue en verde. Los casos nuevos tienen entradas y resultados explícitos. |
-| **2 · Ejecutor** | `core/asistente_ejecutor.ts`: valida la orden y llama a `compararAntesDespues`; construye B con retardos totales; arma las filas de la tabla; decide «empate» con tolerancia; identifica la caja que recibe el retardo. `tests/unit/asistente_ejecutor.test.ts`: receptor inexistente, ya alineado, tres fuentes, retardo inicial, retardo común, A intacta. | `npx vitest run tests/unit/asistente_ejecutor.test.ts tests/aceptacion/caso_p4.test.ts` · `npx tsc --noEmit` | Los dos casos de aceptación pasan. A no cambia tras simular. |
-| **3 · Analizador** | `core/asistente_analisis.ts`: unión de supuestos, sensibilidad (c y posiciones), tabla supuesto → medición, nulo ideal con rótulo de pendiente, marca de 0,5 ms. `tests/unit/asistente_analisis.test.ts`: 1 ms → nulo ideal de 500 Hz (ejemplo del briefing), sensibilidad a c del ejemplo (≈ ±0,10 ms), latencia sin cota reportada como tal. | `npx vitest run tests/unit/asistente_analisis.test.ts` · `npx tsc --noEmit` | Cada incertidumbre trae su medición sugerida y su efecto o «sin cota». |
-| **4 · Intérprete y redactor** | `core/asistente_interprete.ts` (reglas, sin IA) y `core/asistente_redactor.ts` (plantillas). `tests/unit/asistente_interprete.test.ts`: la pregunta del briefing, sin tildes, receptor ambiguo, receptor inexistente, frase fuera del conjunto. `tests/unit/asistente_redactor.test.ts`: misma entrada, mismo texto. | `npx vitest run tests/unit/asistente_interprete.test.ts tests/unit/asistente_redactor.test.ts` · `npm test` | La pregunta del briefing da la orden `alinear_en centro` con frente y fondo destacados. Las 183 pruebas anteriores siguen en verde. |
-| **5 · Adaptador y propuesta** *(requiere el formato implementado)* | `core/asistente_escenario.ts`: escenario ↔ tipos del motor (IDs ↔ nombres), propuesta reproducible y `verificarPropuesta`. `escenarios/asistente-frente-centro-fondo.msound.json` con el caso de la sección 3. `tests/unit/asistente_escenario.test.ts`. | `npx vitest run tests/unit/asistente_escenario.test.ts tests/aceptacion/caso_p4.test.ts` | Abrir el archivo, simular, guardar A+B y verificar da «coincide». Reabrir no suma el ajuste dos veces. |
+| **1 · Contrato y caso** | `backend/core/asistente_orden.ts`: tipos de la orden y de la respuesta (tabla, ajustes, supuestos, incertidumbres, procedencia). `tests/aceptacion/caso_p4.test.ts` con los dos casos de la sección 5 y sus cifras esperadas escritas a mano (fallan hasta el día 2). Revisar `node --version` y si Node ejecuta `backend/core/*.ts` directamente. | `npx vitest run tests/aceptacion/caso_10_13.test.ts` · `npx tsc --noEmit` | La prueba existente sigue en verde. Los casos nuevos tienen entradas y resultados explícitos. |
+| **2 · Ejecutor** | `backend/core/asistente_ejecutor.ts`: valida la orden y llama a `compararAntesDespues`; construye B con retardos totales; arma las filas de la tabla; decide «empate» con tolerancia; identifica la caja que recibe el retardo. `tests/unit/asistente_ejecutor.test.ts`: receptor inexistente, ya alineado, tres fuentes, retardo inicial, retardo común, A intacta. | `npx vitest run tests/unit/asistente_ejecutor.test.ts tests/aceptacion/caso_p4.test.ts` · `npx tsc --noEmit` | Los dos casos de aceptación pasan. A no cambia tras simular. |
+| **3 · Analizador** | `backend/core/asistente_analisis.ts`: unión de supuestos, sensibilidad (c y posiciones), tabla supuesto → medición, nulo ideal con rótulo de pendiente, marca de 0,5 ms. `tests/unit/asistente_analisis.test.ts`: 1 ms → nulo ideal de 500 Hz (ejemplo del briefing), sensibilidad a c del ejemplo (≈ ±0,10 ms), latencia sin cota reportada como tal. | `npx vitest run tests/unit/asistente_analisis.test.ts` · `npx tsc --noEmit` | Cada incertidumbre trae su medición sugerida y su efecto o «sin cota». |
+| **4 · Intérprete y redactor** | `backend/core/asistente_interprete.ts` (reglas, sin IA) y `backend/core/asistente_redactor.ts` (plantillas). `tests/unit/asistente_interprete.test.ts`: la pregunta del briefing, sin tildes, receptor ambiguo, receptor inexistente, frase fuera del conjunto. `tests/unit/asistente_redactor.test.ts`: misma entrada, mismo texto. | `npx vitest run tests/unit/asistente_interprete.test.ts tests/unit/asistente_redactor.test.ts` · `npm test` | La pregunta del briefing da la orden `alinear_en centro` con frente y fondo destacados. Las 183 pruebas anteriores siguen en verde. |
+| **5 · Adaptador y propuesta** *(requiere el formato implementado)* | `backend/core/asistente_escenario.ts`: escenario ↔ tipos del motor (IDs ↔ nombres), propuesta reproducible y `verificarPropuesta`. `escenarios/asistente-frente-centro-fondo.msound.json` con el caso de la sección 3. `tests/unit/asistente_escenario.test.ts`. | `npx vitest run tests/unit/asistente_escenario.test.ts tests/aceptacion/caso_p4.test.ts` | Abrir el archivo, simular, guardar A+B y verificar da «coincide». Reabrir no suma el ajuste dos veces. |
 | **6 · Interfaz local** | `frontend/asistente.html`, `frontend/asistente.ts`, `frontend/asistente.css`: abrir escenario, campo de pregunta y menú «Alinear en», tabla, ajuste por caja, supuestos, mediciones sugeridas, aceptar/descartar, guardar, **Reproducir A/B**. Enlazarla desde `index.html` cambia un archivo existente: pedir permiso antes (D9). | `npm run app` → <http://127.0.0.1:5173/asistente.html> · `npx tsc --noEmit` | Con internet desconectado: abrir, alinear, aceptar, guardar, cerrar, reabrir y obtener la misma tabla. |
 | **7 · Aceptación y entrega** | `docs/caso_aceptacion_p4.md` al estilo del caso P3: comando, tablas, pasos en la interfaz, límites. Si se aprueba D8, `scripts/reproducir_ab.mjs`. Proponer el texto para el README (cambio que necesita permiso). | `npm test` · `npx tsc --noEmit` · `npm run app` | Pruebas en verde y reproducción manual sin conexión anotada. |
 | *8 · Opcional* | Solo si apruebas D1 con un modelo de lenguaje: adaptador en el servidor local que pide al modelo **únicamente** la orden en el formato fijo, la valida y, si falla, deja el menú. Pruebas con un intérprete simulado, sin red. | `npx vitest run tests/unit/asistente_interprete_ia.test.ts` | La orden del modelo y la del menú dan la misma tabla. Sin conexión, todo sigue funcionando. |

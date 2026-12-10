@@ -1,22 +1,20 @@
 // Página del asistente (Etapa 5B). Solo muestra: entender la pregunta, ejecutar la orden,
-// analizar, redactar y verificar están en core/asistente_*.ts, con pruebas. Sin IA.
+// analizar, redactar y verificar los hace el backend (backend/servicios/asistente.ts). Sin IA.
 
-import { analizar, type Analisis } from "../core/asistente_analisis.ts";
-import { ejecutarOrden } from "../core/asistente_ejecutor.ts";
-import { interpretar } from "../core/asistente_interprete.ts";
-import type { LlegadaFila, Orden, RespuestaAsistente } from "../core/asistente_orden.ts";
-import { explicar, ms } from "../core/asistente_redactor.ts";
-import { verificarPropuesta } from "../core/asistente_verificacion.ts";
-import { escribirEscenario, leerEscenario, type Escenario } from "../core/escenario.ts";
-import { llegadasMedidasEn } from "../core/alinear_medido.ts";
-import { leerMedicion, type Medicion } from "../core/medicion.ts";
-import { NOMBRE_ESCALA, NOMBRE_ORIGEN, type Procedencia } from "../core/resultado.ts";
-import { ErrorDeEntrada } from "../core/validacion.ts";
+import type { Analisis } from "../.contrato/backend/core/asistente_analisis";
+import type { LlegadaFila, Orden, RespuestaAsistente } from "../.contrato/backend/core/asistente_orden";
+import type { Escenario } from "../.contrato/backend/core/escenario";
+import type { Medicion } from "../.contrato/backend/core/medicion";
+import type { Procedencia } from "../.contrato/backend/core/resultado";
+import { NOMBRE_ESCALA, NOMBRE_ORIGEN } from "../compartido/etiquetas.ts";
+import { mensajeDeError, servicio } from "./servidor.ts";
 import { descargarTexto, leerArchivoElegido, nombreSeguro } from "./escenario_archivo.ts";
 
 // ---------- utilidades ----------
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
+/** s → «12,345 ms» (solo formato para mostrar). */
+const ms = (s: number) => `${(s * 1000).toFixed(3).replace(".", ",")} ms`;
 const fmtHz = (f: number) => (f >= 1000 ? `${(f / 1000).toFixed(1).replace(".", ",")} kHz` : `${Math.round(f)} Hz`);
 const cambio = (s: number) => `${s > 0 ? "+" : ""}${ms(s)}`;
 const ORIGEN = { motor: "motor", escenario: "escenario", asistente: "asistente" } as const;
@@ -57,7 +55,7 @@ function bloqueProcedencia(p: Procedencia): HTMLElement {
 }
 
 function mensajeDe(error: unknown): HTMLElement {
-  const texto = error instanceof ErrorDeEntrada ? error.message : `Error inesperado: ${(error as Error).message}`;
+  const texto = mensajeDeError(error);
   const p = el("p", texto, "error");
   p.setAttribute("role", "alert");
   return p;
@@ -82,10 +80,10 @@ function celdaReceptor(nombre: string, objetivo: boolean, destacado: boolean): H
   return c;
 }
 
-function vistaRespuesta(r: RespuestaAsistente, a: Analisis): HTMLElement[] {
+function vistaRespuesta(r: RespuestaAsistente, a: Analisis, textos: string[]): HTMLElement[] {
   const nombreCaja = (id: string) => r.ajustes.find(x => x.fuenteId === id)?.nombre ?? id;
   const explicacion = el("div", undefined, "resultado explicacion");
-  explicar(r, a).forEach((p, k) => explicacion.append(el("p", p, k === 0 ? "grande" : undefined)));
+  textos.forEach((p, k) => explicacion.append(el("p", p, k === 0 ? "grande" : undefined)));
 
   const filas = r.filas.map(f => {
     const nulo = a.nulos.find(n => n.receptorId === f.receptorId)!;
@@ -135,37 +133,25 @@ function vistaRespuesta(r: RespuestaAsistente, a: Analisis): HTMLElement[] {
   ];
 }
 
-function cotas() {
-  const velocidad = $<HTMLInputElement>("s-cota-c").valueAsNumber, posicion = $<HTMLInputElement>("s-cota-p").valueAsNumber;
-  if (!(velocidad >= 0)) throw new ErrorDeEntrada("Cota de c", "Cota de c (m/s): debe ser 0 o mayor.");
-  if (!(posicion >= 0)) throw new ErrorDeEntrada("Cota de posiciones", "Cota de posiciones (m): debe ser 0 o mayor.");
-  return { velocidad, posicion };
-}
+let peticion = 0;
 
-/**
- * Etapa 7: si hay sesión de medición y el receptor objetivo tiene una toma de cada caja, la
- * orden lleva esas llegadas y el ajuste sale de lo medido. Si no, se dice por qué.
- */
-function conLlegadasMedidas(orden: Orden): { orden: Orden; nota?: string } {
-  if (!actual || !medicion || orden.accion !== "alinear_en" || !orden.receptorId || !$<HTMLInputElement>("s-usar-medido").checked) return { orden };
-  const l = llegadasMedidasEn(medicion, actual, orden.receptorId);
-  return l.tipo === "completas"
-    ? { orden: { ...orden, llegadasMedidas: l.llegadas } }
-    : { orden, nota: `Se usó la geometría: ${l.motivo}` };
-}
-
-function responder(ordenBase: Orden): void {
+async function responder(orden: Orden): Promise<void> {
   if (!actual) return;
+  const mia = ++peticion;
   $("s-sec-respuesta").hidden = false;
   try {
-    const { orden, nota } = conLlegadasMedidas(ordenBase);
-    const { escenario, respuesta } = ejecutarOrden(actual, orden);
-    const a = analizar(actual, orden, cotas());
-    propuesta = orden.accion === "alinear_en" ? escenario : undefined;
-    $("s-respuesta").replaceChildren(...(nota ? [el("p", nota, "aviso")] : []), ...vistaRespuesta(respuesta, a));
+    const r = await servicio.asistente.responder({
+      escenario: actual, orden, medicion,
+      usarMedido: $<HTMLInputElement>("s-usar-medido").checked,
+      cotas: { velocidad: $<HTMLInputElement>("s-cota-c").valueAsNumber, posicion: $<HTMLInputElement>("s-cota-p").valueAsNumber },
+    });
+    if (mia !== peticion) return;
+    propuesta = r.propuesta;
+    $("s-respuesta").replaceChildren(...(r.nota ? [el("p", r.nota, "aviso")] : []), ...vistaRespuesta(r.respuesta, r.analisis, r.explicacion));
     $("s-aceptar").hidden = !propuesta;
     $("s-descartar").hidden = !propuesta;
   } catch (e) {
+    if (mia !== peticion) return;
     propuesta = undefined;
     $("s-respuesta").replaceChildren(mensajeDe(e));
     $("s-aceptar").hidden = true;
@@ -224,7 +210,13 @@ entrada.addEventListener("change", async () => {
   entrada.value = "";
   if (!archivo) return;
   if (cambiosSinGuardar && !window.confirm("El escenario abierto tiene cambios sin guardar. ¿Abrir otro y descartarlos?")) return;
-  const l = leerEscenario(archivo.texto);
+  let l: Awaited<ReturnType<typeof servicio.escenario.abrir>>;
+  try {
+    l = await servicio.escenario.abrir(archivo.texto);
+  } catch (error) {
+    pintarEstado(mensajeDe(error));
+    return;
+  }
   if (!l.escenario || l.escenario.analisis.tipo !== "retardo") {
     const caja = el("div", undefined, "error");
     caja.setAttribute("role", "alert");
@@ -239,9 +231,15 @@ entrada.addEventListener("change", async () => {
   abrirEscenario(l.escenario, archivo.nombre);
 });
 
-$("s-preguntar").addEventListener("click", () => {
+$("s-preguntar").addEventListener("click", async () => {
   if (!actual) return;
-  const i = interpretar($<HTMLInputElement>("s-texto").value, actual.receptores);
+  let i: Awaited<ReturnType<typeof servicio.asistente.interpretar>>;
+  try {
+    i = await servicio.asistente.interpretar($<HTMLInputElement>("s-texto").value, actual.receptores);
+  } catch (error) {
+    $("s-interpretacion").replaceChildren(mensajeDe(error));
+    return;
+  }
   if (i.tipo === "menu") {
     retirarRespuesta();
     const p = el("p", `${i.motivo}`, "aviso");
@@ -253,7 +251,7 @@ $("s-preguntar").addEventListener("click", () => {
   $("s-interpretacion").replaceChildren(el("p", `Entendí: ${i.orden.accion === "alinear_en" ? `alinear en ${r?.nombre}` : "comparar A y B"}. Es lo mismo que escogerlo en el menú.`, "sub"));
   if (i.orden.receptorId) $<HTMLSelectElement>("s-receptor").value = i.orden.receptorId;
   $<HTMLSelectElement>("s-accion").value = i.orden.accion;
-  responder(i.orden);
+  void responder(i.orden);
 });
 $("s-texto").addEventListener("keydown", evento => { if ((evento as KeyboardEvent).key === "Enter") $("s-preguntar").click(); });
 
@@ -267,7 +265,7 @@ $("s-calcular").addEventListener("click", () => {
   if (!actual) return;
   const accion = $<HTMLSelectElement>("s-accion").value as Orden["accion"];
   $("s-interpretacion").replaceChildren();
-  responder(accion === "alinear_en"
+  void responder(accion === "alinear_en"
     ? { accion, receptorId: $<HTMLSelectElement>("s-receptor").value, origen: "menu" }
     : { accion, origen: "menu" });
 });
@@ -289,11 +287,11 @@ $("s-descartar").addEventListener("click", () => {
   $("s-descartar").hidden = true;
 });
 
-$("s-guardar").addEventListener("click", () => {
+$("s-guardar").addEventListener("click", async () => {
   if (!actual) return;
   try {
     const nombre = nombreSeguro(actual.id);
-    descargarTexto(nombre, escribirEscenario(actual));
+    descargarTexto(nombre, await servicio.escenario.escribir(actual));
     cambiosSinGuardar = false;
     nombreArchivo = nombre;
     pintarEstado(el("p", `Se descargó «${nombre}». Lo encuentras en la carpeta de descargas del navegador.`, "sub"));
@@ -302,9 +300,15 @@ $("s-guardar").addEventListener("click", () => {
   }
 });
 
-$("s-verificar").addEventListener("click", () => {
+$("s-verificar").addEventListener("click", async () => {
   if (!actual) return;
-  const v = verificarPropuesta(actual);
+  let v: Awaited<ReturnType<typeof servicio.asistente.verificar>>;
+  try {
+    v = await servicio.asistente.verificar(actual);
+  } catch (error) {
+    pintarEstado(mensajeDe(error));
+    return;
+  }
   const caja = el("div");
   caja.append(el("p", v.mensaje, v.estado === "coincide" ? "coincide" : v.estado === "no_coincide" ? "no-coincide" : "sub"));
   if (v.diferencias.length) {
@@ -320,9 +324,17 @@ entradaMedicion.addEventListener("change", async () => {
   const archivo = await leerArchivoElegido(entradaMedicion);
   entradaMedicion.value = "";
   if (!archivo) return;
-  const l = leerMedicion(archivo.texto);
+  let l: Awaited<ReturnType<typeof servicio.asistente.leerMedicion>>;
+  try {
+    l = await servicio.asistente.leerMedicion(archivo.texto);
+  } catch (error) {
+    $("s-medicion-estado").replaceChildren(mensajeDe(error));
+    return;
+  }
   if (!l.medicion) {
-    $("s-medicion-estado").replaceChildren(mensajeDe(new ErrorDeEntrada("Medición", `Medición: ${l.errores.slice(0, 5).join(" ")}`)));
+    const p = el("p", `Medición: ${l.errores.slice(0, 5).join(" ")}`, "error");
+    p.setAttribute("role", "alert");
+    $("s-medicion-estado").replaceChildren(p);
     return;
   }
   medicion = l.medicion;

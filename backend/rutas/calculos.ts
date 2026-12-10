@@ -1,13 +1,13 @@
 // Cálculos en el servidor con el mismo núcleo que usa la interfaz (core/). No necesitan sesión:
 // son funciones puras. Cada resultado trae su procedencia (modelo, escala y supuestos).
 
-import { leerEscenario } from "../../core/escenario.ts";
-import { reproducirArregloAB, reproducirRetardoAB } from "../../core/escenario_motor.ts";
-import { diferenciaDeFase, type EntradaFase } from "../../core/fase.ts";
-import { longitudDeOnda, velocidadSonidoPorTemperatura } from "../../core/onda.ts";
-import { alinearEnReceptor, type Fuente, type Receptor } from "../../core/retardo.ts";
-import { nivelADistancia } from "../../core/spl.ts";
-import { ErrorDeEntrada } from "../../core/validacion.ts";
+import { leerEscenario } from "../core/escenario.ts";
+import { reproducirArregloAB, reproducirRetardoAB } from "../core/escenario_motor.ts";
+import { diferenciaDeFase, type EntradaFase } from "../core/fase.ts";
+import { longitudDeOnda, velocidadSonidoPorTemperatura } from "../core/onda.ts";
+import { alinearEnReceptor, type Fuente, type Receptor } from "../core/retardo.ts";
+import { nivelADistancia } from "../core/spl.ts";
+import { ErrorDeEntrada } from "../core/validacion.ts";
 import { cuerpo, type Contexto } from "../contexto.ts";
 import type { Enrutador } from "../http.ts";
 import { enviarJson, ErrorHttp, exigirObjeto } from "../http.ts";

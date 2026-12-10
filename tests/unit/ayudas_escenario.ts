@@ -1,6 +1,6 @@
 // Escenarios de prueba compartidos por las pruebas del asistente. GEOMETRÍAS INVENTADAS.
 import { readFileSync } from "node:fs";
-import { leerEscenario, type Escenario, type FuentePuntualEscenario } from "../../core/escenario.ts";
+import { leerEscenario, type Escenario, type FuentePuntualEscenario } from "../../backend/core/escenario.ts";
 
 /** El caso de 10 m frente a 13,43 m, tal como está en escenarios/. */
 export function caso1013(): Escenario {

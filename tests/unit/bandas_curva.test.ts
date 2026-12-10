@@ -1,11 +1,11 @@
 // Día 15: curva por frecuencia en un punto y nivel por bandas de tercio de octava.
 import { describe, expect, it } from "vitest";
-import { bandasTercioOctava, bandaTercio, frecuenciasDeBanda, promedioEnBanda } from "../../core/bandas.ts";
+import { bandasTercioOctava, bandaTercio, frecuenciasDeBanda, promedioEnBanda } from "../../backend/core/bandas.ts";
 import {
   curvaEnPunto, frecuenciasLogaritmicas, nivelEnBanda, sumaEnPunto, type FuenteCoherente,
-} from "../../core/interferencia.ts";
-import { polarOmnidireccional } from "../../core/polar.ts";
-import { ErrorDeEntrada } from "../../core/validacion.ts";
+} from "../../backend/core/interferencia.ts";
+import { polarOmnidireccional } from "../../backend/core/polar.ts";
+import { ErrorDeEntrada } from "../../backend/core/validacion.ts";
 
 const TRES = 10 * Math.log10(2);
 

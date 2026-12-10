@@ -1,7 +1,7 @@
 // Día 4: longitud de onda, velocidad del sonido y validación de entradas.
 import { describe, expect, it } from "vitest";
-import { longitudDeOnda, velocidadSonidoPorTemperatura } from "../../core/onda.ts";
-import { ErrorDeEntrada } from "../../core/validacion.ts";
+import { longitudDeOnda, velocidadSonidoPorTemperatura } from "../../backend/core/onda.ts";
+import { ErrorDeEntrada } from "../../backend/core/validacion.ts";
 
 describe("longitudDeOnda", () => {
   it("a 100 Hz con 343 m/s: λ = 3,43 m, λ/2 = 1,715 m, λ/4 = 0,8575 m", () => {

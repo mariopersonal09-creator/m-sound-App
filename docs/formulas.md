@@ -10,7 +10,7 @@ acústica): pendiente.** No se ha registrado ninguna revisión técnica externa.
 
 ---
 
-## 1. Longitud de onda — `core/onda.ts`
+## 1. Longitud de onda — `backend/core/onda.ts`
 
 | | |
 |---|---|
@@ -21,7 +21,7 @@ acústica): pendiente.** No se ha registrado ninguna revisión técnica externa.
 | Límites | Aire seco y homogéneo. La fórmula con T es lineal y aproximada, válida cerca de temperatura ambiente. No se fija un rango de corte porque el briefing no lo da; solo se rechaza c ≤ 0 |
 | Pruebas | `tests/unit/onda.test.ts` |
 
-## 2. Retardo — `core/retardo.ts`, `core/geometria.ts`
+## 2. Retardo — `backend/core/retardo.ts`, `backend/core/geometria.ts`
 
 | | |
 |---|---|
@@ -32,7 +32,7 @@ acústica): pendiente.** No se ha registrado ninguna revisión técnica externa.
 | Límites | Campo directo, sin reflexiones; cada caja es un punto (centro acústico); τ = 0 si no se conoce la latencia del DSP (se declara como supuesto). No incluye fase propia de las cajas |
 | Pruebas | `tests/unit/retardo.test.ts`, `tests/aceptacion/caso_10_13.test.ts` |
 
-## 3. Fase — `core/fase.ts`
+## 3. Fase — `backend/core/fase.ts`
 
 | | |
 |---|---|
@@ -43,7 +43,7 @@ acústica): pendiente.** No se ha registrado ninguna revisión técnica externa.
 | Límites | Una sola lectura envuelta no determina un retardo único |
 | Pruebas | `tests/unit/fase.test.ts` |
 
-## 4. SPL — `core/spl.ts`
+## 4. SPL — `backend/core/spl.ts`
 
 | | |
 |---|---|
@@ -56,7 +56,7 @@ acústica): pendiente.** No se ha registrado ninguna revisión técnica externa.
 
 ---
 
-## 5. Respuesta al impulso desde un barrido (Etapa 2) — `core/barrido.ts`
+## 5. Respuesta al impulso desde un barrido (Etapa 2) — `backend/core/barrido.ts`
 
 | | |
 |---|---|
@@ -67,7 +67,7 @@ acústica): pendiente.** No se ha registrado ninguna revisión técnica externa.
 | Límites | Los tiempos incluyen la latencia de la cadena: solo se pueden restar tomas hechas con la misma cadena. Amplitud sin calibrar. Válido dentro de la banda. El umbral de `primeraLlegada` lo eliges tú (no hay uno validado). **Probado solo con capturas simuladas, no con hardware real** |
 | Pruebas | `tests/unit/barrido.test.ts` |
 
-## 6. Cobertura geométrica y ángulos desde la caja — `core/cobertura.ts`
+## 6. Cobertura geométrica y ángulos desde la caja — `backend/core/cobertura.ts`
 
 | | |
 |---|---|
@@ -77,7 +77,7 @@ acústica): pendiente.** No se ha registrado ninguna revisión técnica externa.
 | Límites | Sin giro sobre el propio eje (roll = 0). W es un croquis: no predice la directividad real |
 | Pruebas | `tests/unit/cobertura.test.ts` |
 
-## 7. Polar — `core/polar.ts`
+## 7. Polar — `backend/core/polar.ts`
 
 | | |
 |---|---|
@@ -86,7 +86,7 @@ acústica): pendiente.** No se ha registrado ninguna revisión técnica externa.
 | Límites | **No hay polar de la DBR12** ni de ninguna caja real. Solo magnitud (sin fase), una frecuencia |
 | Pruebas | `tests/unit/polar_mapa.test.ts` |
 
-## 8. Mapa de una caja — `core/mapa.ts`
+## 8. Mapa de una caja — `backend/core/mapa.ts`
 
 | | |
 |---|---|
@@ -98,7 +98,7 @@ acústica): pendiente.** No se ha registrado ninguna revisión técnica externa.
 
 ---
 
-## 9. Suma de cajas en un punto (Etapa 3) — `core/interferencia.ts`, `core/complejo.ts`
+## 9. Suma de cajas en un punto (Etapa 3) — `backend/core/interferencia.ts`, `backend/core/complejo.ts`
 
 | | |
 |---|---|
@@ -107,11 +107,11 @@ acústica): pendiente.** No se ha registrado ninguna revisión técnica externa.
 | Suma | Coherente: abs(ΣPᵢ)². Incoherente: Σ abs(Pᵢ)². Nivel = 10·log₁₀ |
 | Relación con el briefing | El briefing escribe exp[−j2πf((rᵢ−r₀)/c + τᵢ)] con Aᵢ complejo. Aquí Aᵢ es real y se aplica el recorrido completo rᵢ/c. Es la misma fórmula si Aᵢ ya contiene exp(−j2πf·r₀/c), y así el recorrido no se cuenta dos veces |
 | Nulos ideales | Para dos señales de igual amplitud, donde desfase − 2π·f·Δt = π + 2πk. Con desfase 0: f = (2k+1)/(2·abs(Δt)) |
-| Ejemplos probados | En fase: +6,02 dB. Independientes: +3,01 dB. Con 1 ms: nulos en 500, 1500 y 2500 Hz, y el peine sigue 2·abs(cos(π·f·Δt)). Polaridad invertida a igual distancia: nulo en todas las frecuencias. Caso de 10 m frente a 13,43 m: mínimo en 50 Hz y máximo en 100 Hz; con +10 ms en la caja de 10 m, suman en fase a toda frecuencia. La fase entre cajas coincide con `core/fase.ts` |
+| Ejemplos probados | En fase: +6,02 dB. Independientes: +3,01 dB. Con 1 ms: nulos en 500, 1500 y 2500 Hz, y el peine sigue 2·abs(cos(π·f·Δt)). Polaridad invertida a igual distancia: nulo en todas las frecuencias. Caso de 10 m frente a 13,43 m: mínimo en 50 Hz y máximo en 100 Hz; con +10 ms en la caja de 10 m, suman en fase a toda frecuencia. La fase entre cajas coincide con `backend/core/fase.ts` |
 | Límites | Campo directo, cajas puntuales, sin reflexiones ni absorción del aire. Polar solo de magnitud: se supone que la directividad no aporta fase. La misma polar sirve para todas las frecuencias. Fase propia: 0 si no se conoce (supuesto) |
 | Pruebas | `tests/unit/interferencia.test.ts`, `tests/aceptacion/casos_suma_p2.test.ts` |
 
-## 10. Curva por frecuencia y bandas — `core/interferencia.ts`, `core/bandas.ts`
+## 10. Curva por frecuencia y bandas — `backend/core/interferencia.ts`, `backend/core/bandas.ts`
 
 | | |
 |---|---|
@@ -123,7 +123,7 @@ acústica): pendiente.** No se ha registrado ninguna revisión técnica externa.
 | Límites | Revisión contra la IEC 61260-1 pendiente |
 | Pruebas | `tests/unit/bandas_curva.test.ts` |
 
-## 11. Mapa de varias cajas — `core/mapa_multi.ts`
+## 11. Mapa de varias cajas — `backend/core/mapa_multi.ts`
 
 | | |
 |---|---|
@@ -133,7 +133,7 @@ acústica): pendiente.** No se ha registrado ninguna revisión técnica externa.
 | Límites | Máximo 20 millones de evaluaciones (puntos × frecuencias). Los nulos totales (−∞) no cuentan en el % del público ni en el mínimo |
 | Pruebas | `tests/unit/mapa_multi.test.ts` |
 
-## 12. Predicción frente a medición — `core/comparacion.ts`
+## 12. Predicción frente a medición — `backend/core/comparacion.ts`
 
 | | |
 |---|---|
@@ -145,7 +145,7 @@ acústica): pendiente.** No se ha registrado ninguna revisión técnica externa.
 
 ---
 
-## 13. Geometría del arreglo (Etapa 4) — `core/arreglo.ts`
+## 13. Geometría del arreglo (Etapa 4) — `backend/core/arreglo.ts`
 
 | | |
 |---|---|
@@ -155,7 +155,7 @@ acústica): pendiente.** No se ha registrado ninguna revisión técnica externa.
 | Límites | **Bisagra delantera y sin separación entre elementos** (supuesto). Hasta 64 elementos; ángulos entre 0° y 90°; el último elemento no puede pasar de −90° |
 | Pruebas | `tests/unit/arreglo.test.ts` |
 
-## 14. Elemento sintético y motor del arreglo — `core/elemento.ts`, `core/motor_arreglo.ts`
+## 14. Elemento sintético y motor del arreglo — `backend/core/elemento.ts`, `backend/core/motor_arreglo.ts`
 
 | | |
 |---|---|
@@ -165,7 +165,7 @@ acústica): pendiente.** No se ha registrado ninguna revisión técnica externa.
 | Límites | Cada elemento es una fuente puntual en su centro acústico; la directividad sale del modelo de campo lejano. Frecuencias por banda: 16 por cada «diente» de lo que cambia en la banda, entre 16 y 8192. En coherente cuentan la dispersión de llegadas entre elementos (regla de la sección 10) **más** el tamaño del elemento / c (su directividad cambia con f); en incoherente, solo el tamaño / c. Máximo 60 millones de evaluaciones (puntos × frecuencias × elementos), que se cuentan **antes** de calcular; una página puede pedir un límite menor (la del arreglo usa 10 millones por etapa) |
 | Pruebas | `tests/unit/motor_arreglo.test.ts` |
 
-## 15. Corte vertical y perfil del frente al fondo — `core/corte.ts`
+## 15. Corte vertical y perfil del frente al fondo — `backend/core/corte.ts`
 
 | | |
 |---|---|
@@ -174,7 +174,7 @@ acústica): pendiente.** No se ha registrado ninguna revisión técnica externa.
 | Límites | Sin suelo ni reflexiones; público plano |
 | Pruebas | `tests/unit/corte.test.ts` |
 
-## 16. Uniformidad y comparación A/B — `core/uniformidad.ts`
+## 16. Uniformidad y comparación A/B — `backend/core/uniformidad.ts`
 
 | | |
 |---|---|
@@ -185,7 +185,7 @@ acústica): pendiente.** No se ha registrado ninguna revisión técnica externa.
 | Ejemplos probados | Ver [caso_aceptacion_p3.md](caso_aceptacion_p3.md): una columna recta frente a una curva en J, a 2 kHz |
 | Pruebas | `tests/unit/uniformidad.test.ts`, `tests/aceptacion/caso_p3.test.ts` |
 
-## 17. Perfil comercial — `core/perfil_arreglo.ts`
+## 17. Perfil comercial — `backend/core/perfil_arreglo.ts`
 
 | | |
 |---|---|
@@ -200,6 +200,6 @@ acústica): pendiente.** No se ha registrado ninguna revisión técnica externa.
 ## Procedencia
 
 Cada resultado incluye `procedencia = { origen, escala, supuestos }`
-(`core/resultado.ts`), y la interfaz la muestra debajo de cada cálculo:
+(`backend/core/resultado.ts`), y la interfaz la muestra debajo de cada cálculo:
 - **origen:** `modelo_ideal`, `medicion` o `perfil_fabricante`;
 - **escala:** `relativa` o `calibrada`.

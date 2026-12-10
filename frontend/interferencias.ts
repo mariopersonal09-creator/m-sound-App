@@ -1,18 +1,13 @@
-// Página de interferencias (Etapa 3). Solo lee campos, llama al núcleo y dibuja.
-// Ningún cálculo físico vive aquí: están en core/interferencia.ts, core/bandas.ts y
-// core/mapa_multi.ts, con pruebas. La interfaz muestra ms y grados; el núcleo usa s y rad.
+// Página de interferencias (Etapa 3). Solo lee campos, los envía al backend
+// (backend/servicios/interferencias.ts) y dibuja lo que responde. Ningún cálculo vive aquí.
+// La interfaz muestra ms y grados; el backend devuelve s y rad.
 
-import { bandasTercioOctava, bandaTercio, type Excitacion } from "../core/bandas.ts";
-import { gradosARadianes as rad } from "../core/fase.ts";
-import {
-  curvaEnPunto, frecuenciasLogaritmicas, nivelEnBanda, nulosIdeales, sumaEnPunto,
-  type FuenteCoherente, type ModoSuma,
-} from "../core/interferencia.ts";
-import { porcentajeEnRango } from "../core/mapa.ts";
-import { mapaVariasCajas, type Espectro, type MapaVarias } from "../core/mapa_multi.ts";
-import { polarGaussiana, polarOmnidireccional } from "../core/polar.ts";
-import { NOMBRE_ESCALA, NOMBRE_ORIGEN, type Procedencia } from "../core/resultado.ts";
-import { ErrorDeEntrada } from "../core/validacion.ts";
+import type { Excitacion } from "../.contrato/backend/core/bandas";
+import type { ModoSuma } from "../.contrato/backend/core/interferencia";
+import type { Procedencia } from "../.contrato/backend/core/resultado";
+import type { EscenaInterferencias } from "../.contrato/backend/servicios/interferencias";
+import { NOMBRE_ESCALA, NOMBRE_ORIGEN } from "../compartido/etiquetas.ts";
+import { mensajeDeError, servicio, ultimaPeticion, type ResultadoDe } from "./servidor.ts";
 
 // ---------- utilidades ----------
 
@@ -40,17 +35,18 @@ function bloqueProcedencia(p: Procedencia): HTMLElement {
   return caja;
 }
 
-function pintar(id: string, calcular: () => HTMLElement[]): boolean {
-  try {
-    $(id).replaceChildren(...calcular());
-    return true;
-  } catch (error) {
-    const mensaje = error instanceof ErrorDeEntrada ? error.message : `Error inesperado: ${(error as Error).message}`;
-    const p = el("p", mensaje, "error");
-    p.setAttribute("role", "alert");
-    $(id).replaceChildren(p);
-    return false;
+const turno = ultimaPeticion();
+
+async function pintar(id: string, calcular: () => Promise<HTMLElement[]>): Promise<void> {
+  const r = await turno(id, calcular);
+  if (!r.vigente) return;
+  if (r.valor) {
+    $(id).replaceChildren(...r.valor);
+    return;
   }
+  const p = el("p", mensajeDeError(r.error), "error");
+  p.setAttribute("role", "alert");
+  $(id).replaceChildren(p);
 }
 
 function tabla(cabecera: string[], filas: string[][]): HTMLElement {
@@ -84,25 +80,23 @@ function prepararLienzo(canvas: HTMLCanvasElement, alto: number): CanvasRenderin
 
 // ---------- escena ----------
 
-function leerFuentes(): FuenteCoherente[] {
-  const frecuenciaPolar = 1000; // la polar sintética no depende de la frecuencia; se rotula 1 kHz
-  const polar = sel("i-polar") === "omni"
-    ? polarOmnidireccional(frecuenciaPolar)
-    : polarGaussiana(frecuenciaPolar, rad(num("i-ah")), rad(num("i-av")));
-  return [...document.querySelectorAll<HTMLTableRowElement>("#i-cajas tbody tr")].map(fila => {
-    const v = (k: string) => (fila.querySelector(`[data-k="${k}"]`) as HTMLInputElement).valueAsNumber;
-    return {
-      nombre: fila.dataset.caja!,
-      posicion: { x: v("x"), y: v("y"), z: v("z") },
-      orientacion: { azimut: rad(v("az")), elevacion: rad(v("el")) },
-      polar, nivelEje: v("nivel"), distanciaReferencia: 1, escala: "relativa" as const,
-      retardo: v("ret") / 1000, fasePropia: rad(v("fase")),
-      polaridadInvertida: (fila.querySelector('[data-k="pol"]') as HTMLInputElement).checked,
-    };
-  });
+/** Los campos de la escena, tal como los escribió la persona. */
+function leerEscena(): EscenaInterferencias {
+  return {
+    polar: sel("i-polar") === "omni" ? "omni" : "gaussiana", aperturaHGrados: num("i-ah"), aperturaVGrados: num("i-av"),
+    cajas: [...document.querySelectorAll<HTMLTableRowElement>("#i-cajas tbody tr")].map(fila => {
+      const v = (k: string) => (fila.querySelector(`[data-k="${k}"]`) as HTMLInputElement).valueAsNumber;
+      return {
+        nombre: fila.dataset.caja!, x: v("x"), y: v("y"), z: v("z"), azimutGrados: v("az"), elevacionGrados: v("el"),
+        nivel: v("nivel"), retardoMs: v("ret"), faseGrados: v("fase"),
+        polaridadInvertida: (fila.querySelector('[data-k="pol"]') as HTMLInputElement).checked,
+      };
+    }),
+    receptor: { x: num("i-rx"), y: num("i-ry"), z: num("i-rz") },
+    velocidad: num("i-c"),
+    excitacion: sel("i-exc") as Excitacion,
+  };
 }
-
-const leerReceptor = () => ({ x: num("i-rx"), y: num("i-ry"), z: num("i-rz") });
 
 // ---------- receptor: curva por frecuencia ----------
 
@@ -164,21 +158,12 @@ function dibujarCurva(): void {
 }
 
 function calcularReceptor(): void {
-  pintar("i-receptor-salida", () => {
-    const fuentes = leerFuentes(), receptor = leerReceptor(), c = num("i-c");
-    const fs = frecuenciasLogaritmicas(F_MIN, F_MAX, 192);
-    const coh = curvaEnPunto(fuentes, receptor, fs, "coherente", c);
-    const inc = curvaEnPunto(fuentes, receptor, fs, "incoherente", c);
-    curvas = { fs, coh: coh.niveles, inc: inc.niveles };
+  void pintar("i-receptor-salida", async () => {
+    const r = await servicio.interferencias.receptor(leerEscena());
+    curvas = { fs: r.curvas.fs, coh: r.curvas.coherente, inc: r.curvas.incoherente };
     dibujarCurva();
 
-    const s = sumaEnPunto(fuentes, receptor, 1000, "coherente", c);
-    const [a, b] = s.porCaja;
-    const dt = b.llegada - a.llegada;
-    const desfase = (fuentes[1].fasePropia + (fuentes[1].polaridadInvertida ? Math.PI : 0))
-      - (fuentes[0].fasePropia + (fuentes[0].polaridadInvertida ? Math.PI : 0));
-    const nulos = nulosIdeales(dt, 2000, desfase);
-    const difNivel = a.nivel - b.nivel;
+    const { a, b, nulos } = r;
     const textoNulos = nulos.enTodas
       ? "En contrafase en todas las frecuencias."
       : nulos.frecuencias.length
@@ -186,31 +171,24 @@ function calcularReceptor(): void {
         : "Ninguno por debajo de 2 kHz.";
 
     const resumen = el("div", undefined, "resultado");
-    resumen.append(el("p", `Δt = t(B) − t(A) = ${fmt(dt * 1000, 3)} ms`, "grande"));
+    resumen.append(el("p", `Δt = t(B) − t(A) = ${fmt(r.diferenciaTiempo * 1000, 3)} ms`, "grande"));
     resumen.append(tabla(["Dato", "Valor"], [
       ["Llegada de A / B", `${fmt(a.llegada * 1000, 3)} ms / ${fmt(b.llegada * 1000, 3)} ms`],
       ["Distancia de A / B", `${fmt(a.distancia, 2)} m / ${fmt(b.distancia, 2)} m`],
-      ["Nivel de A sola / B sola", `${fmtDb(a.nivel)} / ${fmtDb(b.nivel)} (diferencia ${fmt(Math.abs(difNivel), 1)} dB)`],
-      [Math.abs(difNivel) < 0.05 ? "Nulos ideales hasta 2 kHz" : "Mínimos del peine hasta 2 kHz", textoNulos],
-      ...(Math.abs(difNivel) >= 0.05 && !nulos.enTodas
-        ? [["Profundidad de esos mínimos", `${fmt(20 * Math.log10(Math.abs(1 - 10 ** (-Math.abs(difNivel) / 20)) / (1 + 10 ** (-Math.abs(difNivel) / 20))), 1)} dB respecto al máximo del peine`]]
+      ["Nivel de A sola / B sola", `${fmtDb(a.nivel)} / ${fmtDb(b.nivel)} (diferencia ${fmt(Math.abs(r.diferenciaNivel), 1)} dB)`],
+      [r.igualNivel ? "Nulos ideales hasta 2 kHz" : "Mínimos del peine hasta 2 kHz", textoNulos],
+      ...(r.profundidadMinimos !== undefined
+        ? [["Profundidad de esos mínimos", `${fmt(r.profundidadMinimos, 1)} dB respecto al máximo del peine`]]
         : []),
     ]));
 
-    const excitacion = sel("i-exc") as Excitacion;
-    const filas = bandasTercioOctava(63, 8000).map(banda => {
-      const nc = nivelEnBanda(fuentes, receptor, banda, "coherente", excitacion, c).nivel;
-      const ni = nivelEnBanda(fuentes, receptor, banda, "incoherente", excitacion, c).nivel;
-      return [fmtHz(banda.centro), fmtDb(nc), fmtDb(ni), Number.isFinite(nc) ? `${fmt(nc - ni, 1)} dB` : "—"];
-    });
+    const filas = r.bandas.map(banda => [
+      fmtHz(banda.centro), fmtDb(banda.coherente), fmtDb(banda.incoherente),
+      Number.isFinite(banda.coherente) ? `${fmt(banda.coherente - banda.incoherente, 1)} dB` : "—",
+    ]);
     const tituloBandas = el("h3", "Por tercio de octava");
     const tablaBandas = tabla(["Centro (exacto)", "Coherente", "Incoherente", "Coherente − incoherente"], filas);
-    const p: Procedencia = {
-      ...coh.procedencia,
-      supuestos: [...coh.procedencia.supuestos,
-        `Bandas: se resuelve cada frecuencia y se promedia la energía con ${excitacion === "rosa" ? "ruido rosa" : "ruido blanco"} (lo eliges tú).`],
-    };
-    return [resumen, tituloBandas, tablaBandas, bloqueProcedencia(p)];
+    return [resumen, tituloBandas, tablaBandas, bloqueProcedencia(r.procedencia)];
   });
 }
 
@@ -246,7 +224,7 @@ function iniciarEmergenteCurva(): void {
 const RAMPA = ["#d6ebff", "#a6d2ff", "#72b6ff", "#3d97ff", "#0f78f0", "#0a5fc2", "#0a4891", "#0b3263"];
 const BAJO_RANGO = "#1a222d";
 const ESCALON_DB = 3;
-let ultimoMapa: { mapa: MapaVarias; cajas: { nombre: string; x: number; y: number }[]; receptor: { x: number; y: number } } | undefined;
+let ultimoMapa: ResultadoDe<"interferencias", "mapa"> | undefined;
 let geometriaMapa = { x0: 0, y0: 0, escala: 1, izq: 0, arr: 0 };
 
 const colorDe = (nivel: number, maximo: number) => {
@@ -315,29 +293,18 @@ function leyendaMapa(maximo: number): HTMLElement {
 }
 
 function calcularMapa(): void {
-  pintar("i-mapa-salida", () => {
-    const fuentes = leerFuentes(), receptor = leerReceptor(), c = num("i-c");
+  void pintar("i-mapa-salida", async () => {
     const modo = sel("i-modo") as ModoSuma;
     const f = num("i-f");
-    const banda = { ...bandaTercio(0) };
-    if (sel("i-esp") === "banda") {
-      if (!(f > 0)) throw new ErrorDeEntrada("Frecuencia (Hz)", "Frecuencia (Hz): debe ser mayor que 0.");
-      Object.assign(banda, { centro: f, inferior: f * 10 ** (-1 / 20), superior: f * 10 ** (1 / 20) });
-    }
-    const espectro: Espectro = sel("i-esp") === "banda"
-      ? { tipo: "banda", banda, excitacion: sel("i-exc") as Excitacion }
-      : { tipo: "frecuencia", frecuencia: f };
-    const mapa = mapaVariasCajas(fuentes, {
-      xMin: num("i-xmin"), xMax: num("i-xmax"), yMin: num("i-ymin"), yMax: num("i-ymax"),
-      paso: num("i-paso"), alturaOido: num("i-oido"),
-    }, espectro, modo, c);
     const tolerancia = num("i-tol");
-    if (!(tolerancia >= 0)) throw new ErrorDeEntrada("Tolerancia (dB)", "Tolerancia (dB): debe ser 0 o mayor.");
-    const cobertura = porcentajeEnRango(mapa, mapa.maximo - tolerancia, mapa.maximo);
-    ultimoMapa = {
-      mapa, receptor: { x: receptor.x, y: receptor.y },
-      cajas: fuentes.map(fu => ({ nombre: fu.nombre, x: fu.posicion.x, y: fu.posicion.y })),
-    };
+    const espectro = sel("i-esp") === "banda" ? "banda" : "frecuencia";
+    const r = await servicio.interferencias.mapa({
+      ...leerEscena(), modo, espectro, frecuencia: f,
+      xMin: num("i-xmin"), xMax: num("i-xmax"), yMin: num("i-ymin"), yMax: num("i-ymax"),
+      paso: num("i-paso"), alturaOido: num("i-oido"), tolerancia,
+    });
+    const { mapa, cobertura, banda } = r;
+    ultimoMapa = r;
     dibujarMapa();
     $("i-mapa").setAttribute("aria-label",
       `Mapa de nivel de dos cajas, suma ${modo}. Máximo ${fmt(mapa.maximo, 1)} dB, mínimo ${fmt(mapa.minimo, 1)} dB. ` +
@@ -346,7 +313,7 @@ function calcularMapa(): void {
     resumen.append(el("p", `${fmt(cobertura.porcentaje, 1)} % del público está a ${fmt(tolerancia, 1)} dB o menos del punto más fuerte`, "grande"));
     resumen.append(tabla(["Dato", "Valor"], [
       ["Suma", modo === "coherente" ? "Coherente (misma señal)" : "Incoherente (señales independientes)"],
-      ["Espectro", espectro.tipo === "frecuencia" ? fmtHz(f) : `Tercio centrado en ${fmtHz(f)} (${fmtHz(banda.inferior)}–${fmtHz(banda.superior)})`],
+      ["Espectro", !banda ? fmtHz(f) : `Tercio centrado en ${fmtHz(f)} (${fmtHz(banda.inferior)}–${fmtHz(banda.superior)})`],
       ["Nivel máximo / mínimo", `${fmtDb(mapa.maximo)} / ${fmtDb(mapa.minimo)}`],
       ["Diferencia máximo − mínimo", `${fmt(mapa.maximo - mapa.minimo, 1)} dB`],
       ["Puntos de la malla", `${cobertura.validos} (${mapa.xs.length} × ${mapa.ys.length})`],

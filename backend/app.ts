@@ -11,6 +11,7 @@ import { rutasAuth } from "./rutas/auth.ts";
 import { rutasCalculos } from "./rutas/calculos.ts";
 import { rutasDocumentos } from "./rutas/documentos.ts";
 import { rutasSalud } from "./rutas/salud.ts";
+import { rutasServicios } from "./rutas/servicios.ts";
 
 export function crearApi(): Enrutador<Contexto> {
   const api = new Enrutador<Contexto>();
@@ -18,6 +19,7 @@ export function crearApi(): Enrutador<Contexto> {
   rutasAuth(api);
   rutasDocumentos(api);
   rutasCalculos(api);
+  rutasServicios(api);
   return api;
 }
 

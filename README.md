@@ -19,6 +19,7 @@ instala las herramientas de desarrollo con `npm install`.
 | `npm test` | Ejecuta todas las pruebas (núcleo, interfaz y backend) |
 | `npm run test:backend` | Solo las pruebas del backend |
 | `npm run typecheck` | Comprueba los tipos de TypeScript del frontend y del backend |
+| `npm run contrato` | Regenera los tipos de la API que usa el frontend (lo hacen solos `build`, `dev` y `typecheck`) |
 | `npm run check` | `typecheck` y `test` seguidos, antes de subir cambios |
 | `npm run clean` | Borra `frontend/dist/` |
 | `npm run ab -- <archivo>` | Cifras A/B de un escenario desde la terminal |
@@ -28,18 +29,34 @@ Si PowerShell bloquea `npm`, usa `npm.cmd` en su lugar.
 
 ## Estructura
 
+La app separa tres capas: el **frontend** solo muestra, la **API** conecta, y el **backend** hace todo
+el trabajo (cálculos, validaciones, datos).
+
+```
+frontend/  ──(fetch /api)──▶  backend/
+ muestra y dibuja              servidor + API + servicios + núcleo de cálculo
+        ▲                              │
+        └──── compartido/ (formato de intercambio y textos) ───┘
+```
+
 | Carpeta | Contenido |
 |---|---|
-| `frontend/` | Interfaz web: calculadoras, simulaciones, Stage Plot Designer y **Mi cuenta**. Ver `frontend/LEEME.md` |
-| `backend/` | Servidor sin dependencias: sirve la interfaz y la API de usuarios, planos, escenarios y cálculos. Ver `backend/LEEME.md` |
-| `core/` | Núcleo de cálculo compartido por el frontend y el backend: WAV, FFT, espectro, barrido, longitud de onda, retardo, fase, SPL, cobertura, polar, mapa, números complejos, interferencia, bandas, mapa de varias cajas, comparación, arreglo vertical, corte, uniformidad, perfil comercial, escenario versionado, asistente de retardos, WAV multicanal, captura con lazo y sesión de medición |
-| `scripts/` | Modo desarrollo, limpieza, extracción del prototipo, generación de patrones y `reproducir_ab.mjs` (cifras A/B desde la terminal) |
-| `tests/unit/`, `tests/aceptacion/`, `tests/backend/` | Pruebas (Vitest) |
+| `frontend/` | Interfaz web. Lee lo que escribe la persona, lo envía a la API y dibuja la respuesta. No calcula. Ver `frontend/LEEME.md` |
+| `backend/` | Servidor sin dependencias en ejecución: sirve la interfaz, la API de usuarios, planos y escenarios, y los servicios de cálculo. Ver `backend/LEEME.md` |
+| `backend/servicios/` | Un servicio por página (calculadoras, interferencias, arreglo, escenario, asistente, visor 3D) |
+| `backend/core/` | Núcleo de cálculo: WAV, FFT, espectro, barrido, longitud de onda, retardo, fase, SPL, cobertura, polar, mapa, números complejos, interferencia, bandas, mapa de varias cajas, comparación, arreglo vertical, corte, uniformidad, perfil comercial, escenario versionado, asistente de retardos, WAV multicanal, captura con lazo y sesión de medición |
+| `compartido/` | Lo que usan los dos lados sin ser lógica: el formato de intercambio (`codec.ts`) y los textos de las etiquetas |
+| `.contrato/` | Tipos de la API generados desde el backend (`npm run contrato`). El frontend solo importa tipos de aquí, nunca código. No se sube a Git |
+| `scripts/` | Modo desarrollo, limpieza, extracción del prototipo, generación de patrones y `reproducir_ab.mjs` |
+| `tests/unit/`, `tests/aceptacion/`, `tests/backend/` | Pruebas (Vitest). `tests/unit/arquitectura.test.ts` impide que el frontend importe código del backend |
 | `tests/golden/` | WAV y CSV patrón del prototipo |
 | `escenarios/` | Escenarios de ejemplo (`.msound.json`) con geometría inventada |
 | `perfiles/` | Plantilla del perfil comercial de un arreglo (vacía: faltan los datos del fabricante) |
 | `docs/` | Convenciones, fórmulas, casos de aceptación y, en `docs/revisiones/`, las capturas de las revisiones |
 | `datos/` | Lo que guarda el backend (usuarios, sesiones, planos y escenarios). Se crea solo y no se sube a Git |
+
+**Pendiente de pasar al backend:** el Stage Plot Designer (su lógica y geometría siguen en
+`frontend/stage-plot-*.ts`) y la página de Medición.
 
 ## Etapas
 

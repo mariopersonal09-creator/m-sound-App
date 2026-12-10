@@ -1,10 +1,13 @@
 # app/
 
-Interfaz web local de M-Sound.
+Interfaz web local de M-Sound. **Solo muestra:** lee lo que escribe la persona, lo envía al
+backend (`servidor.ts` → `/api/servicios/…`) y dibuja la respuesta. No importa código del
+backend; de él solo usa tipos del contrato (`.contrato/`). Lo comprueba
+`tests/unit/arquitectura.test.ts`. Pendientes: el Stage Plot (`stage-plot-*.ts`) y Medición.
 
 - `index.html` y `estilos.css`: la página, con la identidad M-Sound azul y negra.
-- `main.ts`: lee los campos, llama a `core/` y muestra los resultados. **No contiene
-  cálculos físicos**: todos están en `core/` y tienen pruebas.
+- `main.ts`: lee los campos, los envía al backend (servicio `calculadoras`) y muestra los
+  resultados. **No contiene cálculos**: todos están en `backend/core/` y tienen pruebas.
 - `mapa_vista.ts`: dibuja en planta el mapa de una caja. Usa una escala de color
   secuencial de un solo tono, en escalones de 3 dB, y muestra un dato emergente al pasar
   el cursor.
@@ -34,6 +37,8 @@ Interfaz web local de M-Sound.
   `stage-plot-espacio.ts`, `stage-plot-equipo.ts`, `stage-plot-3d.ts` y `stage-plot-visor.ts`
   implementan la cámara, la geometría de los equipos, el dibujo y la interacción en 3D.
   `stage-plot-lienzo.ts` dibuja la planta técnica y el plano para impresión.
+- `servidor.ts`: conexión con los servicios de cálculo del backend.
+- `camara3d.ts`: cámara del visor 3D (órbita, proyección y orden de pintado); es dibujo, no cálculo.
 - `api.ts`: cliente de la API del backend (`backend/`). Solo lo usan las funciones de cuenta;
   el resto de la interfaz funciona igual sin servidor de datos.
 - `cuenta.html`, `cuenta.css` y `cuenta.ts`: **Mi cuenta**. Crear cuenta, iniciar y cerrar sesión,

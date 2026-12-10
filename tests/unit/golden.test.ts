@@ -2,8 +2,8 @@
 // que exportaría el prototipo (tolerancia 1e-9). Origen de los archivos: tests/golden/LEEME.md.
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { readWav } from "../../core/wav.ts";
-import { spectrum, magnitudeAt, phaseAt } from "../../core/spectrum.ts";
+import { readWav } from "../../backend/core/wav.ts";
+import { spectrum, magnitudeAt, phaseAt } from "../../backend/core/spectrum.ts";
 import { toArrayBuffer, wrappedDiffDeg } from "./ayudas_wav.ts";
 
 const HEADER =
