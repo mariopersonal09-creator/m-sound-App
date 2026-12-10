@@ -1,0 +1,113 @@
+// Cliente de la API del backend (backend/). La interfaz sigue funcionando sin servidor: estas
+// funciones solo se usan en Mi cuenta y en los botones «… mi cuenta» del Stage Plot.
+
+export interface UsuarioPublico {
+  usuario: string;
+  creado: string;
+}
+
+export interface MetaDocumento {
+  id: string;
+  nombre: string;
+  creado: string;
+  actualizado: string;
+  bytes: number;
+}
+
+export type TipoDocumento = "planos" | "escenarios";
+
+export class ErrorApi extends Error {
+  readonly estado: number;
+  readonly campo?: string;
+  readonly detalles?: string[];
+  constructor(estado: number, mensaje: string, campo?: string, detalles?: string[]) {
+    super(mensaje);
+    this.name = "ErrorApi";
+    this.estado = estado;
+    this.campo = campo;
+    this.detalles = detalles;
+  }
+}
+
+interface RespuestaError {
+  error?: string;
+  campo?: string;
+  detalles?: string[];
+}
+
+async function pedir<T>(metodo: string, ruta: string, cuerpo?: unknown): Promise<T> {
+  let respuesta: Response;
+  try {
+    respuesta = await fetch(ruta, {
+      method: metodo,
+      credentials: "same-origin",
+      headers: cuerpo === undefined ? {} : { "Content-Type": "application/json" },
+      body: cuerpo === undefined ? undefined : JSON.stringify(cuerpo),
+    });
+  } catch {
+    throw new ErrorApi(0, "No hay conexión con el servidor. Ábrelo con «npm start».");
+  }
+  const texto = await respuesta.text();
+  let datos: unknown;
+  try {
+    datos = texto ? JSON.parse(texto) : undefined;
+  } catch {
+    datos = undefined;
+  }
+  if (!respuesta.ok) {
+    const e = (datos ?? {}) as RespuestaError;
+    const mensaje = e.error ?? (respuesta.status === 404
+      ? "Este servidor no tiene la API. Abre la app con «npm start»."
+      : `El servidor respondió con el error ${respuesta.status}.`);
+    throw new ErrorApi(respuesta.status, mensaje, e.campo, e.detalles);
+  }
+  return datos as T;
+}
+
+/** Usuario con sesión iniciada, o null si no hay sesión. */
+export async function yo(): Promise<UsuarioPublico | null> {
+  try {
+    return (await pedir<{ usuario: UsuarioPublico }>("GET", "/api/auth/yo")).usuario;
+  } catch (error) {
+    if (error instanceof ErrorApi && error.estado === 401) return null;
+    throw error;
+  }
+}
+
+export const registrar = async (usuario: string, contrasena: string) =>
+  (await pedir<{ usuario: UsuarioPublico }>("POST", "/api/auth/registro", { usuario, contrasena })).usuario;
+
+export const entrar = async (usuario: string, contrasena: string) =>
+  (await pedir<{ usuario: UsuarioPublico }>("POST", "/api/auth/entrar", { usuario, contrasena })).usuario;
+
+export const salir = () => pedir<void>("POST", "/api/auth/salir", {});
+
+export const listar = async (tipo: TipoDocumento) =>
+  (await pedir<{ documentos: MetaDocumento[] }>("GET", `/api/${tipo}`)).documentos;
+
+export const leer = (tipo: TipoDocumento, id: string) =>
+  pedir<{ documento: MetaDocumento; contenido: unknown }>("GET", `/api/${tipo}/${encodeURIComponent(id)}`);
+
+export const crear = async (tipo: TipoDocumento, contenido: unknown, nombre?: string) =>
+  (await pedir<{ documento: MetaDocumento }>("POST", `/api/${tipo}`, { contenido, ...(nombre ? { nombre } : {}) })).documento;
+
+export const actualizar = async (tipo: TipoDocumento, id: string, cambios: { nombre?: string; contenido?: unknown }) =>
+  (await pedir<{ documento: MetaDocumento }>("PUT", `/api/${tipo}/${encodeURIComponent(id)}`, cambios)).documento;
+
+export const borrar = (tipo: TipoDocumento, id: string) => pedir<void>("DELETE", `/api/${tipo}/${encodeURIComponent(id)}`);
+
+export interface ResultadoEscenario {
+  tipo: "retardo" | "arreglo";
+  escenario: { id: string; nombre: string };
+  resultado: unknown;
+}
+
+export const calcularAB = (id: string) =>
+  pedir<ResultadoEscenario>("GET", `/api/escenarios/${encodeURIComponent(id)}/ab`);
+
+/** Fecha corta en español para las listas. */
+export const fechaCorta = (iso: string) =>
+  new Date(iso).toLocaleString("es-CO", { dateStyle: "medium", timeStyle: "short" });
+
+export const tamano = (bytes: number) =>
+  (bytes < 1024 ? `${bytes} B` : bytes < 1024 * 1024 ? `${(bytes / 1024).toFixed(1)} kB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`).replace(".", ",");

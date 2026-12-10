@@ -8,7 +8,7 @@ Este anexo completa la [propuesta de escenario](propuesta_escenario.md) sin modi
 
 - La propuesta define el formato `msound-escenario` con la versión entera **1**. También dice que un archivo de una versión posterior se rechaza sin modificarlo y que una migración futura guardaría una copia nueva ([punto 5](propuesta_escenario.md)).
 - `modeloCalculo` (`campo_directo_v1`) es independiente de la versión del archivo. Una cosa es cómo se escriben los datos y otra cómo se calculan.
-- Los scripts actuales de [package.json](../package.json) son `test` (vitest run), `typecheck` (tsc --noEmit), `build:app` y `app`. `app` compila la interfaz y abre el [servidor local](../tools/servidor.mjs) en `http://127.0.0.1:5173`. Ese servidor solo entrega la carpeta `app/`.
+- Los scripts actuales de [package.json](../package.json) son `test` (vitest run), `typecheck` (tsc --noEmit), `build:app` y `app`. `app` compila la interfaz y abre el [servidor local](../backend/servidor.ts) en `http://127.0.0.1:5173`. Ese servidor solo entrega la carpeta `app/`.
 - Las pruebas están en `tests/unit/` y `tests/aceptacion/`. El caso de 10 m frente a 13,43 m ya tiene su prueba en [caso_10_13.test.ts](../tests/aceptacion/caso_10_13.test.ts).
 
 ## Propuesta 1 · Migración entre versiones
@@ -88,7 +88,7 @@ Todos se ejecutan en PowerShell, dentro de la carpeta `msound-app`. No hace falt
 
 1. `core/escenario.ts` y `core/escenario_migracion.ts` (con la tabla vacía) con sus pruebas unitarias.
 2. El ejemplo 10–13 y su prueba de aceptación de ida y vuelta.
-3. Los controles **Guardar** y **Abrir** en `app/index.html`.
+3. Los controles **Guardar** y **Abrir** en `frontend/index.html`.
 4. Polares, interferencias y arreglos, como indica la propuesta.
 
 Cada paso termina con `npm run typecheck` y `npm test` sin fallos antes de seguir.

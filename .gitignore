@@ -1,3 +1,5 @@
 node_modules/
-app/dist/
+frontend/dist/
 *.log
+# Datos del backend (usuarios, sesiones, planos y escenarios guardados)
+datos/

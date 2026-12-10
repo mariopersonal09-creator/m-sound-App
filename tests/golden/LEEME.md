@@ -13,10 +13,10 @@ SHA-256 del HTML usado: `eaa54057c857fdff92c66df02932ba40246a949d03b34132b8d4af9
 
 ## Cómo se generaron
 
-1. `node tools/extraer_prototipo.mjs` lee el HTML sin modificarlo y copia literalmente
+1. `node scripts/extraer_prototipo.mjs` lee el HTML sin modificarlo y copia literalmente
    `readWav`, `fft`, `spectrum`, `magnitudeAt`, `phaseAt` y `makeWave` a
-   `tools/prototipo_extraido.mjs`.
-2. `node tools/generar_golden.mjs`:
+   `scripts/prototipo_extraido.mjs`.
+2. `node scripts/generar_golden.mjs`:
    - **WAV:** crea el mismo ejemplo que el botón «Probar señal sintética» (HTML, líneas
      356-364): 4800 muestras a cero, salvo la 144 = 0,64, la 168 = 0,32 y la 840 = −0,14.
      Lo escribe con `makeWave`.
@@ -51,8 +51,8 @@ SHA-256 del HTML usado: `eaa54057c857fdff92c66df02932ba40246a949d03b34132b8d4af9
 ## Cómo regenerarlos (PowerShell, desde `msound-app`)
 
 ```powershell
-node tools/extraer_prototipo.mjs
-node tools/generar_golden.mjs
+node scripts/extraer_prototipo.mjs
+node scripts/generar_golden.mjs
 Get-FileHash tests/golden/* -Algorithm SHA256
 ```
 

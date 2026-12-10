@@ -24,7 +24,7 @@ npx vitest run tests/aceptacion/caso_p4.test.ts tests/unit/asistente_ejecutor.te
 ## 2. Herramienta de terminal
 
 ```powershell
-node tools/reproducir_ab.mjs escenarios/10m-frente-a-13-43m.msound.json
+node scripts/reproducir_ab.mjs escenarios/10m-frente-a-13-43m.msound.json
 ```
 
 Debe imprimir `R1 | 10,000 ms → 0,000 ms | empate`, `R2 | 0,000 ms → 10,000 ms | Caja B` y

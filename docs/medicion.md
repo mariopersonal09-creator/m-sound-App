@@ -1,6 +1,6 @@
 # Medición de tomas (Etapa 6)
 
-La página `app/medicion.html` graba el barrido con el micrófono, recupera el impulso y compara
+La página `frontend/medicion.html` graba el barrido con el micrófono, recupera el impulso y compara
 las llegadas con un escenario. **Todavía no se ha probado con equipo real**: el núcleo está
 probado con capturas simuladas y la página en modo simulado. La prueba piloto está en
 [caso_aceptacion_p6.md](caso_aceptacion_p6.md).
@@ -35,7 +35,7 @@ ojo; el umbral se fija después de la prueba piloto.
 
 ## La grabación
 
-- Web Audio (`app/medicion_audio.ts` y `app/captura_worklet.ts`): la entrada se pide **sin**
+- Web Audio (`frontend/medicion_audio.ts` y `frontend/captura_worklet.ts`): la entrada se pide **sin**
   cancelación de eco, supresión de ruido ni control automático de ganancia. El barrido sale por
   la salida predeterminada del sistema.
 - **Barrido:** exponencial de 80 Hz a mín(16 kHz, 0,4·fs), con fundidos de 25 ms (el del
@@ -54,7 +54,7 @@ ojo; el umbral se fija después de la prueba piloto.
   una entrada por toma (punto, cajas que sonaban, archivo WAV, lazo, llegada y avisos).
 
 - **Borrador automático:** cada toma, con su audio, queda guardada en este navegador
-  ([`app/medicion_borrador.ts`](../app/medicion_borrador.ts)). Al recargar, cerrar o volver, la página
+  ([`frontend/medicion_borrador.ts`](../frontend/medicion_borrador.ts)). Al recargar, cerrar o volver, la página
   la recupera con el escenario y los datos de la sesión. Si algo aún no se ha guardado, el navegador
   pregunta antes de salir. Solo una pestaña a la vez usa el borrador. Borrar los datos del navegador
   lo elimina: descarga la sesión y los WAV al terminar.

@@ -2,19 +2,32 @@
   "name": "msound-app",
   "version": "0.0.0",
   "private": true,
-  "description": "Software gratuito de simulación acústica en 3D M Sound — núcleo de cálculo y pruebas",
+  "description": "Software gratuito de simulación acústica en 3D M Sound — interfaz, backend y núcleo de cálculo",
   "type": "module",
   "license": "UNLICENSED",
+  "engines": {
+    "node": ">=22.18"
+  },
   "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "build": "tsc -p tsconfig.app.json",
+    "build:app": "npm run build",
+    "start": "node backend/servidor.ts",
+    "app": "npm run build && npm start",
     "test": "vitest run",
     "test:watch": "vitest",
-    "typecheck": "tsc --noEmit",
-    "build:app": "tsc -p tsconfig.app.json",
-    "app": "npm run build:app && node tools/servidor.mjs",
-    "extraer": "node tools/extraer_prototipo.mjs",
-    "golden": "node tools/generar_golden.mjs"
+    "test:backend": "vitest run tests/backend",
+    "typecheck": "npm run typecheck:frontend && npm run typecheck:backend",
+    "typecheck:frontend": "tsc --noEmit",
+    "typecheck:backend": "tsc -p tsconfig.backend.json",
+    "check": "npm run typecheck && npm test",
+    "clean": "node scripts/limpiar.mjs",
+    "ab": "node scripts/reproducir_ab.mjs",
+    "extraer": "node scripts/extraer_prototipo.mjs",
+    "golden": "node scripts/generar_golden.mjs"
   },
   "devDependencies": {
+    "@types/node": "24.19.5",
     "typescript": "7.0.2",
     "vitest": "5.1.2"
   }

@@ -5,7 +5,7 @@ los elementos de cada arreglo vertical, los receptores, la zona de audiencia pin
 nivel del motor y, si el escenario lo guarda, el corte vertical. Se puede girar, acercar, cambiar
 entre A y B y leer el nivel de cada punto de la audiencia.
 
-- **Página:** `app/visor3d.html` (con `visor3d.css` y `visor3d.ts`). Solo dibuja en un canvas 2D,
+- **Página:** `frontend/visor3d.html` (con `visor3d.css` y `visor3d.ts`). Solo dibuja en un canvas 2D,
   con una proyección propia. No usa three.js ni ninguna biblioteca, y **no calcula nada**.
 - **Geometría:** [`core/visor3d_geometria.ts`](../core/visor3d_geometria.ts): cámara orbital,
   proyección en perspectiva, rayo del cursor contra el plano de oído, prismas de cajas y elementos,

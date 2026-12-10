@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { equipo, montajeMusico } from "../../app/stage-plot-equipo.ts";
-import { elementoNuevo, leerPlano, planoNuevo, posturaDeMusico, type Elemento } from "../../app/stage-plot-modelo.ts";
-import { limitesPiezas } from "../../app/stage-plot-poses.ts";
+import { equipo, montajeMusico } from "../../frontend/stage-plot-equipo.ts";
+import { elementoNuevo, leerPlano, planoNuevo, posturaDeMusico, type Elemento } from "../../frontend/stage-plot-modelo.ts";
+import { limitesPiezas } from "../../frontend/stage-plot-poses.ts";
 
 const kits = ["bateriaCompacta", "bateriaMalla"] as const;
 const conMusico = (tipo: typeof kits[number], visible = true): Elemento =>

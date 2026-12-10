@@ -3,7 +3,7 @@
 import { describe, expect, it } from "vitest";
 import { makeSweep, sweepBand } from "../../core/barrido.ts";
 import { procesarToma } from "../../core/captura.ts";
-import { grabacionSimulada } from "../../app/medicion_audio.ts";
+import { grabacionSimulada } from "../../frontend/medicion_audio.ts";
 
 const RATE = 48000, BANDA = sweepBand(RATE), BARRIDO = makeSweep(RATE, 1, -30, BANDA);
 const ESPERA = Math.round(RATE * 0.35);

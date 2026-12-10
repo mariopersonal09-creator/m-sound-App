@@ -1,6 +1,6 @@
 # Banco de pruebas 3D
 
-Página aparte (`app/banco3d.html`) para revisar el modelo 3D sin tocar el Stage Plot. Con el servidor de la copia en marcha se abre en `http://localhost:5199/banco3d.html`.
+Página aparte (`frontend/banco3d.html`) para revisar el modelo 3D sin tocar el Stage Plot. Con el servidor de la copia en marcha se abre en `http://localhost:5199/banco3d.html`.
 
 ## Qué hace
 
@@ -16,7 +16,7 @@ Página aparte (`app/banco3d.html`) para revisar el modelo 3D sin tocar el Stage
 
 ## Cómo detecta cruces
 
-`app/banco3d-analisis.ts`, sin DOM. Para cada par de elementos compara pieza contra pieza: primero las cajas alineadas a los ejes y, si se solapan, GJK sobre las piezas encogidas 3 mm (`TOLERANCIA_CRUCE`), para no contar roces de modelado. Las manos que agarran el instrumento no cuentan como cruce interno.
+`frontend/banco3d-analisis.ts`, sin DOM. Para cada par de elementos compara pieza contra pieza: primero las cajas alineadas a los ejes y, si se solapan, GJK sobre las piezas encogidas 3 mm (`TOLERANCIA_CRUCE`), para no contar roces de modelado. Las manos que agarran el instrumento no cuentan como cruce interno.
 
 ## API para pruebas automáticas
 

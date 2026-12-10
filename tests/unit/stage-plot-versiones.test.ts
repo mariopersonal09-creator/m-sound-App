@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { compararPlanos, crearVersion, leerVersiones, MAX_VERSIONES } from "../../app/stage-plot-versiones.ts";
-import { elementoNuevo, leerPlano, planoNuevo, salidaNueva } from "../../app/stage-plot-modelo.ts";
+import { compararPlanos, crearVersion, leerVersiones, MAX_VERSIONES } from "../../frontend/stage-plot-versiones.ts";
+import { elementoNuevo, leerPlano, planoNuevo, salidaNueva } from "../../frontend/stage-plot-modelo.ts";
 
 const copia = <T>(valor: T): T => JSON.parse(JSON.stringify(valor));
 

@@ -3,13 +3,25 @@
 Software gratuito de simulación acústica en 3D M Sound. Es una app web local para Windows,
 sin conexión, construida por etapas que se pueden comprobar con pruebas.
 
+## Requisitos
+
+Node 22.18 o posterior (ejecuta el backend en TypeScript sin compilarlo). La primera vez,
+instala las herramientas de desarrollo con `npm install`.
+
 ## Comandos (PowerShell, dentro de esta carpeta)
 
 | Comando | Qué hace |
 |---|---|
-| `npm test` | Ejecuta todas las pruebas |
-| `npx tsc --noEmit` | Comprueba los tipos de TypeScript |
-| `npm run app` | Compila la interfaz y la abre en <http://127.0.0.1:5173> (Ctrl+C para detener) |
+| `npm run app` | Compila la interfaz y abre la app en <http://127.0.0.1:5173> (Ctrl+C para detener) |
+| `npm run dev` | Modo desarrollo: recompila la interfaz y reinicia el backend cada vez que guardas |
+| `npm run build` | Compila la interfaz (`frontend/`) a `frontend/dist/` |
+| `npm start` | Inicia el backend (sirve la interfaz ya compilada y la API) |
+| `npm test` | Ejecuta todas las pruebas (núcleo, interfaz y backend) |
+| `npm run test:backend` | Solo las pruebas del backend |
+| `npm run typecheck` | Comprueba los tipos de TypeScript del frontend y del backend |
+| `npm run check` | `typecheck` y `test` seguidos, antes de subir cambios |
+| `npm run clean` | Borra `frontend/dist/` |
+| `npm run ab -- <archivo>` | Cifras A/B de un escenario desde la terminal |
 | `npm run extraer` · `npm run golden` | Regeneran la copia del prototipo y los archivos patrón (ver `tests/golden/LEEME.md`) |
 
 Si PowerShell bloquea `npm`, usa `npm.cmd` en su lugar.
@@ -18,14 +30,16 @@ Si PowerShell bloquea `npm`, usa `npm.cmd` en su lugar.
 
 | Carpeta | Contenido |
 |---|---|
-| `core/` | Cálculos deterministas: WAV, FFT, espectro, barrido, longitud de onda, retardo, fase, SPL, cobertura, polar, mapa, números complejos, interferencia, bandas, mapa de varias cajas, comparación, arreglo vertical, corte, uniformidad, perfil comercial, escenario versionado, asistente de retardos, WAV multicanal, captura con lazo y sesión de medición |
-| `perfiles/` | Plantilla del perfil comercial de un arreglo (vacía: faltan los datos del fabricante) |
-| `escenarios/` | Escenarios de ejemplo (`.msound.json`) con geometría inventada |
-| `app/` | Calculadoras, simulaciones y diseñador de planos de escenario |
-| `tests/unit/`, `tests/aceptacion/` | Pruebas (Vitest) |
+| `frontend/` | Interfaz web: calculadoras, simulaciones, Stage Plot Designer y **Mi cuenta**. Ver `frontend/LEEME.md` |
+| `backend/` | Servidor sin dependencias: sirve la interfaz y la API de usuarios, planos, escenarios y cálculos. Ver `backend/LEEME.md` |
+| `core/` | Núcleo de cálculo compartido por el frontend y el backend: WAV, FFT, espectro, barrido, longitud de onda, retardo, fase, SPL, cobertura, polar, mapa, números complejos, interferencia, bandas, mapa de varias cajas, comparación, arreglo vertical, corte, uniformidad, perfil comercial, escenario versionado, asistente de retardos, WAV multicanal, captura con lazo y sesión de medición |
+| `scripts/` | Modo desarrollo, limpieza, extracción del prototipo, generación de patrones y `reproducir_ab.mjs` (cifras A/B desde la terminal) |
+| `tests/unit/`, `tests/aceptacion/`, `tests/backend/` | Pruebas (Vitest) |
 | `tests/golden/` | WAV y CSV patrón del prototipo |
-| `docs/` | Convenciones, fórmulas y caso de aceptación |
-| `tools/` | Extracción del prototipo, generación de patrones, servidor local y `reproducir_ab.mjs` (cifras A/B desde la terminal) |
+| `escenarios/` | Escenarios de ejemplo (`.msound.json`) con geometría inventada |
+| `perfiles/` | Plantilla del perfil comercial de un arreglo (vacía: faltan los datos del fabricante) |
+| `docs/` | Convenciones, fórmulas, casos de aceptación y, en `docs/revisiones/`, las capturas de las revisiones |
+| `datos/` | Lo que guarda el backend (usuarios, sesiones, planos y escenarios). Se crea solo y no se sube a Git |
 
 ## Etapas
 
@@ -36,25 +50,25 @@ Si PowerShell bloquea `npm`, usa `npm.cmd` en su lugar.
   geométrica, polar sintética y mapa en planta de una caja. Ver `docs/caso_aceptacion_p1.md`.
 - **Etapa 3 (P2):** suma coherente e incoherente de varias cajas, curva por frecuencia,
   bandas de tercio de octava, mapa de dos cajas y comparación de la predicción con una
-  medición. Página `app/interferencias.html`. Ver `docs/caso_aceptacion_p2.md` y, para el
+  medición. Página `frontend/interferencias.html`. Ver `docs/caso_aceptacion_p2.md` y, para el
   ensayo real pendiente, `docs/ensayo_dbr12_p2.md`.
 - **Etapa 4 (P3):** arreglo vertical genérico con elementos sintéticos: geometría con
   ángulos acumulados, directividad que cambia con la frecuencia, corte vertical, perfil del
   frente al fondo, uniformidad P90 − P10 ponderada por área y comparación A/B. Formato de
-  perfil comercial con plantilla vacía en `perfiles/`. Página `app/arreglo.html`. Ver
+  perfil comercial con plantilla vacía en `perfiles/`. Página `frontend/arreglo.html`. Ver
   `docs/caso_aceptacion_p3.md` y, para los datos que faltan, `docs/perfil_comercial_faltantes.md`.
 - **Etapa 5A:** escenario versionado `.msound.json` (versión 1) para guardar una escena y
   reproducir sin IA sus cifras A/B de retardos, interferencias y arreglos. Página
-  `app/escenario.html` y ejemplos en `escenarios/`. Ver `docs/escenarios.md` y
+  `frontend/escenario.html` y ejemplos en `escenarios/`. Ver `docs/escenarios.md` y
   `docs/caso_aceptacion_escenario.md`.
 - **Etapa 5B (P4):** asistente de retardos sin IA en la versión base. Entiende preguntas como
   «¿qué pasa al frente y al fondo si alineo las cajas en el centro?» con reglas fijas, calcula con
   el motor, explica supuestos, sensibilidad y mediciones sugeridas, y verifica sin IA que las
-  cifras se reproducen. Página `app/asistente.html` y `node tools/reproducir_ab.mjs <archivo>`.
+  cifras se reproducen. Página `frontend/asistente.html` y `npm run ab -- <archivo>`.
   Ver `docs/asistente.md` y `docs/caso_aceptacion_p4.md`.
 - **Etapa 6:** grabar tomas en la app. Barrido y micrófono con un segundo canal de lazo que
   cancela la latencia de la interfaz y del navegador; WAV de dos canales, sesión
-  `.msound-medicion.json` y comparación de llegadas con un escenario. Página `app/medicion.html`,
+  `.msound-medicion.json` y comparación de llegadas con un escenario. Página `frontend/medicion.html`,
   con modo simulado. Ver `docs/medicion.md` y `docs/caso_aceptacion_p6.md` (falta la prueba
   piloto con equipo real).
 
@@ -78,12 +92,22 @@ sin monitor, monitores que no apuntan a su músico, equipos encimados o fuera de
 PA asimétrico, voces delante del PA, cables largos y circuitos cargados. Cada aviso tiene
 **Ir al equipo**, y algunos tienen una corrección que no puede empeorar nada (se deshace
 con **Deshacer**). La lista se actualiza sola con cada cambio. Los límites están en
-`app/stage-plot-revision.ts` y son provisionales hasta que se verifiquen con fuentes.
+`frontend/stage-plot-revision.ts` y son provisionales hasta que se verifiquen con fuentes.
 
 El navegador conserva el borrador local. **Guardar plano** descarga un archivo editable
 `.msound-stage.json` que puedes recuperar con **Abrir plano**. La app abre los planos de la
 versión 1 y completa sus medidas 3D al importarlos. **Exportar PNG** descarga la vista activa.
 **Imprimir / PDF** prepara la planta 2D, el inventario, la lista de canales y las notas para el rider técnico.
 
-Dependencias: solo de desarrollo (TypeScript y Vitest). La app no usa ninguna dependencia
-en ejecución.
+## Cuentas y backend
+
+**Mi cuenta** (`cuenta.html`, enlazada desde la página principal) permite crear una cuenta,
+iniciar sesión y guardar en el servidor los planos del Stage Plot y los escenarios. En el Stage
+Plot, **Guardar en mi cuenta** y **Abrir de mi cuenta** hacen lo mismo que **Guardar plano** y
+**Abrir plano**, pero con el servidor. Los escenarios guardados se pueden calcular (cifras A/B)
+en el servidor. Todo lo demás sigue funcionando sin cuenta.
+
+El backend guarda todo en `datos/`. Para hacer una copia de seguridad, copia esa carpeta.
+
+Dependencias: solo de desarrollo (TypeScript, Vitest y los tipos de Node). La app no usa ninguna
+dependencia en ejecución.

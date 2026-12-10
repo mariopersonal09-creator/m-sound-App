@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { analizarPlano, encoger, seCruzan } from "../../app/banco3d-analisis.ts";
-import type { Vector } from "../../app/stage-plot-espacio.ts";
-import { equipo } from "../../app/stage-plot-equipo.ts";
-import { elementoNuevo, planoDemostracion3d, planoNuevo } from "../../app/stage-plot-modelo.ts";
+import { analizarPlano, encoger, seCruzan } from "../../frontend/banco3d-analisis.ts";
+import type { Vector } from "../../frontend/stage-plot-espacio.ts";
+import { equipo } from "../../frontend/stage-plot-equipo.ts";
+import { elementoNuevo, planoDemostracion3d, planoNuevo } from "../../frontend/stage-plot-modelo.ts";
 
 const cubo = (cx: number, cy: number, cz: number, lado: number): Vector[] => {
   const m = lado / 2, puntos: Vector[] = [];
