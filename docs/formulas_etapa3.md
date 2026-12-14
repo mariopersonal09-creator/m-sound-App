@@ -9,7 +9,7 @@ pendiente**, igual que en las etapas anteriores.
 
 ---
 
-## 9. Suma de cajas en un punto — `core/interferencia.ts`, `core/complejo.ts`
+## 9. Suma de cajas en un punto — `backend/core/interferencia.ts`, `backend/core/complejo.ts`
 
 | | |
 |---|---|
@@ -18,11 +18,11 @@ pendiente**, igual que en las etapas anteriores.
 | Suma | Coherente: abs(ΣPᵢ)². Incoherente: Σ abs(Pᵢ)². Nivel = 10·log₁₀ |
 | Relación con el briefing | El briefing escribe exp[−j2πf((rᵢ−r₀)/c + τᵢ)] con Aᵢ complejo. Aquí Aᵢ es real y se aplica el recorrido completo rᵢ/c. Es la misma fórmula si Aᵢ ya contiene exp(−j2πf·r₀/c), y así el recorrido no se cuenta dos veces |
 | Nulos ideales | Para dos señales de igual amplitud, donde desfase − 2π·f·Δt = π + 2πk. Con desfase 0: f = (2k+1)/(2·abs(Δt)) |
-| Ejemplos probados | En fase: +6,02 dB. Independientes: +3,01 dB. Con 1 ms: nulos en 500, 1500 y 2500 Hz, y el peine sigue 2·abs(cos(π·f·Δt)). Polaridad invertida a igual distancia: nulo en todas las frecuencias. Caso de 10 m frente a 13,43 m: mínimo en 50 Hz y máximo en 100 Hz; con +10 ms en la caja de 10 m, suman en fase a toda frecuencia. La fase entre cajas coincide con `core/fase.ts` |
+| Ejemplos probados | En fase: +6,02 dB. Independientes: +3,01 dB. Con 1 ms: nulos en 500, 1500 y 2500 Hz, y el peine sigue 2·abs(cos(π·f·Δt)). Polaridad invertida a igual distancia: nulo en todas las frecuencias. Caso de 10 m frente a 13,43 m: mínimo en 50 Hz y máximo en 100 Hz; con +10 ms en la caja de 10 m, suman en fase a toda frecuencia. La fase entre cajas coincide con `backend/core/fase.ts` |
 | Límites | Campo directo, cajas puntuales, sin reflexiones ni absorción del aire. Polar solo de magnitud: se supone que la directividad no aporta fase. La misma polar sirve para todas las frecuencias. Fase propia: 0 si no se conoce (supuesto) |
 | Pruebas | `tests/unit/interferencia.test.ts`, `tests/aceptacion/casos_suma_p2.test.ts` |
 
-## 10. Curva por frecuencia y bandas — `core/interferencia.ts`, `core/bandas.ts`
+## 10. Curva por frecuencia y bandas — `backend/core/interferencia.ts`, `backend/core/bandas.ts`
 
 | | |
 |---|---|
@@ -34,7 +34,7 @@ pendiente**, igual que en las etapas anteriores.
 | Límites | Revisión contra la IEC 61260-1 pendiente |
 | Pruebas | `tests/unit/bandas_curva.test.ts` |
 
-## 11. Mapa de varias cajas — `core/mapa_multi.ts`
+## 11. Mapa de varias cajas — `backend/core/mapa_multi.ts`
 
 | | |
 |---|---|
@@ -44,7 +44,7 @@ pendiente**, igual que en las etapas anteriores.
 | Límites | Máximo 20 millones de evaluaciones (puntos × frecuencias). Los nulos totales (−∞) no cuentan en el % del público ni en el mínimo |
 | Pruebas | `tests/unit/mapa_multi.test.ts` |
 
-## 12. Predicción frente a medición — `core/comparacion.ts`
+## 12. Predicción frente a medición — `backend/core/comparacion.ts`
 
 | | |
 |---|---|

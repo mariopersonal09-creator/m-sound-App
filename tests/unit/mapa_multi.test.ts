@@ -1,11 +1,11 @@
 // Día 16: mapa de dos cajas (coherente e incoherente).
 import { describe, expect, it } from "vitest";
-import { bandaTercio } from "../../core/bandas.ts";
-import type { FuenteCoherente } from "../../core/interferencia.ts";
-import { mapaUnaCaja, porcentajeEnRango, type Malla } from "../../core/mapa.ts";
-import { mapaVariasCajas } from "../../core/mapa_multi.ts";
-import { polarGaussiana } from "../../core/polar.ts";
-import { ErrorDeEntrada } from "../../core/validacion.ts";
+import { bandaTercio } from "../../compartido/core/bandas.ts";
+import type { FuenteCoherente } from "../../compartido/core/interferencia.ts";
+import { mapaUnaCaja, porcentajeEnRango, type Malla } from "../../compartido/core/mapa.ts";
+import { mapaVariasCajas } from "../../compartido/core/mapa_multi.ts";
+import { polarGaussiana } from "../../compartido/core/polar.ts";
+import { ErrorDeEntrada } from "../../compartido/core/validacion.ts";
 
 const polar = polarGaussiana(1000, Math.PI / 2, Math.PI / 2);
 function caja(nombre: string, x: number, extra: Partial<FuenteCoherente> = {}): FuenteCoherente {

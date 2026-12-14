@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { montajeMusico } from "../../app/stage-plot-equipo.ts";
+import { montajeMusico } from "../../frontend/stage-plot-equipo.ts";
 import {
   aparienciaInicial, aparienciasRapidas, coloresCabello, disenosMusico, elementoNuevo, leerPlano, planoNuevo, posturaDeMusico, tipos, tonosPiel,
   type Apariencia, type Elemento, type Tipo,
-} from "../../app/stage-plot-modelo.ts";
-import { analizarPlano } from "../../app/banco3d-analisis.ts";
+} from "../../frontend/stage-plot-modelo.ts";
+import { analizarPlano } from "../../frontend/banco3d-analisis.ts";
 
 const tiposConMusico = () => (Object.keys(tipos) as Tipo[]).filter(t => posturaDeMusico(t));
-import { limitesPiezas } from "../../app/stage-plot-poses.ts";
+import { limitesPiezas } from "../../frontend/stage-plot-poses.ts";
 
 const cargar = (e: Elemento) => leerPlano(JSON.stringify({ ...planoNuevo(), elementos: [e] })).elementos[0];
 const conApariencia = (tipo: Tipo, apariencia: Apariencia, postura?: "pie" | "sentado") =>

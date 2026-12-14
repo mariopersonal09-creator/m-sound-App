@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { apoyarEnTarimas, arrastrarEn3d, capturarPosturas, moverEnGrupo, restaurarPosturas } from "../../app/stage-plot-movimiento.ts";
-import { elementoNuevo, planoNuevo, salidaNueva } from "../../app/stage-plot-modelo.ts";
-import { compararPlanos } from "../../app/stage-plot-versiones.ts";
+import { apoyarEnTarimas, arrastrarEn3d, capturarPosturas, moverEnGrupo, restaurarPosturas } from "../../frontend/stage-plot-movimiento.ts";
+import { elementoNuevo, planoNuevo, salidaNueva } from "../../frontend/stage-plot-modelo.ts";
+import { compararPlanos } from "../../frontend/stage-plot-versiones.ts";
 
 function conTarima() {
   const plano = planoNuevo();

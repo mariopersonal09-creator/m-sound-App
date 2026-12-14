@@ -1,12 +1,12 @@
 // Día 21: corte vertical y perfil del frente al fondo.
 import { describe, expect, it } from "vitest";
-import type { ConfiguracionArreglo } from "../../core/arreglo.ts";
-import { bandaTercio } from "../../core/bandas.ts";
-import { corteVertical, perfilFrenteFondo, puntoDelPlano, type MallaCorte } from "../../core/corte.ts";
-import { directividadDesdePolar, directividadLinea } from "../../core/elemento.ts";
-import { fuentesDeArreglo, nivelesEnPuntos } from "../../core/motor_arreglo.ts";
-import { polarOmnidireccional } from "../../core/polar.ts";
-import { ErrorDeEntrada } from "../../core/validacion.ts";
+import type { ConfiguracionArreglo } from "../../compartido/core/arreglo.ts";
+import { bandaTercio } from "../../compartido/core/bandas.ts";
+import { corteVertical, perfilFrenteFondo, puntoDelPlano, type MallaCorte } from "../../compartido/core/corte.ts";
+import { directividadDesdePolar, directividadLinea } from "../../compartido/core/elemento.ts";
+import { fuentesDeArreglo, nivelesEnPuntos } from "../../compartido/core/motor_arreglo.ts";
+import { polarOmnidireccional } from "../../compartido/core/polar.ts";
+import { ErrorDeEntrada } from "../../compartido/core/validacion.ts";
 
 const g = (grados: number) => (grados * Math.PI) / 180;
 const omni = polarOmnidireccional(1000);

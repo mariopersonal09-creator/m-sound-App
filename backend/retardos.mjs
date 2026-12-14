@@ -1,6 +1,6 @@
-import { leerEscenario } from "../core/escenario.ts";
-import { alinearEscenario, reproducirRetardoAB } from "../core/escenario_motor.ts";
-import { ErrorDeEntrada } from "../core/validacion.ts";
+import { leerEscenario } from "../compartido/core/escenario.ts";
+import { alinearEscenario, reproducirRetardoAB } from "../compartido/core/escenario_motor.ts";
+import { ErrorDeEntrada } from "../compartido/core/validacion.ts";
 
 const MAX_BYTES = 1024 * 1024;
 const MAX_LLEGADAS = 20_000;

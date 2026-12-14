@@ -51,7 +51,7 @@ class Pruebas(unittest.TestCase):
         self.assertEqual(respuesta.status_code, 200, respuesta.text[:160])
         mapa = respuesta.json()
         script = """
-            import { mapaLocal } from './core/escenario_mapa.ts';
+            import { mapaLocal } from './compartido/core/escenario_mapa.ts';
             import { readFileSync } from 'node:fs';
             console.log(JSON.stringify(mapaLocal(JSON.parse(readFileSync(0,'utf8')), process.argv[1])));
         """
@@ -172,3 +172,33 @@ class Pruebas(unittest.TestCase):
                         self.assertEqual(guardar(lector, 3).status_code, 403)
                 finally:
                     db.execute(psycopg.sql.SQL("DROP SCHEMA {} CASCADE").format(psycopg.sql.Identifier(esquema)))
+
+    @unittest.skipUnless(os.getenv("MSOUND_TEST_DATABASE_URL"), "Requiere PostgreSQL de prueba")
+    def test_cuenta_y_planos(self):
+        from unittest.mock import patch
+        dsn = os.environ["MSOUND_TEST_DATABASE_URL"]
+        with psycopg.connect(dsn) as db:
+            db.execute((RAIZ / "backend/esquema.sql").read_text("utf8"))
+        with TemporaryDirectory() as carpeta, patch.dict(os.environ, MSOUND_DATABASE_URL=dsn, MSOUND_BACKUP_DIR=carpeta):
+            datos = dict(usuario=uuid4().hex, contrasena=secrets.token_urlsafe())
+            c = self.cliente
+            self.assertEqual(c.post("/api/auth/registro", json=datos, headers={"Origin":"https://otro.test"}).status_code, 403)
+            self.assertEqual(c.post("/api/auth/registro", json=datos).status_code, 201)
+            self.assertEqual(c.get("/api/auth/yo").json()["usuario"]["usuario"], datos["usuario"])
+            plano = {"contenido": {"formato": "msound-stage-plot", "version": 2}, "nombre": "Ensayo"}
+            alta = c.post("/api/planos", json=plano).json()
+            self.assertTrue(alta["respaldo"])
+            ruta = "/api/planos/" + alta["documento"]["id"]
+            plano["revision"] = 1
+            self.assertEqual(c.put(ruta, json=plano).json()["documento"]["revision"], 2)
+            self.assertEqual(c.put(ruta, json=plano).status_code, 409)
+            e = ejemplo("10m-frente-a-13-43m")
+            self.assertEqual(c.post("/api/escenarios", json={"contenido": e}).status_code, 201)
+            self.assertEqual(c.get("/api/v1/proyectos").json()["proyectos"][0]["id"],e["id"])
+            self.assertEqual(c.get("/api/escenarios/"+e["id"]+"/ab").json()["tipo"],"retardo")
+            self.assertEqual(c.post("/api/auth/salir",json={}).status_code,200)
+            self.assertEqual(c.get(ruta).status_code,401)
+            self.assertEqual(c.post("/api/auth/entrar",json=datos).status_code,200)
+            self.assertEqual(c.get(ruta).json()["contenido"],plano["contenido"])
+            self.assertEqual(c.delete(ruta+"?revision=1").status_code,409)
+            self.assertEqual(c.delete(ruta+"?revision=2").status_code,200)

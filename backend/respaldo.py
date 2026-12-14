@@ -10,14 +10,17 @@ from zipfile import ZIP_DEFLATED, ZipFile
 import psycopg
 from psycopg import sql
 
-TABLAS = ("msound_usuarios", "msound_equipos", "msound_proyectos")
-VERSION = b"msound-pg-1"
+ANTERIORES = ("msound_usuarios", "msound_equipos", "msound_proyectos")
+TABLAS = (*ANTERIORES, "msound_cuentas", "msound_planos")
+VERSION = b"msound-pg-2"
 
 
 def comprobar(archivo):
     with ZipFile(archivo) as copia:
-        if (sorted(copia.namelist()) != sorted(["version", *TABLAS])
-                or copia.read("version") != VERSION or copia.testzip() is not None):
+        version = copia.read("version")
+        tablas = ANTERIORES if version == b"msound-pg-1" else TABLAS
+        if (sorted(copia.namelist()) != sorted(["version", *tablas])
+                or version not in (b"msound-pg-1", VERSION) or copia.testzip() is not None):
             raise ValueError("Copia incompleta o incompatible.")
 
 
@@ -57,11 +60,11 @@ def restaurar(dsn, archivo):
     comprobar(archivo)
     with psycopg.connect(dsn) as db, ZipFile(archivo) as copia:
         db.execute(Path(__file__).with_name("esquema.sql").read_text("utf8"))
-        db.execute("LOCK TABLE msound_usuarios, msound_equipos, msound_proyectos IN ACCESS EXCLUSIVE MODE NOWAIT")
+        db.execute("LOCK TABLE msound_usuarios, msound_equipos, msound_proyectos, msound_cuentas, msound_planos, msound_sesiones IN ACCESS EXCLUSIVE MODE NOWAIT")
         for tabla in TABLAS:
             if db.execute(sql.SQL("SELECT 1 FROM {} LIMIT 1").format(sql.Identifier(tabla))).fetchone():
                 raise ValueError("El destino ya contiene datos. Usa una base vacía.")
-        for tabla in TABLAS:
+        for tabla in (ANTERIORES if copia.read("version") == b"msound-pg-1" else TABLAS):
             orden = sql.SQL("COPY {} FROM STDIN WITH (ENCODING 'UTF8')").format(sql.Identifier(tabla))
             with db.cursor().copy(orden) as filas, copia.open(tabla) as entrada:
                 while bloque := entrada.read(65536):

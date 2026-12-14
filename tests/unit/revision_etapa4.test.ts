@@ -1,22 +1,22 @@
 // Correcciones de la revisión de código de la Etapa 4: una prueba por fallo, más los casos que
 // no tenían prueba. El perfil de esta prueba es INVENTADO: no representa a ningún producto.
 import { describe, expect, it } from "vitest";
-import type { ConfiguracionArreglo } from "../../core/arreglo.ts";
-import { promedioEnBanda, type BandaFrecuencia } from "../../core/bandas.ts";
-import { corteVertical, perfilFrenteFondo } from "../../core/corte.ts";
-import { directividadDesdePolar, directividadLinea, type Directividad } from "../../core/elemento.ts";
-import type { Mapa } from "../../core/mapa.ts";
+import type { ConfiguracionArreglo } from "../../compartido/core/arreglo.ts";
+import { promedioEnBanda, type BandaFrecuencia } from "../../compartido/core/bandas.ts";
+import { corteVertical, perfilFrenteFondo } from "../../compartido/core/corte.ts";
+import { directividadDesdePolar, directividadLinea, type Directividad } from "../../compartido/core/elemento.ts";
+import type { Mapa } from "../../compartido/core/mapa.ts";
 import {
   cuadraticaArreglo, fuentesDeArreglo, nivelesEnPuntos, puntosBandaArreglo, trayectos, type Trayecto,
-} from "../../core/motor_arreglo.ts";
+} from "../../compartido/core/motor_arreglo.ts";
 import {
   diferenciaDeFase, directividadDesdePerfil, interpolarFase, leerPerfilArreglo, leerPerfilDatos, opcionesDesdePerfil,
   type PerfilArreglo,
-} from "../../core/perfil_arreglo.ts";
-import { polarOmnidireccional } from "../../core/polar.ts";
-import { procedencia } from "../../core/resultado.ts";
-import { resumenUniformidad } from "../../core/uniformidad.ts";
-import { ErrorDeEntrada } from "../../core/validacion.ts";
+} from "../../compartido/core/perfil_arreglo.ts";
+import { polarOmnidireccional } from "../../compartido/core/polar.ts";
+import { procedencia } from "../../compartido/core/resultado.ts";
+import { resumenUniformidad } from "../../compartido/core/uniformidad.ts";
+import { ErrorDeEntrada } from "../../compartido/core/validacion.ts";
 
 const C = 343;
 const g = (x: number) => (x * Math.PI) / 180;

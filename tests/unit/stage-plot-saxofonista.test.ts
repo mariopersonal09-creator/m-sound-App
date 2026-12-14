@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { prepararAdiciones } from "../../app/stage-plot-asistente.ts";
-import { equipo } from "../../app/stage-plot-equipo.ts";
-import { elementoNuevo, leerPlano, planoNuevo } from "../../app/stage-plot-modelo.ts";
-import { puntoDelSaxo } from "../../app/stage-plot-saxofonista.ts";
+import { prepararAdiciones } from "../../frontend/stage-plot-asistente.ts";
+import { equipo } from "../../frontend/stage-plot-equipo.ts";
+import { elementoNuevo, leerPlano, planoNuevo } from "../../frontend/stage-plot-modelo.ts";
+import { puntoDelSaxo } from "../../frontend/stage-plot-saxofonista.ts";
 
 describe("Saxofonista", () => {
   it("conserva el saxo solo y reconoce al músico y sus variantes en el asistente", () => {

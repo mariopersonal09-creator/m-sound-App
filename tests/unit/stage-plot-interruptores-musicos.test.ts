@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { equipo, limitesMontaje, montajeMusico, proyeccionesDelMontaje } from "../../app/stage-plot-equipo.ts";
-import { etiquetaDocumento } from "../../app/stage-plot-idioma.ts";
-import { elementoNuevo, leerPlano, musicoVisible, planoNuevo, tieneMusico } from "../../app/stage-plot-modelo.ts";
-import { limitesDeHuella } from "../../app/stage-plot-seleccion.ts";
+import { equipo, limitesMontaje, montajeMusico, proyeccionesDelMontaje } from "../../frontend/stage-plot-equipo.ts";
+import { etiquetaDocumento } from "../../frontend/stage-plot-idioma.ts";
+import { elementoNuevo, leerPlano, musicoVisible, planoNuevo, tieneMusico } from "../../frontend/stage-plot-modelo.ts";
+import { limitesDeHuella } from "../../frontend/stage-plot-seleccion.ts";
 
 const saxofonista = () => ({ ...elementoNuevo("saxofonista", 2, 1), etiqueta: "Noysiman", saxo: "alto" as const,
   entradas: [{ canal: 1, senal: "Saxofón" }] });

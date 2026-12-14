@@ -1,5 +1,5 @@
 {$MSOUND_DOMINIO} {
-    @privada path /api/v1/proyectos /api/v1/capacidades
+    @privada path /api/v1/proyectos /api/v1/capacidades /api/auth/* /api/escenarios /api/escenarios/* /api/planos /api/planos/*
     handle @privada {
         header Cache-Control "private, no-store"
         reverse_proxy 127.0.0.1:5173

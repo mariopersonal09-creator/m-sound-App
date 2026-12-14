@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { crearSerieDeAltavoces, giroHacia, nombreDeGrupoLibre, type PedidoDeSerie } from "../../app/stage-plot-colocacion.ts";
-import { elementoNuevo, planoNuevo } from "../../app/stage-plot-modelo.ts";
+import { crearSerieDeAltavoces, giroHacia, nombreDeGrupoLibre, type PedidoDeSerie } from "../../frontend/stage-plot-colocacion.ts";
+import { elementoNuevo, planoNuevo } from "../../frontend/stage-plot-modelo.ts";
 
 const base: PedidoDeSerie = { forma: "circulo", tipo: "pa", cantidad: 4, centro: [5, 3], radio: 2, prefijo: "G", grupo: "Anillo 1" };
 

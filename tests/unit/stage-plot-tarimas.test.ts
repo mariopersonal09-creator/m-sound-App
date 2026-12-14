@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { elementoNuevo, planoNuevo, zSobreTarima } from "../../app/stage-plot-modelo.ts";
+import { elementoNuevo, planoNuevo, zSobreTarima } from "../../frontend/stage-plot-modelo.ts";
 
 function escenario() {
   const plano = planoNuevo();

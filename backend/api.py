@@ -19,6 +19,7 @@ from psycopg.types.json import Jsonb
 from .motor import MapaGrande, mapa
 from .retardos import propuesta
 from .respaldo import crear
+from .web import instalar
 
 turno = Lock()
 
@@ -49,16 +50,16 @@ credenciales = HTTPBearer(auto_error=False)
 @api.exception_handler(HTTPException)
 async def fallo(request, error):
     mensajes = error.detail if isinstance(error.detail, list) else [error.detail]
-    return JSONResponse({"errores": mensajes}, status_code=error.status_code, headers=error.headers)
+    return JSONResponse({"errores": mensajes, "error": mensajes[0]}, status_code=error.status_code, headers=error.headers)
 
 
-async def entrada(request: Request):
+async def leer_json(request: Request, limite: int):
     if request.headers.get("content-type", "").split(";")[0].strip().lower() != "application/json":
         raise HTTPException(415, "Se requiere application/json.")
     cuerpo = bytearray()
     async for parte in request.stream():
-        if len(cuerpo) + len(parte) > 1024 * 1024:
-            raise HTTPException(413, "El escenario supera 1 MiB.")
+        if len(cuerpo) + len(parte) > limite:
+            raise HTTPException(413, "El archivo supera el límite permitido.")
         cuerpo.extend(parte)
     try:
         datos = json.loads(cuerpo.decode("utf-8-sig"))
@@ -66,6 +67,10 @@ async def entrada(request: Request):
         return datos
     except (ValueError, RecursionError):
         raise HTTPException(400, "El archivo debe ser JSON válido.")
+
+
+async def entrada(request: Request):
+    return await leer_json(request, 1024 * 1024)
 
 
 def procesar(operacion, datos, **opciones):
@@ -103,9 +108,12 @@ def calcular(variante: Literal["A", "B"] = "A", datos=Depends(entrada)):
         raise HTTPException(422, "Parámetros fuera del rango numérico.")
 
 
-def sesion(token: HTTPAuthorizationCredentials | None = Depends(credenciales)):
-    if not token:
-        raise HTTPException(401, "Se requiere una clave de acceso.")
+def sesion(request: Request, token: HTTPAuthorizationCredentials | None = Depends(credenciales)):
+    if not token and request.headers.get("authorization"):
+        raise HTTPException(401, "Clave inválida.")
+    cookie = request.cookies.get("msound_pg")
+    if not token and not cookie:
+        raise HTTPException(401, "Inicia sesión en Mi cuenta o introduce la clave de acceso.")
     dsn = os.getenv("MSOUND_DATABASE_URL")
     if not dsn:
         raise HTTPException(503, "Falta configurar PostgreSQL.")
@@ -115,8 +123,10 @@ def sesion(token: HTTPAuthorizationCredentials | None = Depends(credenciales)):
                 """SELECT coalesce(e.propietario,u.id), u.puede_editar,
                           u.vigente_hasta > now() AND (e.miembro IS NULL OR t.vigente_hasta > now())
                    FROM msound_usuarios u LEFT JOIN msound_equipos e ON e.miembro=u.id
-                   LEFT JOIN msound_usuarios t ON t.id=e.propietario WHERE u.huella = %s""",
-                (sha256(token.credentials.encode()).digest(),),
+                   LEFT JOIN msound_usuarios t ON t.id=e.propietario WHERE CASE WHEN %s THEN u.huella = %s ELSE
+                   u.id=(SELECT cuenta FROM msound_sesiones WHERE huella=%s AND vence > now()) END""",
+                (bool(token), sha256(token.credentials.encode()).digest() if token else None,
+                 sha256((cookie or "").encode()).digest()),
             ).fetchone()
             if not usuario:
                 raise HTTPException(401, "Clave inválida.")
@@ -180,7 +190,9 @@ def guardar(revision: int, acceso=Depends(sesion), datos=Depends(entrada)):
 
 @api.get("/sw.js", include_in_schema=False)
 def servicio_local():
-    return FileResponse(RAIZ / "app/dist/sw.js", media_type="text/javascript", headers={"Cache-Control": "no-cache"})
+    return FileResponse(RAIZ / "frontend/dist/sw.js", media_type="text/javascript", headers={"Cache-Control": "no-cache"})
 
 
-api.mount("/", StaticFiles(directory=RAIZ / "app", html=True))
+instalar(api, sesion, leer_json, procesar, respaldar)
+
+api.mount("/", StaticFiles(directory=RAIZ / "frontend", html=True))

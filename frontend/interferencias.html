@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>M Sound · Interferencias</title>
+<link rel="stylesheet" href="./estilos.css">
+<link rel="stylesheet" href="./interferencias.css">
+</head>
+<body>
+<header class="cabecera">
+  <p class="marca">M<span>-SOUND</span></p>
+  <h1>Interferencias entre dos cajas</h1>
+  <p class="sub">Etapa 3 · Suma coherente e incoherente, campo directo. <a href="./index.html">← Volver a las calculadoras</a></p>
+</header>
+
+<main>
+  <section class="tarjeta ancha" aria-labelledby="t-escena">
+    <h2 id="t-escena">Escena</h2>
+    <p class="aviso">Geometría de prueba <strong>inventada</strong> y polar <strong>sintética</strong>: no hay datos de la DBR12. Reemplázalos con tus medidas.</p>
+    <div class="fila-controles">
+      <label>Velocidad del sonido (m/s)<input id="i-c" type="number" step="any" value="343"></label>
+      <label>Tipo de suma<select id="i-modo">
+        <option value="coherente">Coherente (misma señal)</option>
+        <option value="incoherente">Incoherente (señales independientes)</option>
+      </select></label>
+      <label>Polar (las dos cajas)<select id="i-polar">
+        <option value="gauss">Gaussiana sintética</option>
+        <option value="omni">Omnidireccional sintética</option>
+      </select></label>
+      <label>Apertura horizontal (°)<input id="i-ah" type="number" step="any" value="90"></label>
+      <label>Apertura vertical (°)<input id="i-av" type="number" step="any" value="60"></label>
+    </div>
+    <h3>Cajas</h3>
+    <div class="tabla-desplazable">
+      <table class="editable" id="i-cajas">
+        <thead><tr><th>Caja</th><th>x (m)</th><th>y (m)</th><th>z (m)</th><th>Giro (°)</th><th>Inclinación (°)</th><th>Retardo (ms)</th><th>Fase propia (°)</th><th>Nivel en eje a 1 m (dB)</th><th>Polaridad invertida</th></tr></thead>
+        <tbody>
+          <tr data-caja="A"><th scope="row">A</th>
+            <td><input aria-label="A x" data-k="x" type="number" step="any" value="-3"></td>
+            <td><input aria-label="A y" data-k="y" type="number" step="any" value="0"></td>
+            <td><input aria-label="A z" data-k="z" type="number" step="any" value="2"></td>
+            <td><input aria-label="A giro" data-k="az" type="number" step="any" value="0"></td>
+            <td><input aria-label="A inclinación" data-k="el" type="number" step="any" value="0"></td>
+            <td><input aria-label="A retardo" data-k="ret" type="number" step="any" value="0"></td>
+            <td><input aria-label="A fase propia" data-k="fase" type="number" step="any" value="0"></td>
+            <td><input aria-label="A nivel en eje" data-k="nivel" type="number" step="any" value="0"></td>
+            <td><input aria-label="A polaridad invertida" data-k="pol" type="checkbox"></td></tr>
+          <tr data-caja="B"><th scope="row">B</th>
+            <td><input aria-label="B x" data-k="x" type="number" step="any" value="3"></td>
+            <td><input aria-label="B y" data-k="y" type="number" step="any" value="0"></td>
+            <td><input aria-label="B z" data-k="z" type="number" step="any" value="2"></td>
+            <td><input aria-label="B giro" data-k="az" type="number" step="any" value="0"></td>
+            <td><input aria-label="B inclinación" data-k="el" type="number" step="any" value="0"></td>
+            <td><input aria-label="B retardo" data-k="ret" type="number" step="any" value="0"></td>
+            <td><input aria-label="B fase propia" data-k="fase" type="number" step="any" value="0"></td>
+            <td><input aria-label="B nivel en eje" data-k="nivel" type="number" step="any" value="0"></td>
+            <td><input aria-label="B polaridad invertida" data-k="pol" type="checkbox"></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="tarjeta ancha" aria-labelledby="t-receptor">
+    <h2 id="t-receptor">Respuesta en un receptor</h2>
+    <div class="fila-controles">
+      <label>Receptor x (m)<input id="i-rx" type="number" step="any" value="1"></label>
+      <label>Receptor y (m)<input id="i-ry" type="number" step="any" value="10"></label>
+      <label>Receptor z (m)<input id="i-rz" type="number" step="any" value="1.2"></label>
+      <label>Excitación para las bandas<select id="i-exc">
+        <option value="rosa">Ruido rosa (igual energía por octava)</option>
+        <option value="blanca">Ruido blanco (igual energía por hercio)</option>
+      </select></label>
+    </div>
+    <div class="leyenda" aria-hidden="true">
+      <span class="leyenda-item"><span class="trazo coherente"></span>Coherente (A + B)</span>
+      <span class="leyenda-item"><span class="trazo incoherente"></span>Incoherente (A + B)</span>
+    </div>
+    <div class="lienzo-caja">
+      <canvas id="i-curva" class="lienzo" role="img" aria-label="Curva de nivel por frecuencia en el receptor"></canvas>
+      <div id="i-curva-emergente" class="emergente" hidden></div>
+    </div>
+    <div id="i-receptor-salida" aria-live="polite"></div>
+  </section>
+
+  <section class="tarjeta ancha" aria-labelledby="t-mapa2">
+    <h2 id="t-mapa2">Mapa de dos cajas</h2>
+    <div class="fila-controles">
+      <label>Espectro<select id="i-esp">
+        <option value="frecuencia">Una frecuencia</option>
+        <option value="banda">Tercio de octava centrado en esa frecuencia</option>
+      </select></label>
+      <label>Frecuencia (Hz)<input id="i-f" type="number" step="any" value="500"></label>
+      <label>x mín (m)<input id="i-xmin" type="number" step="any" value="-10"></label>
+      <label>x máx (m)<input id="i-xmax" type="number" step="any" value="10"></label>
+      <label>y mín (m)<input id="i-ymin" type="number" step="any" value="2"></label>
+      <label>y máx (m)<input id="i-ymax" type="number" step="any" value="22"></label>
+      <label>Paso (m)<input id="i-paso" type="number" step="any" value="0.25"></label>
+      <label>Altura de oído (m)<input id="i-oido" type="number" step="any" value="1.2"></label>
+      <label>Tolerancia (dB)<input id="i-tol" type="number" step="any" value="6"></label>
+    </div>
+    <div class="lienzo-caja">
+      <canvas id="i-mapa" class="lienzo" role="img" aria-label="Mapa de nivel de dos cajas en planta"></canvas>
+      <div id="i-mapa-emergente" class="emergente" hidden></div>
+    </div>
+    <div id="i-mapa-salida" aria-live="polite"></div>
+  </section>
+</main>
+
+<footer class="pie">
+  <p>Todos los cálculos están en <code>core/interferencia.ts</code>, <code>core/bandas.ts</code> y <code>core/mapa_multi.ts</code>, con pruebas. Esta página solo los muestra.</p>
+</footer>
+<script type="module" src="./dist/frontend/interferencias.js"></script>
+</body>
+</html>

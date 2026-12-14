@@ -1,6 +1,13 @@
 node_modules/
-app/dist/
+frontend/dist/
 *.log
 .venv/
 __pycache__/
 portatil/
+# Datos del backend (usuarios, sesiones, planos y escenarios guardados)
+datos/
+# Contrato de la API generado (npm run contrato)
+.contrato/
+app/dist/
+.env
+respaldos/

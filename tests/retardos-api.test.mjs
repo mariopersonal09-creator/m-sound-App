@@ -2,11 +2,12 @@ import assert from "node:assert/strict";
 import { once } from "node:events";
 import { readFileSync } from "node:fs";
 import { after, before, test } from "node:test";
-import { crearServidor } from "../tools/servidor.mjs";
-import { alinearEscenario, reproducirRetardoAB } from "../core/escenario_motor.ts";
+import { createServer } from "node:http";
+import { atenderApi } from "../backend/retardos.mjs";
+import { alinearEscenario, reproducirRetardoAB } from "../compartido/core/escenario_motor.ts";
 
 const ejemplo = JSON.parse(readFileSync(new URL("../escenarios/10m-frente-a-13-43m.msound.json", import.meta.url), "utf8"));
-const servidor = crearServidor();
+const servidor = createServer((req, res) => atenderApi(req, res, new URL(req.url, "http://localhost")));
 let ruta;
 
 before(async () => {

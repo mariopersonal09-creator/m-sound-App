@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { situarEtiqueta } from "../../app/stage-plot-lienzo.ts";
-import { elementoNuevo, planoNuevo } from "../../app/stage-plot-modelo.ts";
-import { arrastrarEn3d } from "../../app/stage-plot-movimiento.ts";
+import { situarEtiqueta } from "../../frontend/stage-plot-lienzo.ts";
+import { elementoNuevo, planoNuevo } from "../../frontend/stage-plot-modelo.ts";
+import { arrastrarEn3d } from "../../frontend/stage-plot-movimiento.ts";
 
 const zona = { arriba: 8, abajo: 300 };
 const distancia = (c: { x: number; y: number; ancho: number; alto: number }, x: number, y: number) =>

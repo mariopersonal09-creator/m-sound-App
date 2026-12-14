@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { coordenadasEscenario, elementoEnPunto, vistaPlano } from "../../app/stage-plot-lienzo.ts";
-import { alturaMontada, coordenada, elementoNuevo, gruposEquipo, inventarioPlano, leerPlano, listaCanales, numeroDisponible, planoDemostracion3d, planoEjemplo, planoNuevo, planoVisible, type GrupoEquipo } from "../../app/stage-plot-modelo.ts";
-import { crearCamara, giroZ, vistaInicial, type Vector } from "../../app/stage-plot-espacio.ts";
-import { equipo, huellasDeEquipo } from "../../app/stage-plot-equipo.ts";
-import { elementoBackline, inventarioRider, listasBackline } from "../../app/stage-plot-backline.ts";
-import { etiquetaElemento } from "../../app/stage-plot-modelo.ts";
-import { catalogoComercial, nombreComercial } from "../../app/stage-plot-marcas.ts";
+import { coordenadasEscenario, elementoEnPunto, vistaPlano } from "../../frontend/stage-plot-lienzo.ts";
+import { alturaMontada, coordenada, elementoNuevo, gruposEquipo, inventarioPlano, leerPlano, listaCanales, numeroDisponible, planoDemostracion3d, planoEjemplo, planoNuevo, planoVisible, type GrupoEquipo } from "../../frontend/stage-plot-modelo.ts";
+import { crearCamara, giroZ, vistaInicial, type Vector } from "../../frontend/stage-plot-espacio.ts";
+import { equipo, huellasDeEquipo } from "../../frontend/stage-plot-equipo.ts";
+import { elementoBackline, inventarioRider, listasBackline } from "../../frontend/stage-plot-backline.ts";
+import { etiquetaElemento } from "../../frontend/stage-plot-modelo.ts";
+import { catalogoComercial, nombreComercial } from "../../frontend/stage-plot-marcas.ts";
 
 describe("referencias comerciales", () => {
   it("conserva los modelos al renombrar, distingue cantidades por referencia y guarda el micrófono del canal", () => {

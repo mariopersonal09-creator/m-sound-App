@@ -58,8 +58,10 @@ def configurar():
         if not rol:
             db.execute(sql.SQL("CREATE ROLE msound_app LOGIN PASSWORD {}").format(sql.Literal(password)))
         db.execute("GRANT SELECT ON msound_usuarios, msound_equipos TO msound_app")
-        db.execute("GRANT SELECT, INSERT, UPDATE ON msound_proyectos TO msound_app")
         usuarios = db.execute("SELECT 1 FROM msound_usuarios LIMIT 1").fetchone()
+        db.execute("GRANT SELECT, INSERT ON msound_usuarios, msound_cuentas TO msound_app")
+        db.execute("GRANT SELECT, INSERT, DELETE ON msound_sesiones TO msound_app")
+        db.execute("GRANT SELECT, INSERT, UPDATE, DELETE ON msound_planos, msound_proyectos TO msound_app")
         huella = sha256(secreto("acceso.txt", crear=not usuarios).encode()).digest()
         db.execute(
             """INSERT INTO msound_usuarios (id, huella, puede_editar, vigente_hasta)

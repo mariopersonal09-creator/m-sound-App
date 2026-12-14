@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { analizarPlano } from "../../app/banco3d-analisis.ts";
-import { elementoNuevo, planoNuevo, posturaDeMusico, tipos, type Elemento, type Tipo } from "../../app/stage-plot-modelo.ts";
+import { analizarPlano } from "../../frontend/banco3d-analisis.ts";
+import { elementoNuevo, planoNuevo, posturaDeMusico, tipos, type Elemento, type Tipo } from "../../frontend/stage-plot-modelo.ts";
 
 const giros = [0, 90, -135] as const;
 const ejes = ["ancho", "fondo", "alto"] as const;

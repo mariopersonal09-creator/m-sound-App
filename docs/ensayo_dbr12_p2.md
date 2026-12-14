@@ -32,7 +32,7 @@ Para cada receptor (por ejemplo frente, centro y fondo):
 3. **A + B juntas** → igual.
 
 Con 1 y 2 se comprueba la diferencia de llegada (resta de `primeraLlegada`) frente a la
-calculada con `core/retardo.ts`. La latencia de la cadena se cancela.
+calculada con `backend/core/retardo.ts`. La latencia de la cadena se cancela.
 
 ## Comparación
 

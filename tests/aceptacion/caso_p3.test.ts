@@ -1,14 +1,14 @@
 // Aceptación P3 (briefing): «Un elemento reproduce su mapa. Dos configuraciones se comparan con
 // idéntica audiencia, banda y excitación.» Todo con elementos SINTÉTICOS: no es ninguna caja real.
 import { describe, expect, it } from "vitest";
-import type { ConfiguracionArreglo } from "../../core/arreglo.ts";
-import { bandaTercio } from "../../core/bandas.ts";
-import { directividadDesdePolar, directividadLinea } from "../../core/elemento.ts";
-import { mapaUnaCaja, type Malla } from "../../core/mapa.ts";
-import { mapaVariasCajas } from "../../core/mapa_multi.ts";
-import { fuentesDeArreglo, mapaArreglo } from "../../core/motor_arreglo.ts";
-import { polarGaussiana } from "../../core/polar.ts";
-import { compararArreglos, compararMapas } from "../../core/uniformidad.ts";
+import type { ConfiguracionArreglo } from "../../compartido/core/arreglo.ts";
+import { bandaTercio } from "../../compartido/core/bandas.ts";
+import { directividadDesdePolar, directividadLinea } from "../../compartido/core/elemento.ts";
+import { mapaUnaCaja, type Malla } from "../../compartido/core/mapa.ts";
+import { mapaVariasCajas } from "../../compartido/core/mapa_multi.ts";
+import { fuentesDeArreglo, mapaArreglo } from "../../compartido/core/motor_arreglo.ts";
+import { polarGaussiana } from "../../compartido/core/polar.ts";
+import { compararArreglos, compararMapas } from "../../compartido/core/uniformidad.ts";
 
 const g = (x: number) => (x * Math.PI) / 180;
 const polar = polarGaussiana(1000, g(100), g(40));

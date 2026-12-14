@@ -1,8 +1,8 @@
 // Día 10: cobertura geométrica y ángulos desde la caja.
 import { describe, expect, it } from "vitest";
-import { angulosDesdeCaja, anchoCobertura, ejesDeCaja, orientacionHacia } from "../../core/cobertura.ts";
-import { gradosARadianes as rad } from "../../core/fase.ts";
-import { ErrorDeEntrada } from "../../core/validacion.ts";
+import { angulosDesdeCaja, anchoCobertura, ejesDeCaja, orientacionHacia } from "../../compartido/core/cobertura.ts";
+import { gradosARadianes as rad } from "../../compartido/core/fase.ts";
+import { ErrorDeEntrada } from "../../compartido/core/validacion.ts";
 
 const caja = { x: 0, y: 0, z: 3 };
 

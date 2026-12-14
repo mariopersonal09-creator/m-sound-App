@@ -1,15 +1,15 @@
 // Día 20: elemento sintético de línea y motor del arreglo.
 import { describe, expect, it } from "vitest";
-import type { ConfiguracionArreglo } from "../../core/arreglo.ts";
-import { bandaTercio, promedioEnBanda } from "../../core/bandas.ts";
-import { directividadDesdePolar, directividadLinea, sinc } from "../../core/elemento.ts";
-import { cuadraticaTotal, contribuciones, nivelEnBanda, type FuenteCoherente } from "../../core/interferencia.ts";
-import { mapaUnaCaja, type Malla } from "../../core/mapa.ts";
+import type { ConfiguracionArreglo } from "../../compartido/core/arreglo.ts";
+import { bandaTercio, promedioEnBanda } from "../../compartido/core/bandas.ts";
+import { directividadDesdePolar, directividadLinea, sinc } from "../../compartido/core/elemento.ts";
+import { cuadraticaTotal, contribuciones, nivelEnBanda, type FuenteCoherente } from "../../compartido/core/interferencia.ts";
+import { mapaUnaCaja, type Malla } from "../../compartido/core/mapa.ts";
 import {
   cuadraticaArreglo, fuentesDeArreglo, mapaArreglo, nivelesEnPuntos, trayectos, type FuenteArreglo,
-} from "../../core/motor_arreglo.ts";
-import { polarGaussiana, polarOmnidireccional } from "../../core/polar.ts";
-import { ErrorDeEntrada } from "../../core/validacion.ts";
+} from "../../compartido/core/motor_arreglo.ts";
+import { polarGaussiana, polarOmnidireccional } from "../../compartido/core/polar.ts";
+import { ErrorDeEntrada } from "../../compartido/core/validacion.ts";
 
 const C = 343;
 const g = (grados: number) => (grados * Math.PI) / 180;

@@ -1,9 +1,9 @@
 // Día 32: intérprete por reglas (sin IA) y redactor con plantillas.
 import { describe, expect, it } from "vitest";
-import { analizar } from "../../core/asistente_analisis.ts";
-import { ejecutarOrden } from "../../core/asistente_ejecutor.ts";
-import { interpretar, normalizar } from "../../core/asistente_interprete.ts";
-import { explicar, hz, ms } from "../../core/asistente_redactor.ts";
+import { analizar } from "../../compartido/core/asistente_analisis.ts";
+import { ejecutarOrden } from "../../compartido/core/asistente_ejecutor.ts";
+import { interpretar, normalizar } from "../../compartido/core/asistente_interprete.ts";
+import { explicar, hz, ms } from "../../compartido/core/asistente_redactor.ts";
 import { caso1013, frenteCentroFondo } from "./ayudas_escenario.ts";
 
 const receptores = frenteCentroFondo().receptores;

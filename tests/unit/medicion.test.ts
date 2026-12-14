@@ -1,10 +1,10 @@
 // Día 38: sesión de medición y comparación con el escenario (datos SIMULADOS).
 import { describe, expect, it } from "vitest";
-import { procesarToma } from "../../core/captura.ts";
-import { compararLlegadas, compararTomaPorBandas, escribirMedicion, leerMedicion, validarMedicion, type Medicion, type Toma } from "../../core/medicion.ts";
+import { procesarToma } from "../../compartido/core/captura.ts";
+import { compararLlegadas, compararTomaPorBandas, escribirMedicion, leerMedicion, validarMedicion, type Medicion, type Toma } from "../../compartido/core/medicion.ts";
 import { BANDA, capturaSimulada, LEAD, RATE, SWEEP } from "./ayudas_captura.ts";
 import { caso1013 } from "./ayudas_escenario.ts";
-import { repetibilidad } from "../../core/medicion.ts";
+import { repetibilidad } from "../../compartido/core/medicion.ts";
 
 const toma = (id: string, receptorId: string, caja: string, llegada: number, extra: Partial<Toma> = {}): Toma => ({
   id, punto: { nombre: receptorId.toUpperCase(), receptorId }, cajasActivas: [caja], archivoWav: `${id}.wav`,

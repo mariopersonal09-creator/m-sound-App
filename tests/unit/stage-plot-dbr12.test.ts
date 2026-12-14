@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { equipo } from "../../app/stage-plot-equipo.ts";
-import { alturaMontada, elementoNuevo, inventarioPlano, leerPlano, planoNuevo } from "../../app/stage-plot-modelo.ts";
-import { alturaParalInicial, conParal, DBR12, fichaComercial, huellaDBR12, medidasDBR12 } from "../../app/stage-plot-marcas.ts";
+import { equipo } from "../../frontend/stage-plot-equipo.ts";
+import { alturaMontada, elementoNuevo, inventarioPlano, leerPlano, planoNuevo } from "../../frontend/stage-plot-modelo.ts";
+import { alturaParalInicial, conParal, DBR12, fichaComercial, huellaDBR12, medidasDBR12 } from "../../frontend/stage-plot-marcas.ts";
 
 function cajaPA() {
   return { ...elementoNuevo("pa", 0, 0), ...medidasDBR12, modeloComercial: DBR12 };

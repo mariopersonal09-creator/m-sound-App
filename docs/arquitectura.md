@@ -1,5 +1,7 @@
 # M Sound · arranque y arquitectura
 
+Consulta la [guía de integración y pruebas](integracion.md) para comparar los dos modos de servidor.
+
 ## Abrir en campo
 
 - **Portátil.** Extrae el ZIP completo y abre `portatil/index.html`. Conserva juntos los archivos. Puedes copiar la carpeta a una memoria USB. Los ejemplos están incluidos y la captura depende de los permisos y capacidades del navegador.
@@ -38,7 +40,7 @@ Para instalar el almacén privado en otro Windows x64 con Python 3.13, ejecuta u
 npm install --prefix (Join-Path $env:LOCALAPPDATA 'MSound/postgres18') --ignore-scripts --no-audit --no-fund --save-exact '@embedded-postgres/windows-x64@18.7.0-beta.19'
 ```
 
-`npm run app:api` inicia PostgreSQL 18 en 127.0.0.1, puerto 55438. Al cerrar con Ctrl+C detiene la instancia que inició. Los datos permanecen en `%LOCALAPPDATA%\MSound\privado\datos18`. La clave del propietario local está en `%LOCALAPPDATA%\MSound\privado\acceso.txt` y permanece vigente sin vencimiento. Consérvala en privado. En **Escenario guardado → Sincronizar proyectos**, introduce la clave y pulsa **Mis proyectos**. Selecciona el ID y abre el proyecto. Antes del evento, exporta los escenarios a archivos para abrirlos con la edición portátil sin depender de PostgreSQL. El ZIP solo contiene el programa y sus ejemplos.
+`npm run app:api` inicia PostgreSQL 18 en 127.0.0.1, puerto 55438. Al cerrar con Ctrl+C detiene la instancia que inició. Los datos permanecen en `%LOCALAPPDATA%\MSound\privado\datos18`. La clave del propietario local está en `%LOCALAPPDATA%\MSound\privado\acceso.txt` y permanece vigente sin vencimiento. Consérvala en privado. En **Escenario guardado → Sincronizar proyectos**, usa tu sesión de Mi cuenta o introduce la clave para el espacio del equipo y pulsa **Mis proyectos**. Selecciona el ID y abre el proyecto. Antes del evento, exporta los escenarios a archivos para abrirlos con la edición portátil sin depender de PostgreSQL. El ZIP solo contiene el programa y sus ejemplos.
 
 Una conexión externa definida en el entorno tiene prioridad sobre la base local.
 

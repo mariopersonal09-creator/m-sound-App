@@ -1,7 +1,7 @@
 // Día 6: niveles SPL y variación con la distancia.
 import { describe, expect, it } from "vitest";
-import { cambioPorDistancia, nivelADistancia, nivelRelativo, splDesdePresion } from "../../core/spl.ts";
-import { ErrorDeEntrada } from "../../core/validacion.ts";
+import { cambioPorDistancia, nivelADistancia, nivelRelativo, splDesdePresion } from "../../compartido/core/spl.ts";
+import { ErrorDeEntrada } from "../../compartido/core/validacion.ts";
 
 describe("splDesdePresion", () => {
   it("1 Pa eficaz → 93,98 dB SPL", () => {

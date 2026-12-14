@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { grabar } from "../../app/medicion_audio.ts";
+import { grabar } from "../../frontend/medicion_audio.ts";
 
 describe("Medición · la entrada de audio no queda abierta", () => {
   afterEach(() => vi.unstubAllGlobals());

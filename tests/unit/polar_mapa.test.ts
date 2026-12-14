@@ -1,10 +1,10 @@
 // Día 11: polar sintética y mapa de una caja.
 import { describe, expect, it } from "vitest";
-import { gradosARadianes as rad } from "../../core/fase.ts";
-import { mapaUnaCaja, porcentajeEnRango, type CajaEnMapa, type Malla } from "../../core/mapa.ts";
-import { crearPolar, gananciaPolar, MENOS_6_DB, polarGaussiana, polarOmnidireccional } from "../../core/polar.ts";
-import { procedencia } from "../../core/resultado.ts";
-import { ErrorDeEntrada } from "../../core/validacion.ts";
+import { gradosARadianes as rad } from "../../compartido/core/fase.ts";
+import { mapaUnaCaja, porcentajeEnRango, type CajaEnMapa, type Malla } from "../../compartido/core/mapa.ts";
+import { crearPolar, gananciaPolar, MENOS_6_DB, polarGaussiana, polarOmnidireccional } from "../../compartido/core/polar.ts";
+import { procedencia } from "../../compartido/core/resultado.ts";
+import { ErrorDeEntrada } from "../../compartido/core/validacion.ts";
 
 const sintetica = procedencia("modelo_ideal", "relativa", ["prueba"]);
 const caja: CajaEnMapa = {

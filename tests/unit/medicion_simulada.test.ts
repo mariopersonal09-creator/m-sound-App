@@ -1,9 +1,9 @@
 // Día 39: el modo simulado de la página produce tomas que el núcleo procesa bien.
 // (La grabación real con Web Audio no se puede probar aquí: se prueba con el equipo de Mario.)
 import { describe, expect, it } from "vitest";
-import { makeSweep, sweepBand } from "../../core/barrido.ts";
-import { procesarToma } from "../../core/captura.ts";
-import { grabacionSimulada } from "../../app/medicion_audio.ts";
+import { makeSweep, sweepBand } from "../../compartido/core/barrido.ts";
+import { procesarToma } from "../../compartido/core/captura.ts";
+import { grabacionSimulada } from "../../frontend/medicion_audio.ts";
 
 const RATE = 48000, BANDA = sweepBand(RATE), BARRIDO = makeSweep(RATE, 1, -30, BANDA);
 const ESPERA = Math.round(RATE * 0.35);

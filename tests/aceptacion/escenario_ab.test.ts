@@ -3,9 +3,9 @@
 // GEOMETRÍAS DE PRUEBA INVENTADAS: no describen ninguna instalación real.
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { escribirEscenario, leerEscenario, type Escenario } from "../../core/escenario.ts";
-import { alinearEscenario, fuentesRetardo, receptoresRetardo, reproducirRetardoAB } from "../../core/escenario_motor.ts";
-import { compararAntesDespues } from "../../core/retardo.ts";
+import { escribirEscenario, leerEscenario, type Escenario } from "../../compartido/core/escenario.ts";
+import { alinearEscenario, fuentesRetardo, receptoresRetardo, reproducirRetardoAB } from "../../compartido/core/escenario_motor.ts";
+import { compararAntesDespues } from "../../compartido/core/retardo.ts";
 
 const TOL = 1e-12; // s, la del caso 10–13
 const abrir = (ruta: string): Escenario => {

@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { conjuntos, crearConjunto, escenarios, planoDeEscenario } from "../../app/stage-plot-conjuntos.ts";
-import { fichaComercial } from "../../app/stage-plot-marcas.ts";
-import { leerPlano, planoNuevo } from "../../app/stage-plot-modelo.ts";
-import { analizarPlano } from "../../app/banco3d-analisis.ts";
-import { equipo } from "../../app/stage-plot-equipo.ts";
-import { limitesPiezas } from "../../app/stage-plot-poses.ts";
+import { conjuntos, crearConjunto, escenarios, planoDeEscenario } from "../../frontend/stage-plot-conjuntos.ts";
+import { fichaComercial } from "../../frontend/stage-plot-marcas.ts";
+import { leerPlano, planoNuevo } from "../../frontend/stage-plot-modelo.ts";
+import { analizarPlano } from "../../frontend/banco3d-analisis.ts";
+import { equipo } from "../../frontend/stage-plot-equipo.ts";
+import { limitesPiezas } from "../../frontend/stage-plot-poses.ts";
 
 describe("Pre-posiciones y pre-escenarios", () => {
   it("el micrófono de pinza del saxofonista queda en la campana, sin atravesarla", () => {
