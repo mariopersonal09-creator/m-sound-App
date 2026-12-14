@@ -88,3 +88,36 @@ describe("Hoja técnica en planta", () => {
     expect(canalesDeHoja(canales.map(canal => ({ canal })))).toBe(texto);
   });
 });
+
+import { datosPortada, vistasRider } from "../../app/stage-plot-hoja.ts";
+import { esTipoSalida } from "../../app/stage-plot-modelo.ts";
+
+describe("Rider completo", () => {
+  it("guarda el lugar en el cajetín y rechaza textos inválidos", () => {
+    const plano = planoNuevo();
+    plano.hoja = { lugar: "Salón Los Almendros", contacto: "Producción" };
+    expect(leerPlano(JSON.stringify(plano)).hoja).toEqual(plano.hoja);
+    expect(() => leerHoja({ lugar: "x".repeat(121) })).toThrow();
+    expect(() => leerHoja({ lugar: "Salón\u0007" })).toThrow();
+  });
+
+  it("la portada solo muestra lo que escribió el usuario, en orden y con la fecha en el idioma del documento", () => {
+    expect(datosPortada(planoNuevo(), "es")).toEqual([]);
+    const plano = { hoja: { fecha: "2026-12-06", lugar: "Salón", contacto: "", revision: "v2" } };
+    expect(datosPortada(plano, "es")).toEqual([
+      { clave: "fecha", valor: "6 de diciembre de 2026" }, { clave: "lugar", valor: "Salón" }, { clave: "revision", valor: "v2" },
+    ]);
+    expect(datosPortada(plano, "en")[0].valor).toBe("December 6, 2026");
+  });
+
+  it("usa las mismas vistas fijas del banco 3D: público (0°, 18°) y tres cuartos (43°, 22°)", () => {
+    const grados = (r: number) => Math.round(r * 180 / Math.PI);
+    expect([grados(vistasRider.publico.azimut), grados(vistasRider.publico.elevacion)]).toEqual([0, 18]);
+    expect([grados(vistasRider.tresCuartos.azimut), grados(vistasRider.tresCuartos.elevacion)]).toEqual([43, 22]);
+  });
+
+  it("admite la mezcla principal como tipo de salida y sigue abriendo los tipos anteriores", () => {
+    for (const tipo of ["principal", "cuna", "inear", "sidefill", "otro"]) expect(esTipoSalida(tipo)).toBe(true);
+    expect(esTipoSalida("pa")).toBe(false);
+  });
+});

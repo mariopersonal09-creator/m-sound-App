@@ -308,7 +308,7 @@ li[data-gravedad="media"] .plot-gravedad { color: var(--aviso); }
   #plano-impreso { display: block; }
   #plano-impreso canvas { display: block; width: 100%; height: auto; break-inside: avoid; }
   #plano-impreso h2 { color: inherit; margin: 3mm 0 1mm; break-after: avoid; }
-  #plano-impreso p { margin: 1mm 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+  #plano-impreso p { margin: 1mm 0; white-space: pre-wrap; overflow-wrap: break-word; }
   #plano-impreso .plot-inventario-impreso p { break-inside: avoid; }
   #plano-impreso .plot-creditos-impresos { font-size: 8pt; }
   #plano-impreso .plot-creditos-impresos li { break-inside: avoid; }
@@ -316,13 +316,33 @@ li[data-gravedad="media"] .plot-gravedad { color: var(--aviso); }
   #plano-impreso .aviso { color: #764700; }
   #plano-impreso table { font-size: 10pt; }
   #plano-impreso tr { break-inside: avoid; }
-  #plano-impreso th, #plano-impreso td { padding: 2px 8px; color: inherit; border-color: #c7d2df; overflow-wrap: anywhere; }
+  /* «break-word» y no «anywhere»: así la tabla no encoge las columnas hasta partir palabras como «Micrófon/o» (C-02). */
+  #plano-impreso th, #plano-impreso td { padding: 2px 8px; color: inherit; border-color: #c7d2df; overflow-wrap: break-word; hyphens: manual; }
+  #plano-impreso th { white-space: nowrap; }
   #plano-impreso .canales-impresos { margin-top: 4mm; }
   #plano-impreso .canales-impresos thead { display: table-header-group; break-inside: avoid; }
   #plano-impreso .canales-impresos thead td { padding: 0 0 3mm; border-bottom: 1pt solid currentColor; }
   #plano-impreso .canales-impresos h2 { margin: 1mm 0 0; font-size: 17pt; }
   #plano-impreso .canales-impresos :is(td, th) { padding: .65mm 2mm; vertical-align: top; }
   #plano-impreso .canales-impresos tbody td:nth-child(-n+2) { white-space: nowrap; font-weight: 650; }
+  /* Rider completo: portada a sangre y dos vistas 3D fijas con su leyenda. */
+  #plano-impreso .rider-portada { page: portada; position: relative; width: var(--ancho-papel); height: calc(var(--alto-papel) - 1mm); overflow: hidden; break-after: page;
+    background: #0e1724; color: #f2f6fb; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  #plano-impreso .rider-portada canvas { position: absolute; top: 0; left: 0; width: 100%; height: auto; }
+  #plano-impreso .rider-portada-texto { position: absolute; inset: auto 0 0 0; min-height: 42%; box-sizing: border-box; padding: 20mm 16mm 14mm; display: flex; flex-direction: column; justify-content: flex-end;
+    background: linear-gradient(to bottom, rgb(14 23 36 / 0), #0e1724 18mm); }
+  #plano-impreso .rider-portada h1 { margin: 0 0 5mm; font-size: 34pt; line-height: 1.05; color: #ffffff; overflow-wrap: break-word; }
+  #plano-impreso .rider-portada .rider-marca { margin: 0 0 2mm; font-size: 11pt; font-weight: 700; color: #8ad9e8; }
+  #plano-impreso .rider-portada dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 1.5mm 6mm; margin: 0; font-size: 12pt; }
+  #plano-impreso .rider-portada dt { color: #a9c8d9; }
+  #plano-impreso .rider-portada dd { margin: 0; }
+  #plano-impreso .rider-portada .rider-medidas { margin: 4mm 0 0; font-size: 10pt; color: #a9c8d9; }
+  #plano-impreso .rider-vista { break-before: page; }
+  #plano-impreso .rider-vista canvas { width: auto; max-width: 100%; max-height: calc(var(--alto-hoja) - 42mm); margin: 0 auto; }
+  #plano-impreso .rider-vista h2 { margin-top: 0; }
+  #plano-impreso .rider-vista h3 { margin: 3mm 0 1mm; font-size: 10pt; color: inherit; }
+  #plano-impreso .rider-leyenda { columns: 2; column-gap: 8mm; margin: 0; padding: 0; list-style: none; font-size: 9pt; }
+  #plano-impreso .rider-leyenda li { display: grid; grid-template-columns: 6mm minmax(0, 1fr); break-inside: avoid; margin-bottom: .6mm; }
 }
 
 /* Áreas táctiles: mínimo 32 px en escritorio y 44 px en pantallas táctiles o angostas. */

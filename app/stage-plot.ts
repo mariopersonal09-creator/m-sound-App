@@ -11,7 +11,7 @@ import { acercarCamara, aplicarCamara, camaraEncuadrada, centroYDistancia, facto
 import { agruparSeleccion, bloqueDeSeleccion, duplicarSeleccion, eliminarSeleccion, moverSeleccion, ordenarSeleccion, unidadesDeSeleccion, type Alineacion, type Eje } from "./stage-plot-seleccion.ts";
 import { ajustesCableado, filasDePatch, MAX_PUERTO, puertoDisponible, soltarPatchSinCaja } from "./stage-plot-cableado.ts";
 import { cotaValida, longitudCota, MAX_COTAS } from "./stage-plot-cotas.ts";
-import { canalesDeHoja, distribuirHoja, leerHoja, referenciasHoja } from "./stage-plot-hoja.ts";
+import { canalesDeHoja, datosPortada, distribuirHoja, leerHoja, referenciasHoja, vistasRider } from "./stage-plot-hoja.ts";
 import { avisoEscala, laminasPlanta } from "./stage-plot-lamina.ts";
 import { dibujar3d } from "./stage-plot-3d.ts";
 import { doc, pantalla, idiomaActual, etiquetaDocumento, nombreEnListaDeCanales, tipoDeSalida, traducirNombre, usarIdioma, type Idioma } from "./stage-plot-idioma.ts";
@@ -2762,7 +2762,7 @@ const vistaFrente: Vista3d = { ...vistaInicial, modo: "frente" };
 const dialogoHoja = control<HTMLDialogElement>("dialogo-hoja");
 const camposHoja = {
   fecha: control<HTMLInputElement>("hoja-fecha"), revision: control<HTMLInputElement>("hoja-revision"),
-  contacto: control<HTMLInputElement>("hoja-contacto"), papel: control<HTMLSelectElement>("hoja-papel"),
+  contacto: control<HTMLInputElement>("hoja-contacto"), lugar: control<HTMLInputElement>("hoja-lugar"), papel: control<HTMLSelectElement>("hoja-papel"),
   orientacion: control<HTMLSelectElement>("hoja-orientacion"), escala: control<HTMLSelectElement>("hoja-escala"),
 };
 const montajeHoja = control<HTMLInputElement>("hoja-montaje");
@@ -2776,6 +2776,7 @@ function sincronizarHoja() {
   camposHoja.fecha.value = h.fecha ?? "";
   camposHoja.revision.value = h.revision ?? "";
   camposHoja.contacto.value = h.contacto ?? "";
+  camposHoja.lugar.value = h.lugar ?? "";
   camposHoja.papel.value = h.papel ?? "a4";
   const { orientacion } = distribuirHoja(recortarPlano(planoVisible(plano)));
   camposHoja.orientacion.options[0].textContent = "Auto · " + orientacion;
@@ -2951,6 +2952,10 @@ function hojaCompletaPng() {
 }
 
 control("exportar-png").addEventListener("click", async () => {
+  if (modoExportar.value === "rider") {
+    avisar("El rider completo tiene varias páginas: usa «Imprimir / PDF». Portada, lugar y contacto se escriben en «Hoja en planta».");
+    return;
+  }
   if (modoExportar.value === "hoja") {
     try {
       await refrescarFotos();
@@ -2987,11 +2992,79 @@ function tituloDeAnexo(clave: "inventario" | "canales") {
   return doc(clave === "inventario" ? "inventarioCompleto" : "canalesCompleto");
 }
 
+/** Vista 3D fija para el rider. En la portada va sin rótulos ni guías: solo el montaje de fondo. */
+function vista3dDelRider(vista: Vista3d, portada = false, alto = 720) {
+  const imagen = document.createElement("canvas");
+  imagen.width = 2400;
+  imagen.height = Math.round(alto * 2);
+  const ctx = imagen.getContext("2d");
+  if (!ctx) throw new Error("El navegador no pudo preparar la vista 3D del rider.");
+  ctx.scale(2, 2);
+  dibujar3d(ctx, planoVisible(plano), vista, { ancho: 1200, alto, etiquetas: !portada, guias: !portada && visor.guias, haces: false,
+    fotos: !portada && visor.fotos, titulo: portada ? undefined : plano.nombre.trim() || doc("tituloPlano") });
+  return imagen;
+}
+
+/** Portada del rider: nombre, fecha, lugar, contacto y versión escritos por el usuario, sobre la vista 3/4.
+ * La vista se dibuja con la proporción de la parte alta del papel, así ningún equipo queda recortado. */
+function portadaRider(anchoPapel: number, altoPapel: number) {
+  const portada = document.createElement("section");
+  portada.className = "rider-portada";
+  const fondo = vista3dDelRider(vistasRider.tresCuartos, true, 1200 * altoPapel * 0.66 / anchoPapel);
+  fondo.setAttribute("aria-hidden", "true");
+  const texto = document.createElement("div");
+  texto.className = "rider-portada-texto";
+  const marca = document.createElement("p");
+  marca.className = "rider-marca";
+  marca.textContent = `M-Sound · ${doc("riderTecnico")}`;
+  const titulo = document.createElement("h1");
+  titulo.textContent = plano.nombre.trim() || doc("tituloPlano");
+  const datos = document.createElement("dl");
+  for (const { clave, valor } of datosPortada(plano, idiomaActual())) {
+    const termino = document.createElement("dt"), definicion = document.createElement("dd");
+    termino.textContent = doc(clave);
+    definicion.textContent = valor;
+    datos.append(termino, definicion);
+  }
+  const medidas = document.createElement("p");
+  medidas.className = "rider-medidas";
+  medidas.textContent = dimensionesDelPlano(plano, true);
+  texto.append(marca, titulo, datos, medidas);
+  portada.append(fondo, texto);
+  return portada;
+}
+
+/** Página de una vista 3D fija con la leyenda de letras de la planta. */
+function paginaVistaRider(clave: "vistaPublico" | "vistaTresCuartos", vista: Vista3d) {
+  const seccion = document.createElement("section");
+  seccion.className = "rider-vista";
+  const titulo = document.createElement("h2");
+  titulo.textContent = doc(clave);
+  const imagen = vista3dDelRider(vista);
+  imagen.setAttribute("role", "img");
+  imagen.setAttribute("aria-label", doc(clave));
+  const subtitulo = document.createElement("h3");
+  subtitulo.textContent = doc("leyenda");
+  const leyenda = document.createElement("ul");
+  leyenda.className = "rider-leyenda";
+  for (const { equipo, letra } of referenciasHoja(plano, planoVisible(plano))) {
+    const item = document.createElement("li"), marca = document.createElement("strong"), nombre = document.createElement("span");
+    marca.textContent = letra;
+    const canales = canalesDeHoja(equipo.entradas);
+    nombre.textContent = `${etiquetaDocumento(equipo)}${canales ? ` · ${canales}` : ""}`;
+    item.append(marca, nombre);
+    leyenda.append(item);
+  }
+  seccion.append(titulo, imagen, subtitulo, leyenda);
+  return seccion;
+}
+
 function prepararImpresion() {
   const impresion = control("plano-impreso");
   const desdeConfiguracion = imprimirDesdeHoja || dialogoHoja.open;
   const hoja = !desdeConfiguracion && modoExportar.value === "hoja";
-  const d = (hoja || desdeConfiguracion || lienzo3d.hidden) ? distribuirHoja(recortarPlano(planoVisible(plano))) : undefined;
+  const riderCompleto = !desdeConfiguracion && modoExportar.value === "rider";
+  const d = (hoja || riderCompleto || desdeConfiguracion || lienzo3d.hidden) ? distribuirHoja(recortarPlano(planoVisible(plano))) : undefined;
   const horizontal = (d?.orientacion ?? plano.hoja?.orientacion) === "horizontal";
   paginaEstilo.textContent = `
     @page {
@@ -2999,12 +3072,19 @@ function prepararImpresion() {
       @bottom-right { content: "${doc("pagina")} " counter(page) " / " counter(pages); font: 9pt Arial, sans-serif; }
     }
     @page planta { @bottom-right { content: none; } }
+    @page portada { margin: 0; @bottom-right { content: none; } }
   `;
   impresion.replaceChildren();
   if (d) {
     if (!d.cabe) { impresion.textContent = avisoEscala; return; }
     impresion.style.setProperty("--ancho-hoja", d.ancho + "mm");
     impresion.style.setProperty("--alto-hoja", d.alto + "mm");
+    if (riderCompleto) {
+      // La portada va a sangre: ocupa el papel completo, sin los márgenes de 10 mm.
+      impresion.style.setProperty("--ancho-papel", d.ancho + 20 + "mm");
+      impresion.style.setProperty("--alto-papel", d.alto + 20 + "mm");
+      impresion.append(portadaRider(d.ancho + 20, d.alto + 20));
+    }
     for (const lamina of laminasPlanta(plano, visor.fotos)) {
       lamina.className = "lamina-planta";
       const pagina = document.createElement("section");
@@ -3108,6 +3188,14 @@ function prepararImpresion() {
     tabla.append(cuerpo);
     impresion.append(titulo, tabla);
   }
+  if (riderCompleto && !plano.salidas?.length) {
+    // El rider siempre dice algo de las mezclas: si el plano no las tiene, lo declara en vez de callarlo.
+    const titulo = document.createElement("h2"), aviso = document.createElement("p");
+    titulo.textContent = doc("salidas");
+    aviso.textContent = doc("sinSalidas");
+    impresion.append(titulo, aviso);
+  }
+  if (riderCompleto) impresion.append(paginaVistaRider("vistaPublico", vistasRider.publico), paginaVistaRider("vistaTresCuartos", vistasRider.tresCuartos));
   const patch = tablaDePatch(true);
   if (patch) {
     const titulo = document.createElement("h2"), margen = document.createElement("p");
@@ -3149,7 +3237,7 @@ function prepararImpresion() {
       impresion.append(parrafo);
     }
   }
-  const creditos = visor.fotos && !desdeConfiguracion && (hoja || !lienzo3d.hidden) ? fotosDelMontaje(false, null) : [];
+  const creditos = visor.fotos && !desdeConfiguracion && (hoja || riderCompleto || !lienzo3d.hidden) ? fotosDelMontaje(false, null) : [];
   if (creditos.length) {
     const seccion = document.createElement("section");
     seccion.className = "plot-creditos-impresos";
@@ -3163,7 +3251,7 @@ function prepararImpresion() {
 }
 
 async function imprimirDocumento(desdeHoja: boolean) {
-  if ((desdeHoja || lienzo3d.hidden || modoExportar.value === "hoja") && !distribuirHoja(recortarPlano(planoVisible(plano))).cabe) {
+  if ((desdeHoja || lienzo3d.hidden || modoExportar.value === "hoja" || modoExportar.value === "rider") && !distribuirHoja(recortarPlano(planoVisible(plano))).cabe) {
     abrirHoja();
     return;
   }

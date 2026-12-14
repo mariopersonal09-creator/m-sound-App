@@ -1,3 +1,4 @@
+import type { Vista3d } from "./stage-plot-espacio.ts";
 import type { Elemento, Entrada, Plano } from "./stage-plot-modelo.ts";
 
 type Orientacion = "vertical" | "horizontal";
@@ -7,6 +8,7 @@ export interface AjustesHoja {
   fecha?: string;
   revision?: string;
   contacto?: string;
+  lugar?: string;
   papel?: "a4" | "carta";
   orientacion?: Orientacion;
   escala?: "ajustada" | "50" | "100";
@@ -21,7 +23,7 @@ export function leerHoja(valor: unknown): AjustesHoja {
     if (!opciones.some(opcion => opcion === dato[campo])) throw new Error(`Opción de hoja inválida en ${campo}.`);
     Object.assign(hoja, { [campo]: dato[campo] });
   }
-  for (const [campo, limite] of [["fecha", 10], ["revision", 60], ["contacto", 120]] as const) {
+  for (const [campo, limite] of [["fecha", 10], ["revision", 60], ["contacto", 120], ["lugar", 120]] as const) {
     const texto = dato[campo];
     if (texto === undefined || texto === "") continue;
     if (typeof texto !== "string" || texto.length > limite || Array.from(texto).some(c => c.charCodeAt(0) < 32 || c.charCodeAt(0) === 127))
@@ -117,4 +119,27 @@ export function referenciasHoja(completo: Plano, visible: Plano): ReferenciaHoja
   const referencias = new Map(completo.elementos.map((equipo, i) => [equipo.id, { equipo, letra: letraDeEquipo(i) }]));
   // El equipo original conserva la identidad que usa la caché de fotos propias.
   return visible.elementos.map(equipo => referencias.get(equipo.id)!);
+}
+
+/** Vistas fijas del rider: las mismas «publico» y «tres-cuartos-der» del banco 3D, para que la imagen sea repetible. */
+export const vistasRider = {
+  publico: { modo: "perspectiva", azimut: 0, elevacion: 18 * Math.PI / 180, zoom: 1 },
+  tresCuartos: { modo: "perspectiva", azimut: 43 * Math.PI / 180, elevacion: 22 * Math.PI / 180, zoom: 1 },
+} as const satisfies Record<string, Vista3d>;
+
+export type DatoPortada = { clave: "fecha" | "lugar" | "contacto" | "revision"; valor: string };
+
+/** Datos de la portada del rider: solo lo que escribió el usuario, en el orden fecha, lugar, contacto y versión. */
+export function datosPortada(plano: Pick<Plano, "hoja">, idioma: "es" | "en"): DatoPortada[] {
+  const hoja = plano.hoja ?? {};
+  const datos: DatoPortada[] = [];
+  if (hoja.fecha) {
+    const formato = new Intl.DateTimeFormat(idioma === "en" ? "en-US" : "es-CO", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+    datos.push({ clave: "fecha", valor: formato.format(new Date(hoja.fecha + "T00:00:00Z")) });
+  }
+  for (const clave of ["lugar", "contacto", "revision"] as const) {
+    const valor = hoja[clave]?.trim();
+    if (valor) datos.push({ clave, valor });
+  }
+  return datos;
 }

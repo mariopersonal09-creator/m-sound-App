@@ -233,7 +233,7 @@ export function esRiderBackline(valor: unknown): valor is RiderBackline {
   return ridersBackline.some(rider => rider === valor);
 }
 
-export const tiposSalida = { cuna: "Cuña", inear: "In-ear", sidefill: "Sidefill", otro: "Otro" } as const;
+export const tiposSalida = { principal: "Mezcla principal", cuna: "Cuña", inear: "In-ear", sidefill: "Sidefill", otro: "Otro" } as const;
 export type TipoSalida = keyof typeof tiposSalida;
 
 /** Una mezcla de monitoreo o una salida de la consola. Su número es su posición en la lista. */
