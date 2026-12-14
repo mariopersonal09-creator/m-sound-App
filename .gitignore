@@ -1,3 +1,6 @@
 node_modules/
 app/dist/
 *.log
+.venv/
+__pycache__/
+portatil/

@@ -27,7 +27,7 @@ h1 { margin: 4px 0; font-size: clamp(24px, 4vw, 34px); }
 h2 { margin: 0 0 10px; font-size: 19px; color: var(--cian); }
 h3 { margin: 18px 0 8px; font-size: 15px; color: var(--texto); }
 .sub, .pie { color: var(--tenue); font-size: 14px; }
-main { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; }
+main { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr)); gap: 16px; }
 .tarjeta { background: var(--tarjeta); border: 1px solid var(--borde); border-radius: 12px; padding: 18px; min-width: 0; }
 .ancha { grid-column: 1 / -1; }
 .fila-controles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }

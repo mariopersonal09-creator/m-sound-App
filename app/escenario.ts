@@ -12,6 +12,11 @@ import { NOMBRE_ESCALA, NOMBRE_ORIGEN, type Procedencia } from "../core/resultad
 import type { EvaluacionReceptor } from "../core/retardo.ts";
 import { ErrorDeEntrada } from "../core/validacion.ts";
 import { descargarTexto, leerArchivoElegido, nombreSeguro } from "./escenario_archivo.ts";
+import ejemplo from "../escenarios/10m-frente-a-13-43m.msound.json" with { type: "json" };
+import ocho from "../escenarios/ocho-cajas.msound.json" with { type: "json" };
+import arreglo from "../escenarios/p3-recta-frente-a-j.msound.json" with { type: "json" };
+import { prepararCobertura } from "./escenario_cobertura.ts";
+import { sincronizacion } from "./escenario_proyectos.ts";
 
 // ---------- utilidades ----------
 
@@ -77,6 +82,7 @@ let nombreArchivo = "";
 let migradoDesde: number | undefined;
 let cambiosSinGuardar = false;
 let propuesta: Escenario | undefined;
+let solicitud: AbortController | undefined;
 
 // ---------- qué contiene ----------
 
@@ -211,6 +217,7 @@ function reproduccion(e: Escenario): HTMLElement[] {
 // ---------- proponer B ----------
 
 function prepararAlinear(e: Escenario): void {
+  limpiarPropuesta();
   const seccion = $("e-sec-alinear");
   seccion.hidden = e.analisis.tipo !== "retardo" || e.receptores.length === 0;
   if (seccion.hidden) return;
@@ -221,10 +228,12 @@ function prepararAlinear(e: Escenario): void {
     o.selected = r.id === e.analisis.receptorAlineacionId;
     return o;
   }));
-  limpiarPropuesta();
 }
 
 function limpiarPropuesta(): void {
+  solicitud?.abort();
+  solicitud = undefined;
+  $<HTMLButtonElement>("e-proponer").disabled = false;
   propuesta = undefined;
   $("e-propuesta").replaceChildren();
   $("e-aceptar").hidden = true;
@@ -245,6 +254,7 @@ function pintarEstado(extra?: HTMLElement): void {
   if (extra) partes.push(extra);
   $("e-estado").replaceChildren(...partes);
   $<HTMLButtonElement>("e-guardar").disabled = !actual;
+  $<HTMLButtonElement>("e-subir").disabled = !actual || proyectos.ocupado();
 }
 
 function pintarTodo(): void {
@@ -255,6 +265,7 @@ function pintarTodo(): void {
   pintar("e-contenido", () => contenido(e));
   pintar("e-ab", () => reproduccion(e));
   prepararAlinear(e);
+  prepararCobertura(e);
 }
 
 // ---------- eventos ----------
@@ -264,6 +275,16 @@ entrada.addEventListener("change", async () => {
   const archivo = await leerArchivoElegido(entrada);
   entrada.value = ""; // permite volver a elegir el mismo archivo
   if (!archivo) return;
+  abrir(archivo);
+});
+
+$("e-ejemplo").addEventListener("click", () => abrir({ texto: JSON.stringify(ejemplo), nombre: "Ejemplo de retardos" }));
+$("e-ocho").addEventListener("click", () => abrir({ texto: JSON.stringify(ocho), nombre: "Ocho cajas" }));
+$("e-arreglo").addEventListener("click", () => abrir({ texto: JSON.stringify(arreglo), nombre: "Arreglo vertical" }));
+
+const proyectos = sincronizacion(() => actual, abrir);
+
+function abrir(archivo: { texto: string; nombre: string }, revision = 0): void {
   if (cambiosSinGuardar && !window.confirm("El escenario abierto tiene cambios sin guardar. ¿Abrir otro y descartarlos?")) return;
   const l = leerEscenario(archivo.texto);
   if (!l.escenario) {
@@ -278,11 +299,12 @@ entrada.addEventListener("change", async () => {
     return;
   }
   actual = l.escenario;
+  proyectos.cambiar(actual, revision);
   nombreArchivo = archivo.nombre;
   migradoDesde = l.migradoDesde;
   cambiosSinGuardar = migradoDesde !== undefined;
   pintarTodo();
-});
+}
 
 $("e-guardar").addEventListener("click", () => {
   if (!actual) return;
@@ -298,15 +320,60 @@ $("e-guardar").addEventListener("click", () => {
   }
 });
 
-$("e-proponer").addEventListener("click", () => {
+$("e-receptor").addEventListener("change", limpiarPropuesta);
+
+async function proponer(e: Escenario, receptorId: string, signal: AbortSignal) {
+  const local = () => {
+    const propuesta = alinearEscenario(e, receptorId);
+    return { propuesta, resultado: reproducirRetardoAB(propuesta), origen: "navegador" };
+  };
+  // Las copias estáticas fuera del equipo siguen funcionando sin enviar el archivo.
+  if (!["127.0.0.1", "localhost"].includes(location.hostname)) return local();
+  let respuesta: Response;
+  try {
+    respuesta = await fetch(`/api/v1/retardos/alinear?receptorId=${encodeURIComponent(receptorId)}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(e),
+      signal: AbortSignal.any([signal, AbortSignal.timeout(10000)]),
+      redirect: "error",
+    });
+  } catch (error) {
+    if (signal.aborted) throw error;
+    return local();
+  }
+  if ([404, 405, 413, 501, 503].includes(respuesta.status)) return local();
+  const datos = await respuesta.json();
+  if (!respuesta.ok) throw new ErrorDeEntrada("Escenario", datos.errores.join(" "));
+  const { propuesta, resultado }: { propuesta: Escenario; resultado: ReproduccionRetardo } = datos;
+  return { propuesta, resultado, origen: datos.motor === "python" ? "servidor Python" : "servidor local" };
+}
+
+$("e-proponer").addEventListener("click", async () => {
   if (!actual) return;
+  limpiarPropuesta();
+  const controlador = new AbortController();
+  solicitud = controlador;
+  const boton = $<HTMLButtonElement>("e-proponer");
+  boton.disabled = true;
   const receptorId = $<HTMLSelectElement>("e-receptor").value;
-  pintar("e-propuesta", () => {
-    propuesta = alinearEscenario(actual!, receptorId, "menu");
+  const panel = $("e-propuesta");
+  panel.textContent = "Calculando retardos…";
+  try {
+    const calculo = await proponer(actual, receptorId, controlador.signal);
+    if (controlador.signal.aborted) return;
+    panel.replaceChildren(el("h3", `Propuesta sin aplicar · cálculo en el ${calculo.origen}`), ...tablaRetardo(calculo.resultado));
+    propuesta = calculo.propuesta;
     $("e-aceptar").hidden = false;
     $("e-descartar").hidden = false;
-    return [el("h3", "Propuesta (todavía no se aplicó)"), ...tablaRetardo(reproducirRetardoAB(propuesta))];
-  });
+  } catch (error) {
+    if (!controlador.signal.aborted) panel.replaceChildren(mensajeDe(error));
+  } finally {
+    if (solicitud === controlador) {
+      solicitud = undefined;
+      boton.disabled = false;
+    }
+  }
 });
 
 $("e-aceptar").addEventListener("click", () => {

@@ -1,0 +1,186 @@
+"""Servidor local de M Sound. Las funciones de proyectos se habilitan con PostgreSQL."""
+import json
+import os
+import subprocess
+import logging
+from contextlib import asynccontextmanager
+from threading import Lock
+from hashlib import sha256
+from pathlib import Path
+from typing import Literal
+
+import psycopg
+from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from fastapi.staticfiles import StaticFiles
+from psycopg.types.json import Jsonb
+
+from .motor import MapaGrande, mapa
+from .retardos import propuesta
+from .respaldo import crear
+
+turno = Lock()
+
+
+def respaldar():
+    carpeta = os.getenv("MSOUND_BACKUP_DIR")
+    if not carpeta or not os.getenv("MSOUND_DATABASE_URL"):
+        return None
+    try:
+        with turno:
+            crear(os.environ["MSOUND_DATABASE_URL"], carpeta, automatica=True)
+        return True
+    except Exception:
+        logging.error("No se completó el respaldo de M Sound. Revisa el espacio y los permisos.")
+        return False
+
+
+@asynccontextmanager
+async def inicio(app):
+    respaldar()
+    yield
+
+RAIZ = Path(__file__).resolve().parents[1]
+api = FastAPI(title="M Sound", version="1.0", docs_url=None, redoc_url=None, lifespan=inicio)
+credenciales = HTTPBearer(auto_error=False)
+
+
+@api.exception_handler(HTTPException)
+async def fallo(request, error):
+    mensajes = error.detail if isinstance(error.detail, list) else [error.detail]
+    return JSONResponse({"errores": mensajes}, status_code=error.status_code, headers=error.headers)
+
+
+async def entrada(request: Request):
+    if request.headers.get("content-type", "").split(";")[0].strip().lower() != "application/json":
+        raise HTTPException(415, "Se requiere application/json.")
+    cuerpo = bytearray()
+    async for parte in request.stream():
+        if len(cuerpo) + len(parte) > 1024 * 1024:
+            raise HTTPException(413, "El escenario supera 1 MiB.")
+        cuerpo.extend(parte)
+    try:
+        datos = json.loads(cuerpo.decode("utf-8-sig"))
+        json.dumps(datos, allow_nan=False)
+        return datos
+    except (ValueError, RecursionError):
+        raise HTTPException(400, "El archivo debe ser JSON válido.")
+
+
+def procesar(operacion, datos, **opciones):
+    mensaje = json.dumps(dict(operacion=operacion, datos=datos, **opciones), allow_nan=False)
+    try:
+        proceso = subprocess.run(
+            ["node", str(RAIZ / "backend/escenario.mjs")], input=mensaje, encoding="utf-8",
+            capture_output=True, check=True, timeout=12,
+        )
+    except (OSError, subprocess.SubprocessError):
+        raise HTTPException(503, "Motor de escenarios no disponible.")
+    resultado = json.loads(proceso.stdout)
+    if "errores" in resultado:
+        raise HTTPException(resultado.get("estado", 422), resultado["errores"])
+    return resultado
+
+
+@api.post("/api/v1/retardos/alinear")
+def alinear(receptorId: str | None = None, datos=Depends(entrada)):
+    parametros = procesar("alinear", datos, receptorId=receptorId)
+    try:
+        return propuesta(**parametros)
+    except (ArithmeticError, ValueError):
+        raise HTTPException(422, "Retardos fuera de rango.")
+
+
+@api.post("/api/v1/mapas")
+def calcular(variante: Literal["A", "B"] = "A", datos=Depends(entrada)):
+    parametros = procesar("mapa", datos, variante=variante)
+    try:
+        return mapa(parametros)
+    except MapaGrande:
+        raise HTTPException(413, "Aumenta el paso de la malla o reduce la banda.")
+    except (ArithmeticError, ValueError):
+        raise HTTPException(422, "Parámetros fuera del rango numérico.")
+
+
+def sesion(token: HTTPAuthorizationCredentials | None = Depends(credenciales)):
+    if not token:
+        raise HTTPException(401, "Se requiere una clave de acceso.")
+    dsn = os.getenv("MSOUND_DATABASE_URL")
+    if not dsn:
+        raise HTTPException(503, "Falta configurar PostgreSQL.")
+    try:
+        with psycopg.connect(dsn, connect_timeout=4) as db:
+            usuario = db.execute(
+                """SELECT coalesce(e.propietario,u.id), u.puede_editar,
+                          u.vigente_hasta > now() AND (e.miembro IS NULL OR t.vigente_hasta > now())
+                   FROM msound_usuarios u LEFT JOIN msound_equipos e ON e.miembro=u.id
+                   LEFT JOIN msound_usuarios t ON t.id=e.propietario WHERE u.huella = %s""",
+                (sha256(token.credentials.encode()).digest(),),
+            ).fetchone()
+            if not usuario:
+                raise HTTPException(401, "Clave inválida.")
+            if not usuario[2]:
+                raise HTTPException(403, "La suscripción de sincronización venció.")
+            yield db, usuario[0], usuario[1]
+    except psycopg.Error:
+        raise HTTPException(503, "No se pudo acceder al almacén de proyectos.")
+
+
+@api.get("/api/v1/capacidades")
+def capacidades():
+    return {"proyectos": bool(os.getenv("MSOUND_DATABASE_URL"))}
+
+
+@api.get("/api/v1/proyectos")
+def consultar(id: str | None = None, acceso=Depends(sesion)):
+    db, propietario, _ = acceso
+    if id is None:
+        filas = db.execute(
+            """SELECT escenario_id, contenido->>'nombre', revision FROM msound_proyectos
+               WHERE propietario=%s ORDER BY actualizado DESC, escenario_id""", (propietario,),
+        ).fetchall()
+        return {"proyectos": [
+            {"id": clave, "nombre": nombre, "revision": revision} for clave, nombre, revision in filas
+        ]}
+    fila = db.execute(
+        "SELECT revision, contenido FROM msound_proyectos WHERE propietario=%s AND escenario_id=%s",
+        (propietario, id),
+    ).fetchone()
+    if not fila:
+        raise HTTPException(404, "Proyecto desconocido.")
+    return {"revision": fila[0], "escenario": fila[1]}
+
+
+@api.put("/api/v1/proyectos")
+def guardar(revision: int, acceso=Depends(sesion), datos=Depends(entrada)):
+    db, propietario, editor = acceso
+    if not editor:
+        raise HTTPException(403, "Tu acceso es de solo lectura.")
+    escenario = procesar("validar", datos)["escenario"]
+    if len(escenario["id"]) > 200:
+        raise HTTPException(422, "El ID del proyecto supera 200 caracteres.")
+    if revision == 0:
+        fila = db.execute(
+            """INSERT INTO msound_proyectos (propietario, escenario_id, revision, contenido)
+               VALUES (%s,%s,1,%s) ON CONFLICT DO NOTHING RETURNING revision""",
+            (propietario, escenario["id"], Jsonb(escenario)),
+        ).fetchone()
+    else:
+        fila = db.execute(
+            """UPDATE msound_proyectos SET contenido=%s, revision=revision+1, actualizado=now()
+               WHERE propietario=%s AND escenario_id=%s AND revision=%s RETURNING revision""",
+            (Jsonb(escenario), propietario, escenario["id"], revision),
+        ).fetchone()
+    if not fila:
+        raise HTTPException(409, "La revisión cambió. Conserva la copia local y consulta la última versión.")
+    db.commit()
+    return {"revision": fila[0], "id": escenario["id"], "respaldo": respaldar()}
+
+
+@api.get("/sw.js", include_in_schema=False)
+def servicio_local():
+    return FileResponse(RAIZ / "app/dist/sw.js", media_type="text/javascript", headers={"Cache-Control": "no-cache"})
+
+
+api.mount("/", StaticFiles(directory=RAIZ / "app", html=True))

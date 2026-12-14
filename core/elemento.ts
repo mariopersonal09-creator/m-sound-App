@@ -24,6 +24,8 @@ export type FactorPorFrecuencia = (f: number) => Complejo;
 
 export interface Directividad {
   nombre: string;
+  /** Curva reproducible en el motor remoto cuando la directividad procede de una polar. */
+  polar?: Polar;
   /** true si el factor no cambia con la frecuencia (como una polar de la Etapa 2). */
   independienteDeFrecuencia: boolean;
   /**
@@ -49,6 +51,7 @@ export function sinc(x: number): number {
 /** Usa una polar de magnitud de la Etapa 2 como directividad: igual en todas las frecuencias y sin fase. */
 export function directividadDesdePolar(polar: Polar): Directividad {
   return {
+    polar,
     nombre: polar.nombre,
     independienteDeFrecuencia: true,
     preparar(azimut, elevacion) {
@@ -70,6 +73,7 @@ export function directividadLinea(altura: number, horizontal: Polar): Directivid
   exigirPositivo(altura, "Altura de la línea (m)");
   if (!horizontal) throw new ErrorDeEntrada("Directividad", "Directividad de línea: falta la polar horizontal.");
   return {
+    polar: horizontal,
     nombre: `Línea continua de ${es(altura)} m (sintética)`,
     independienteDeFrecuencia: false,
     tamano: altura,

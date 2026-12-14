@@ -1,0 +1,15 @@
+{$MSOUND_DOMINIO} {
+    @privada path /api/v1/proyectos /api/v1/capacidades
+    handle @privada {
+        header Cache-Control "private, no-store"
+        reverse_proxy 127.0.0.1:5173
+    }
+    handle /api/* {
+        respond 404
+    }
+    handle {
+        @lectura method GET HEAD
+        reverse_proxy @lectura 127.0.0.1:5173
+        respond 405
+    }
+}

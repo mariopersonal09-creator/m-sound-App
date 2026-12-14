@@ -69,6 +69,30 @@ export interface Medicion {
   tomas: Toma[];
 }
 
+/** Dispersión de llegadas con referencia común, sin mezclar simulación y campo. */
+export function repetibilidad(tomas: Toma[]) {
+  const grupos = new Map<string, { punto: string; caja: string; n: number; menor: number; mayor: number }>();
+  const excluidas: string[] = [];
+  for (const t of tomas) {
+    const receptor = t.punto.receptorId;
+    if (!receptor || !t.conLazo || t.latenciaLazo === null || t.cajasActivas.length !== 1 ||
+        t.avisos.length || /^simulada-/i.test(t.archivoWav)) {
+      excluidas.push(t.id);
+      continue;
+    }
+    const caja = t.cajasActivas[0];
+    const clave = JSON.stringify([receptor, caja]);
+    const g = grupos.get(clave) ?? { punto: receptor, caja, n: 0, menor: t.llegada, mayor: t.llegada };
+    g.n++;
+    g.menor = Math.min(g.menor, t.llegada);
+    g.mayor = Math.max(g.mayor, t.llegada);
+    grupos.set(clave, g);
+  }
+  return { excluidas, filas: Array.from(grupos.values(), g => ({
+    ...g, faltan: Math.max(0, 3 - g.n), rango: g.n > 1 ? g.mayor - g.menor : null,
+  })) };
+}
+
 // ---------- validación ----------
 
 const esTexto = (v: unknown): v is string => typeof v === "string" && v.trim() !== "";

@@ -126,14 +126,20 @@ export function reproducirRetardoAB(e: Escenario): ReproduccionRetardo {
   });
   return {
     filas, ajustes, nombres, velocidad: c,
-    procedencia: procedencia("modelo_ideal", "calibrada", [
+    procedencia: procedenciaRetardo(e),
+  };
+}
+
+export function procedenciaRetardo(e: Escenario): Procedencia {
+  const c = e.ambiente.velocidadSonido;
+  const A = e.variantes.A, B = e.variantes.B;
+  return procedencia("modelo_ideal", "calibrada", [
       "Campo directo en aire homogéneo, sin reflexiones; posiciones como puntos (centro acústico).",
       `Velocidad del sonido ${c} m/s (${e.ambiente.origenVelocidad === "fijada" ? "fijada" : `estimada con ${e.ambiente.temperaturaC} °C`}).`,
       B ? `Se evalúan A («${A.nombre}») y B («${B.nombre}») tal como están guardadas.` : `Solo hay variante A («${A.nombre}»).`,
       supuestoLatencias(A),
       ...supuestosEscenario(e),
-    ]),
-  };
+    ]);
 }
 
 /**

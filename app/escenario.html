@@ -20,9 +20,26 @@
     <div class="fila-botones">
       <label class="boton-archivo">Abrir escenario…<input id="e-abrir" type="file" accept=".json,application/json"></label>
       <button type="button" id="e-guardar" disabled>Guardar escenario</button>
+      <button type="button" id="e-ejemplo">Ejemplo de retardos</button>
+      <button type="button" id="e-ocho">Ejemplo de ocho cajas</button>
+      <button type="button" id="e-arreglo">Ejemplo de arreglo vertical</button>
     </div>
-    <p class="sub">Hay ejemplos en la carpeta <code>msound-app/escenarios/</code>: el caso de 10 m frente a 13,43 m, dos cajas (P2) y la columna recta frente a la J (P3).</p>
+    <p class="sub">Más ejemplos en <code>msound-app/escenarios/</code>. Los ejemplos usan geometrías y directividades sintéticas.</p>
     <div id="e-estado" aria-live="polite"><p class="sub">Todavía no hay ningún escenario abierto.</p></div>
+    <details id="e-proyectos" hidden>
+      <summary>Sincronizar proyectos</summary>
+      <div class="fila-controles">
+        <label>Clave de acceso<input id="e-clave" type="password" autocomplete="off"></label>
+        <label>ID para abrir<input id="e-id" type="text" maxlength="200" list="e-lista"></label>
+        <datalist id="e-lista"></datalist>
+      </div>
+      <div class="fila-botones">
+        <button type="button" id="e-listar">Mis proyectos</button>
+        <button type="button" id="e-consultar">Abrir desde el servidor</button>
+        <button type="button" id="e-subir" disabled>Guardar en el servidor</button>
+      </div>
+      <p class="sub" role="status" id="e-revision"></p>
+    </details>
   </section>
 
   <section class="tarjeta ancha" aria-labelledby="t-contenido" id="e-sec-contenido" hidden>
@@ -35,6 +52,18 @@
     <div id="e-ab" aria-live="polite"></div>
   </section>
 
+  <section class="tarjeta ancha" id="e-mapa" hidden>
+    <h2>Mapa de cobertura</h2>
+    <div class="fila-controles">
+      <label>Variante<select id="e-variante"></select></label>
+      <label>Frecuencia (Hz)<input id="e-hz" type="number" min="1" max="24000" step="any"></label>
+      <label>Espectro<select id="e-espectro"><option value="frecuencia">Frecuencia única</option><option value="rosa">Banda · ruido rosa</option><option value="blanca">Banda · ruido blanco</option></select></label>
+      <label>Suma<select id="e-modo"><option value="coherente">Coherente</option><option value="incoherente">Incoherente</option></select></label>
+    </div>
+    <button type="button" id="e-calcular">Calcular cobertura</button>
+    <p class="sub">Los cambios solo afectan esta vista. Se conservan los límites de la banda original. Al cambiar el centro o crear una banda se usa un tercio de octava. El frente del público está arriba.</p>
+    <div id="e-cobertura" aria-live="polite"></div>
+  </section>
   <section class="tarjeta ancha" aria-labelledby="t-alinear" id="e-sec-alinear" hidden>
     <h2 id="t-alinear">Proponer B alineando A en un receptor</h2>
     <p class="sub">El motor calcula cuánto retardo añadir a cada caja para que todas lleguen a la vez al receptor elegido. La propuesta no cambia nada hasta que la aceptes.</p>

@@ -30,16 +30,17 @@ export const orientables = new Set<Tipo>(["pa", "monitor", "led", "luz", "parLed
 
 export function cargarFotos(): Promise<void> {
   carga ??= (async () => {
-    const respuesta = await fetch(ruta + "catalogo.json");
-    if (!respuesta.ok) return;
-    const catalogo = await respuesta.json() as Partial<Record<Tipo, CreditoFoto & { planta?: CreditoFoto; modelos?: Record<string, CreditoFoto> }>>;
+    const paquete = document.getElementById("fotos-portatiles")?.textContent;
+    const recursos = paquete ? JSON.parse(paquete) : undefined;
+    const catalogo: Partial<Record<Tipo, CreditoFoto & { planta?: CreditoFoto; modelos?: Record<string, CreditoFoto> }>> =
+      recursos?.catalogo ?? await (await fetch(ruta + "catalogo.json")).json();
     const pendientes = new Map<string, Promise<HTMLImageElement>>();
     async function cargar<T extends string>(clave: T, credito: CreditoFoto, destino: Map<T, Foto>) {
       if (!/^[a-z0-9-]+\.(png|jpg)$/.test(credito.archivo)) return;
       let imagen = pendientes.get(credito.archivo);
       if (!imagen) {
         const recurso = new Image();
-        recurso.src = ruta + credito.archivo;
+        recurso.src = recursos?.imagenes[credito.archivo] ?? ruta + credito.archivo;
         imagen = recurso.decode().then(() => recurso);
         pendientes.set(credito.archivo, imagen);
       }

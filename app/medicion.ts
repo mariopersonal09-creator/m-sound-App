@@ -4,7 +4,7 @@
 import { makeSweep, sweepBand } from "../core/barrido.ts";
 import { nivelDbfs, procesarToma, type TomaProcesada } from "../core/captura.ts";
 import { leerEscenario, type Escenario, type FuentePuntualEscenario } from "../core/escenario.ts";
-import { compararLlegadas, escribirMedicion, leerMedicion, type Medicion, type Toma } from "../core/medicion.ts";
+import { compararLlegadas, escribirMedicion, leerMedicion, repetibilidad, type Medicion, type Toma } from "../core/medicion.ts";
 import { aplicarLatencias, estimarLatencias } from "../core/latencia_medida.ts";
 import { escribirEscenario } from "../core/escenario.ts";
 import { NOMBRE_ESCALA, NOMBRE_ORIGEN, type Procedencia } from "../core/resultado.ts";
@@ -21,7 +21,10 @@ const num = (id: string) => $<HTMLInputElement>(id).valueAsNumber;
 /** s → «12,345 ms»; un valor que redondea a cero se muestra sin signo (no «−0,000»). */
 const ms = (s: number) => { const v = Math.abs(s) < 5e-7 ? 0 : s; return `${(v * 1000).toFixed(3).replace(".", ",")} ms`; };
 const db = (x: number) => (Number.isFinite(x) ? `${x.toFixed(1).replace(".", ",")} dBFS` : "silencio");
-const URL_WORKLET = "./dist/app/captura_worklet.js";
+const procesadorLocal = document.getElementById("audio-portatil")?.textContent;
+const URL_WORKLET = procesadorLocal
+  ? URL.createObjectURL(new Blob([procesadorLocal], { type: "text/javascript" }))
+  : "./dist/app/captura_worklet.js";
 const color = (v: string) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
 
 function el(tag: string, texto?: string, clase?: string): HTMLElement {
@@ -490,7 +493,14 @@ $("m-comparar").addEventListener("click", () => {
   try {
     const r = compararLlegadas(sesion(), escenario, "A");
     const nombreCaja = (id: string) => escenario!.variantes.A.fuentes.find(f => f.id === id)?.nombre ?? id;
-    const partes: HTMLElement[] = [el("h3", "Llegada de cada caja sola")];
+    const control = repetibilidad(tomas.map(t => t.toma));
+    const partes: HTMLElement[] = [el("h3", "Repetibilidad en campo"),
+      el("p", "Haz tres tomas por caja y receptor sin mover el equipo ni cambiar los ajustes. Revisa la primera llegada en cada impulso. El rango es la diferencia entre la llegada mayor y la menor.", "sub")];
+    if (control.filas.length) partes.push(tabla(["Receptor", "Caja", "Tomas", "Rango", "Siguiente paso"],
+      control.filas.map(g => [g.punto, nombreCaja(g.caja), String(g.n), g.rango === null ? "—" : ms(g.rango),
+        g.faltan ? "Por grabar " + g.faltan : "Revisar impulsos"])));
+    if (control.excluidas.length) partes.push(el("p", "Fuera del control de campo por simulación, avisos, falta de referencia o de una caja aislada en un receptor definido. Tomas " + control.excluidas.join(", "), "sub"));
+    partes.push(el("h3", "Llegada de cada caja sola"));
     partes.push(r.llegadas.length
       ? tabla(["Toma", "Punto", "Caja", "Medida", "Predicha (r/c + τ)", "Latencia aparente", "Predicha con latencia del escenario"], r.llegadas.map(x => [x.tomaId, x.punto, nombreCaja(x.cajaId), ms(x.medida), ms(x.predicha), ms(x.latenciaAparente), ms(x.predichaConLatencia)]))
       : el("p", "Ninguna toma con una sola caja, lazo y punto unido a un receptor.", "sub"));

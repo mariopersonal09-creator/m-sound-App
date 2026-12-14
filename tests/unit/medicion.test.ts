@@ -4,6 +4,7 @@ import { procesarToma } from "../../core/captura.ts";
 import { compararLlegadas, compararTomaPorBandas, escribirMedicion, leerMedicion, validarMedicion, type Medicion, type Toma } from "../../core/medicion.ts";
 import { BANDA, capturaSimulada, LEAD, RATE, SWEEP } from "./ayudas_captura.ts";
 import { caso1013 } from "./ayudas_escenario.ts";
+import { repetibilidad } from "../../core/medicion.ts";
 
 const toma = (id: string, receptorId: string, caja: string, llegada: number, extra: Partial<Toma> = {}): Toma => ({
   id, punto: { nombre: receptorId.toUpperCase(), receptorId }, cajasActivas: [caja], archivoWav: `${id}.wav`,
@@ -18,6 +19,19 @@ const sesion = (tomas: Toma[]): Medicion => ({
 const DSP = 0.0025; // latencia propia simulada, igual en las dos cajas
 
 describe("sesión de medición", () => {
+  it("separa receptores y descarta simulaciones, recorte y tomas sin referencia en campo", () => {
+    const r = repetibilidad([
+      ...[0.03, 0.03002, 0.03001].map((t, i) => toma(String(i), "r1", "a", t)),
+      toma("b", "r2", "a", 0.05),
+      toma("c", "r1", "a", 0.02, { archivoWav: "simulada-c.wav" }),
+      toma("d", "r1", "a", 0.04, { avisos: ["Recorte"] }),
+      toma("e", "r1", "a", 0.01, { conLazo: false, latenciaLazo: null }),
+    ]);
+    expect(r.excluidas).toEqual(["c", "d", "e"]);
+    expect(r.filas[0].rango).toBeCloseTo(0.00002, 10);
+    expect(r.filas[0].faltan).toBe(0);
+    expect(r.filas[1]).toMatchObject({ faltan: 2, rango: null });
+  });
   it("escribir y leer da lo mismo; los errores salen con su ruta", () => {
     const m = sesion([toma("t1", "r1", "caja-a", 0.03)]);
     expect(leerMedicion(escribirMedicion(m)).medicion).toEqual(m);

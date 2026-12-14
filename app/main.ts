@@ -273,3 +273,29 @@ calcularRetardo();
 calcularOnda();
 calcularFase();
 calcularSpl();
+
+async function prepararInicioLocal(): Promise<void> {
+  const estado = $("estado-local");
+  if (location.protocol === "file:") {
+    estado.textContent = "Edición portátil · cálculo en este equipo";
+    return;
+  }
+  if (!("serviceWorker" in navigator)) return;
+  estado.textContent = "Guardando la aplicación para usarla sin conexión…";
+  try {
+    const registro = await navigator.serviceWorker.register("/sw.js");
+    const instalando = registro.installing;
+    if (instalando && !registro.active) {
+      instalando.addEventListener("statechange", () => {
+        if (instalando.state === "redundant") estado.textContent = "No se pudo guardar la aplicación. Vuelve a cargar la página.";
+      });
+    }
+    await navigator.serviceWorker.ready;
+    estado.textContent = "Lista para abrir sin conexión desde esta dirección en este navegador.";
+  } catch {
+    estado.textContent = navigator.serviceWorker.controller
+      ? "Aplicación disponible sin conexión."
+      : "Para abrir sin conexión, usa la edición portátil.";
+  }
+}
+void prepararInicioLocal();
