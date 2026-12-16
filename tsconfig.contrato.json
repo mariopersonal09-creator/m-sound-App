@@ -1,0 +1,21 @@
+{
+  // Genera el contrato de la API: solo las declaraciones de tipos (.d.ts) de los servicios del
+  // backend y de lo que devuelven. El frontend importa estos tipos con `import type`; nunca el
+  // código. Salida en .contrato/ (no se guarda en Git). Se ejecuta con `npm run contrato`.
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "lib": ["ES2022", "DOM"],
+    "types": [],
+    "strict": true,
+    "declaration": true,
+    "emitDeclarationOnly": true,
+    "allowImportingTsExtensions": true,
+    "rewriteRelativeImportExtensions": true,
+    "skipLibCheck": true,
+    "rootDir": ".",
+    "outDir": ".contrato"
+  },
+  "files": ["backend/servicios/registro.ts"]
+}

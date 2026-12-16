@@ -2,7 +2,7 @@
 // Con t = 0 en la muestra 0, la fase en cada bin debe ser −360·f·0,001 grados
 // (convención de exponente negativo: el retardo hace bajar la fase) y la magnitud constante.
 import { describe, expect, it } from "vitest";
-import { spectrum, magnitudeAt, phaseAt } from "../../core/spectrum.ts";
+import { spectrum, magnitudeAt, phaseAt } from "../../backend/core/spectrum.ts";
 import { wrappedDiffDeg } from "./ayudas_wav.ts";
 
 const RATE = 48000;

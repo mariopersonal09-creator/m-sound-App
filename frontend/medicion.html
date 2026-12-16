@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>M Sound · Medición</title>
+<link rel="stylesheet" href="./estilos.css">
+<link rel="stylesheet" href="./escenario.css">
+<link rel="stylesheet" href="./medicion.css">
+</head>
+<body>
+<header class="cabecera">
+  <p class="marca">M<span>-SOUND</span></p>
+  <h1>Medición de tomas</h1>
+  <p class="sub">Etapa 6 · Graba el barrido con el micrófono y el lazo de referencia, recupera el impulso y compara las llegadas con un escenario. Todo ocurre en este equipo. <a href="./index.html">← Volver a las calculadoras</a></p>
+</header>
+
+<main>
+  <div id="m-borrador" class="ancha" aria-live="polite"></div>
+  <section class="tarjeta ancha" aria-labelledby="t-escenario">
+    <h2 id="t-escenario">1. Escenario para comparar (opcional)</h2>
+    <div class="fila-botones">
+      <label class="boton-archivo">Abrir escenario…<input id="m-escenario" type="file" accept=".json,application/json"></label>
+    </div>
+    <div id="m-escenario-estado"><p class="sub">Sin escenario: puedes grabar igual, pero no comparar ni escoger puntos y cajas de una lista.</p></div>
+  </section>
+
+  <section class="tarjeta ancha" aria-labelledby="t-equipo">
+    <h2 id="t-equipo">2. Equipo y señal</h2>
+    <p class="aviso"><strong>Cuida tus oídos y las cajas:</strong> el barrido empieza bajo (−30 dBFS). Baja el volumen del sistema antes de la primera toma y súbelo poco a poco. La app nunca sube el nivel sola.</p>
+    <div class="fila-controles">
+      <label>Modo<select id="m-modo">
+        <option value="simulado">Simulado (probar sin equipo)</option>
+        <option value="real">Real (micrófono e interfaz)</option>
+      </select></label>
+      <label>Entrada de audio<select id="m-entrada" disabled><option value="">Predeterminada</option></select></label>
+      <label>Canal del micrófono<select id="m-canal-mic">
+        <option value="0" selected>1</option><option value="1">2</option>
+      </select></label>
+      <label>Canal del lazo<select id="m-canal-lazo">
+        <option value="1" selected>2</option><option value="0">1</option><option value="">Sin lazo</option>
+      </select></label>
+    </div>
+    <div class="fila-botones">
+      <button type="button" id="m-listar">Permitir el micrófono y listar entradas</button>
+      <button type="button" id="m-medidor">Medidor de nivel (1 s)</button>
+    </div>
+    <div class="fila-controles">
+      <label>Frecuencia de muestreo (Hz)<input id="m-rate" type="number" step="1" value="48000"></label>
+      <label>Duración del barrido (s)<input id="m-duracion" type="number" step="any" value="2"></label>
+      <label>Nivel del barrido (dBFS)<input id="m-nivel" type="number" step="any" max="0" value="-30"></label>
+      <label>Espera antes del barrido (s)<input id="m-espera" type="number" step="any" value="0.35"></label>
+      <label>Umbral de primera llegada (provisional)<input id="m-umbral" type="number" step="any" min="0" max="1" value="0.2"></label>
+    </div>
+    <div id="m-equipo-salida" aria-live="polite"></div>
+  </section>
+
+  <section class="tarjeta ancha" aria-labelledby="t-toma">
+    <h2 id="t-toma">3. Toma</h2>
+    <div class="fila-controles">
+      <label>Punto<select id="m-punto"><option value="">(sin escenario)</option></select></label>
+      <label>Nombre del punto<input id="m-punto-nombre" type="text" value="P1"></label>
+    </div>
+    <fieldset id="m-cajas" class="cajas"><legend>Cajas que suenan</legend><p class="sub">Abre un escenario para escogerlas; si no, escribe sus IDs abajo.</p></fieldset>
+    <label>IDs de las cajas que suenan (separados por coma)<input id="m-cajas-texto" type="text" value="caja-a"></label>
+    <div class="fila-botones"><button type="button" id="m-grabar">Grabar toma</button></div>
+    <div id="m-toma-salida" aria-live="polite"></div>
+    <div class="lienzo-caja"><canvas id="m-impulso" class="lienzo" role="img" aria-label="Impulso de la última toma"></canvas></div>
+  </section>
+
+  <section class="tarjeta ancha" aria-labelledby="t-sesion">
+    <h2 id="t-sesion">4. Sesión</h2>
+    <div class="fila-controles">
+      <label>Nombre de la sesión<input id="m-nombre" type="text" value="Ensayo DBR12"></label>
+      <label>Temperatura (°C)<input id="m-temp" type="number" step="any" placeholder="Opcional"></label>
+      <label>Preset<input id="m-preset" type="text" placeholder="Opcional"></label>
+      <label>Ganancia<input id="m-ganancia" type="text" placeholder="Opcional"></label>
+    </div>
+    <label>Notas<input id="m-notas" type="text" placeholder="Opcional"></label>
+    <div id="m-tomas"><p class="sub">Todavía no hay tomas.</p></div>
+    <div class="fila-botones">
+      <button type="button" id="m-guardar" disabled>Guardar sesión (.json)</button>
+      <label class="boton-archivo">Abrir sesión…<input id="m-abrir" type="file" accept=".json,application/json"></label>
+      <button type="button" id="m-nueva" disabled>Nueva sesión</button>
+      <button type="button" id="m-comparar" disabled>Comparar con el escenario</button>
+      <button type="button" id="m-latencias" disabled>Estimar latencias</button>
+      <button type="button" id="m-llevar" disabled>Llevar al escenario</button>
+    </div>
+    <div id="m-comparacion" aria-live="polite"></div>
+    <div id="m-latencias-salida" aria-live="polite"></div>
+  </section>
+</main>
+
+<footer class="pie">
+  <p>El análisis está en <code>core/captura.ts</code> y <code>core/medicion.ts</code>, con pruebas. La grabación usa Web Audio sin cancelación de eco ni control automático de ganancia. Guía: <code>docs/medicion.md</code>.</p>
+</footer>
+<script type="module" src="./dist/frontend/medicion.js"></script>
+</body>
+</html>

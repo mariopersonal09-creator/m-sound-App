@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { acercarCamara, aplicarCamara, camaraEncuadrada, centroYDistancia, factorDeRueda, limitarCamara, rectanguloEntre } from "../../app/stage-plot-camara-2d.ts";
-import { coordenadasEscenario, distanciaEntre, elementoEnPunto, elementosEnRectangulo, vistaPlano } from "../../app/stage-plot-lienzo.ts";
-import { elementoNuevo, planoNuevo } from "../../app/stage-plot-modelo.ts";
+import { acercarCamara, aplicarCamara, camaraEncuadrada, centroYDistancia, factorDeRueda, limitarCamara, rectanguloEntre } from "../../frontend/stage-plot-camara-2d.ts";
+import { coordenadasEscenario, distanciaEntre, elementoEnPunto, elementosEnRectangulo, vistaPlano } from "../../frontend/stage-plot-lienzo.ts";
+import { elementoNuevo, planoNuevo } from "../../frontend/stage-plot-modelo.ts";
 
 describe("cámara de planta", () => {
   const plano = planoNuevo();

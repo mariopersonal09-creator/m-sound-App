@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { ajustesCableado, filasDePatch, longitudDeCable, puertoDisponible, rutasDeCableado, soltarPatchSinCaja } from "../../app/stage-plot-cableado.ts";
-import { elementoNuevo, leerPlano, planoNuevo, planoVisible, recortarPlano } from "../../app/stage-plot-modelo.ts";
+import { ajustesCableado, filasDePatch, longitudDeCable, puertoDisponible, rutasDeCableado, soltarPatchSinCaja } from "../../frontend/stage-plot-cableado.ts";
+import { elementoNuevo, leerPlano, planoNuevo, planoVisible, recortarPlano } from "../../frontend/stage-plot-modelo.ts";
 
 function ejemplo() {
   const caja = elementoNuevo("caja", 6, 5);

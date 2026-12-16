@@ -3,8 +3,8 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
   copiarEscenario, escribirEscenario, exigirEscenario, leerEscenario, validarEscenario, type Escenario,
-} from "../../core/escenario.ts";
-import { ErrorDeEntrada } from "../../core/validacion.ts";
+} from "../../backend/core/escenario.ts";
+import { ErrorDeEntrada } from "../../backend/core/validacion.ts";
 
 const TEXTO = readFileSync(new URL("../fixtures/escenarios/v1_caso_10_13.msound.json", import.meta.url), "utf8");
 const base = (): Escenario => JSON.parse(TEXTO) as Escenario;

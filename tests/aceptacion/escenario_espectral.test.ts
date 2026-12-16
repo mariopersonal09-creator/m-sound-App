@@ -2,11 +2,11 @@
 // GEOMETRÍAS Y ELEMENTOS SINTÉTICOS; el perfil de la última prueba es INVENTADO.
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { bandaTercio } from "../../core/bandas.ts";
-import { escribirEscenario, leerEscenario, validarEscenario, type Escenario } from "../../core/escenario.ts";
-import { fuentesArreglo, fuentesInterferencia, polarDesdeRecurso, reproducirArregloAB } from "../../core/escenario_motor.ts";
-import { curvaEnPunto, frecuenciasLogaritmicas, sumaEnPunto } from "../../core/interferencia.ts";
-import { gananciaPolar, polarGaussiana } from "../../core/polar.ts";
+import { bandaTercio } from "../../backend/core/bandas.ts";
+import { escribirEscenario, leerEscenario, validarEscenario, type Escenario } from "../../backend/core/escenario.ts";
+import { fuentesArreglo, fuentesInterferencia, polarDesdeRecurso, reproducirArregloAB } from "../../backend/core/escenario_motor.ts";
+import { curvaEnPunto, frecuenciasLogaritmicas, sumaEnPunto } from "../../backend/core/interferencia.ts";
+import { gananciaPolar, polarGaussiana } from "../../backend/core/polar.ts";
 
 const abrir = (ruta: string): Escenario => {
   const l = leerEscenario(readFileSync(new URL(ruta, import.meta.url), "utf8"));

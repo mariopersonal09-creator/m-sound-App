@@ -19,12 +19,12 @@ npx vitest run tests/aceptacion/caso_p4.test.ts tests/unit/asistente_ejecutor.te
 | B guardada alterada a mano (10,5 ms) | «No coincide», con la caja y las dos cifras |
 | Sensibilidad a c ±1,2 m/s | ±0,102 ms en el retardo añadido (exacto: d/(c − 1,2) − d/c) |
 | Latencia propia | «No se puede acotar», sin un número inventado |
-| El núcleo no usa la red | Ningún archivo de `core/` llama a `fetch`, `XMLHttpRequest` ni `WebSocket` |
+| El núcleo no usa la red | Ningún archivo de `backend/core/` llama a `fetch`, `XMLHttpRequest` ni `WebSocket` |
 
 ## 2. Herramienta de terminal
 
 ```powershell
-node tools/reproducir_ab.mjs escenarios/10m-frente-a-13-43m.msound.json
+node scripts/reproducir_ab.mjs escenarios/10m-frente-a-13-43m.msound.json
 ```
 
 Debe imprimir `R1 | 10,000 ms → 0,000 ms | empate`, `R2 | 0,000 ms → 10,000 ms | Caja B` y

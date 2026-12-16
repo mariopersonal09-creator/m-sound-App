@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { elementoNuevo, leerPlano, MAX_ELEMENTOS, planoNuevo, type Elemento } from "../../app/stage-plot-modelo.ts";
-import { agruparSeleccion, bloqueDeSeleccion, duplicarSeleccion, eliminarSeleccion, moverSeleccion, ordenarSeleccion, unidadesDeSeleccion } from "../../app/stage-plot-seleccion.ts";
+import { elementoNuevo, leerPlano, MAX_ELEMENTOS, planoNuevo, type Elemento } from "../../frontend/stage-plot-modelo.ts";
+import { agruparSeleccion, bloqueDeSeleccion, duplicarSeleccion, eliminarSeleccion, moverSeleccion, ordenarSeleccion, unidadesDeSeleccion } from "../../frontend/stage-plot-seleccion.ts";
 
 const ids = (...equipos: Elemento[]) => new Set(equipos.map(equipo => equipo.id));
 const caja = (x: number, y: number, cambios: Partial<Elemento> = {}): Elemento =>

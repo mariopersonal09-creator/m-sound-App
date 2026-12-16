@@ -2,12 +2,12 @@
 // El asistente de la versión base no usa IA. Estas pruebas fijan las cifras de dos casos
 // con geometría INVENTADA. Se amplían en los días 32 y 33 (texto y verificación).
 import { describe, expect, it } from "vitest";
-import { analizar } from "../../core/asistente_analisis.ts";
-import { ejecutarOrden } from "../../core/asistente_ejecutor.ts";
-import { interpretar } from "../../core/asistente_interprete.ts";
-import { explicar } from "../../core/asistente_redactor.ts";
-import { verificarPropuesta } from "../../core/asistente_verificacion.ts";
-import { escribirEscenario, leerEscenario } from "../../core/escenario.ts";
+import { analizar } from "../../backend/core/asistente_analisis.ts";
+import { ejecutarOrden } from "../../backend/core/asistente_ejecutor.ts";
+import { interpretar } from "../../backend/core/asistente_interprete.ts";
+import { explicar } from "../../backend/core/asistente_redactor.ts";
+import { verificarPropuesta } from "../../backend/core/asistente_verificacion.ts";
+import { escribirEscenario, leerEscenario } from "../../backend/core/escenario.ts";
 import { caso1013, frenteCentroFondo } from "../unit/ayudas_escenario.ts";
 
 const TOL = 1e-12;

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { cota, conUnidad, dimensionesDelPlano, usarUnidad } from "../../app/stage-plot-lienzo.ts";
-import { planoNuevo } from "../../app/stage-plot-modelo.ts";
+import { cota, conUnidad, dimensionesDelPlano, usarUnidad } from "../../frontend/stage-plot-lienzo.ts";
+import { planoNuevo } from "../../frontend/stage-plot-modelo.ts";
 
 afterEach(() => usarUnidad("m"));
 
@@ -21,7 +21,7 @@ describe("unidades de las cotas", () => {
   });
 });
 
-import { elementoNuevo, leerPlano } from "../../app/stage-plot-modelo.ts";
+import { elementoNuevo, leerPlano } from "../../frontend/stage-plot-modelo.ts";
 
 describe("grupos de elementos", () => {
   it("conserva el grupo al guardar y volver a abrir, y descarta nombres vacíos", () => {
@@ -41,7 +41,7 @@ describe("grupos de elementos", () => {
   });
 });
 
-import { salidaNueva } from "../../app/stage-plot-modelo.ts";
+import { salidaNueva } from "../../frontend/stage-plot-modelo.ts";
 
 describe("salidas y mezclas de monitor", () => {
   it("guarda y vuelve a leer las salidas en su orden", () => {

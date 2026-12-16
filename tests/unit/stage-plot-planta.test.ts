@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { elementoEnPunto, rotuloDeEquipoEnPlanta, vistaPlano } from "../../app/stage-plot-lienzo.ts";
-import { elementoNuevo, planoNuevo, tipos, type Tipo } from "../../app/stage-plot-modelo.ts";
-import { dibujarSimbolo, esEstructura, familiaDe, minimoVisualPlanta, tamanoDeSimbolo } from "../../app/stage-plot-planta.ts";
+import { elementoEnPunto, rotuloDeEquipoEnPlanta, vistaPlano } from "../../frontend/stage-plot-lienzo.ts";
+import { elementoNuevo, planoNuevo, tipos, type Tipo } from "../../frontend/stage-plot-modelo.ts";
+import { dibujarSimbolo, esEstructura, familiaDe, minimoVisualPlanta, tamanoDeSimbolo } from "../../frontend/stage-plot-planta.ts";
 
 function registrarDibujo(tipo: Tipo, impreso: boolean) {
   const operaciones: [PropertyKey, unknown[]][] = [];

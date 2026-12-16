@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { prepararAdiciones } from "../../app/stage-plot-asistente.ts";
-import { elementoNuevo, leerPlano, planoNuevo } from "../../app/stage-plot-modelo.ts";
+import { prepararAdiciones } from "../../frontend/stage-plot-asistente.ts";
+import { elementoNuevo, leerPlano, planoNuevo } from "../../frontend/stage-plot-modelo.ts";
 
 describe("asistente de montaje", () => {
   it("aplica el ángulo al equipo indicado en una solicitud con varias referencias", () => {

@@ -1,0 +1,10 @@
+/* Página Mi cuenta (se suma a estilos.css y escenario.css). */
+.cuenta-formulario { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; max-width: 640px; }
+.cuenta-formulario .fila-botones, .cuenta-formulario .sub { grid-column: 1 / -1; margin: 0; }
+.acciones { display: flex; flex-wrap: wrap; gap: 6px; }
+.acciones button, .acciones a { margin: 0; padding: 4px 9px; font-size: 14px; }
+.acciones a { border: 1px solid var(--azul); border-radius: 6px; text-decoration: none; }
+.acciones button.peligro { border-color: #7a3b3b; color: var(--error); }
+#c-mensaje[data-error="true"] { color: var(--error); }
+.vacio { color: var(--tenue); }
+#c-ab pre { max-height: 320px; overflow: auto; background: #0d1520; padding: 10px; border-radius: 8px; font-size: 12px; }

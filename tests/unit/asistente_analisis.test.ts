@@ -1,6 +1,6 @@
 // Día 31: supuestos, sensibilidad, mediciones sugeridas y nulos ideales.
 import { describe, expect, it } from "vitest";
-import { analizar, COTAS_DEFECTO, MEDICIONES } from "../../core/asistente_analisis.ts";
+import { analizar, COTAS_DEFECTO, MEDICIONES } from "../../backend/core/asistente_analisis.ts";
 import { caso1013, frenteCentroFondo } from "./ayudas_escenario.ts";
 
 const alinearCentro = { accion: "alinear_en" as const, receptorId: "centro", origen: "menu" as const };

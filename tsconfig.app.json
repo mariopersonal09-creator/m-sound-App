@@ -1,12 +1,15 @@
 {
-  // Compila la interfaz (app/) y el núcleo (core/) a JavaScript para el navegador.
-  // Salida: app/dist/app/main.js y app/dist/core/*.js. Se ejecuta con `npm run build:app`.
+  // Compila la interfaz (frontend/) y lo compartido con el backend (compartido/) a JavaScript
+  // para el navegador. Salida: frontend/dist/frontend/*.js y frontend/dist/compartido/*.js.
+  // El frontend no incluye ninguna lógica del backend: de él solo ve los tipos del contrato
+  // (.contrato/, generado con `npm run contrato`). Se ejecuta con `npm run build`.
   "extends": "./tsconfig.json",
   "compilerOptions": {
     "noEmit": false,
-    "outDir": "app/dist",
+    "outDir": "frontend/dist",
     "rootDir": ".",
     "rewriteRelativeImportExtensions": true
   },
-  "include": ["app/**/*.ts", "core/**/*.ts"]
+  "include": ["frontend/**/*.ts", "compartido/**/*.ts", ".contrato/**/*.d.ts"],
+  "exclude": ["frontend/dist/**"]
 }

@@ -1,8 +1,8 @@
 // Día 30: el ejecutor del asistente arma la tabla con el motor de retardos.
 import { describe, expect, it } from "vitest";
-import { ejecutarOrden } from "../../core/asistente_ejecutor.ts";
-import type { Escenario, FuentePuntualEscenario } from "../../core/escenario.ts";
-import { ErrorDeEntrada } from "../../core/validacion.ts";
+import { ejecutarOrden } from "../../backend/core/asistente_ejecutor.ts";
+import type { Escenario, FuentePuntualEscenario } from "../../backend/core/escenario.ts";
+import { ErrorDeEntrada } from "../../backend/core/validacion.ts";
 import { caso1013, frenteCentroFondo } from "./ayudas_escenario.ts";
 
 const menu = (receptorId: string, destacar?: string[]) => ({ accion: "alinear_en" as const, receptorId, origen: "menu" as const, ...(destacar ? { destacar } : {}) });

@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="es-CO">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>M-Sound · Banco de pruebas 3D</title>
+  <link rel="stylesheet" href="./estilos.css">
+  <link rel="stylesheet" href="./banco3d.css">
+</head>
+<body class="banco">
+  <header class="banco-cabecera">
+    <a href="./stage-plot.html">‹ Stage Plot Designer</a>
+    <h1>Banco de pruebas 3D</h1>
+    <p class="sub">Cámara exacta, vistas fijas y revisión de cruces y contactos. La vista queda en la dirección de la página: copiarla repite la misma imagen.</p>
+  </header>
+
+  <main class="banco-cuerpo">
+    <aside class="banco-panel" aria-label="Controles">
+      <section aria-labelledby="b-t-plano">
+        <h2 id="b-t-plano">Plano</h2>
+        <label class="boton-archivo">Abrir plano…<input id="b-abrir" type="file" accept=".json,application/json"></label>
+        <div class="fila">
+          <button type="button" id="b-borrador">Borrador del Stage Plot</button>
+          <button type="button" id="b-ejemplo">Ejemplo 3D</button>
+        </div>
+        <p id="b-estado" class="sub" aria-live="polite">Sin plano.</p>
+      </section>
+
+      <section aria-labelledby="b-t-camara">
+        <h2 id="b-t-camara">Cámara</h2>
+        <div class="vistas" role="group" aria-label="Vistas fijas">
+          <button type="button" data-vista="frente">Frente</button>
+          <button type="button" data-vista="publico">Público</button>
+          <button type="button" data-vista="tres-cuartos-der">3/4 der.</button>
+          <button type="button" data-vista="tres-cuartos-izq">3/4 izq.</button>
+          <button type="button" data-vista="lado-der">Lado der.</button>
+          <button type="button" data-vista="lado-izq">Lado izq.</button>
+          <button type="button" data-vista="arriba">Arriba</button>
+          <button type="button" data-vista="fondo">Desde el fondo</button>
+        </div>
+        <label class="campo">Modo
+          <select id="b-modo"><option value="perspectiva">Perspectiva</option><option value="frente">Frente ortográfico</option></select>
+        </label>
+        <label class="campo">Ángulo (azimut) <output id="b-az-v"></output>
+          <input id="b-az" type="range" min="-180" max="180" step="1">
+        </label>
+        <label class="campo">Altura (elevación) <output id="b-el-v"></output>
+          <input id="b-el" type="range" min="0" max="89" step="1">
+        </label>
+        <label class="campo">Zoom <output id="b-zoom-v"></output>
+          <input id="b-zoom" type="range" min="0.4" max="3" step="0.05">
+        </label>
+        <p class="sub">Ángulo 0° = desde el público; positivo = la cámara se va hacia la DER. del público. Elevación 0° = a ras del piso; 89° = desde arriba.</p>
+      </section>
+
+      <section aria-labelledby="b-t-imagen">
+        <h2 id="b-t-imagen">Imagen</h2>
+        <div class="fila">
+          <label class="campo corto">Ancho <input id="b-ancho" type="number" min="320" max="4000" step="10"></label>
+          <label class="campo corto">Alto <input id="b-alto" type="number" min="240" max="4000" step="10"></label>
+        </div>
+        <div class="casillas">
+          <label class="casilla"><input id="b-rotulos" type="checkbox"> Rótulos</label>
+          <label class="casilla"><input id="b-guias" type="checkbox"> Rejilla</label>
+          <label class="casilla"><input id="b-haces" type="checkbox"> Haces</label>
+          <label class="casilla"><input id="b-musicos" type="checkbox"> Músicos</label>
+          <label class="casilla"><input id="b-titulo" type="checkbox"> Título</label>
+        </div>
+      </section>
+
+      <section aria-labelledby="b-t-depurar">
+        <h2 id="b-t-depurar">Depuración</h2>
+        <div class="casillas">
+          <label class="casilla"><input id="b-ejes" type="checkbox"> Ejes</label>
+          <label class="casilla"><input id="b-cajas" type="checkbox"> Cajas</label>
+          <label class="casilla"><input id="b-contactos" type="checkbox"> Contactos</label>
+          <label class="casilla"><input id="b-cruces" type="checkbox"> Cruces</label>
+        </div>
+      </section>
+
+      <section class="fila">
+        <button type="button" id="b-png">Descargar PNG</button>
+        <button type="button" id="b-enlace">Copiar enlace de la vista</button>
+      </section>
+    </aside>
+
+    <section class="banco-vista" aria-label="Vista 3D">
+      <canvas id="b-lienzo" role="img" aria-label="Vista 3D del plano"></canvas>
+      <div id="b-informe" class="banco-informe" aria-live="polite"></div>
+    </section>
+  </main>
+  <script type="module" src="./dist/frontend/banco3d.js"></script>
+</body>
+</html>

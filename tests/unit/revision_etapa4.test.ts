@@ -1,22 +1,22 @@
 // Correcciones de la revisión de código de la Etapa 4: una prueba por fallo, más los casos que
 // no tenían prueba. El perfil de esta prueba es INVENTADO: no representa a ningún producto.
 import { describe, expect, it } from "vitest";
-import type { ConfiguracionArreglo } from "../../core/arreglo.ts";
-import { promedioEnBanda, type BandaFrecuencia } from "../../core/bandas.ts";
-import { corteVertical, perfilFrenteFondo } from "../../core/corte.ts";
-import { directividadDesdePolar, directividadLinea, type Directividad } from "../../core/elemento.ts";
-import type { Mapa } from "../../core/mapa.ts";
+import type { ConfiguracionArreglo } from "../../backend/core/arreglo.ts";
+import { promedioEnBanda, type BandaFrecuencia } from "../../backend/core/bandas.ts";
+import { corteVertical, perfilFrenteFondo } from "../../backend/core/corte.ts";
+import { directividadDesdePolar, directividadLinea, type Directividad } from "../../backend/core/elemento.ts";
+import type { Mapa } from "../../backend/core/mapa.ts";
 import {
   cuadraticaArreglo, fuentesDeArreglo, nivelesEnPuntos, puntosBandaArreglo, trayectos, type Trayecto,
-} from "../../core/motor_arreglo.ts";
+} from "../../backend/core/motor_arreglo.ts";
 import {
   diferenciaDeFase, directividadDesdePerfil, interpolarFase, leerPerfilArreglo, leerPerfilDatos, opcionesDesdePerfil,
   type PerfilArreglo,
-} from "../../core/perfil_arreglo.ts";
-import { polarOmnidireccional } from "../../core/polar.ts";
-import { procedencia } from "../../core/resultado.ts";
-import { resumenUniformidad } from "../../core/uniformidad.ts";
-import { ErrorDeEntrada } from "../../core/validacion.ts";
+} from "../../backend/core/perfil_arreglo.ts";
+import { polarOmnidireccional } from "../../backend/core/polar.ts";
+import { procedencia } from "../../backend/core/resultado.ts";
+import { resumenUniformidad } from "../../backend/core/uniformidad.ts";
+import { ErrorDeEntrada } from "../../backend/core/validacion.ts";
 
 const C = 343;
 const g = (x: number) => (x * Math.PI) / 180;

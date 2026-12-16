@@ -1,15 +1,15 @@
 // Día 20: elemento sintético de línea y motor del arreglo.
 import { describe, expect, it } from "vitest";
-import type { ConfiguracionArreglo } from "../../core/arreglo.ts";
-import { bandaTercio, promedioEnBanda } from "../../core/bandas.ts";
-import { directividadDesdePolar, directividadLinea, sinc } from "../../core/elemento.ts";
-import { cuadraticaTotal, contribuciones, nivelEnBanda, type FuenteCoherente } from "../../core/interferencia.ts";
-import { mapaUnaCaja, type Malla } from "../../core/mapa.ts";
+import type { ConfiguracionArreglo } from "../../backend/core/arreglo.ts";
+import { bandaTercio, promedioEnBanda } from "../../backend/core/bandas.ts";
+import { directividadDesdePolar, directividadLinea, sinc } from "../../backend/core/elemento.ts";
+import { cuadraticaTotal, contribuciones, nivelEnBanda, type FuenteCoherente } from "../../backend/core/interferencia.ts";
+import { mapaUnaCaja, type Malla } from "../../backend/core/mapa.ts";
 import {
   cuadraticaArreglo, fuentesDeArreglo, mapaArreglo, nivelesEnPuntos, trayectos, type FuenteArreglo,
-} from "../../core/motor_arreglo.ts";
-import { polarGaussiana, polarOmnidireccional } from "../../core/polar.ts";
-import { ErrorDeEntrada } from "../../core/validacion.ts";
+} from "../../backend/core/motor_arreglo.ts";
+import { polarGaussiana, polarOmnidireccional } from "../../backend/core/polar.ts";
+import { ErrorDeEntrada } from "../../backend/core/validacion.ts";
 
 const C = 343;
 const g = (grados: number) => (grados * Math.PI) / 180;

@@ -1,0 +1,267 @@
+// Interfaz de las calculadoras. Aquí solo se leen campos, se envían al backend
+// (backend/servicios/calculadoras.ts) y se muestra lo que responde. Ningún cálculo vive en
+// el frontend. La interfaz muestra ms y grados; el backend devuelve s y rad.
+
+import type { Procedencia } from "../.contrato/backend/core/resultado";
+import { NOMBRE_ESCALA, NOMBRE_ORIGEN } from "../compartido/etiquetas.ts";
+import { iniciarMapa } from "./mapa_vista.ts";
+import { mensajeDeError, servicio, ultimaPeticion } from "./servidor.ts";
+
+// ---------- utilidades de interfaz ----------
+
+const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
+const valor = (id: string) => $<HTMLInputElement>(id).valueAsNumber;
+const fmt = (n: number, decimales: number) =>
+  // Si el valor redondeado es 0, se muestra «0,00» y no «−0,00».
+  (Number(n.toFixed(decimales)) === 0 ? 0 : n)
+    .toLocaleString("es-CO", { minimumFractionDigits: decimales, maximumFractionDigits: decimales });
+
+/** Crea un elemento con texto (textContent: nunca se interpreta como HTML). */
+function el(tag: string, texto?: string, clase?: string): HTMLElement {
+  const e = document.createElement(tag);
+  if (texto !== undefined) e.textContent = texto;
+  if (clase) e.className = clase;
+  return e;
+}
+
+function bloqueProcedencia(p: Procedencia): HTMLElement {
+  const caja = el("div", undefined, "procedencia");
+  caja.append(el("span", NOMBRE_ORIGEN[p.origen], "insignia"), el("span", NOMBRE_ESCALA[p.escala], "insignia"));
+  const lista = el("ul");
+  for (const s of p.supuestos) lista.append(el("li", s));
+  caja.append(lista);
+  return caja;
+}
+
+const turno = ultimaPeticion();
+
+/** Pide el cálculo al backend y pinta su resultado o su error en el contenedor. */
+async function pintar(id: string, calcular: () => Promise<HTMLElement[]>): Promise<void> {
+  const r = await turno(id, calcular);
+  if (!r.vigente) return; // llegó una respuesta más nueva
+  const salida = $(id);
+  if (r.valor) {
+    salida.replaceChildren(...r.valor);
+    return;
+  }
+  const p = el("p", mensajeDeError(r.error), "error");
+  p.setAttribute("role", "alert");
+  salida.replaceChildren(p);
+}
+
+function tabla(cabecera: string[], filas: (string | HTMLElement)[][]): HTMLElement {
+  const contenedor = el("div", undefined, "tabla-desplazable");
+  const t = el("table");
+  const thead = el("thead");
+  const tr = el("tr");
+  for (const c of cabecera) tr.append(el("th", c));
+  thead.append(tr);
+  const tbody = el("tbody");
+  for (const fila of filas) {
+    const f = el("tr");
+    for (const celda of fila) {
+      const td = el("td");
+      td.append(celda);
+      f.append(td);
+    }
+    tbody.append(f);
+  }
+  t.append(thead, tbody);
+  contenedor.append(t);
+  return contenedor;
+}
+
+// ---------- retardo ----------
+
+const FUENTES_PRUEBA = [
+  { nombre: "Caja A", x: -10, y: 0, z: 0, retardoMs: 0 },
+  { nombre: "Caja B", x: 13.43, y: 0, z: 0, retardoMs: 0 },
+];
+const RECEPTORES_PRUEBA = [
+  { nombre: "R1", x: 0, y: 0, z: 0 },
+  { nombre: "R2", x: 1.715, y: 0, z: 0 },
+];
+
+function filaEditable(tbody: HTMLElement, campos: [string, string, string | number][]): void {
+  const tr = el("tr");
+  for (const [clave, etiqueta, inicial] of campos) {
+    const td = el("td");
+    const input = document.createElement("input");
+    input.dataset.clave = clave;
+    input.setAttribute("aria-label", etiqueta);
+    if (clave === "nombre") input.type = "text";
+    else { input.type = "number"; input.step = "any"; }
+    input.value = String(inicial);
+    td.append(input);
+    tr.append(td);
+  }
+  const td = el("td");
+  const quitar = el("button", "Quitar", "quitar") as HTMLButtonElement;
+  quitar.type = "button";
+  quitar.addEventListener("click", () => { tr.remove(); actualizarSelector(); calcularRetardo(); });
+  td.append(quitar);
+  tr.append(td);
+  tbody.append(tr);
+}
+
+function agregarFuente(f = { nombre: "", x: 0, y: 0, z: 0, retardoMs: 0 }): void {
+  filaEditable($("tabla-fuentes").querySelector("tbody")!, [
+    ["nombre", "Nombre de la caja", f.nombre], ["x", "x (m)", f.x], ["y", "y (m)", f.y],
+    ["z", "z (m)", f.z], ["retardoMs", "Retardo actual (ms)", f.retardoMs],
+  ]);
+}
+
+function agregarReceptor(r = { nombre: "", x: 0, y: 0, z: 0 }): void {
+  filaEditable($("tabla-receptores").querySelector("tbody")!, [
+    ["nombre", "Nombre del receptor", r.nombre], ["x", "x (m)", r.x], ["y", "y (m)", r.y], ["z", "z (m)", r.z],
+  ]);
+}
+
+function leerFilas(idTabla: string): Record<string, string | number>[] {
+  return [...$(idTabla).querySelectorAll("tbody tr")].map(tr => {
+    const datos: Record<string, string | number> = {};
+    for (const input of tr.querySelectorAll<HTMLInputElement>("input")) {
+      datos[input.dataset.clave!] = input.type === "text" ? input.value.trim() : input.valueAsNumber;
+    }
+    return datos;
+  });
+}
+
+function leerFuentes() {
+  return leerFilas("tabla-fuentes").map(d => ({
+    nombre: String(d.nombre), x: Number(d.x), y: Number(d.y), z: Number(d.z), retardoMs: Number(d.retardoMs),
+  }));
+}
+
+function leerReceptores() {
+  return leerFilas("tabla-receptores").map(d => ({ nombre: String(d.nombre), x: Number(d.x), y: Number(d.y), z: Number(d.z) }));
+}
+
+function actualizarSelector(): void {
+  const selector = $<HTMLSelectElement>("r-alinear");
+  const previo = selector.value;
+  const nombres = leerReceptores().map(r => r.nombre).filter(Boolean);
+  selector.replaceChildren(...nombres.map(n => {
+    const o = document.createElement("option");
+    o.value = n; o.textContent = n;
+    return o;
+  }));
+  if (nombres.includes(previo)) selector.value = previo;
+}
+
+function calcularRetardo(): void {
+  void pintar("r-salida", async () => {
+    const informe = await servicio.calculadoras.retardo({
+      fuentes: leerFuentes(), receptores: leerReceptores(), alinearEn: $<HTMLSelectElement>("r-alinear").value, velocidad: valor("r-c"),
+    });
+    const { alineacion } = informe;
+    const ms = (s: number) => fmt(s * 1000, 3);
+
+    const resumen = el("div", undefined, "resultado");
+    const titular = alineacion.recibenRetardo.length === 0
+      ? `En ${alineacion.receptor} todas las cajas ya llegan a la vez: no hace falta añadir retardo.`
+      : `Para alinear en ${alineacion.receptor}, añade: ` + alineacion.ajustes
+        .filter(a => a.ajuste > 0).map(a => `${a.fuente} +${ms(a.ajuste)} ms`).join(" · ");
+    resumen.append(el("p", titular, "grande"));
+    resumen.append(tabla(
+      ["Caja", "Distancia (m)", "Llega a (ms)", "Retardo a añadir (ms)", "Retardo total (ms)"],
+      alineacion.llegadas.map((l, i) => [
+        l.fuente, fmt(l.distancia, 3), ms(l.tiempo), ms(alineacion.ajustes[i].ajuste),
+        ms(informe.fuentesAjustadas[i].retardo ?? 0),
+      ]),
+    ));
+
+    const comparacion = el("div", undefined, "resultado");
+    comparacion.append(el("h3", "Efecto de ese ajuste en cada receptor"));
+    comparacion.append(tabla(
+      ["Receptor", "Separación antes (ms)", "Llega primero antes", "Separación después (ms)", "Llega primero después"],
+      informe.receptores.map(c => {
+        const despues = el("span", ms(c.despues.separacion), c.receptor === alineacion.receptor ? "destacado" : undefined);
+        return [c.receptor, ms(c.antes.separacion), c.antes.separacion > 0 ? c.antes.primera : "—",
+          despues, c.despues.separacion > 1e-12 ? c.despues.primera : "—"];
+      }),
+    ));
+    comparacion.append(el("p",
+      "Separación = diferencia entre la primera y la última llegada en ese punto. " +
+      "Como umbral inicial de investigación, el briefing propone revisar diferencias superiores a 0,5 ms.", "sub"));
+    return [resumen, comparacion, bloqueProcedencia(alineacion.procedencia)];
+  });
+}
+
+// ---------- longitud de onda ----------
+
+function calcularOnda(): void {
+  void pintar("o-salida", async () => {
+    const temperatura = valor("o-t");
+    const r = await servicio.calculadoras.onda({ frecuencia: valor("o-f"), velocidad: valor("o-c"), temperatura });
+    const caja = el("div", undefined, "resultado");
+    caja.append(el("p", `λ = ${fmt(r.lambda, 4)} m`, "grande"));
+    caja.append(el("p", `λ/2 = ${fmt(r.mediaLambda, 4)} m · λ/4 = ${fmt(r.cuartoLambda, 4)} m`));
+    if (r.velocidadUsada !== undefined) caja.append(el("p", `Velocidad usada: ${fmt(r.velocidadUsada, 2)} m/s (desde ${fmt(temperatura, 1)} °C)`, "sub"));
+    return [caja, bloqueProcedencia(r.procedencia)];
+  });
+}
+
+// ---------- fase ----------
+
+function calcularFase(): void {
+  void pintar("f-salida", async () => {
+    const d = await servicio.calculadoras.fase({
+      frecuencia: valor("f-f"),
+      diferenciaTiempoMs: valor("f-dt"),
+      fase1Grados: valor("f-p1"),
+      fase2Grados: valor("f-p2"),
+      polaridadInvertida: $<HTMLInputElement>("f-pol").checked,
+    });
+    const caja = el("div", undefined, "resultado");
+    caja.append(el("p", `Δφ envuelta = ${fmt(d.envueltaGrados, 2)}°`, "grande"));
+    caja.append(el("p", `Fase del modelo (sin envolver) = ${fmt(d.modeloGrados, 2)}°`));
+    if (d.vueltas !== 0) {
+      caja.append(el("p", `La lectura envuelta oculta ${Math.abs(d.vueltas)} vuelta(s) completa(s): ` +
+        "una medición de fase sola no distinguiría este retardo de otros.", "aviso"));
+    }
+    return [caja, bloqueProcedencia(d.procedencia)];
+  });
+}
+
+// ---------- SPL ----------
+
+function calcularSpl(): void {
+  void pintar("s-salida-p", async () => {
+    const r = await servicio.calculadoras.splPresion(valor("s-p"));
+    const caja = el("div", undefined, "resultado");
+    caja.append(el("p", `${fmt(r.nivel, 2)} dB SPL`, "grande"));
+    return [caja, bloqueProcedencia(r.procedencia)];
+  });
+  void pintar("s-salida-d", async () => {
+    const escala = $<HTMLSelectElement>("s-escala").value as "calibrada" | "relativa";
+    const r = await servicio.calculadoras.splDistancia({
+      nivelReferencia: valor("s-l0"), distanciaReferencia: valor("s-r0"), distancia: valor("s-r"), escala,
+    });
+    const unidad = escala === "calibrada" ? "dB SPL" : "dB (relativo)";
+    const caja = el("div", undefined, "resultado");
+    caja.append(el("p", `${fmt(r.nivel, 2)} ${unidad}`, "grande"));
+    caja.append(el("p", `Cambio: ${fmt(r.cambio, 2)} dB`));
+    return [caja, bloqueProcedencia(r.procedencia)];
+  });
+}
+
+// ---------- arranque ----------
+
+FUENTES_PRUEBA.forEach(agregarFuente);
+RECEPTORES_PRUEBA.forEach(agregarReceptor);
+actualizarSelector();
+
+$("mas-fuente").addEventListener("click", () => { agregarFuente(); calcularRetardo(); });
+$("mas-receptor").addEventListener("click", () => { agregarReceptor(); actualizarSelector(); calcularRetardo(); });
+for (const id of ["tabla-fuentes", "r-c", "r-alinear"]) $(id).addEventListener("input", calcularRetardo);
+$("tabla-receptores").addEventListener("input", () => { actualizarSelector(); calcularRetardo(); });
+for (const id of ["o-f", "o-c", "o-t"]) $(id).addEventListener("input", calcularOnda);
+for (const id of ["f-f", "f-dt", "f-p1", "f-p2", "f-pol"]) $(id).addEventListener("input", calcularFase);
+for (const id of ["s-p", "s-l0", "s-r0", "s-r", "s-escala"]) $(id).addEventListener("input", calcularSpl);
+
+iniciarMapa({ valor, fmt, el, pintar, bloqueProcedencia, tabla });
+calcularRetardo();
+calcularOnda();
+calcularFase();
+calcularSpl();

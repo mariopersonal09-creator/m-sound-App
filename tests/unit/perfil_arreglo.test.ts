@@ -2,9 +2,9 @@
 // para comprobar el código; no representa a ningún producto.
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { ubicarElementos } from "../../core/arreglo.ts";
-import { configuracionDesdePerfil, directividadDesdePerfil, leerPerfilArreglo, type PerfilArreglo } from "../../core/perfil_arreglo.ts";
-import { ErrorDeEntrada } from "../../core/validacion.ts";
+import { ubicarElementos } from "../../backend/core/arreglo.ts";
+import { configuracionDesdePerfil, directividadDesdePerfil, leerPerfilArreglo, type PerfilArreglo } from "../../backend/core/perfil_arreglo.ts";
+import { ErrorDeEntrada } from "../../backend/core/validacion.ts";
 
 const g = (x: number) => (x * Math.PI) / 180;
 const curva = (angulos: number[], ganancia: number[], fase: number[]) => ({ angulos_grados: angulos, ganancia_db: ganancia, fase_grados: fase });

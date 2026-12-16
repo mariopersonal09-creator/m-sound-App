@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { prepararAdiciones } from "../../app/stage-plot-asistente.ts";
-import { elementoBackline, listasBackline } from "../../app/stage-plot-backline.ts";
-import { equipo, limitesMontaje, montajeMusico } from "../../app/stage-plot-equipo.ts";
-import { coordenadasEscenario, elementoEnPunto, vistaPlano } from "../../app/stage-plot-lienzo.ts";
-import { elementoNuevo, leerPlano, planoNuevo, type Elemento, type Tipo } from "../../app/stage-plot-modelo.ts";
-import { limitesPiezas } from "../../app/stage-plot-poses.ts";
-import { analizarPlano, encoger, seCruzan, TOLERANCIA_CRUCE } from "../../app/banco3d-analisis.ts";
-import { giroZ, type Vector } from "../../app/stage-plot-espacio.ts";
+import { prepararAdiciones } from "../../frontend/stage-plot-asistente.ts";
+import { elementoBackline, listasBackline } from "../../frontend/stage-plot-backline.ts";
+import { equipo, limitesMontaje, montajeMusico } from "../../frontend/stage-plot-equipo.ts";
+import { coordenadasEscenario, elementoEnPunto, vistaPlano } from "../../frontend/stage-plot-lienzo.ts";
+import { elementoNuevo, leerPlano, planoNuevo, type Elemento, type Tipo } from "../../frontend/stage-plot-modelo.ts";
+import { limitesPiezas } from "../../frontend/stage-plot-poses.ts";
+import { analizarPlano, encoger, seCruzan, TOLERANCIA_CRUCE } from "../../frontend/banco3d-analisis.ts";
+import { giroZ, type Vector } from "../../frontend/stage-plot-espacio.ts";
 
 const casos: [Tipo, "pie" | "sentado"][] = [
   ["bateria","sentado"], ["guitarra","pie"], ["bajo","pie"], ["teclado","pie"],

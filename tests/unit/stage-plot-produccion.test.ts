@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { elementoNuevo, leerPlano, planoNuevo } from "../../app/stage-plot-modelo.ts";
-import { calcularRetardos } from "../../app/stage-plot-colocacion.ts";
-import { leerFicha, proponerFicha } from "../../app/stage-plot-ficha.ts";
-import { doc, pantalla, usarIdioma } from "../../app/stage-plot-idioma.ts";
-import { nombreRiderEnIngles } from "../../app/stage-plot-backline.ts";
-import { situarEtiqueta } from "../../app/stage-plot-lienzo.ts";
+import { elementoNuevo, leerPlano, planoNuevo } from "../../frontend/stage-plot-modelo.ts";
+import { calcularRetardos } from "../../frontend/stage-plot-colocacion.ts";
+import { leerFicha, proponerFicha } from "../../frontend/stage-plot-ficha.ts";
+import { doc, pantalla, usarIdioma } from "../../frontend/stage-plot-idioma.ts";
+import { nombreRiderEnIngles } from "../../frontend/stage-plot-backline.ts";
+import { situarEtiqueta } from "../../frontend/stage-plot-lienzo.ts";
 
 const ficha = {formato:"msound-ficha-musico",version:1,musico:"María",instrumento:"teclado",referencia:"Yamaha MONTAGE 8",
   microfono:"Shure SM58",monitor:"cuna",canales:[{canal:1,senal:"L"},{canal:2,senal:"R"}]};

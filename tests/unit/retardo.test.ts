@@ -1,8 +1,8 @@
 // Día 5: geometría y retardo (casos unitarios y entradas inválidas).
 import { describe, expect, it } from "vitest";
-import { distancia } from "../../core/geometria.ts";
-import { alinearEnReceptor, aplicarAjustes, evaluarReceptores, llegadas, type Fuente } from "../../core/retardo.ts";
-import { ErrorDeEntrada } from "../../core/validacion.ts";
+import { distancia } from "../../backend/core/geometria.ts";
+import { alinearEnReceptor, aplicarAjustes, evaluarReceptores, llegadas, type Fuente } from "../../backend/core/retardo.ts";
+import { ErrorDeEntrada } from "../../backend/core/validacion.ts";
 
 const origen = { x: 0, y: 0, z: 0 };
 

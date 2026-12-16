@@ -1,7 +1,7 @@
 // Prueba (c): readWav acepta PCM de 16, 24 y 32 bits y float32, y rechaza estéreo,
 // archivos cortos y otros casos inválidos con los mismos mensajes que el prototipo.
 import { describe, expect, it } from "vitest";
-import { readWav } from "../../core/wav.ts";
+import { readWav } from "../../backend/core/wav.ts";
 import { buildWav } from "./ayudas_wav.ts";
 
 /** 32 muestras (el mínimo aceptado) con algunos valores conocidos al principio. */

@@ -1,12 +1,12 @@
 // Día 17: comparar la predicción con una medición (simulada) en un receptor.
 import { describe, expect, it } from "vitest";
-import { bandasTercioOctava } from "../../core/bandas.ts";
-import { impulsoConReferenciaComun } from "../../core/barrido.ts";
-import { compararPorBandas, respuestaEnFrecuencias } from "../../core/comparacion.ts";
-import { envolver } from "../../core/fase.ts";
-import { nulosIdeales, type FuenteCoherente } from "../../core/interferencia.ts";
-import { polarOmnidireccional } from "../../core/polar.ts";
-import { ErrorDeEntrada } from "../../core/validacion.ts";
+import { bandasTercioOctava } from "../../backend/core/bandas.ts";
+import { impulsoConReferenciaComun } from "../../backend/core/barrido.ts";
+import { compararPorBandas, respuestaEnFrecuencias } from "../../backend/core/comparacion.ts";
+import { envolver } from "../../backend/core/fase.ts";
+import { nulosIdeales, type FuenteCoherente } from "../../backend/core/interferencia.ts";
+import { polarOmnidireccional } from "../../backend/core/polar.ts";
+import { ErrorDeEntrada } from "../../backend/core/validacion.ts";
 import { BANDA, capturaSimulada, LEAD, RATE, SWEEP } from "./ayudas_captura.ts";
 
 // Dos cajas omnidireccionales a 3,43 m (480 muestras = 10 ms) y 3,773 m (528 muestras = 11 ms)

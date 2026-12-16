@@ -19,7 +19,7 @@ Archivos clave en app/:
 
 Convenciones: y = 0 es el frente (público); x crece hacia la DER. vista desde el público; z hacia arriba. Con giro 0 el equipo mira al público (−y). giroZ gira en sentido antihorario. Medidas en metros.
 
-Banco 3D: abre http://localhost:5199/banco3d.html con "node tools/servidor.mjs" (PORT=5199). Desde la consola o Playwright:
+Banco 3D: abre http://localhost:5199/banco3d.html con "node scripts/servidor.mjs" (PORT=5199). Desde la consola o Playwright:
   window.banco.cargar(plano) · window.banco.vista("tres-cuartos-der" | {az, el, zoom}) · window.banco.capas({cajas:true}) · window.banco.informe()
 El informe da cruces entre equipos, cruces cuerpo-instrumento, distancia mano→contacto (bien si ≤ 3 cm) y equipos bajo el piso o fuera de la tarima. document.body.dataset.listo indica que terminó de dibujar.
 
@@ -36,7 +36,7 @@ Reglas:
 ## 1. Prueba del catálogo completo con el banco
 
 ```text
-Crea tests/unit/catalogo3d.test.ts que use analizarPlano (app/banco3d-analisis.ts) sobre TODOS los tipos de equipo, uno por plano, en giros 0, 90 y −135, con músico y sin músico cuando el tipo lo admita (posturaDeMusico), y con cada postura permitida. Para cada caso comprueba:
+Crea tests/unit/catalogo3d.test.ts que use analizarPlano (frontend/banco3d-analisis.ts) sobre TODOS los tipos de equipo, uno por plano, en giros 0, 90 y −135, con músico y sin músico cuando el tipo lo admita (posturaDeMusico), y con cada postura permitida. Para cada caso comprueba:
 - nada baja del piso más de 5 mm;
 - las medidas reales (informe.elementos[i].medidas) no se pasan más de 10 % de ancho, fondo y alto del elemento;
 - sin cruces cuerpo-instrumento (informe.internos vacío);
@@ -59,7 +59,7 @@ Muéstrame en el banco el contacto de manos y boca con la capa Contactos activad
 ```text
 TAREA: personalización de músicos (apariencia y diseños predeterminados).
 
-Hoy la figura (app/stage-plot-humano.ts, figuraHumana) usa colores fijos: piel, camisa, pantalón y zapatos. El saxofonista usa su propia figura (app/stage-plot-saxofonista.ts). La pose y el montaje están en stage-plot-poses.ts y stage-plot-equipo.ts (montajeMusico). El interruptor Con músico / Sin músico ya funciona: no lo rompas.
+Hoy la figura (frontend/stage-plot-humano.ts, figuraHumana) usa colores fijos: piel, camisa, pantalón y zapatos. El saxofonista usa su propia figura (frontend/stage-plot-saxofonista.ts). La pose y el montaje están en stage-plot-poses.ts y stage-plot-equipo.ts (montajeMusico). El interruptor Con músico / Sin músico ya funciona: no lo rompas.
 
 1. Modelo de datos. Agrega un campo opcional "apariencia" dentro de elemento.musico (interfaz Musico en stage-plot-modelo.ts), validado en leerPlano con mensajes claros. Sin "apariencia", la figura se ve exactamente como hoy (prueba que equipo() da lo mismo que antes). Propón los campos antes de programar; como guía:
    - diseno: id de un diseño predeterminado (opcional);
@@ -78,7 +78,7 @@ Hoy la figura (app/stage-plot-humano.ts, figuraHumana) usa colores fijos: piel, 
 
 4. Planta 2D e impresión. Vista desde arriba, el sombrero y el cabello deben verse en la proyección del músico. En la hoja en grises todo sigue legible.
 
-5. Reglas físicas. Ninguna variante (sombrero, cabello largo, falda, vestido, tacones, silueta mujer) puede cruzar el instrumento ni el asiento, ni bajar del piso, y las manos siguen a ≤ 3 cm de sus contactos. Agrega una prueba que, para CADA diseño predeterminado y CADA instrumento que admite músico (posturaDeMusico, con cada postura permitida), use analizarPlano de app/banco3d-analisis.ts y exija: informe.internos vacío, cada contacto ≤ 0,03 m y ningún aviso de piso. Si algo falla, corrige el modelo; no relajes la prueba.
+5. Reglas físicas. Ninguna variante (sombrero, cabello largo, falda, vestido, tacones, silueta mujer) puede cruzar el instrumento ni el asiento, ni bajar del piso, y las manos siguen a ≤ 3 cm de sus contactos. Agrega una prueba que, para CADA diseño predeterminado y CADA instrumento que admite músico (posturaDeMusico, con cada postura permitida), use analizarPlano de frontend/banco3d-analisis.ts y exija: informe.internos vacío, cada contacto ≤ 0,03 m y ningún aviso de piso. Si algo falla, corrige el modelo; no relajes la prueba.
 
 6. Rendimiento. El modelo se guarda en caché por elemento (modeloLocal); comprueba que cambiar la apariencia redibuja y que mover un equipo con 10 músicos personalizados sigue fluido (mide el tiempo de un dibujo antes y después).
 

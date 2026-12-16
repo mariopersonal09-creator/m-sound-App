@@ -1,6 +1,6 @@
 // Día 25: migración entre versiones (la tabla de la versión 1 está vacía).
 import { describe, expect, it } from "vitest";
-import { migrarEscenario, PASOS_MIGRACION, type PasoMigracion } from "../../core/escenario_migracion.ts";
+import { migrarEscenario, PASOS_MIGRACION, type PasoMigracion } from "../../backend/core/escenario_migracion.ts";
 
 describe("migración de escenarios", () => {
   it("en la versión 1 no hay pasos", () => {

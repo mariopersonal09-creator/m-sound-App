@@ -1,6 +1,6 @@
 // Captura simulada: lo que grabaría el micrófono si el barrido pasara por una cadena con
 // latencia conocida y una respuesta al impulso conocida (pocas muestras distintas de 0).
-import { makeSweep, sweepBand } from "../../core/barrido.ts";
+import { makeSweep, sweepBand } from "../../backend/core/barrido.ts";
 import { seededRandom } from "./ayudas_wav.ts";
 
 export const RATE = 48000;

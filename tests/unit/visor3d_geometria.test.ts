@@ -1,13 +1,16 @@
 // Visor 3D: cámara, proyección, rayo del cursor, prismas, color y celdas.
 import { describe, expect, it } from "vitest";
-import { ubicarElementos } from "../../core/arreglo.ts";
-import { puntoDelPlano, type MallaCorte } from "../../core/corte.ts";
-import type { Punto3D } from "../../core/geometria.ts";
+import { ubicarElementos } from "../../backend/core/arreglo.ts";
+import { puntoDelPlano, type MallaCorte } from "../../backend/core/corte.ts";
+import type { Punto3D } from "../../backend/core/geometria.ts";
 import {
-  acercar, baseCamara, CAJA_SIMBOLO, camaraInicial, caraVisible, celdaEnPunto, celdasCorte, celdasPlanta, centroDe,
-  colorDeNivel, envolvente, escalonesLeyenda, FONDO_MAPA, INCLINACION_MAXIMA, INCLINACION_MINIMA, orbitar,
-  ordenarPorProfundidad, prismaCaja, prismaElemento, proyectar, puntaOrientacion, RAMPA, rayoAlPlano, type Camara,
-} from "../../core/visor3d_geometria.ts";
+  CAJA_SIMBOLO, celdasCorte, celdasPlanta, centroDe, colorDeNivel, envolvente, escalonesLeyenda, FONDO_MAPA,
+  prismaCaja, prismaElemento, puntaOrientacion, RAMPA,
+} from "../../backend/core/visor3d_geometria.ts";
+import {
+  acercar, baseCamara, camaraInicial, caraVisible, celdaEnPunto, INCLINACION_MAXIMA, INCLINACION_MINIMA, orbitar,
+  ordenarPorProfundidad, proyectar, rayoAlPlano, type Camara,
+} from "../../frontend/camara3d.ts";
 
 const lienzo = { ancho: 800, alto: 600 };
 const camara = (extra: Partial<Camara> = {}): Camara =>

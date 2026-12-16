@@ -1,0 +1,220 @@
+// Página Mi cuenta: sesión, planos y escenarios guardados en el backend.
+
+import * as api from "./api.ts";
+import type { MetaDocumento, TipoDocumento } from "./api.ts";
+
+const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+
+const abierta = $<HTMLDivElement>("c-abierta");
+const formulario = $<HTMLFormElement>("c-formulario");
+const nombre = $<HTMLInputElement>("c-nombre");
+const clave = $<HTMLInputElement>("c-clave");
+const mensaje = $<HTMLParagraphElement>("c-mensaje");
+const seccionPlanos = $<HTMLElement>("c-seccion-planos");
+const seccionEscenarios = $<HTMLElement>("c-seccion-escenarios");
+const resultadoAB = $<HTMLDivElement>("c-ab");
+
+function avisar(texto: string, error = false) {
+  mensaje.textContent = texto;
+  mensaje.dataset.error = String(error);
+}
+
+const textoError = (error: unknown) => (error instanceof Error ? error.message : "Algo salió mal.");
+
+function elemento<K extends keyof HTMLElementTagNameMap>(etiqueta: K, texto?: string, clase?: string): HTMLElementTagNameMap[K] {
+  const e = document.createElement(etiqueta);
+  if (texto !== undefined) e.textContent = texto;
+  if (clase) e.className = clase;
+  return e;
+}
+
+function boton(texto: string, accion: () => void | Promise<void>, clase?: string): HTMLButtonElement {
+  const b = elemento("button", texto, clase);
+  b.type = "button";
+  b.addEventListener("click", async () => {
+    b.disabled = true;
+    try {
+      await accion();
+    } catch (error) {
+      avisar(textoError(error), true);
+    } finally {
+      b.disabled = false;
+    }
+  });
+  return b;
+}
+
+function descargarJson(contenido: unknown, archivo: string) {
+  const url = URL.createObjectURL(new Blob([JSON.stringify(contenido, null, 2)], { type: "application/json;charset=utf-8" }));
+  const a = elemento("a");
+  a.href = url;
+  a.download = archivo;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+const nombreArchivo = (texto: string) => texto.replace(/[^\p{L}\p{N} ._-]+/gu, "").trim().replace(/\s+/g, "-") || "documento";
+
+async function mostrarLista(tipo: TipoDocumento) {
+  const cuerpo = $<HTMLTableSectionElement>(tipo === "planos" ? "c-planos" : "c-escenarios");
+  const documentos = await api.listar(tipo);
+  cuerpo.replaceChildren();
+  if (!documentos.length) {
+    const fila = elemento("tr");
+    const celda = elemento("td", tipo === "planos" ? "Todavía no hay planos guardados." : "Todavía no hay escenarios guardados.", "vacio");
+    celda.colSpan = 4;
+    fila.append(celda);
+    cuerpo.append(fila);
+    return;
+  }
+  for (const d of documentos) cuerpo.append(filaDocumento(tipo, d));
+}
+
+function filaDocumento(tipo: TipoDocumento, d: MetaDocumento): HTMLTableRowElement {
+  const fila = elemento("tr");
+  const acciones = elemento("div", undefined, "acciones");
+  if (tipo === "planos") {
+    const abrir = elemento("a", "Abrir en Stage Plot");
+    abrir.href = `./stage-plot.html?nube=${encodeURIComponent(d.id)}`;
+    acciones.append(abrir);
+  } else {
+    acciones.append(boton("Calcular A/B", () => calcular(d)));
+  }
+  acciones.append(
+    boton("Descargar", async () => {
+      const { contenido } = await api.leer(tipo, d.id);
+      descargarJson(contenido, `${nombreArchivo(d.nombre)}${tipo === "planos" ? ".msound-stage.json" : ".msound.json"}`);
+    }),
+    boton("Borrar", async () => {
+      if (!confirm(`¿Borrar «${d.nombre}» de tu cuenta? No se puede deshacer.`)) return;
+      await api.borrar(tipo, d.id);
+      avisar(`«${d.nombre}» borrado.`);
+      await mostrarLista(tipo);
+    }, "peligro"),
+  );
+  const accionesCelda = elemento("td");
+  accionesCelda.append(acciones);
+  fila.append(elemento("td", d.nombre), elemento("td", api.fechaCorta(d.actualizado)), elemento("td", api.tamano(d.bytes)), accionesCelda);
+  return fila;
+}
+
+interface FilaRetardo {
+  receptorNombre: string;
+  antes: { separacion: number; primera: number };
+  despues?: { separacion: number; primera: number };
+  empateAntes?: boolean;
+  empateDespues?: boolean;
+}
+
+const ms = (s: number) => `${(s * 1000).toFixed(3).replace(".", ",")} ms`;
+
+async function calcular(d: MetaDocumento) {
+  resultadoAB.replaceChildren(elemento("p", `Calculando «${d.nombre}» en el servidor…`, "sub"));
+  const r = await api.calcularAB(d.id);
+  const titulo = elemento("h3", `Cifras A/B · ${r.escenario.nombre}`);
+  if (r.tipo === "retardo") {
+    const datos = r.resultado as { nombres: string[]; filas: FilaRetardo[] };
+    const conB = datos.filas.some(f => f.despues);
+    const tabla = elemento("table");
+    const cabecera = elemento("tr");
+    for (const t of conB ? ["Receptor", "Separación en A", "Separación en B", "Llega primero en B"] : ["Receptor", "Separación en A", "Llega primero"]) {
+      cabecera.append(elemento("th", t));
+    }
+    tabla.append(cabecera);
+    for (const f of datos.filas) {
+      const fila = elemento("tr");
+      fila.append(elemento("td", f.receptorNombre), elemento("td", ms(f.antes.separacion)));
+      if (conB && f.despues) {
+        fila.append(elemento("td", ms(f.despues.separacion)), elemento("td", f.empateDespues ? "empate" : datos.nombres[f.despues.primera] ?? "—"));
+      } else {
+        fila.append(elemento("td", f.empateAntes ? "empate" : datos.nombres[f.antes.primera] ?? "—"));
+      }
+      tabla.append(fila);
+    }
+    const envoltura = elemento("div", undefined, "tabla-desplazable");
+    envoltura.append(tabla);
+    resultadoAB.replaceChildren(titulo, envoltura, elemento("p", "Calculado con el mismo núcleo (core/) que usa la interfaz.", "procedencia"));
+  } else {
+    const detalle = elemento("details");
+    detalle.append(elemento("summary", "Ver el resultado completo (JSON)"), elemento("pre", JSON.stringify(r.resultado, null, 2)));
+    resultadoAB.replaceChildren(titulo, elemento("p", "Comparación de arreglos calculada en el servidor. Para verla con gráficos, abre el escenario en la página Escenario.", "sub"), detalle);
+  }
+}
+
+async function mostrarSesion() {
+  let usuario: api.UsuarioPublico | null;
+  try {
+    usuario = await api.yo();
+  } catch (error) {
+    formulario.hidden = true;
+    avisar(textoError(error), true);
+    return;
+  }
+  abierta.hidden = !usuario;
+  formulario.hidden = !!usuario;
+  seccionPlanos.hidden = seccionEscenarios.hidden = !usuario;
+  resultadoAB.replaceChildren();
+  if (!usuario) return;
+  $<HTMLElement>("c-usuario").textContent = usuario.usuario;
+  try {
+    await Promise.all([mostrarLista("planos"), mostrarLista("escenarios")]);
+  } catch (error) {
+    avisar(textoError(error), true);
+  }
+}
+
+async function enviarSesion(accion: "entrar" | "registrar") {
+  if (!formulario.reportValidity()) return;
+  try {
+    const usuario = accion === "entrar" ? await api.entrar(nombre.value, clave.value) : await api.registrar(nombre.value, clave.value);
+    clave.value = "";
+    avisar(accion === "entrar" ? `Hola, ${usuario.usuario}.` : `Cuenta «${usuario.usuario}» creada.`);
+    await mostrarSesion();
+  } catch (error) {
+    avisar(textoError(error), true);
+    if (error instanceof api.ErrorApi && error.campo === "contrasena") clave.focus();
+    else if (error instanceof api.ErrorApi && error.campo === "usuario") nombre.focus();
+  }
+}
+
+formulario.addEventListener("submit", evento => {
+  evento.preventDefault();
+  void enviarSesion("entrar");
+});
+$<HTMLButtonElement>("c-registrar").addEventListener("click", () => {
+  clave.autocomplete = "new-password";
+  void enviarSesion("registrar");
+});
+$<HTMLButtonElement>("c-salir").addEventListener("click", async () => {
+  try {
+    await api.salir();
+    avisar("Sesión cerrada.");
+  } catch (error) {
+    avisar(textoError(error), true);
+  }
+  await mostrarSesion();
+});
+
+const subir = $<HTMLInputElement>("c-subir");
+subir.addEventListener("change", async () => {
+  const archivo = subir.files?.[0];
+  subir.value = "";
+  if (!archivo) return;
+  try {
+    if (archivo.size > 5 * 1024 * 1024) throw new Error("El escenario supera el tamaño máximo de 5 MB.");
+    let contenido: unknown;
+    try {
+      contenido = JSON.parse(await archivo.text());
+    } catch {
+      throw new Error("El archivo no contiene un JSON válido.");
+    }
+    const documento = await api.crear("escenarios", contenido);
+    avisar(`Escenario «${documento.nombre}» guardado en tu cuenta.`);
+    await mostrarLista("escenarios");
+  } catch (error) {
+    const detalles = error instanceof api.ErrorApi && error.detalles?.length ? ` ${error.detalles.slice(0, 3).join(" · ")}` : "";
+    avisar(textoError(error) + detalles, true);
+  }
+});
+
+void mostrarSesion();

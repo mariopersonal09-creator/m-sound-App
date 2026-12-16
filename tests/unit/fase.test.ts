@@ -1,7 +1,7 @@
 // Día 6: diferencia de fase.
 import { describe, expect, it } from "vitest";
-import { diferenciaDeFase, envolver, gradosARadianes } from "../../core/fase.ts";
-import { ErrorDeEntrada } from "../../core/validacion.ts";
+import { diferenciaDeFase, envolver, gradosARadianes } from "../../backend/core/fase.ts";
+import { ErrorDeEntrada } from "../../backend/core/validacion.ts";
 
 describe("envolver", () => {
   it("deja los ángulos en (−π, π]", () => {

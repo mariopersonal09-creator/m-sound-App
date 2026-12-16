@@ -9,7 +9,7 @@ igual que en las etapas anteriores.
 
 ---
 
-## 13. Geometría del arreglo — `core/arreglo.ts`
+## 13. Geometría del arreglo — `backend/core/arreglo.ts`
 
 | | |
 |---|---|
@@ -19,7 +19,7 @@ igual que en las etapas anteriores.
 | Límites | **Bisagra delantera y sin separación entre elementos** (supuesto). Hasta 64 elementos; ángulos entre 0° y 90°; el último elemento no puede pasar de −90° |
 | Pruebas | `tests/unit/arreglo.test.ts` |
 
-## 14. Elemento sintético y motor del arreglo — `core/elemento.ts`, `core/motor_arreglo.ts`
+## 14. Elemento sintético y motor del arreglo — `backend/core/elemento.ts`, `backend/core/motor_arreglo.ts`
 
 | | |
 |---|---|
@@ -29,7 +29,7 @@ igual que en las etapas anteriores.
 | Límites | Cada elemento es una fuente puntual en su centro acústico; la directividad sale del modelo de campo lejano. Frecuencias por banda: 16 por cada «diente» de lo que cambia en la banda, entre 16 y 8192. En coherente cuentan la dispersión de llegadas entre elementos (regla de la sección 10) **más** el tamaño del elemento / c (su directividad cambia con f); en incoherente, solo el tamaño / c. Máximo 60 millones de evaluaciones (puntos × frecuencias × elementos), que se cuentan **antes** de calcular; una página puede pedir un límite menor (la del arreglo usa 10 millones por etapa) |
 | Pruebas | `tests/unit/motor_arreglo.test.ts` |
 
-## 15. Corte vertical y perfil del frente al fondo — `core/corte.ts`
+## 15. Corte vertical y perfil del frente al fondo — `backend/core/corte.ts`
 
 | | |
 |---|---|
@@ -38,7 +38,7 @@ igual que en las etapas anteriores.
 | Límites | Sin suelo ni reflexiones; público plano |
 | Pruebas | `tests/unit/corte.test.ts` |
 
-## 16. Uniformidad y comparación A/B — `core/uniformidad.ts`
+## 16. Uniformidad y comparación A/B — `backend/core/uniformidad.ts`
 
 | | |
 |---|---|
@@ -49,7 +49,7 @@ igual que en las etapas anteriores.
 | Ejemplos probados | Ver [caso_aceptacion_p3.md](caso_aceptacion_p3.md): una columna recta frente a una curva en J, a 2 kHz |
 | Pruebas | `tests/unit/uniformidad.test.ts`, `tests/aceptacion/caso_p3.test.ts` |
 
-## 17. Perfil comercial — `core/perfil_arreglo.ts`
+## 17. Perfil comercial — `backend/core/perfil_arreglo.ts`
 
 | | |
 |---|---|

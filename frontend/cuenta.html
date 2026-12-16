@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mi cuenta · M-Sound</title>
+<link rel="stylesheet" href="./estilos.css">
+<link rel="stylesheet" href="./escenario.css">
+<link rel="stylesheet" href="./cuenta.css">
+</head>
+<body>
+<header class="cabecera">
+  <p class="marca">M<span>-SOUND</span></p>
+  <h1>Mi cuenta</h1>
+  <p class="sub">Guarda tus planos del Stage Plot y tus escenarios en el servidor de M Sound y calcula sus cifras A/B. Necesita la app abierta con <code>npm start</code>. <a href="./index.html">← Volver al inicio</a></p>
+</header>
+
+<main>
+  <section class="tarjeta ancha" aria-labelledby="t-sesion">
+    <h2 id="t-sesion">Sesión</h2>
+    <div id="c-abierta" hidden>
+      <p>Sesión iniciada como <strong id="c-usuario"></strong>.</p>
+      <button type="button" id="c-salir">Cerrar sesión</button>
+    </div>
+    <form id="c-formulario" class="cuenta-formulario" hidden>
+      <label>Usuario<input id="c-nombre" name="usuario" autocomplete="username" required minlength="3" maxlength="32"></label>
+      <label>Contraseña<input id="c-clave" name="contrasena" type="password" autocomplete="current-password" required minlength="8" maxlength="200"></label>
+      <div class="fila-botones">
+        <button type="submit" id="c-entrar">Entrar</button>
+        <button type="button" id="c-registrar">Crear cuenta</button>
+      </div>
+      <p class="sub">Usuario: de 3 a 32 caracteres (letras sin tilde, números, punto o guion). Contraseña: al menos 8 caracteres.</p>
+    </form>
+    <p id="c-mensaje" aria-live="polite"></p>
+  </section>
+
+  <section class="tarjeta ancha" aria-labelledby="t-planos" id="c-seccion-planos" hidden>
+    <h2 id="t-planos">Planos del Stage Plot</h2>
+    <p class="sub">Para guardar uno nuevo, ábrelo en el <a href="./stage-plot.html">Stage Plot Designer</a> y pulsa <strong>Guardar en mi cuenta</strong>.</p>
+    <div class="tabla-desplazable"><table>
+      <thead><tr><th>Nombre</th><th>Actualizado</th><th>Tamaño</th><th>Acciones</th></tr></thead>
+      <tbody id="c-planos"></tbody>
+    </table></div>
+  </section>
+
+  <section class="tarjeta ancha" aria-labelledby="t-escenarios" id="c-seccion-escenarios" hidden>
+    <h2 id="t-escenarios">Escenarios</h2>
+    <div class="fila-botones">
+      <label class="boton-archivo">Subir escenario…<input id="c-subir" type="file" accept=".json,application/json"></label>
+    </div>
+    <div class="tabla-desplazable"><table>
+      <thead><tr><th>Nombre</th><th>Actualizado</th><th>Tamaño</th><th>Acciones</th></tr></thead>
+      <tbody id="c-escenarios"></tbody>
+    </table></div>
+    <div id="c-ab" aria-live="polite"></div>
+  </section>
+</main>
+
+<script type="module" src="./dist/frontend/cuenta.js"></script>
+</body>
+</html>
