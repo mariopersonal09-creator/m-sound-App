@@ -172,6 +172,9 @@ li[data-gravedad="media"] .plot-gravedad { color: var(--aviso); }
 .plot-unidad { display: inline-flex; align-items: center; gap: var(--pl-espacio-2); margin: 0; font-size: var(--pl-texto-pequeno); color: var(--tenue); }
 .plot-unidad select { width: auto; padding: var(--pl-espacio-1) var(--pl-espacio-2); font-size: var(--pl-texto-pequeno); }
 .plot-opciones-3d { display: flex; gap: var(--pl-espacio-3); }
+/* Rótulos, Rejilla y Fotos: a la vista en todas las vistas, no dentro de «Más opciones». */
+.plot-mostrar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--pl-espacio-3); }
+.plot-mostrar label { margin: 0; font-size: var(--pl-texto-pequeno); color: var(--tenue); white-space: nowrap; }
 .plot-opciones-3d label { font-size: var(--pl-texto-pequeno); color: var(--tenue); }
 .plot-inventario .plot-medidas { white-space: nowrap; }
 #inventario-plano { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); gap: var(--pl-espacio-2); align-items: start; }

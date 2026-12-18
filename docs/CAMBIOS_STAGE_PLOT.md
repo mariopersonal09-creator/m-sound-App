@@ -167,4 +167,6 @@ Ya existe `deshacer` en `stage-plot.ts` y el plano se guarda en `localStorage`. 
 - [x] El vínculo con el plano de la cuenta (id y revisión) se guarda junto al borrador (`msound:stage-plot:nube`). Al recargar, «Guardar en mi cuenta» actualiza ese plano en vez de crear una copia.
 - [x] «Nuevo plano», «Cargar ejemplo» y «Abrir plano» sueltan el vínculo solo si el plano se reemplazó; cancelar la confirmación lo conserva.
 - [x] Si otra pestaña cambia el borrador, esta avisa antes de pisarlo y, al guardar, dice que reemplazó los cambios de la otra. El vínculo con la cuenta se sincroniza entre pestañas.
+- [x] Rótulos, Rejilla y Fotos salen de «Más opciones» a la barra de la vista y funcionan en 3D, Frente y Planta 2D. En planta, sin rótulos solo el seleccionado lleva nombre y sin rejilla quedan contorno, frente y medidas totales. Se recuerdan en el navegador. La impresión de la planta sigue completa.
+- [x] Levantamiento funcional interno en `docs/interno/levantamiento-stage-plot.md` (borrador, no va en la app).
 - Comprobado en el navegador: recarga → PUT al mismo plano con su revisión; cancelar/aceptar «Nuevo plano»; aviso entre dos pestañas. Pruebas en `stage-plot-nube.test.ts`.

@@ -192,7 +192,7 @@ function repintar() {
   dibujarPlano(ctx, planoVisible(plano), width, height, idSeleccionado, false, visor.fotos, medicion, rectanguloDeArea(), {
     camara: camaraPlanta, seleccion: new Set(seleccion.map(equipo => equipo.id)), mostrarGiro: !marcados.size && !modoMultiple,
     rectangulo: gestoPlanta?.tipo === "seleccion" && gestoPlanta.movido ? rectanguloEntre(gestoPlanta.inicio, gestoPlanta.ultimo) : undefined,
-    arrastrados: arrastre, inicioCota,
+    arrastrados: arrastre, inicioCota, rotulos: visor.etiquetas, rejilla: visor.guias,
     cotaPrevia: inicioCota && cursorCota && distanciaEntre(inicioCota, cursorCota) > 0 ? { a: inicioCota, b: cursorCota } : undefined,
   });
 }
@@ -3229,10 +3229,31 @@ control("encuadrar-plano").addEventListener("click", () => {
   actualizarZoomPlanta();
   repintar();
 });
+// Rótulos, Rejilla y Fotos valen para 3D, Frente y Planta 2D, y se recuerdan en este navegador.
+const CLAVE_MOSTRAR = "msound:stage-plot:mostrar";
+let preferenciasMostrar: Record<string, boolean> = {};
+try {
+  const guardadas: unknown = JSON.parse(localStorage.getItem(CLAVE_MOSTRAR) ?? "{}");
+  if (guardadas && typeof guardadas === "object") preferenciasMostrar = guardadas as Record<string, boolean>;
+} catch { /* Preferencias dañadas: se usan las de fábrica. */ }
 for (const [id, propiedad] of [["rotulos-3d", "etiquetas"], ["guias-3d", "guias"], ["haces-3d", "haces"], ["fotos-escenario", "fotos"]] as const) {
   const campo = control<HTMLInputElement>(id);
-  campo.addEventListener("change", () => { visor[propiedad] = campo.checked; mostrarCreditos(); repintar(); });
+  if (typeof preferenciasMostrar[propiedad] === "boolean" && propiedad !== "haces") {
+    campo.checked = preferenciasMostrar[propiedad];
+    visor[propiedad] = campo.checked;
+  }
+  campo.addEventListener("change", () => {
+    visor[propiedad] = campo.checked;
+    if (propiedad !== "haces") {
+      preferenciasMostrar[propiedad] = campo.checked;
+      try { localStorage.setItem(CLAVE_MOSTRAR, JSON.stringify(preferenciasMostrar)); } catch { /* La preferencia queda en memoria. */ }
+    }
+    mostrarCreditos();
+    repintar();
+    if (propiedad === "fotos") void refrescarFotos();
+  });
 }
+if (!visor.fotos || !visor.etiquetas || !visor.guias) { mostrarCreditos(); repintar(); }
 const interruptorMusicos = control<HTMLInputElement>("musicos-escenario");
 function sincronizarMusicos() {
   visor.musicos = plano.mostrarMusicos ?? true;

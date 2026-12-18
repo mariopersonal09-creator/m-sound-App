@@ -88,6 +88,11 @@
             </div>
             <button id="seleccion-multiple" type="button" aria-pressed="false" hidden>Seleccionar varios</button>
             </div>
+            <div class="plot-mostrar" role="group" aria-label="Mostrar en el escenario">
+              <label class="casilla" title="Nombres de los equipos. El seleccionado conserva el suyo."><input id="rotulos-3d" type="checkbox" checked> Rótulos</label>
+              <label class="casilla" title="Líneas de medida del piso. Las medidas totales siguen visibles."><input id="guias-3d" type="checkbox" checked> Rejilla</label>
+              <label class="casilla" title="Fotos de los equipos en lugar de símbolos"><input id="fotos-escenario" type="checkbox" checked> Fotos</label>
+            </div>
           </div>
           <details class="plot-capas" id="mas-opciones">
             <summary>Más opciones <span id="resumen-capas"></span></summary>
@@ -101,8 +106,6 @@
               <select id="unidad-vista" aria-label="Unidades de las cotas del escenario"><option value="m">m</option><option value="ft">ft-in</option></select>
             </label>
             <div id="opciones-3d" class="plot-opciones-3d">
-              <label class="casilla"><input id="rotulos-3d" type="checkbox" checked> Rótulos</label>
-              <label class="casilla"><input id="guias-3d" type="checkbox" checked> Rejilla</label>
               <label class="casilla" title="Vista aproximada de la dirección de las luminarias"><input id="haces-3d" type="checkbox"> Haces</label>
             </div>
             <div id="opciones-planta" class="plot-opciones-planta" hidden>
@@ -110,7 +113,6 @@
               <label class="casilla"><input id="mostrar-cotas" type="checkbox" checked> Mostrar e imprimir cotas</label>
               <a href="./stage-plot-simbolos-muestra.html">Muestra de símbolos</a>
             </div>
-            <label class="casilla plot-mostrar-fotos"><input id="fotos-escenario" type="checkbox" checked> Fotos</label>
             </div>
             <h3>Capas visibles</h3>
             <div class="plot-capas-cuerpo" role="group" aria-label="Capas visibles del escenario">

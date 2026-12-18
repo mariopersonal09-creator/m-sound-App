@@ -173,7 +173,7 @@ function linea(ctx: CanvasRenderingContext2D, x1: number, y1: number, x2: number
 const fuenteOrientacion = "600 11px Inter, 'Segoe UI', sans-serif";
 const distanciaRotuloPublico = 34;
 
-function rejilla(ctx: CanvasRenderingContext2D, vista: Vista, plano: Plano, exportado: boolean) {
+function rejilla(ctx: CanvasRenderingContext2D, vista: Vista, plano: Plano, exportado: boolean, conLineas = true) {
   const { izquierda, arriba, ancho, alto, escala } = vista;
   const frente = arriba + alto;
   const derecha = izquierda + ancho;
@@ -186,13 +186,14 @@ function rejilla(ctx: CanvasRenderingContext2D, vista: Vista, plano: Plano, expo
   ctx.fillStyle = exportado ? "#415974" : "#a0b2c8";
   ctx.font = "11px ui-monospace, monospace";
   ctx.textAlign = "center";
-  for (let x = paso; x < plano.ancho; x += paso) {
+  // Sin rejilla quedan el contorno, la línea central, el frente y las medidas totales.
+  for (let x = paso; conLineas && x < plano.ancho; x += paso) {
     const px = izquierda + x * escala;
     linea(ctx, px, arriba, px, frente);
     if (derecha - px > 23) ctx.fillText(cota(x), px, frente + 16);
   }
   ctx.textAlign = "right";
-  for (let y = paso; y < plano.fondo; y += paso) {
+  for (let y = paso; conLineas && y < plano.fondo; y += paso) {
     const py = frente - y * escala;
     linea(ctx, izquierda, py, derecha, py);
     if (py - arriba > 18 && frente - py > 16) ctx.fillText(cota(y), izquierda - 7, py + 4);
@@ -518,6 +519,10 @@ interface EdicionPlanta {
   arrastrados?: ReadonlySet<string>;
   cotaPrevia?: CotaPlanta;
   inicioCota?: readonly [number, number];
+  /** Rótulos de los equipos no seleccionados (en pantalla). Por defecto, sí. */
+  rotulos?: boolean;
+  /** Líneas de la rejilla de medidas (en pantalla). Por defecto, sí. */
+  rejilla?: boolean;
 }
 
 function dibujarReferenciaHoja(ctx: CanvasRenderingContext2D, marca: Marca, letra: string, ancho: number, alto: number, ocupadas: Caja[]) {
@@ -567,7 +572,7 @@ export function dibujarPlano(ctx: CanvasRenderingContext2D, plano: Plano, ancho:
     ctx.font = "16px Inter, 'Segoe UI', sans-serif";
     ctx.fillText(`M-Sound · ${dimensionesDelPlano(plano, true)}${plano.areaImpresion ? ` · ${doc("areaDesde")} (${cota(plano.areaImpresion.x)}; ${cota(plano.areaImpresion.y)})` : ""}`, 38, 67);
   }
-  rejilla(ctx, vista, plano, exportado);
+  rejilla(ctx, vista, plano, exportado, exportado || edicion?.rejilla !== false);
   if (plano.capas && !plano.capas.length) {
     ctx.save();
     ctx.fillStyle = exportado ? "#8a4b00" : "#ffd27a";
@@ -650,6 +655,8 @@ export function dibujarPlano(ctx: CanvasRenderingContext2D, plano: Plano, ancho:
   for (const cota of cotas) {
     dibujarCota(ctx, vista, cota, exportado, conUnidad, (punto, nombre, color, fondo) => etiqueta(punto, nombre, color, fondo, false, true));
   }
+  // Con los rótulos apagados en pantalla, solo el equipo seleccionado lleva el suyo (igual que en 3D).
+  const conRotulos = exportado || edicion?.rotulos !== false;
   const rotulable = ({ limites }: Marca) => exportado || seCruzan(limites, { x: -8, y: -8, ancho: ancho + 16, alto: alto + 16 });
   if (!hoja && elegido && rotulable(elegido)) {
     dibujarEtiqueta(ctx, vista, ancho, alto, elegido, ocupadas, exportado, true);
@@ -659,7 +666,7 @@ export function dibujarPlano(ctx: CanvasRenderingContext2D, plano: Plano, ancho:
     if (hoja) {
       const letra = hoja.referencias.get(marca.elemento.id)?.letra;
       if (letra) dibujarReferenciaHoja(ctx, marca, letra, ancho, alto, ocupadas);
-    } else if (marca !== elegido && rotulable(marca)) dibujarEtiqueta(ctx, vista, ancho, alto, marca, ocupadas, exportado, false);
+    } else if (conRotulos && marca !== elegido && rotulable(marca)) dibujarEtiqueta(ctx, vista, ancho, alto, marca, ocupadas, exportado, false);
   }
   for (const rotulo of rotulosDeGrupo) rotulo();
   if (!exportado && edicion?.cotaPrevia) dibujarCota(ctx, vista, edicion.cotaPrevia, false, conUnidad, etiqueta, true);

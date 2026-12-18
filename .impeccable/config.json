@@ -1,0 +1,17 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "broken-image",
+        "value": "*",
+        "files": [
+          "frontend/stage-plot.html"
+        ],
+        "createdAt": "2026-12-18T04:43:02.932Z",
+        "reason": "Claude: #foto-elemento vive en un figure oculto y stage-plot.ts le asigna src al elegir un equipo con foto; no es una imagen rota"
+      }
+    ]
+  }
+}
