@@ -248,7 +248,7 @@ export function dibujarSimbolo(ctx: CanvasRenderingContext2D, elemento: Elemento
       break;
     }
     case "tambores": {
-      const n = elemento.tipo === "congasTres" ? 3 : 2;
+      const n = 2;
       const timbales = elemento.tipo === "timbales";
       const bongo = elemento.tipo === "bongo";
       const radio = Math.min(h, w / n) * .92;
@@ -270,7 +270,6 @@ export function dibujarSimbolo(ctx: CanvasRenderingContext2D, elemento: Elemento
       disco(0, doble ? -.13 : 0, .18, "#a37c49");
       break;
     }
-    case "cajon": caja(-r, -r, 2 * r, 2 * r, 2); circulo(0, r * 0.35, r * 0.28, fondo); break;
     case "microfono": {
       switch (elemento.tipo) {
         // Como en el 3D, con giro 0 la cápsula apunta al frente (abajo en la planta), hacia la fuente que capta.
@@ -302,18 +301,24 @@ export function dibujarSimbolo(ctx: CanvasRenderingContext2D, elemento: Elemento
       break;
     }
     case "amplificador": {
-      const cabezote = elemento.tipo === "cabezoteBajo", gabinete = elemento.tipo === "gabineteBajo";
-      bloque(-.94, -.90, 1.88, 1.8, fondo);
-      if (gabinete) {
-        bloque(-.68, -.65, 1.36, 1.20, suave);
-        bloque(-.38, -.29, .76, .32, fondo);
-        for (const x of [-.65, .65]) bloque(x - .10, .55, .20, .18, color);
-      } else {
-        bloque(-.79, cabezote ? .29 : -.68, 1.58, .40, "#77715e");
-        for (const x of [-.55, -.22, .11, .44]) disco(x, cabezote ? .49 : -.48, .11, fondo);
-        if (cabezote) for (const y of [-.56, -.40, -.24]) segmento(-.63, y, .63, y);
-        else bloque(-.41, .20, .82, .36, suave);
+      const combo = elemento.tipo === "ampliGuitarra";
+      ctx.lineWidth = Math.min(1.4, r * .065);
+      base();
+      if (elemento.tipo === "gabineteBajo") {
+        for (const x of [-.92, .68]) for (const y of [-.91, .58]) bloque(x, y, .24, .33, suave);
+        bloque(-.58, .7, 1.16, .16, "#384556");
+        break;
       }
+      if (combo) {
+        bloque(-.32, -.18, .64, .36, "#161c21");
+        for (const x of [-.32, .23]) bloque(x, -.21, .09, .42, color);
+      } else {
+        for (const x of [-.79, .17]) for (let i = 0; i < 5; i++)
+          segmento(x, -.58 + .21 * i, x + .62, -.58 + .21 * i);
+      }
+      bloque(-.91, .46, 1.82, .46, combo ? "#d6b073" : "#909ba4");
+      ctx.strokeStyle = fondo;
+      for (let i = 0; i < 8; i++) disco(-.77 + i * .22, .69, .074, i === 7 ? "#ff6b3f" : fondo);
       break;
     }
     case "luz": {
@@ -374,15 +379,29 @@ export function dibujarSimbolo(ctx: CanvasRenderingContext2D, elemento: Elemento
       break;
     }
     case "energia":
-      circulo(0, 0, r * 0.95);
+      base();
+      ctx.lineWidth = 1;
+      bloque(-.84, -.89, 1.68, 1.78, "#456950");
+      for (const x of [-.54, 0, .54]) bloque(x - .21, -.49, .42, .98, fondo);
       ctx.strokeStyle = impreso ? "#f0f4ee" : acento;
       ctx.lineWidth = .85;
       poligono([[r * .12, -r * .62], [-r * .38, r * .10], [-r * .02, r * .10],
         [-r * .14, r * .62], [r * .38, -r * .14], [r * .02, -r * .14]], "#eff4e9");
       break;
     case "acordeon": {
-      base(); caja(-w, -h, w * 0.5, alto, 2); caja(w * 0.5, -h, w * 0.5, alto, 2);
-      for (let i = 1; i < 6; i++) { const x = -w * 0.5 + (w / 6) * i; raya(x, -h * 0.8, x, h * 0.8); }
+      ctx.lineWidth = Math.min(1.3, r * .08);
+      bloque(-.54, -.78, 1.08, 1.56, "#313143");
+      for (const x of [-.98, .52]) {
+        bloque(x, -.94, .46, 1.88, "#ae463a");
+        segmento(x + .07, -.67, x + .39, -.67);
+        segmento(x + .07, .67, x + .39, .67);
+      }
+      ctx.strokeStyle = "#cfaa87";
+      const n = ancho >= 68 ? 10 : 5;
+      for (let i = 0; i < n; i++) {
+        const x = (i + .5) / n - .5;
+        segmento(x, -.82, x, .82);
+      }
       break;
     }
     case "viento": {
@@ -452,12 +471,14 @@ export function dibujarSimbolo(ctx: CanvasRenderingContext2D, elemento: Elemento
     }
     case "conexion": {
       if (elemento.tipo === "di") {
-        bloque(-0.72, -0.79, 1.44, 1.58, suave);
-        disco(0, -0.43, 0.31, fondo); disco(-0.29, 0.44, 0.14, color); disco(0.29, 0.44, 0.14, color);
-        segmento(-0.43, 0.04, 0.43, 0.04);
+        base(); ctx.lineWidth = 1;
+        bloque(-.84, -.95, 1.68, 1.9, "#30739a");
+        bloque(-.52, -.22, 1.04, .19, "#bfd5df");
+        for (const x of [-.42, .42]) disco(x, .71, .15, fondo);
       } else if (elemento.tipo === "caja") {
-        bloque(-0.88, -0.76, 1.76, 1.52, suave);
-        for (const x of [-0.53, 0, 0.53]) for (const y of [-0.36, 0.36]) disco(x, y, 0.19, fondo);
+        base(); ctx.lineWidth = 1;
+        bloque(-.84, -.95, 1.68, 1.9, "#485764");
+        for (const x of [-.56, 0, .56]) for (const y of [-.42, .42]) disco(x, y, .24, fondo);
       } else {
         bloque(-0.62, -0.48, 1.24, 1.17, suave); segmento(-0.44, -0.46, -0.54, -0.89);
         bloque(-0.44, -0.21, 0.88, 0.37, "#9eb0a8"); disco(0.38, 0.43, 0.13, color);

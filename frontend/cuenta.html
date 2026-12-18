@@ -11,32 +11,45 @@
 <body>
 <header class="cabecera">
   <p class="marca">M<span>-SOUND</span></p>
-  <h1>Mi cuenta</h1>
-  <p class="sub">Guarda tus planos del Stage Plot y tus escenarios en el servidor de M Sound y calcula sus cifras A/B. Necesita la app abierta con <code>npm start</code>. <a href="./index.html">← Volver al inicio</a></p>
+  <h1 id="titulo-cuenta">Iniciar sesión</h1>
+  <a id="volver-inicio" hidden href="./index.html">Ir al inicio →</a>
 </header>
 
 <main>
   <section class="tarjeta ancha" aria-labelledby="t-sesion">
-    <h2 id="t-sesion">Sesión</h2>
+    <h2 id="t-sesion">Acceso a M-Sound</h2>
     <div id="c-abierta" hidden>
-      <p>Sesión iniciada como <strong id="c-usuario"></strong>.</p>
+      <p><strong id="c-usuario"></strong></p>
+      <p id="c-perfil" class="sub"></p>
       <button type="button" id="c-salir">Cerrar sesión</button>
+      <details id="c-correo" hidden>
+        <summary>Correo de recuperación: <span id="c-correo-actual"></span></summary>
+        <form id="c-correo-formulario" class="cuenta-formulario">
+          <label>Correo nuevo<input id="c-correo-nuevo" type="email" autocomplete="email" required maxlength="254"></label>
+          <label>Tu contraseña<input id="c-correo-clave" type="password" autocomplete="current-password" required maxlength="200"></label>
+          <div class="fila-botones"><button type="submit">Guardar correo</button></div>
+        </form>
+      </details>
     </div>
     <form id="c-formulario" class="cuenta-formulario" hidden>
-      <label>Usuario<input id="c-nombre" name="usuario" autocomplete="username" required minlength="3" maxlength="32"></label>
-      <label>Contraseña<input id="c-clave" name="contrasena" type="password" autocomplete="current-password" required minlength="8" maxlength="200"></label>
+      <label id="c-campo-cliente" hidden>Nombre completo<input id="c-cliente" name="nombreCompleto" autocomplete="name" required maxlength="120" disabled></label>
+      <label id="c-campo-nombre">Usuario<input id="c-nombre" name="usuario" autocomplete="username" required minlength="3" maxlength="32"></label>
+      <label id="c-campo-clave"><span id="c-texto-clave">Contraseña</span><input id="c-clave" name="contrasena" type="password" autocomplete="current-password" required maxlength="200"></label>
+      <label id="c-campo-correo" hidden>Correo electrónico<input id="c-direccion" name="correo" type="email" autocomplete="email" required maxlength="254" disabled></label>
       <div class="fila-botones">
         <button type="submit" id="c-entrar">Entrar</button>
         <button type="button" id="c-registrar">Crear cuenta</button>
+        <button type="button" id="c-olvido" hidden>Olvidé mi contraseña</button>
       </div>
-      <p class="sub">Usuario: de 3 a 32 caracteres (letras sin tilde, números, punto o guion). Contraseña: al menos 8 caracteres.</p>
+      <p class="sub" id="c-ayuda"></p>
     </form>
     <p id="c-mensaje" aria-live="polite"></p>
   </section>
 
   <section class="tarjeta ancha" aria-labelledby="t-planos" id="c-seccion-planos" hidden>
     <h2 id="t-planos">Planos del Stage Plot</h2>
-    <p class="sub">Para guardar uno nuevo, ábrelo en el <a href="./stage-plot.html">Stage Plot Designer</a> y pulsa <strong>Guardar en mi cuenta</strong>.</p>
+    <p class="sub">Para guardar uno nuevo, ábrelo en el <a href="./stage-plot.html">Stage Plot Designer</a> y pulsa <strong>Guardar en mi cuenta</strong></p>
+      <p id="c-perfil" class="sub"></p>
     <div class="tabla-desplazable"><table>
       <thead><tr><th>Nombre</th><th>Actualizado</th><th>Tamaño</th><th>Acciones</th></tr></thead>
       <tbody id="c-planos"></tbody>

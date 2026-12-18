@@ -55,7 +55,8 @@ describe("símbolos de la planta", () => {
   });
 
   it.each([
-    ["guitarra", "bajo"], ["pa", "sub", "monitor"], ["congas", "timbales", "bongo"],
+    ["guitarra", "bajo"], ["pa", "sub", "monitor"], ["congas", "congasTres", "timbales", "bongo"],
+    ["energia", "di", "caja"],
     ["cajaVallenata", "redoblante", "tom", "tomPiso", "bombo", "tamborAlegre"],
     ["luz", "parLed", "beam", "wash", "blinder", "barraLed"], ["ampliGuitarra", "gabineteBajo", "cabezoteBajo"],
     ["platillo", "hiHat"], ["tarima", "alfombra"], ["bateria", "bateriaCompacta", "bateriaMalla"],

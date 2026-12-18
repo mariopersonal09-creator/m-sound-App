@@ -1,18 +1,20 @@
+import { movimiento } from "./stage-plot-dinamica.ts";
 // Banco de pruebas 3D: análisis geométrico del montaje, sin DOM.
 // Detecta cruces entre piezas (GJK sobre la envolvente convexa de cada pieza), piezas bajo el piso
 // o fuera de la tarima, y mide la distancia de las manos del músico a sus puntos de contacto.
-import { equipo, montajeMusico, type Pieza } from "./stage-plot-equipo.ts";
-import { giroZ, sumar, type Vector } from "./stage-plot-espacio.ts";
-import { tipos, type Elemento, type Plano } from "./stage-plot-modelo.ts";
+import { piezasLocales, montajeMusico, type Pieza } from "./stage-plot-equipo.ts";
+import { limitesPiezas } from "./stage-plot-poses.ts";
+import { cargaVertical, cargaInstrumento, equilibrio, type Traccion } from "./stage-plot-equilibrio.ts";
+import { contiene, giroZ, escalar, producto, restar as resta, sumar, type Vector } from "./stage-plot-espacio.ts";
+import { centroide, encoger, seCruzan } from "./stage-plot-cruces.ts";
+import { sobreTablero, tipos, type Elemento, type Plano } from "./stage-plot-modelo.ts";
 
 /** Holgura de cruce: un roce de menos de 3 mm no cuenta como que una pieza atraviesa a otra. */
 export const TOLERANCIA_CRUCE = 0.003;
 
-const resta = (a: Vector, b: Vector): Vector => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
-const punto = (a: Vector, b: Vector) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-const cruz = (a: Vector, b: Vector): Vector => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
-const opuesto = (a: Vector): Vector => [-a[0], -a[1], -a[2]];
-const largo = (a: Vector) => Math.hypot(a[0], a[1], a[2]);
+export { encoger, seCruzan };
+
+const largo = (v: Vector) => Math.hypot(...v);
 
 export interface Caja { min: Vector; max: Vector }
 
@@ -27,90 +29,6 @@ export function cajaDe(puntos: Vector[]): Caja {
 
 const solapan = (a: Caja, b: Caja) => a.min[0] < b.max[0] && b.min[0] < a.max[0]
   && a.min[1] < b.max[1] && b.min[1] < a.max[1] && a.min[2] < b.max[2] && b.min[2] < a.max[2];
-
-function centroide(puntos: Vector[]): Vector {
-  const c: Vector = [0, 0, 0];
-  for (const p of puntos) { c[0] += p[0]; c[1] += p[1]; c[2] += p[2]; }
-  return [c[0] / puntos.length, c[1] / puntos.length, c[2] / puntos.length];
-}
-
-/** Encoge un conjunto convexo hacia su centro una distancia fija, para ignorar roces. */
-export function encoger(puntos: Vector[], distancia: number): Vector[] {
-  const c = centroide(puntos);
-  return puntos.map(p => {
-    const d = resta(p, c), l = largo(d);
-    if (l <= distancia) return c;
-    const f = (l - distancia) / l;
-    return [c[0] + d[0] * f, c[1] + d[1] * f, c[2] + d[2] * f];
-  });
-}
-
-function apoyo(puntos: Vector[], d: Vector): Vector {
-  let mejor = puntos[0], maximo = -Infinity;
-  for (const p of puntos) {
-    const v = punto(p, d);
-    if (v > maximo) { maximo = v; mejor = p; }
-  }
-  return mejor;
-}
-
-/** GJK: ¿se cruzan las envolventes convexas de dos nubes de puntos? */
-export function seCruzan(a: Vector[], b: Vector[]): boolean {
-  if (!a.length || !b.length) return false;
-  const minkowski = (d: Vector) => resta(apoyo(a, d), apoyo(b, opuesto(d)));
-  let d = resta(centroide(a), centroide(b));
-  if (largo(d) < 1e-12) d = [1, 0, 0];
-  let simplex: Vector[] = [minkowski(d)];
-  d = opuesto(simplex[0]);
-  for (let vuelta = 0; vuelta < 96; vuelta++) {
-    if (largo(d) < 1e-12) return true;
-    const nuevo = minkowski(d);
-    if (punto(nuevo, d) <= 0) return false;
-    simplex = [nuevo, ...simplex];
-    const paso = siguiente(simplex);
-    if (paso.contiene) return true;
-    simplex = paso.simplex;
-    d = paso.direccion;
-  }
-  return true;
-}
-
-interface Paso { simplex: Vector[]; direccion: Vector; contiene?: boolean }
-
-function linea([a, b]: Vector[]): Paso {
-  const ab = resta(b, a), ao = opuesto(a);
-  if (punto(ab, ao) > 0) {
-    const direccion = cruz(cruz(ab, ao), ab);
-    return largo(direccion) < 1e-14 ? { simplex: [a, b], direccion, contiene: true } : { simplex: [a, b], direccion };
-  }
-  return { simplex: [a], direccion: ao };
-}
-
-function triangulo([a, b, c]: Vector[]): Paso {
-  const ab = resta(b, a), ac = resta(c, a), ao = opuesto(a), abc = cruz(ab, ac);
-  if (punto(cruz(abc, ac), ao) > 0) {
-    if (punto(ac, ao) > 0) return { simplex: [a, c], direccion: cruz(cruz(ac, ao), ac) };
-    return linea([a, b]);
-  }
-  if (punto(cruz(ab, abc), ao) > 0) return linea([a, b]);
-  const lado = punto(abc, ao);
-  if (Math.abs(lado) < 1e-14) return { simplex: [a, b, c], direccion: abc, contiene: true };
-  return lado > 0 ? { simplex: [a, b, c], direccion: abc } : { simplex: [a, c, b], direccion: opuesto(abc) };
-}
-
-function tetraedro([a, b, c, d]: Vector[]): Paso {
-  const ab = resta(b, a), ac = resta(c, a), ad = resta(d, a), ao = opuesto(a);
-  if (punto(cruz(ab, ac), ao) > 0) return triangulo([a, b, c]);
-  if (punto(cruz(ac, ad), ao) > 0) return triangulo([a, c, d]);
-  if (punto(cruz(ad, ab), ao) > 0) return triangulo([a, d, b]);
-  return { simplex: [a, b, c, d], direccion: [0, 0, 0], contiene: true };
-}
-
-function siguiente(simplex: Vector[]): Paso {
-  if (simplex.length === 2) return linea(simplex);
-  if (simplex.length === 3) return triangulo(simplex);
-  return tetraedro(simplex);
-}
 
 // ─── Análisis del plano ───────────────────────────────────────────────
 
@@ -127,11 +45,95 @@ export interface Cruce {
   interno?: boolean;
 }
 
-export interface Contacto { elemento: string; nombre: string; que: string; desde: Vector; hasta: Vector; distancia: number }
+export interface Contacto { elemento: string; nombre: string; que: string; desde: Vector; hasta: Vector; distancia: number; yema?: boolean }
 
-export interface Aviso { elemento: string; nombre: string; texto: string; lugar: Vector }
+// Distancia a la cara superior finita. Una yema a la altura correcta pero fuera
+// del tambor o en la ranura entre dos teclas no debe contar como contacto.
+function masCercano(p: Vector, cara: Vector[]): Vector {
+  if (contiene([p[0],p[1]],cara)) return [p[0],p[1],cara[0][2]];
+  let mejor = cara[0], distancia = Infinity;
+  for (let i=0; i<cara.length; i++) {
+    const a=cara[i], b=cara[(i+1)%cara.length], dx=b[0]-a[0], dy=b[1]-a[1];
+    const t=Math.max(0,Math.min(1,((p[0]-a[0])*dx+(p[1]-a[1])*dy)/(dx*dx+dy*dy || 1)));
+    const q:Vector=[a[0]+dx*t,a[1]+dy*t,a[2]];
+    const d=largo(resta(p,q));
+    if(d<distancia){mejor=q;distancia=d;}
+  }
+  return mejor;
+}
+
+function contactosDeYemas(m: Montaje, e: Elemento, nombre: string): Contacto[] {
+  const dedos = (m.manos ?? []).filter(p=>p.yema);
+  if (!dedos.some(p=>p.pulsa || p.apoyoPiston || p.digitacion)) return [];
+  const instrumento=m.instrumento ?? [];
+  const cuerdas=instrumento.filter(p=>p.numeroCuerda!==undefined);
+  const total=new Set(cuerdas.map(p=>p.numeroCuerda)).size;
+  const caras = (m.instrumento ?? []).flatMap(p=>{
+    const tipo = p.caraContacto ?? (p.superficie === "marfil" ? "tecla" : p.contactoMano==="piston" ? "pistón" : undefined);
+    if(!tipo) return [];
+    const z = Math.max(...p.vertices.map(v=>v[2]));
+    const cara = p.vertices.filter(v=>Math.abs(v[2]-z)<1e-7);
+    return cara.length >= 3 ? [{tipo,cara}] : [];
+  });
+  const mundo=aMundo(e);
+  return dedos.flatMap((dedo,i)=>{
+    let tipo:string|undefined = dedo.pulsa ?? (dedo.apoyoPiston ? "pistón" : undefined);
+    if (!dedo.anilloSuave) return [];
+    const punto=centroide(dedo.vertices.slice(-dedo.anilloSuave));
+    let distancia=Infinity, meta:Vector|undefined;
+    const destino=dedo.digitacion;
+    if(dedo.respaldo){
+      tipo=dedo.respaldo;
+      const v=instrumento.find(p=>p.respaldo===tipo)?.vertices;
+      if(!v) return [];
+      // Rectángulo finito de la cara posterior del mástil o del costado de la caja.
+      const [a,b,c]=tipo==="dorso del mástil" ? [v[2],v[3],v[6]]
+        : tipo==="borde de bajos" ? [v[1],v[2],v[5]] : [v[0],v[3],v[4]];
+      const proyeccion=(fin:Vector)=>{
+        const eje=resta(fin,a);
+        return escalar(eje,Math.min(1,Math.max(0,producto(resta(punto,a),eje)/producto(eje,eje))));
+      };
+      meta=sumar(a,sumar(proyeccion(b),proyeccion(c)));
+      distancia=largo(resta(punto,meta));
+    } else if(destino && "boton" in destino){
+      const boton=instrumento.find(p=>p.boton===destino.boton);
+      if(!boton?.ladosCilindro) return [];
+      tipo=destino.boton;
+      meta=centroide(boton.vertices.slice(-boton.ladosCilindro));
+      distancia=largo(resta(punto,meta));
+    } else if(destino){
+      tipo=`cuerda ${total-destino.cuerda}`+(destino.traste ? ` · traste ${destino.traste}` : "");
+      // Medir contra segmentos finitos de la cuerda asignada, incluso si otra queda más cerca.
+      for(const p of cuerdas) {
+        if(p.numeroCuerda!==destino.cuerda) continue;
+        const frente=(j:number)=>centroide(p.vertices.slice(j,j+4).sort((a,b)=>a[1]-b[1]).slice(0,2));
+        const a=frente(0), eje=resta(frente(4),a);
+        const t=Math.min(1,Math.max(0,producto(resta(punto,a),eje)/producto(eje,eje)));
+        const q=sumar(a,escalar(eje,t)), d=largo(resta(punto,q));
+        if(d<distancia){distancia=d;meta=q;}
+      }
+    }
+    if(!tipo) return [];
+    for(const c of caras) if(c.tipo===tipo){
+      const q=masCercano(punto,c.cara), d=largo(resta(punto,q));
+      if(d<distancia){distancia=d;meta=q;}
+    }
+    if(!meta) return [];
+    const dedoNombre=["índice","medio","anular","meñique","pulgar"][i%5];
+    return [{elemento:e.id,nombre,que:`${i<5?"Izq.":"Der."} ${dedoNombre} → ${tipo}`,
+      desde:mundo(punto),hasta:mundo(meta),distancia,yema:true}];
+  });
+}
+
+export interface Aviso { elemento: string; nombre: string; texto: string; lugar: Vector; apoyoParcial?: boolean; exceso?: number }
 
 export interface FichaElemento {
+  equilibrio?:{
+    flexionCodos?:number[]; inclinacionMastil?:number;
+    derechaPostura:number; derechaEstatica:number;
+    kg:number; masaMusico:number; reaccion:number; centroInstrumento:Vector; centroConjunto:Vector; suelo:Vector;
+    margen:number; pieIzquierdo:number; tiras:Traccion[]; apoyoBajos:number; momento:number;
+  };
   id: string; nombre: string; tipo: string;
   posicion: Vector; giro: number;
   /** Medidas reales de las piezas en los ejes del elemento (ancho, fondo, alto), en metros. */
@@ -159,7 +161,7 @@ function piezasMundo(piezas: Pieza[], parte?: Parte): PiezaMundo[] {
 }
 
 type Montaje = Partial<Record<Parte, Pieza[]>> & {
-  manosCentro?: Vector[]; contactos?: Vector[]; boca?: Vector; boquilla?: Vector;
+  flexionCodos?:number[]; manosCentro?: Vector[]; contactos?: Vector[]; boca?: Vector; boquilla?: Vector;
 };
 
 function cruzarGrupos(a: PiezaMundo[], b: PiezaMundo[]): { piezas: number; lugar?: Vector } {
@@ -179,17 +181,20 @@ function cruzarGrupos(a: PiezaMundo[], b: PiezaMundo[]): { piezas: number; lugar
 export function analizarPlano(plano: Plano, musicos = plano.mostrarMusicos ?? true): Informe {
   const informe: Informe = { elementos: [], cruces: [], internos: [], contactos: [], avisos: [] };
   const mundo = new Map<string, PiezaMundo[]>();
+  const limites = new Map<string, Caja>();
+  const tarimas = plano.elementos.filter(t => t.tipo === "tarima");
 
   for (const e of plano.elementos) {
-    const piezas = piezasMundo(equipo(e, musicos));
+    const locales = piezasLocales(e, musicos);
+    const transformar = aMundo(e);
+    const piezas = piezasMundo(locales.map(p => ({ ...p, vertices: p.vertices.map(transformar) })));
     mundo.set(e.id, piezas);
     const nombre = nombreDe(e);
-    const locales = piezas.flatMap(p => p.puntos.map(v => giroZ([v[0] - e.x, v[1] - e.y, v[2] - e.z], -e.giro)));
-    const caja = locales.length ? cajaDe(locales) : { min: [0, 0, 0] as Vector, max: [0, 0, 0] as Vector };
+    const caja = piezas.length ? limitesPiezas(locales) : { min: [0, 0, 0] as Vector, max: [0, 0, 0] as Vector };
     const esquinas: Vector[] = [];
     for (const z of [caja.min[2], caja.max[2]]) for (const [x, y] of [[caja.min[0], caja.min[1]], [caja.max[0], caja.min[1]], [caja.max[0], caja.max[1]], [caja.min[0], caja.max[1]]])
       esquinas.push(aMundo(e)([x, y, z]));
-    const montaje = montajeMusico(e, musicos) as Montaje | undefined;
+    const montaje = montajeMusico(e, musicos, true) as Montaje | undefined;
     informe.elementos.push({
       id: e.id, nombre, tipo: e.tipo, posicion: [e.x, e.y, e.z], giro: e.giro,
       medidas: [caja.max[0] - caja.min[0], caja.max[1] - caja.min[1], caja.max[2] - caja.min[2]],
@@ -197,16 +202,54 @@ export function analizarPlano(plano: Plano, musicos = plano.mostrarMusicos ?? tr
     });
 
     // Piso y bordes de la tarima: solo para lo que está sobre ella.
+    const total = cajaDe(piezas.flatMap(p => [p.caja.min, p.caja.max]));
+    limites.set(e.id,total);
     if (e.z >= 0 && piezas.length) {
-      const total = cajaDe(piezas.flatMap(p => [p.caja.min, p.caja.max]));
       if (total.min[2] < -0.005) informe.avisos.push({ elemento: e.id, nombre, texto: `atraviesa el piso ${Math.round(-total.min[2] * 1000)} mm`, lugar: [e.x, e.y, 0] });
       const fuera = Math.max(-total.min[0], -total.min[1], total.max[0] - plano.ancho, total.max[1] - plano.fondo);
-      if (fuera > 0.01) informe.avisos.push({ elemento: e.id, nombre, texto: `sale de la tarima ${Math.round(fuera * 100)} cm`, lugar: [e.x, e.y, 0] });
+      if (fuera > 0.01) informe.avisos.push({ elemento: e.id, nombre, exceso: fuera, texto: `sale de la tarima ${Math.round(fuera * 100)} cm`, lugar: [e.x, e.y, 0] });
+      if (e.z > 0 && e.tipo !== "tarima" && e.tipo !== "alfombra") {
+        const nivel = tarimas.filter(t => Math.abs(t.z + t.alto - e.z) < 1e-6);
+        if (nivel.some(t => sobreTablero(t, e.x, e.y))) {
+          // Comprobar solo la base, admitiendo apoyos repartidos entre módulos contiguos.
+          const punto = piezas.filter(p => p.caja.min[2] <= total.min[2] + .005)
+            .flatMap(p => p.puntos).find(([x,y,z]) => z <= total.min[2] + .005 &&
+              !nivel.some(t => sobreTablero(t, x, y, TOLERANCIA_CRUCE)));
+          if (punto) informe.avisos.push({ elemento: e.id, nombre, apoyoParcial: true,
+            texto: "tiene parte de la base fuera de la tarima auxiliar", lugar: punto });
+        }
+      }
     }
 
     if (!montaje) continue;
+    const tiras=locales.flatMap(p=>p.traccion ? [p.traccion] : []);
+    const carga=tiras.length ? cargaInstrumento(e.tipo,montaje.instrumento ?? [],movimiento(e)) : undefined;
+    if(carga){
+      const balance=equilibrio(carga,montaje.cuerpo ?? []);
+      if(balance){
+        const apoyoBajos=carga.apoyoBajos ? cargaVertical(carga)-tiras.reduce((s,t)=>s+t.vertical,0) : 0;
+        const brazo=carga.apoyoBajos ? carga.apoyoBajos[0]-carga.centro[0] : 0;
+        const {centro,margen,pieIzquierdo}=balance;
+        const puente=montaje.instrumento?.find(p=>p.herraje==="puenteBajo" || p.herraje==="puente");
+        const cabeza=montaje.instrumento?.find(p=>p.clavijero);
+        const eje=puente && cabeza && resta(centroide(cabeza.vertices.slice(0,8)),centroide(puente.vertices));
+        informe.elementos.at(-1)!.equilibrio={flexionCodos:montaje.flexionCodos,
+          derechaPostura:balance.derechaPostura,derechaEstatica:balance.derechaEstatica,
+          inclinacionMastil:eje ? Math.atan2(eje[2],eje[0])*180/Math.PI : undefined,kg:carga.kg,masaMusico:balance.masaMusico,reaccion:balance.reaccion,tiras,apoyoBajos,margen,pieIzquierdo,
+          centroInstrumento:transformar(carga.centro),centroConjunto:transformar(centro),
+          suelo:transformar(balance.suelo),momento:tiras.reduce((s,t)=>s+t.momento,brazo*apoyoBajos)};
+      }
+    }
+    informe.contactos.push(...contactosDeYemas(montaje,e,nombre));
     const mapear = aMundo(e);
-    const grupo = (parte: Parte) => piezasMundo((montaje[parte] ?? []).map(p => ({ ...p, vertices: p.vertices.map(mapear) })), parte);
+    const grupo = (parte: Parte) => piezasMundo((montaje[parte] ?? []).flatMap(p => {
+      const vertices = p.vertices.map(mapear);
+      // Una sola envolvente convexa llena el hueco detrás de la rodilla.
+      const n = p.anilloSuave;
+      if (!p.piernaFlexionada || !n) return [{ ...p, vertices }];
+      return Array.from({length: vertices.length/n - 1}, (_,i) =>
+        ({...p, vertices: vertices.slice(i*n,(i+2)*n)}));
+    }), parte);
     // Dentro del músico: el cuerpo contra el instrumento y el asiento. Las manos agarran el instrumento a propósito.
     const cuerpo = grupo("cuerpo"), objeto = [...grupo("instrumento"), ...grupo("asiento")];
     const dentro = cruzarGrupos(cuerpo, objeto);
@@ -225,6 +268,8 @@ export function analizarPlano(plano: Plano, musicos = plano.mostrarMusicos ?? tr
   const lista = plano.elementos;
   for (let i = 0; i < lista.length; i++) for (let j = i + 1; j < lista.length; j++) {
     const a = lista[i], b = lista[j];
+    // Descartar conjuntos separados antes de comparar cada pieza del montaje.
+    if (!solapan(limites.get(a.id)!,limites.get(b.id)!)) continue;
     const r = cruzarGrupos(mundo.get(a.id)!, mundo.get(b.id)!);
     if (r.piezas && r.lugar) informe.cruces.push({ a: a.id, b: b.id, nombreA: nombreDe(a), nombreB: nombreDe(b), piezas: r.piezas, lugar: r.lugar });
   }

@@ -1,7 +1,8 @@
+import { refinarContorno, subdividirPerfil, unirMangas } from "../../frontend/stage-plot-humano.ts";
 import { describe, expect, it } from "vitest";
 import { montajeMusico } from "../../frontend/stage-plot-equipo.ts";
 import {
-  aparienciaInicial, aparienciasRapidas, coloresCabello, disenosMusico, elementoNuevo, leerPlano, planoNuevo, posturaDeMusico, tipos, tonosPiel,
+  aparienciaInicial, aparienciasRapidas, coloresCabello, disenosMusico, elementoNuevo, estilosCabello, expresiones, leerPlano, planoNuevo, posturaDeMusico, tipos, tonosPiel,
   type Apariencia, type Elemento, type Tipo,
 } from "../../frontend/stage-plot-modelo.ts";
 import { analizarPlano } from "../../frontend/banco3d-analisis.ts";
@@ -16,6 +17,36 @@ const cuerpo = (e: Elemento) => montajeMusico(e)!.cuerpo;
 const colores = (e: Elemento) => new Set(cuerpo(e).map(p => p.color));
 
 describe("Apariencia del músico", () => {
+  it.each(expresiones)("mantiene el iris dentro de los párpados con expresión %s",expresion=>{
+    const piezas=cuerpo(conApariencia("teclado",{expresion}));
+    const ojos=piezas.filter(p=>p.capaOjo===1);
+    const iris=piezas.filter(p=>p.capaOjo===3);
+    expect(ojos).toHaveLength(2);
+    expect(iris).toHaveLength(2);
+    iris.forEach((p,i)=>{
+      const v=ojos[i].vertices;
+      expect(p.caras.length).toBeGreaterThan(0);
+      for(const j of new Set(p.caras.flat())){
+        const [x,,z]=p.vertices[j];
+        const k=v.findIndex(([u],indice)=>indice%2===0 && u>=x);
+        expect(k).toBeGreaterThan(0);
+        const t=(x-v[k-2][0])/(v[k][0]-v[k-2][0]);
+        const limite=(m:number)=>v[m-2][2]*(1-t)+v[m][2]*t;
+        expect(z).toBeGreaterThanOrEqual(limite(k)-.00003);
+        expect(z).toBeLessThanOrEqual(limite(k+1)+.00003);
+      }
+    });
+  });
+
+  it.each(["trompeta","trombon"] as const)("%s mantiene la embocadura al cambiar la expresión",tipo=>{
+    const poses=expresiones.map(expresion=>montajeMusico(conApariencia(tipo,{expresion}))!);
+    for(const m of poses){
+      expect(m.boquilla).toBeDefined();
+      expect(m.boquilla).toEqual(poses[0].boquilla);
+      expect(m.boca).toEqual(poses[0].boca);
+      expect(Math.hypot(...m.boca.map((v,i)=>v-m.boquilla![i]))).toBeLessThan(.03);
+    }
+  });
   it("sin apariencia, la figura es la de siempre", () => {
     for (const tipo of ["guitarra", "bateria", "saxofonista"] as Tipo[]) {
       const base = { ...elementoNuevo(tipo, 4, 3), musico: { visible: true } };
@@ -34,6 +65,7 @@ describe("Apariencia del músico", () => {
     const leer = (apariencia: unknown) => cargar({ ...elementoNuevo("guitarra", 4, 3), musico: { apariencia } as never });
     expect(() => leer({ gorro: "casco" })).toThrow(/gorro/);
     expect(() => leer({ piel: "verde" })).toThrow(/piel/);
+    expect(() => leer({ expresion: "desconocida" })).toThrow(/expresión/);
     expect(() => leer({ camisa: "rojo" })).toThrow(/camisa/);
     expect(() => leer("corto")).toThrow(/apariencia/);
   });
@@ -52,6 +84,72 @@ describe("Apariencia del músico", () => {
     expect(piezasCabello("corto")).toBe(1);
     expect(piezasCabello("largo")).toBe(2);
     expect(piezasCabello("recogido")).toBe(2);
+  });
+
+  it.each(["pie","sentado"] as const)("el pelo comparte el borde del vueltiao de %s", postura => {
+    const piezas = cuerpo(conApariencia("acordeon", { gorro:"sombrero vueltiao", cabello:"corto" }, postura));
+    const pelo = piezas.find(p => p.acabado === "pelo")!;
+    const borde = pelo.vertices.slice(pelo.vertices.length/2);
+    const copa = piezas.find(p => p !== pelo && p.vertices.length > borde.length &&
+      borde.every((v,i) => v.every((coord,k) => coord === p.vertices[i][k])));
+    expect(copa).toBeDefined();
+    expect(pelo.vertices.every(v => v[2] <= borde[0][2])).toBe(true);
+  });
+
+  it.each(estilosCabello)("conserva %s y la expresión al abrir el plano, sin cortes en el cuello", cabello=>{
+    for(const expresion of expresiones){
+      const e=conApariencia("guitarra",{cabello,expresion});
+      expect(cargar(e)).toEqual(e);
+      const piezas=cuerpo(e);
+      const detalle=(extremo:"inicio"|"fin")=>subdividirPerfil(refinarContorno(piezas.find(p=>p.unionCuello===extremo)!));
+      const piel=detalle("inicio"), cuello=detalle("fin"), n=piel.anilloSuave!;
+      expect(piel.vertices.slice(0,n)).toEqual(cuello.vertices.slice(-n));
+      expect(piel.caras.some(f=>f.every(i=>i<n))).toBe(false);
+      expect(cuello.caras.some(f=>f.every(i=>i>=cuello.vertices.length-n))).toBe(false);
+    }
+  });
+
+  it.each(estilosCabello.filter(c=>c!=="sin cabello"))("cabello %s sin cortes en las sienes", cabello => {
+    for (const tipo of ["voz","bateria"] as const) {
+      const piezas = cuerpo(conApariencia(tipo, { gorro:"ninguno", cabello }));
+      for (const detalle of [0,1,2]) {
+        const parte = (extremo: "inicio" | "fin") => {
+          const p = piezas.find(p => p.unionSien === extremo)!;
+          const fino=detalle ? refinarContorno(p) : p;
+          return detalle===2 ? subdividirPerfil(subdividirPerfil(fino)) : fino;
+        };
+        const piel = parte("fin"), pelo = parte("inicio");
+        const n = piel.anilloSuave!;
+        expect(piel.vertices.slice(-n)).toEqual(pelo.vertices.slice(0,n));
+        expect(piel.unionMuneca ?? pelo.unionMuneca).toBeUndefined();
+        expect(piel.caras.some(f => f.every(k => k >= piel.vertices.length-n))).toBe(false);
+        expect(pelo.caras.some(f => f.every(k => k < n))).toBe(false);
+      }
+    }
+  });
+
+  it.each(["trompeta","congas","bateria"] as const)("%s conserva cuello y dobladillo al plegar la camisa",tipo=>{
+    const base=cuerpo(conApariencia(tipo,{}));
+    const camisa=base.find(p=>p.prenda==="camisa")!;
+    const original=camisa.vertices.map(v=>v.slice());
+    const vista=unirMangas(base).find(p=>p.prenda==="camisa")!;
+    const n=camisa.anilloSuave!;
+    expect(vista.vertices.slice(0,n)).toEqual(original.slice(0,n));
+    expect(vista.vertices.slice(-n)).toEqual(original.slice(-n));
+    expect(vista.vertices.length).toBeGreaterThan(original.length);
+    expect(vista.sombraAros).toHaveLength(vista.vertices.length/n);
+    expect(camisa.vertices).toEqual(original);
+  });
+
+  it.each(["hombre","mujer"] as const)("el pantalón de %s llega al dobladillo sin atravesar la camisa",silueta=>{
+    const base=cuerpo(conApariencia("bajo",{silueta}));
+    const borde=base.find(p=>p.prenda==="camisa")!.vertices[0][2];
+    const piernas=unirMangas(base).filter(p=>p.prenda==="pantalon");
+    expect(piernas).toHaveLength(2);
+    for(const pierna of piernas){
+      expect(Math.max(...pierna.vertices.map(v=>v[2]))).toBeCloseTo(borde,8);
+      expect(pierna.sombraAros).toHaveLength(pierna.vertices.length/pierna.anilloSuave!);
+    }
   });
 
   it("los sombreros quedan sobre la cabeza, de pie y sentado", () => {

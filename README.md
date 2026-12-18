@@ -3,7 +3,7 @@
 Software gratuito de simulación acústica en 3D M Sound. Es una app web local para Windows,
 sin conexión, construida por etapas que se pueden comprobar con pruebas.
 
-**[Revisión de la integración](docs/integracion.md)** · [Instalación](docs/arquitectura.md) · [Respaldos y equipos](docs/operacion.md)
+**[Revisión de la integración](docs/integracion.md)** · [Instalación](docs/arquitectura.md) · [Motor Python](docs/motor_acustico.md) · [Respaldos y equipos](docs/operacion.md)
 
 ## Requisitos
 
@@ -14,6 +14,7 @@ instala las herramientas de desarrollo con `npm install`.
 
 | Comando | Qué hace |
 |---|---|
+| `.venv\Scripts\python.exe backend\main.py` | Menú de terminal con las opciones de la web, para probar el backend a mano sin navegador |
 | `npm run app:api` | Windows con Python 3.13 preparado. Compila e inicia FastAPI con PostgreSQL si está configurado |
 | `npm run build:offline` | Genera la carpeta portátil. Abre `portatil/index.html` con todos sus archivos |
 | `npm run app` | Compila la interfaz y abre la app en <http://127.0.0.1:5173> (Ctrl+C para detener) |
@@ -38,6 +39,7 @@ El navegador ejecuta los servicios TypeScript de campo sin red. FastAPI permite 
 | Carpeta | Contenido |
 |---|---|
 | `frontend/` | Interfaz web. Consume servicios locales y conecta con la cuenta cuando corresponde. Ver `frontend/LEEME.md` |
+| `motor_acustico/` | Motor de cálculo en Python, sin dependencias de la API, la base ni la interfaz. Ver `docs/motor_acustico.md` |
 | `backend/` | FastAPI con PostgreSQL y servidor alternativo Node con JSON. Ver `backend/LEEME.md` |
 | `compartido/servicios/` | Un servicio por página (calculadoras, interferencias, arreglo, escenario, asistente, visor 3D) |
 | `compartido/core/` | Núcleo de cálculo: WAV, FFT, espectro, barrido, longitud de onda, retardo, fase, SPL, cobertura, polar, mapa, números complejos, interferencia, bandas, mapa de varias cajas, comparación, arreglo vertical, corte, uniformidad, perfil comercial, escenario versionado, asistente de retardos, WAV multicanal, captura con lazo y sesión de medición |

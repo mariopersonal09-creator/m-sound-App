@@ -134,7 +134,9 @@ export interface Musico {
 /** Rasgos del músico. Lo que falta usa el valor inicial, que reproduce la figura de siempre. */
 export const tonosPiel = { clara: "#e3c2a5", trigueña: "#c99c7a", media: "#b59a84", morena: "#8a5c40", oscura: "#5a3a28" } as const;
 export const coloresCabello = { negro: "#1e1b1a", castaño: "#433e3b", "castaño claro": "#7a5636", rubio: "#c6a05e", canoso: "#b8b5ae", rojizo: "#86391f" } as const;
-export const estilosCabello = ["corto", "largo", "recogido", "sin cabello"] as const;
+export const estilosCabello = ["corto", "rapado", "ondulado", "rizado", "largo", "recogido", "cola alta", "sin cabello"] as const;
+export const expresiones = ["automática", "serena", "concentrada", "sonriente"] as const;
+export const formasRostro = ["ovalado", "redondo", "cuadrado", "fino"] as const;
 export const gorros = ["ninguno", "gorra", "sombrero vueltiao", "sombrero de ala", "boina"] as const;
 export const siluetas = ["hombre", "mujer"] as const;
 /** Paleta fija de zapatos. */
@@ -145,6 +147,8 @@ export type Apariencia = {
   silueta?: typeof siluetas[number];
   piel?: keyof typeof tonosPiel;
   cabello?: typeof estilosCabello[number];
+  expresion?: typeof expresiones[number];
+  rostro?: typeof formasRostro[number];
   colorCabello?: keyof typeof coloresCabello;
   gorro?: typeof gorros[number];
   gafas?: boolean;
@@ -154,11 +158,12 @@ export type Apariencia = {
   zapatos?: string;
 };
 export const aparienciaInicial: Required<Apariencia> = {
+  expresion: "automática", rostro: "ovalado",
   silueta: "hombre", piel: "media", cabello: "corto", colorCabello: "castaño", gorro: "ninguno", gafas: false,
   prenda: "pantalón", camisa: "#485359", pantalon: "#373a40", zapatos: "#26292d",
 };
 /** Diseños listos: elegir uno llena todos los campos y después se puede cambiar cualquiera. */
-export const disenosMusico: { nombre: string; apariencia: Required<Apariencia> }[] = [
+const vestuarios: { nombre: string; apariencia: Omit<Required<Apariencia>,"expresion"|"rostro"> }[] = [
   { nombre: "Vallenato", apariencia: { silueta: "hombre", piel: "trigueña", cabello: "corto", colorCabello: "negro", gorro: "sombrero vueltiao", gafas: false, prenda: "pantalón", camisa: "#f2f0ea", pantalon: "#2b2e33", zapatos: "#5b3a24" } },
   { nombre: "Jazz", apariencia: { silueta: "hombre", piel: "oscura", cabello: "sin cabello", colorCabello: "negro", gorro: "boina", gafas: true, prenda: "pantalón", camisa: "#2c2f33", pantalon: "#1d1f22", zapatos: "#141516" } },
   { nombre: "Rock", apariencia: { silueta: "hombre", piel: "clara", cabello: "largo", colorCabello: "castaño", gorro: "ninguno", gafas: false, prenda: "pantalón", camisa: "#1b1c1e", pantalon: "#2f4a6b", zapatos: "#141516" } },
@@ -172,6 +177,7 @@ export const disenosMusico: { nombre: string; apariencia: Required<Apariencia> }
   { nombre: "Gala (mujer)", apariencia: { silueta: "mujer", piel: "media", cabello: "recogido", colorCabello: "castaño", gorro: "ninguno", gafas: false, prenda: "vestido", camisa: "#141618", pantalon: "#141618", zapatos: "#141516" } },
   { nombre: "Casual (mujer)", apariencia: { silueta: "mujer", piel: "clara", cabello: "largo", colorCabello: "rubio", gorro: "gorra", gafas: true, prenda: "pantalón", camisa: "#e0a526", pantalon: "#4a5d7a", zapatos: "#e6e3dc" } },
 ];
+export const disenosMusico = vestuarios.map(({nombre,apariencia})=>({nombre,apariencia:{...aparienciaInicial,...apariencia}}));
 /** Combinaciones que recorre la tecla U, en orden: la inicial y los diseños listos. */
 export const aparienciasRapidas: Required<Apariencia>[] = [aparienciaInicial, ...disenosMusico.map(d => d.apariencia)];
 export const aparienciaCompleta = (a?: Apariencia): Required<Apariencia> => ({ ...aparienciaInicial, ...a });
@@ -487,13 +493,15 @@ export function zSobreTarima(plano: Plano, elemento: Elemento): number | undefin
   if (elemento.z !== 0 && !cimas.some(cima => Math.abs(cima - elemento.z) < 1e-6)) return undefined;
   let nueva = 0;
   tarimas.forEach((tarima, i) => {
-    const angulo = -tarima.giro * Math.PI / 180;
-    const dx = elemento.x - tarima.x, dy = elemento.y - tarima.y;
-    const lx = dx * Math.cos(angulo) - dy * Math.sin(angulo);
-    const ly = dx * Math.sin(angulo) + dy * Math.cos(angulo);
-    if (Math.abs(lx) <= tarima.ancho / 2 && Math.abs(ly) <= tarima.fondo / 2) nueva = Math.max(nueva, cimas[i]);
+    if (cimas[i] <= MAX_Z && sobreTablero(tarima, elemento.x, elemento.y)) nueva = Math.max(nueva, cimas[i]);
   });
   return Math.abs(nueva - elemento.z) < 1e-6 ? undefined : nueva;
+}
+
+export function sobreTablero(t: Elemento, x: number, y: number, margen = 1e-6) {
+  const a = t.giro * Math.PI / 180, c = Math.cos(a), s = Math.sin(a);
+  const dx = x - t.x, dy = y - t.y;
+  return Math.abs(dx*c + dy*s) <= t.ancho/2 + margen && Math.abs(dy*c - dx*s) <= t.fondo/2 + margen;
 }
 
 export function listaCanales(plano: Plano) {
@@ -540,6 +548,8 @@ function leerApariencia(valor: unknown, campo: string): Apariencia {
   };
   lista("piel", Object.keys(tonosPiel), "tono de piel");
   lista("cabello", estilosCabello, "cabello");
+  lista("expresion", expresiones, "expresión");
+  lista("rostro", formasRostro, "rostro");
   lista("colorCabello", Object.keys(coloresCabello), "color de cabello");
   lista("gorro", gorros, "gorro");
   lista("silueta", siluetas, "silueta");

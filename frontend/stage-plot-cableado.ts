@@ -72,6 +72,6 @@ export function rutasDeCableado(plano: Plano) {
     const a: Punto2d = [equipo.x, equipo.y], b: Punto2d = [caja.x, caja.y];
     const puntos: Punto2d[] = Math.abs(equipo.x - caja.x) >= Math.abs(equipo.y - caja.y)
       ? [a, [x, equipo.y], [x, caja.y], b] : [a, [equipo.x, y], [caja.x, y], b];
-    return { puntos, canales: rangosDeCanales(filas.map(({ entrada }) => entrada.canal)), color };
+    return { equipo, caja, puertos: filas.map(f=>f.puerto), puntos, canales: rangosDeCanales(filas.map(({ entrada }) => entrada.canal)), color };
   }));
 }

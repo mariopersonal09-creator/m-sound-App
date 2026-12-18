@@ -9,7 +9,7 @@ import { filasDePatch } from "./stage-plot-cableado.ts";
 import { cargasPorCircuito } from "./stage-plot-energia.ts";
 import { montajeMusico } from "./stage-plot-equipo.ts";
 import { giroZ, type Vector } from "./stage-plot-espacio.ts";
-import { MAX_CANAL, posturaDeMusico, type Elemento, type Plano, type Tipo } from "./stage-plot-modelo.ts";
+import { MAX_CANAL, posturaDeMusico, sobreTablero, type Elemento, type Plano, type Tipo } from "./stage-plot-modelo.ts";
 
 export type Gravedad = "alta" | "media" | "baja";
 
@@ -181,18 +181,32 @@ function revisarEspacio(plano: Plano): Hallazgo[] {
   const informe = analizarPlano(plano);
   const porId = new Map(plano.elementos.map(e => [e.id, e]));
   const hallazgos: Hallazgo[] = [];
+  // Las alturas libres pueden ser deliberadas. Advertir sin modificar planos existentes.
+  for (const e of plano.elementos) {
+    if (e.z <= 0 || !["sub", "monitor", "teclado", "bateria", "bateriaMalla", "bateriaCompacta"].includes(e.tipo)) continue;
+    const debajo = plano.elementos.filter(t => t !== e && sobreTablero(t, e.x, e.y) && t.z < e.z);
+    if (!debajo.some(t => t.tipo === "tarima")) continue;
+    const cima = Math.max(...debajo.map(t => t.z + t.alto));
+    if (e.z > cima + .003) hallazgos.push({ control: "revisar-apoyo", gravedad: "media",
+      mensaje: `${nombre(e)} queda ${Math.round((e.z-cima)*1000)} mm por encima del apoyo. Confirma la altura Z o el soporte.`, elementos: [e.id] });
+  }
+  for (const c of informe.internos) {
+    hallazgos.push({ control: "cruce-interno", gravedad: "media",
+      mensaje: `En ${nombre(porId.get(c.a)!)} el cuerpo del músico se cruza con el instrumento o el asiento. Revisa la postura y las medidas en 3D.`,
+      elementos: [c.a] });
+  }
   for (const c of informe.cruces) {
     const a = porId.get(c.a)!, b = porId.get(c.b)!;
     // Un micrófono de pinza va sujeto a su instrumento a propósito.
     if (a.tipo === "micPinza" || b.tipo === "micPinza") continue;
-    if (a.tipo === "alfombra" || b.tipo === "alfombra" || a.tipo === "tarima" || b.tipo === "tarima") continue;
+    if (a.tipo === "alfombra" || b.tipo === "alfombra") continue;
     hallazgos.push({ control: "equipos-encimados", gravedad: "alta", mensaje: `${nombre(a)} y ${nombre(b)} ocupan el mismo espacio.`, elementos: [a.id, b.id] });
   }
   for (const aviso of informe.avisos) {
-    const centimetros = /sale de la tarima (\d+) cm/.exec(aviso.texto);
-    if (!centimetros || Number(centimetros[1]) / 100 <= LIMITES.fueraDeTarima) continue;
     const e = porId.get(aviso.elemento)!;
-    hallazgos.push({ control: "fuera-de-tarima", gravedad: "alta", mensaje: `${nombre(e)} sale ${centimetros[1]} cm de la tarima.`, elementos: [e.id] });
+    if (aviso.apoyoParcial) hallazgos.push({ control: "apoyo-parcial", gravedad: "alta", mensaje: `${nombre(e)} ${aviso.texto}.`, elementos: [e.id] });
+    if (aviso.exceso !== undefined && aviso.exceso > LIMITES.fueraDeTarima + 1e-9)
+      hallazgos.push({ control: "fuera-de-tarima", gravedad: "alta", mensaje: `${nombre(e)} sale ${Number((aviso.exceso * 100).toFixed(1)).toLocaleString("es-CO")} cm de la tarima.`, elementos: [e.id] });
   }
   return hallazgos;
 }

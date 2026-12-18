@@ -1,6 +1,9 @@
 /* Página Mi cuenta (se suma a estilos.css y escenario.css). */
 .cuenta-formulario:not([hidden]) { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; max-width: 640px; }
 .cuenta-formulario .fila-botones, .cuenta-formulario .sub { grid-column: 1 / -1; margin: 0; }
+.cuenta-formulario [hidden] { display: none; }
+#c-correo { margin-top: 12px; }
+#c-correo form { margin-top: 10px; }
 .acciones { display: flex; flex-wrap: wrap; gap: 6px; }
 .acciones button, .acciones a { margin: 0; padding: 4px 9px; font-size: 14px; }
 .acciones a { border: 1px solid var(--azul); border-radius: 6px; text-decoration: none; }
@@ -8,3 +11,17 @@
 #c-mensaje[data-error="true"] { color: var(--error); }
 .vacio { color: var(--tenue); }
 #c-ab pre { max-height: 320px; overflow: auto; background: #0d1520; padding: 10px; border-radius: 8px; font-size: 12px; }
+
+body.acceso { max-width: 490px; margin: clamp(16px, 9vh, 100px) auto 0; padding: 0 18px; }
+.acceso .cabecera { margin-bottom: 20px; }
+.acceso .cabecera h1 { margin: 10px 0; font-size: 30px; }
+.acceso main { display: block; }
+.acceso .tarjeta { padding: clamp(16px, 4vw, 28px); }
+.acceso #t-sesion, .acceso #c-ayuda:empty, #c-mensaje:empty { display: none; }
+.acceso .cuenta-formulario:not([hidden]) { grid-template-columns: 1fr; gap: 16px; }
+.acceso label { display: grid; gap: 6px; font-size: 15px; }
+.acceso input { width: 100%; min-height: 44px; font-size: 16px; }
+.acceso .fila-botones { display: grid; gap: 8px; }
+.acceso button { min-height: 42px; margin: 0; }
+.acceso #c-entrar { color: white; background: #0068d6; border-color: #438ff2; font-weight: 650; }
+#c-perfil { overflow-wrap: anywhere; }

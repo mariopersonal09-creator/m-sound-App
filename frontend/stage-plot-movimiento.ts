@@ -1,4 +1,4 @@
-import { coordenada, girarGrupo, MAX_Z, PASO_REJILLA, zSobreTarima, type Elemento, type Plano } from "./stage-plot-modelo.ts";
+import { coordenada, girarGrupo, MAX_Z, PASO_REJILLA, sobreTablero, zSobreTarima, type Elemento, type Plano } from "./stage-plot-modelo.ts";
 
 /** Posición y giro de un elemento en un momento dado, para poder deshacer un arrastre cancelado. */
 export interface Postura {
@@ -16,13 +16,23 @@ const miembrosDe = (plano: Plano, elemento: Elemento) =>
 export function cargaDeTarima(plano: Plano, tarima: Elemento): Elemento[] {
   if (tarima.tipo !== "tarima") return [];
   const cima = tarima.z + tarima.alto;
-  const angulo = -tarima.giro * Math.PI / 180;
   return plano.elementos.filter(elemento => {
     if (elemento === tarima || elemento.tipo === "tarima" || Math.abs(elemento.z - cima) > 1e-6) return false;
-    const dx = elemento.x - tarima.x, dy = elemento.y - tarima.y;
-    return Math.abs(dx * Math.cos(angulo) - dy * Math.sin(angulo)) <= tarima.ancho / 2 + 1e-6
-      && Math.abs(dx * Math.sin(angulo) + dy * Math.cos(angulo)) <= tarima.fondo / 2 + 1e-6;
+    return sobreTablero(tarima, elemento.x, elemento.y);
   });
+}
+
+/** Capturar antes del cambio para no confundir la carga con alturas manuales. */
+export function editarTarima(plano: Plano, t: Elemento, eje: "z" | "ancho" | "fondo" | "alto" | "giro", valor: number): boolean {
+  const carga = cargaDeTarima(plano, t);
+  const anterior = t[eje];
+  t[eje] = valor;
+  if (carga.length && t.z + t.alto > MAX_Z + 1e-6) {
+    t[eje] = anterior;
+    return false;
+  }
+  for (const e of carga) e.z = zSobreTarima(plano, { ...e, z: 0 }) ?? 0;
+  return true;
 }
 
 /** El grupo del elemento más lo que cargan las tarimas que haya en él, sin repetir. */
@@ -118,6 +128,10 @@ export function arrastrarEn3d(plano: Plano, elemento: Elemento, [px, py, pz]: re
   moverEnGrupo(plano, elemento, x0, y0);
   // Un temblor vertical menor que medio paso de rejilla no cuenta como cambio de altura.
   const tolerancia = plano.rejilla ? PASO_REJILLA / 2 : 0.01;
+  if (elemento.tipo === "tarima") {
+    editarTarima(plano, elemento, "z", Math.abs(pz - zInicial) < tolerancia ? zInicial : coordenada(pz, MAX_Z, plano.rejilla));
+    return;
+  }
   if (Math.abs(pz - zInicial) < tolerancia) {
     elemento.z = zInicial;
     apoyarEnTarimas(plano, elemento);

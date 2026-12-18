@@ -152,3 +152,13 @@ Ya existe `deshacer` en `stage-plot.ts` y el plano se guarda en `localStorage`. 
 - [x] Botón «Aplicar a todos los músicos»: copia la apariencia del seleccionado a los demás instrumentos que admiten músico; Deshacer lo revierte.
 - [x] Prueba física: cada diseño en los 24 instrumentos con músico y en cada postura posible da cero cruces con el instrumento, manos ≤ 3 cm y nada bajo el piso. Sin apariencia o con la inicial, la figura sigue idéntica.
 - Capturas en `docs/revisiones/apariencia/` (público y 3/4 de los 12 diseños; inspector a 1440 y 390 px).
+
+## L. Tres pasos: Armar, Conectar y Entregar (2026-12-14)
+- [x] Cada bloque de `stage-plot.html` lleva `data-pasos`; `mostrarPaso()` cambia `body[data-paso]` y el CSS muestra lo de ese paso. El escenario se ve siempre. La dirección (`#conectar`, `#entregar`) recuerda el paso al recargar.
+- [x] Armar: medidas, asistente, biblioteca, elemento, altavoces en serie, ficha de músico e inventario. Conectar: canales, consumo y circuito del elemento, y las listas técnicas. Entregar: revisión, notas, documento y versiones.
+- [x] Medir, cotas, unidades, rótulos, fotos, capas y atajos pasan a «Más opciones». La apariencia del músico y las fotos propias quedan plegadas.
+- [x] «Ir al equipo» de la revisión abre Conectar si el aviso es de canales, cables o circuitos, y Armar en los demás.
+
+## M. Diagrama de secuencia (2026-12-14)
+- [x] Sustituye la navegación del apartado L. Las flechas del diagrama enlazan a las herramientas en una sola página. «Ir al equipo» selecciona el elemento en el plano.
+- [x] La revisión se actualiza al editar. Los enlaces anteriores a Conectar y Entregar llevan a canales y revisión.

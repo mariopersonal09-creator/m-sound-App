@@ -3,7 +3,7 @@ import {
   esFotoLocal, esRiderBackline, etiquetaElemento, gruposEquipo, inventarioPlano, leerPlano, listaCanales, numeroDisponible, planoDemostracion3d,
   AREA_MINIMA, areaValida, girarGrupo, planoNuevo, planoVisible, recortarPlano, salidaNueva, esTipoSalida, tipos, tiposSalida, type Elemento, type Entrada, type GrupoEquipo, type Plano, type Tipo,
   estaturaInicial, posturaDeMusico, tieneMusico,
-  aparienciaCompleta, aparienciaInicial, aparienciasRapidas, coloresCabello, coloresZapatos, disenosMusico, estilosCabello, gorros, prendas, siluetas, tonosPiel,
+  aparienciaCompleta, aparienciaInicial, aparienciasRapidas, coloresCabello, coloresZapatos, disenosMusico, estilosCabello, expresiones, formasRostro, gorros, prendas, siluetas, tonosPiel,
   type Apariencia,
 } from "./stage-plot-modelo.ts";
 import { coordenadasEscenario, conUnidad as medidaConUnidad, dibujarPlano, distanciaEntre, type Medicion, elementoEnPunto, elementosEnRectangulo, dimensionesDelPlano, manijaGiro, metros, usarUnidad, vistaPlano } from "./stage-plot-lienzo.ts";
@@ -18,7 +18,7 @@ import { doc, pantalla, idiomaActual, etiquetaDocumento, nombreEnListaDeCanales,
 import { vistaInicial, type Vista3d } from "./stage-plot-espacio.ts";
 import { CLAVE_VERSIONES, MAX_VERSIONES, compararPlanos, crearVersion, esEstadoVersion, estadosVersion, leerVersiones, type Version } from "./stage-plot-versiones.ts";
 import { calcularRetardos, esCaja, crearSerieDeAltavoces, formasDeSerie, nombreDeGrupoLibre, tiposDeSerie, type FormaDeSerie, type TipoDeSerie } from "./stage-plot-colocacion.ts";
-import { apoyarEnTarimas, arrastrarEn3d, capturarPosturas, girarConCarga, moverEnGrupo, restaurarPosturas, type Postura } from "./stage-plot-movimiento.ts";
+import { apoyarEnTarimas, arrastrarEn3d, capturarPosturas, editarTarima, girarConCarga, moverEnGrupo, restaurarPosturas, type Postura } from "./stage-plot-movimiento.ts";
 import { ajustesDeEnergia, cargasPorCircuito, vatiosTotales } from "./stage-plot-energia.ts";
 import { Historial } from "./stage-plot-historial.ts";
 import { VisorStage3d } from "./stage-plot-visor.ts";
@@ -659,7 +659,7 @@ function actualizarCableado() {
 
 capaCableado.addEventListener("change", () => {
   plano.cableado = { ...ajustesCableado(plano), visible: capaCableado.checked };
-  if (capaCableado.checked && lienzo.hidden) control("vista-planta").click();
+
   repintar();
   persistir();
 });
@@ -1429,50 +1429,24 @@ pedidoAsistente.addEventListener("input", () => {
   respuestaAsistente.hidden = true;
 });
 
-// Asistente, modo «Revisar el plano»: controles con reglas fijas sobre el plano actual.
-const modosAsistente = ["escribir", "revisar"] as const;
-const panelAsistente = control<HTMLDetailsElement>("vista-asistente-revisar").closest("details")!;
+// Revisar el plano: controles con reglas fijas sobre el plano actual.
 const listaRevision = control<HTMLOListElement>("lista-revision");
 const resumenRevisionPlano = control("resumen-revision");
 const nombresGravedad: Record<Gravedad, string> = { alta: "Alta", media: "Media", baja: "Baja" };
 
-function mostrarModoAsistente(modo: typeof modosAsistente[number], enfocar = false) {
-  for (const otro of modosAsistente) {
-    const boton = control<HTMLButtonElement>("pestana-asistente-" + otro);
-    const activo = otro === modo;
-    boton.setAttribute("aria-selected", String(activo));
-    boton.tabIndex = activo ? 0 : -1;
-    control("vista-asistente-" + otro).hidden = !activo;
-    if (activo && enfocar) boton.focus();
-  }
-  if (modo === "revisar") revisarPlanoActual();
-}
-modosAsistente.forEach((modo, i) => {
-  const boton = control<HTMLButtonElement>("pestana-asistente-" + modo);
-  boton.addEventListener("click", () => mostrarModoAsistente(modo));
-  boton.addEventListener("keydown", evento => {
-    const paso = evento.key === "ArrowRight" ? 1 : evento.key === "ArrowLeft" ? -1 : 0;
-    if (!paso) return;
-    evento.preventDefault();
-    mostrarModoAsistente(modosAsistente[(i + paso + modosAsistente.length) % modosAsistente.length], true);
-  });
-});
-
-/** La revisión está a la vista. Lee el DOM directamente porque persistir() puede llamarla antes de que existan las constantes del panel. */
-function revisionVisible() {
-  const vista = document.getElementById("vista-asistente-revisar");
-  return !!vista && !vista.hidden && !!vista.closest("details")?.open;
-}
-
-/** Vuelve a revisar poco después de cada cambio guardado, solo si la revisión está a la vista. */
 function programarRevision() {
   clearTimeout(revisionPendiente);
-  if (revisionVisible()) revisionPendiente = setTimeout(revisarPlanoActual, 250);
+  revisionPendiente = setTimeout(revisarPlanoActual, 250);
 }
+
+document.querySelector(".regresar-secuencia")?.addEventListener("click", () => {
+  control<HTMLDetailsElement>("secuencia").open = true;
+});
 
 function irAlEquipo(id: string) {
   const elemento = plano.elementos.find(e => e.id === id);
   if (!elemento) return;
+  if (definiendoArea) activarArea(false);
   const grupo = tipos[elemento.tipo].grupo;
   if (plano.capas && !capaVisible(plano, grupo)) { plano.capas.push(grupo); actualizarCapas(); }
   seleccionar(id);
@@ -1530,7 +1504,6 @@ function revisarPlanoActual() {
   listaRevision.hidden = hallazgos.length === 0;
 }
 control("revisar-plano").addEventListener("click", revisarPlanoActual);
-panelAsistente.addEventListener("toggle", () => { if (revisionVisible()) revisarPlanoActual(); });
 pedidoAsistente.addEventListener("keydown", evento => {
   if (evento.key === "Enter" && !evento.isComposing && (evento.ctrlKey || evento.metaKey)) {
     evento.preventDefault();
@@ -1559,7 +1532,7 @@ for (const grupo of grupos) {
 function actualizarCapas() {
   for (const [grupo, campo] of capas) campo.checked = capaVisible(plano, grupo);
   const visibles = grupos.filter(grupo => capaVisible(plano, grupo)).length;
-  control("resumen-capas").textContent = visibles === grupos.length ? "· todas" : `· ${visibles} de ${grupos.length}`;
+  control("resumen-capas").textContent = visibles === grupos.length ? "" : `· ${visibles} de ${grupos.length} capas`;
   control<HTMLButtonElement>("capas-todas").disabled = grupos.every(grupo => capaVisible(plano, grupo));
   control<HTMLButtonElement>("capas-ninguna").disabled = plano.capas?.length === 0;
 }
@@ -1951,10 +1924,14 @@ estaturaMusico.addEventListener("change", () => {
   persistir();
 });
 const camposApariencia = [["silueta-musico", "silueta"], ["prenda-musico", "prenda"], ["piel-musico", "piel"],
+  ["expresion-musico", "expresion"],
+  ["rostro-musico", "rostro"],
   ["cabello-musico", "cabello"], ["color-cabello-musico", "colorCabello"], ["gorro-musico", "gorro"],
   ["camisa-musico", "camisa"], ["pantalon-musico", "pantalon"], ["zapatos-musico", "zapatos"]] as const;
 const mayuscula = (t: string) => t[0].toUpperCase() + t.slice(1);
 for (const [id, opciones] of [["silueta-musico", siluetas], ["prenda-musico", prendas], ["piel-musico", Object.keys(tonosPiel)],
+  ["expresion-musico", expresiones],
+  ["rostro-musico", formasRostro],
   ["cabello-musico", estilosCabello], ["color-cabello-musico", Object.keys(coloresCabello)], ["gorro-musico", gorros]] as const)
   for (const valor of opciones) control<HTMLSelectElement>(id).add(new Option(mayuscula(valor), valor));
 for (const [nombre, color] of Object.entries(coloresZapatos)) control<HTMLSelectElement>("zapatos-musico").add(new Option(mayuscula(nombre), color));
@@ -2109,7 +2086,13 @@ for (const [campo, eje] of [[x, "x"], [y, "y"], ...propiedades3d] as const) {
       return;
     }
     const [x0, y0] = [elemento.x, elemento.y];
-    elemento[eje] = campo.valueAsNumber;
+    if (elemento.tipo === "tarima" && eje !== "x" && eje !== "y") {
+      if (!editarTarima(plano, elemento, eje, campo.valueAsNumber)) {
+        campo.value = String(elemento[eje]);
+        avisar(`La carga superaría la altura máxima de ${MAX_Z} m.`, true);
+        return;
+      }
+    } else elemento[eje] = campo.valueAsNumber;
     if (eje === "x" || eje === "y") { moverEnGrupo(plano, elemento, x0, y0); apoyarEnTarimas(plano, elemento); mostrarPosicion(elemento); }
     repintar();
     persistir();
@@ -3300,5 +3283,9 @@ window.addEventListener("keydown", evento => {
 });
 new ResizeObserver(repintar).observe(lienzo);
 refrescarPlano();
+revisarPlanoActual();
+// Conserva los enlaces guardados antes del cambio de navegación.
+if (location.hash === "#conectar") control("titulo-canales").scrollIntoView();
+if (location.hash === "#entregar") control("titulo-revision").scrollIntoView();
 // El estado con el que se abre la página es el primer punto del historial.
 anotarCambio();

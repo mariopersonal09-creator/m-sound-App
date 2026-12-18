@@ -11,11 +11,11 @@ export function iluminarCara(color: readonly number[], normal: Vector, brillo = 
   const directa = Math.max(0, producto(normal, principal));
   const lateral = Math.max(0, producto(normal, relleno));
   const borde = Math.max(0, producto(normal, contraluz));
-  const intensidad = 0.62 + directa * 0.45 + lateral * 0.17 + brillo;
+  const intensidad = 0.57 + directa * 0.59 + lateral * 0.20 + brillo;
   return [
-    saturar(color[0] * intensidad + directa * 6 + borde * 11),
-    saturar(color[1] * intensidad + directa * 4 + borde * 14),
-    saturar(color[2] * intensidad + borde * 20),
+    saturar(color[0] * intensidad + directa * 13 + borde * 10),
+    saturar(color[1] * intensidad + directa * 7 + borde * 19),
+    saturar(color[2] * intensidad + borde * 34),
   ];
 }
 

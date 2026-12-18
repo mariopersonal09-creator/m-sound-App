@@ -17,6 +17,8 @@ import { ErrorHttp } from "./http.ts";
 export interface Usuario {
   id: string;
   usuario: string;
+  nombreCompleto?: string;
+  correo?: string;
   hash: string;
   sal: string;
   creado: string;

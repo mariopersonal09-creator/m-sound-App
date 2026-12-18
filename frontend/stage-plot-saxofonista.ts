@@ -1,7 +1,9 @@
 import { medidasIniciales, type Elemento } from "./stage-plot-modelo.ts";
 import { sumar, type Vector } from "./stage-plot-espacio.ts";
 import type { Pieza } from "./stage-plot-equipo.ts";
-import { figuraHumana, tramo, type PoseHumana } from "./stage-plot-humano.ts";
+import { puntoHombro, figuraHumana, tramo, type PoseHumana } from "./stage-plot-humano.ts";
+import { inclinarTorso, posturaEscena } from "./stage-plot-postura.ts";
+import { opcionesCodo } from "./stage-plot-poses.ts";
 
 type Variante = NonNullable<Elemento["saxo"]>;
 const boquilla: Vector = [0, -.109, 1.575];
@@ -29,18 +31,23 @@ export function puntoDelSaxo([x, y, z]: Vector, saxo: Variante): Vector {
   return sumar(boquilla, [-.82 * dx + .57 * dy + .09 * dz, -.57 * dx - .82 * dy + .24 * dz, dz]);
 }
 
-export function figuraSaxofonista(e: Elemento, instrumento: Pieza[]) {
+export function figuraSaxofonista(e: Elemento, instrumento: Pieza[],detalle=false) {
+  const postura=detalle ? posturaEscena(e.tipo) : undefined;
   const saxo = e.saxo ?? "alto";
   const contactos = [.70, .44].map(z => puntoDelSaxo(alFrenteDelTubo([-.128,-.062,z]), saxo));
-  const brazos = [1, -1].map((lado, i) => ({
-    mano: sumar(contactos[i], [lado*.018,-.013,.006]),
-    muñeca: sumar(contactos[i], [lado > 0 ? .088 : -.060,lado > 0 ? -.025 : .056,.021]),
-    codo: [lado*(lado > 0 ? .238 : .229),-.062,lado > 0 ? 1.185 : 1.115],
-  })) as PoseHumana["brazos"];
-  const persona = figuraHumana({ origen: [0,0], escala: [1,1,1], brazos, apariencia: e.musico?.apariencia });
+  const brazos = [1, -1].map((lado, i) => {
+    const mano = sumar(contactos[i], [lado*.018,-.013,.006]);
+    const muñeca = sumar(contactos[i], [lado > 0 ? .088 : -.078,lado > 0 ? -.025 : .056,.021]);
+    const [codo] = opcionesCodo(puntoHombro(lado,e.musico?.apariencia,false,0,postura), muñeca, [lado*.4,.1,-1], 1);
+    return { mano, muñeca, codo };
+  }) as PoseHumana["brazos"];
+  const persona = figuraHumana({ origen: [0,0], escala: [1,1,1], brazos, postura, conBoquilla: true, apariencia: e.musico?.apariencia });
   // La correa toca cuerpo e instrumento adrede.
   const ojal = puntoDelSaxo([-.13,.04,.61],saxo);
-  const correa = [-1,1].map(lado => tramo([lado*.05,-.027,1.488],ojal,.009,.007,"#24272a"));
+  const correa = [-1,1].map(lado => {
+    const cuello:Vector=[lado*.05,-.027,1.488];
+    return tramo(postura ? inclinarTorso(cuello,postura) : cuello,ojal,.009,.007,"#24272a");
+  });
   const base = medidasIniciales("saxofonista");
   const escalar = ([x,y,z]: Vector): Vector => [x * e.ancho / base.ancho, y * e.fondo / base.fondo, z * e.alto / base.alto];
   const escalarPieza = (p: Pieza): Pieza => ({ ...p, vertices: p.vertices.map(escalar) });

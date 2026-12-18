@@ -1,0 +1,801 @@
+{
+  "formato": "msound-stage-plot",
+  "version": 2,
+  "nombre": "Marconi Sound Machine · prueba de 32 entradas",
+  "ancho": 10,
+  "fondo": 6.5,
+  "alturaEscenario": 0.65,
+  "rejilla": true,
+  "notas": "Patch de https://www.msmband.nl/rider/ · Entradas 1–16 en AB168, 17–32 en AR2412 (puertos locales 1–16), 33–40 libres. Solo entradas. Escena de prueba con posiciones y dimensiones aproximadas, equipos genéricos y DI para salidas de línea. Margen ilustrativo de 1 m.",
+  "elementos": [
+    {
+      "id": "a6f3a280-b785-4d1c-8735-13d9211ab061",
+      "tipo": "caja",
+      "etiqueta": "AB168 · batería",
+      "x": 6.92,
+      "y": 5.68,
+      "z": 0,
+      "giro": 0,
+      "ancho": 0.46,
+      "fondo": 0.37,
+      "alto": 0.21,
+      "notas": "",
+      "entradas": []
+    },
+    {
+      "id": "831978eb-1f45-44f9-91f9-8f31c8199e06",
+      "tipo": "caja",
+      "etiqueta": "AR2412 · stage R",
+      "x": 0.64,
+      "y": 3.62,
+      "z": 0,
+      "giro": 0,
+      "ancho": 0.46,
+      "fondo": 0.37,
+      "alto": 0.21,
+      "notas": "",
+      "entradas": []
+    },
+    {
+      "id": "461b11d7-4692-4b8e-84fe-6c8bd580e2a2",
+      "tipo": "tarima",
+      "etiqueta": "Tarima batería",
+      "x": 5,
+      "y": 4.94,
+      "z": 0,
+      "giro": 0,
+      "ancho": 3,
+      "fondo": 2.5,
+      "alto": 0.3,
+      "notas": "",
+      "entradas": []
+    },
+    {
+      "id": "ce9555b1-639c-4cb8-84d3-3edbf3197171",
+      "tipo": "bateria",
+      "etiqueta": "Batería",
+      "x": 5,
+      "y": 4.92,
+      "z": 0.3,
+      "giro": 0,
+      "ancho": 2,
+      "fondo": 1.6,
+      "alto": 1.65,
+      "notas": "",
+      "entradas": []
+    },
+    {
+      "id": "a9923ada-4d55-4831-8696-1a24254a70d1",
+      "tipo": "micJirafaCorta",
+      "etiqueta": "Bombo",
+      "x": 5,
+      "y": 4.02,
+      "z": 0.3,
+      "giro": 180,
+      "ancho": 0.36,
+      "fondo": 0.62,
+      "alto": 0.57,
+      "notas": "",
+      "entradas": [
+        {
+          "canal": 1,
+          "senal": "Bombo",
+          "patch": {
+            "cajaId": "a6f3a280-b785-4d1c-8735-13d9211ab061",
+            "puerto": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "35af707d-45ec-4707-b03c-2ab0a604f27f",
+      "tipo": "micPinza",
+      "etiqueta": "Ataque bombo",
+      "x": 4.86,
+      "y": 4.35,
+      "z": 0.48,
+      "giro": 180,
+      "ancho": 0.1,
+      "fondo": 0.14,
+      "alto": 0.19,
+      "notas": "",
+      "entradas": [
+        {
+          "canal": 2,
+          "senal": "Ataque bombo",
+          "patch": {
+            "cajaId": "a6f3a280-b785-4d1c-8735-13d9211ab061",
+            "puerto": 2
+          }
+        }
+      ]
+    },
+    {
+      "id": "ee853e0c-8bbe-4108-b898-f46be5e64ed1",
+      "tipo": "micPinza",
+      "etiqueta": "Caja superior",
+      "x": 4.59,
+      "y": 4.83,
+      "z": 1.03,
+      "giro": 180,
+      "ancho": 0.1,
+      "fondo": 0.14,
+      "alto": 0.19,
+      "notas": "",
+      "entradas": [
+        {
+          "canal": 3,
+          "senal": "Caja superior",
+          "patch": {
+            "cajaId": "a6f3a280-b785-4d1c-8735-13d9211ab061",
+            "puerto": 3
+          }
+        }
+      ]
+    },
+    {
+      "id": "3263028c-e893-472b-a03b-c45b82b753f6",
+      "tipo": "micPinza",
+      "etiqueta": "Caja inferior",
+      "x": 4.47,
+      "y": 4.83,
+      "z": 0.8400000000000001,
+      "giro": 180,
+      "ancho": 0.1,
+      "fondo": 0.14,
+      "alto": 0.19,
+      "notas": "",
+      "entradas": [
+        {
+          "canal": 4,
+          "senal": "Caja inferior",
+          "patch": {
+            "cajaId": "a6f3a280-b785-4d1c-8735-13d9211ab061",
+            "puerto": 4
+          }
+        }
+      ]
+    },
+    {
+      "id": "e96ce2e1-7523-47a0-8fc9-9b7720edd7d9",
+      "tipo": "micPinza",
+      "etiqueta": "Hi-hat",
+      "x": 4.12,
+      "y": 4.8,
+      "z": 1.24,
+      "giro": 180,
+      "ancho": 0.1,
+      "fondo": 0.14,
+      "alto": 0.19,
+      "notas": "",
+      "entradas": [
+        {
+          "canal": 5,
+          "senal": "Hi-hat",
+          "patch": {
+            "cajaId": "a6f3a280-b785-4d1c-8735-13d9211ab061",
+            "puerto": 5
+          }
+        }
+      ]
+    },
+    {
+      "id": "0fc09857-7a94-4464-95ec-1bc708caf34a",
+      "tipo": "micPinza",
+      "etiqueta": "Tom D",
+      "x": 4.56,
+      "y": 4.49,
+      "z": 1.33,
+      "giro": 180,
+      "ancho": 0.1,
+      "fondo": 0.14,
+      "alto": 0.19,
+      "notas": "",
+      "entradas": [
+        {
+          "canal": 6,
+          "senal": "Tom D",
+          "patch": {
+            "cajaId": "a6f3a280-b785-4d1c-8735-13d9211ab061",
+            "puerto": 6
+          }
+        }
+      ]
+    },
+    {
+      "id": "58757523-20cb-456b-84e2-5491c00981a0",
+      "tipo": "micPinza",
+      "etiqueta": "Tom C",
+      "x": 5,
+      "y": 4.44,
+      "z": 1.33,
+      "giro": 180,
+      "ancho": 0.1,
+      "fondo": 0.14,
+      "alto": 0.19,
+      "notas": "",
+      "entradas": [
+        {
+          "canal": 7,
+          "senal": "Tom C",
+          "patch": {
+            "cajaId": "a6f3a280-b785-4d1c-8735-13d9211ab061",
+            "puerto": 7
+          }
+        }
+      ]
+    },
+    {
+      "id": "137bf8e4-9efe-4fb6-80b3-471dc8646338",
+      "tipo": "micPinza",
+      "etiqueta": "Tom I",
+      "x": 5.44,
+      "y": 4.49,
+      "z": 1.33,
+      "giro": 180,
+      "ancho": 0.1,
+      "fondo": 0.14,
+      "alto": 0.19,
+      "notas": "",
+      "entradas": [
+        {
+          "canal": 8,
+          "senal": "Tom I",
+          "patch": {
+            "cajaId": "a6f3a280-b785-4d1c-8735-13d9211ab061",
+            "puerto": 8
+          }
+        }
+      ]
+    },
+    {
+      "id": "08f55016-0d73-4acc-94a1-c134bba00784",
+      "tipo": "micPinza",
+      "etiqueta": "Tom piso D",
+      "x": 4.27,
+      "y": 5.27,
+      "z": 0.98,
+      "giro": 180,
+      "ancho": 0.1,
+      "fondo": 0.14,
+      "alto": 0.19,
+      "notas": "",
+      "entradas": [
+        {
+          "canal": 9,
+          "senal": "Tom piso D",
+          "patch": {
+            "cajaId": "a6f3a280-b785-4d1c-8735-13d9211ab061",
+            "puerto": 9
+          }
+        }
+      ]
+    },
+    {
+      "id": "da2a38b6-6cac-421a-bef4-dc52bc35c6f1",
+      "tipo": "micPinza",
+      "etiqueta": "Tom piso I",
+      "x": 5.73,
+      "y": 5.27,
+      "z": 0.98,
+      "giro": 180,
+      "ancho": 0.1,
+      "fondo": 0.14,
+      "alto": 0.19,
+      "notas": "",
+      "entradas": [
+        {
+          "canal": 10,
+          "senal": "Tom piso I",
+          "patch": {
+            "cajaId": "a6f3a280-b785-4d1c-8735-13d9211ab061",
+            "puerto": 10
+          }
+        }
+      ]
+    },
+    {
+      "id": "6080c6e8-d675-40f0-ae39-18a26e7a59ce",
+      "tipo": "micAereo",
+      "etiqueta": "Aéreo D",
+      "x": 3.96,
+      "y": 5.65,
+      "z": 0.3,
+      "giro": 0,
+      "ancho": 0.56,
+      "fondo": 0.96,
+      "alto": 2.05,
+      "notas": "",
+      "entradas": [
+        {
+          "canal": 11,
+          "senal": "Aéreo D",
+          "patch": {
+            "cajaId": "a6f3a280-b785-4d1c-8735-13d9211ab061",
+            "puerto": 11
+          }
+        }
+      ]
+    },
+    {
+      "id": "4d4f1dec-925c-4767-9810-4c683f8a571b",
+      "tipo": "micAereo",
+      "etiqueta": "Aéreo I",
+      "x": 6.04,
+      "y": 5.65,
+      "z": 0.3,
+      "giro": 0,
+      "ancho": 0.56,
+      "fondo": 0.96,
+      "alto": 2.05,
+      "notas": "",
+      "entradas": [
+        {
+          "canal": 12,
+          "senal": "Aéreo I",
+          "patch": {
+            "cajaId": "a6f3a280-b785-4d1c-8735-13d9211ab061",
+            "puerto": 12
+          }
+        }
+      ]
+    },
+    {
+      "id": "ae10ded3-41f9-4d03-95dd-e458d029b9bc",
+      "tipo": "di",
+      "etiqueta": "Acústica",
+      "x": 8.62,
+      "y": 2.24,
+      "z": 0,
+      "giro": 0,
+      "ancho": 0.23,
+      "fondo": 0.3,
+      "alto": 0.09,
+      "notas": "",
+      "entradas": [
+        {
+          "canal": 13,
+          "senal": "Acústica L",
+          "patch": {
+            "cajaId": "a6f3a280-b785-4d1c-8735-13d9211ab061",
+            "puerto": 13
+          }
+        },
+        {
+          "canal": 14,
+          "senal": "Acústica R",
+          "patch": {
+            "cajaId": "a6f3a280-b785-4d1c-8735-13d9211ab061",
+            "puerto": 14
+          }
+        }
+      ]
+    },
+    {
+      "id": "184c77af-b865-4cb5-920d-64350f75f73a",
+      "tipo": "di",
+      "etiqueta": "Helix",
+      "x": 8.15,
+      "y": 2.24,
+      "z": 0,
+      "giro": 0,
+      "ancho": 0.23,
+      "fondo": 0.3,
+      "alto": 0.09,
+      "notas": "",
+      "entradas": [
+        {
+          "canal": 15,
+          "senal": "Helix L",
+          "patch": {
+            "cajaId": "a6f3a280-b785-4d1c-8735-13d9211ab061",
+            "puerto": 15
+          }
+        },
+        {
+          "canal": 16,
+          "senal": "Helix R",
+          "patch": {
+            "cajaId": "a6f3a280-b785-4d1c-8735-13d9211ab061",
+            "puerto": 16
+          }
+        }
+      ]
+    },
+    {
+      "id": "ac5e0cf5-6422-435b-b2dd-a11defdcb82b",
+      "tipo": "di",
+      "etiqueta": "Sintetizador bajo",
+      "x": 2.02,
+      "y": 2.7,
+      "z": 0,
+      "giro": 0,
+      "ancho": 0.23,
+      "fondo": 0.3,
+      "alto": 0.09,
+      "notas": "",
+      "entradas": [
+        {
+          "canal": 17,
+          "senal": "Sintetizador bajo L",
+          "patch": {
+            "cajaId": "831978eb-1f45-44f9-91f9-8f31c8199e06",
+            "puerto": 1
+          }
+        },
+        {
+          "canal": 18,
+          "senal": "Sintetizador bajo R",
+          "patch": {
+            "cajaId": "831978eb-1f45-44f9-91f9-8f31c8199e06",
+            "puerto": 2
+          }
+        }
+      ]
+    },
+    {
+      "id": "57a702e5-e1af-4883-bbb7-57e35c08106b",
+      "tipo": "di",
+      "etiqueta": "Coro de saxo",
+      "x": 3.12,
+      "y": 1.83,
+      "z": 0,
+      "giro": 0,
+      "ancho": 0.23,
+      "fondo": 0.3,
+      "alto": 0.09,
+      "notas": "",
+      "entradas": [
+        {
+          "canal": 19,
+          "senal": "Coro de saxo L",
+          "patch": {
+            "cajaId": "831978eb-1f45-44f9-91f9-8f31c8199e06",
+            "puerto": 3
+          }
+        },
+        {
+          "canal": 20,
+          "senal": "Coro de saxo R",
+          "patch": {
+            "cajaId": "831978eb-1f45-44f9-91f9-8f31c8199e06",
+            "puerto": 4
+          }
+        }
+      ]
+    },
+    {
+      "id": "b4927e60-7256-4e57-8518-cdc699ffac3d",
+      "tipo": "di",
+      "etiqueta": "Procesador guitarra",
+      "x": 1.32,
+      "y": 1.6,
+      "z": 0,
+      "giro": 0,
+      "ancho": 0.23,
+      "fondo": 0.3,
+      "alto": 0.09,
+      "notas": "",
+      "entradas": [
+        {
+          "canal": 21,
+          "senal": "Procesador guitarra L",
+          "patch": {
+            "cajaId": "831978eb-1f45-44f9-91f9-8f31c8199e06",
+            "puerto": 5
+          }
+        },
+        {
+          "canal": 22,
+          "senal": "Procesador guitarra R",
+          "patch": {
+            "cajaId": "831978eb-1f45-44f9-91f9-8f31c8199e06",
+            "puerto": 6
+          }
+        }
+      ]
+    },
+    {
+      "id": "1e38b30c-34f2-4bc1-91d8-7e700b5e5902",
+      "tipo": "teclado",
+      "etiqueta": "Teclado",
+      "x": 8.4,
+      "y": 4.95,
+      "z": 0,
+      "giro": 0,
+      "ancho": 1.45,
+      "fondo": 0.58,
+      "alto": 1.05,
+      "notas": "",
+      "entradas": [
+        {
+          "canal": 23,
+          "senal": "Teclado L",
+          "patch": {
+            "cajaId": "831978eb-1f45-44f9-91f9-8f31c8199e06",
+            "puerto": 7
+          }
+        },
+        {
+          "canal": 24,
+          "senal": "Teclado R",
+          "patch": {
+            "cajaId": "831978eb-1f45-44f9-91f9-8f31c8199e06",
+            "puerto": 8
+          }
+        }
+      ]
+    },
+    {
+      "id": "3d13991a-cba0-4157-b3c8-0a67ea971f8c",
+      "tipo": "pad",
+      "etiqueta": "Pad",
+      "x": 7.35,
+      "y": 3.58,
+      "z": 0,
+      "giro": 0,
+      "ancho": 0.69,
+      "fondo": 0.52,
+      "alto": 1.11,
+      "notas": "",
+      "entradas": [
+        {
+          "canal": 31,
+          "senal": "Pad L",
+          "patch": {
+            "cajaId": "831978eb-1f45-44f9-91f9-8f31c8199e06",
+            "puerto": 15
+          }
+        },
+        {
+          "canal": 32,
+          "senal": "Pad R",
+          "patch": {
+            "cajaId": "831978eb-1f45-44f9-91f9-8f31c8199e06",
+            "puerto": 16
+          }
+        }
+      ]
+    },
+    {
+      "id": "6ae055c9-192d-4340-b83e-48190fb83356",
+      "tipo": "di",
+      "etiqueta": "Bajo",
+      "x": 2.48,
+      "y": 4.68,
+      "z": 0,
+      "giro": 0,
+      "ancho": 0.23,
+      "fondo": 0.3,
+      "alto": 0.09,
+      "notas": "",
+      "entradas": [
+        {
+          "canal": 25,
+          "senal": "Bajo",
+          "patch": {
+            "cajaId": "831978eb-1f45-44f9-91f9-8f31c8199e06",
+            "puerto": 9
+          }
+        }
+      ]
+    },
+    {
+      "id": "e23083e5-baa2-4bfa-8522-c3dd1a81f4ef",
+      "tipo": "voz",
+      "etiqueta": "Coro bajo",
+      "x": 2.4,
+      "y": 2.12,
+      "z": 0,
+      "giro": 0,
+      "ancho": 0.53,
+      "fondo": 0.55,
+      "alto": 1.7,
+      "notas": "",
+      "entradas": [
+        {
+          "canal": 26,
+          "senal": "Coro bajo",
+          "patch": {
+            "cajaId": "831978eb-1f45-44f9-91f9-8f31c8199e06",
+            "puerto": 10
+          }
+        }
+      ]
+    },
+    {
+      "id": "eb967f30-dcd8-4c36-bc3f-9664a5556b4a",
+      "tipo": "voz",
+      "etiqueta": "Voz 1",
+      "x": 4.12,
+      "y": 1.48,
+      "z": 0,
+      "giro": 0,
+      "ancho": 0.53,
+      "fondo": 0.55,
+      "alto": 1.7,
+      "notas": "",
+      "entradas": [
+        {
+          "canal": 27,
+          "senal": "Voz 1",
+          "patch": {
+            "cajaId": "831978eb-1f45-44f9-91f9-8f31c8199e06",
+            "puerto": 11
+          }
+        }
+      ]
+    },
+    {
+      "id": "1aea493c-cba6-4d04-ba99-7868455bbfcb",
+      "tipo": "micInstrumento",
+      "etiqueta": "Saxo",
+      "x": 3.14,
+      "y": 2.52,
+      "z": 0,
+      "giro": 0,
+      "ancho": 0.48,
+      "fondo": 0.83,
+      "alto": 1.05,
+      "notas": "",
+      "entradas": [
+        {
+          "canal": 28,
+          "senal": "Saxo",
+          "patch": {
+            "cajaId": "831978eb-1f45-44f9-91f9-8f31c8199e06",
+            "puerto": 12
+          }
+        }
+      ]
+    },
+    {
+      "id": "82577815-a8c0-464d-8477-ddd25d2a841c",
+      "tipo": "voz",
+      "etiqueta": "Voz batería",
+      "x": 5.66,
+      "y": 5.68,
+      "z": 0.3,
+      "giro": 0,
+      "ancho": 0.53,
+      "fondo": 0.55,
+      "alto": 1.7,
+      "notas": "",
+      "entradas": [
+        {
+          "canal": 29,
+          "senal": "Voz batería",
+          "patch": {
+            "cajaId": "831978eb-1f45-44f9-91f9-8f31c8199e06",
+            "puerto": 13
+          }
+        }
+      ]
+    },
+    {
+      "id": "0880a659-7ccd-4e39-be27-9c1e407369d0",
+      "tipo": "voz",
+      "etiqueta": "Voz 2",
+      "x": 6.02,
+      "y": 1.48,
+      "z": 0,
+      "giro": 0,
+      "ancho": 0.53,
+      "fondo": 0.55,
+      "alto": 1.7,
+      "notas": "",
+      "entradas": [
+        {
+          "canal": 30,
+          "senal": "Voz 2",
+          "patch": {
+            "cajaId": "831978eb-1f45-44f9-91f9-8f31c8199e06",
+            "puerto": 14
+          }
+        }
+      ]
+    },
+    {
+      "id": "d1d4f883-8ce7-407c-a481-f01034a9b2be",
+      "tipo": "monitor",
+      "etiqueta": "Monitor",
+      "x": 1.4,
+      "y": 0.54,
+      "z": 0,
+      "giro": 180,
+      "ancho": 0.59,
+      "fondo": 0.47,
+      "alto": 0.31,
+      "notas": "",
+      "entradas": []
+    },
+    {
+      "id": "a538af6e-5be0-48e6-a9a3-e5da5a3a1467",
+      "tipo": "monitor",
+      "etiqueta": "Monitor",
+      "x": 3,
+      "y": 0.54,
+      "z": 0,
+      "giro": 180,
+      "ancho": 0.59,
+      "fondo": 0.47,
+      "alto": 0.31,
+      "notas": "",
+      "entradas": []
+    },
+    {
+      "id": "fee41727-c655-4a1e-9a5d-85942796d133",
+      "tipo": "monitor",
+      "etiqueta": "Monitor",
+      "x": 4.7,
+      "y": 0.54,
+      "z": 0,
+      "giro": 180,
+      "ancho": 0.59,
+      "fondo": 0.47,
+      "alto": 0.31,
+      "notas": "",
+      "entradas": []
+    },
+    {
+      "id": "0f2372ec-e921-4564-b5e3-43124d175976",
+      "tipo": "monitor",
+      "etiqueta": "Monitor",
+      "x": 6.42,
+      "y": 0.54,
+      "z": 0,
+      "giro": 180,
+      "ancho": 0.59,
+      "fondo": 0.47,
+      "alto": 0.31,
+      "notas": "",
+      "entradas": []
+    },
+    {
+      "id": "363e76f7-2441-4482-8564-e59eadf81be8",
+      "tipo": "monitor",
+      "etiqueta": "Monitor",
+      "x": 8.26,
+      "y": 0.54,
+      "z": 0,
+      "giro": 180,
+      "ancho": 0.59,
+      "fondo": 0.47,
+      "alto": 0.31,
+      "notas": "",
+      "entradas": []
+    },
+    {
+      "id": "5102181a-423d-4fd4-860a-7ed31d7a7245",
+      "tipo": "bajo",
+      "etiqueta": "Bajo",
+      "x": 2.51,
+      "y": 3.63,
+      "z": 0,
+      "giro": 0,
+      "ancho": 0.88,
+      "fondo": 0.68,
+      "alto": 1.28,
+      "notas": "",
+      "entradas": []
+    },
+    {
+      "id": "c8d75b40-1e52-4d36-9029-c16af0c99887",
+      "tipo": "guitarra",
+      "etiqueta": "Guitarra",
+      "x": 8.56,
+      "y": 3.15,
+      "z": 0,
+      "giro": 0,
+      "ancho": 0.85,
+      "fondo": 0.65,
+      "alto": 1.15,
+      "notas": "",
+      "entradas": []
+    }
+  ],
+  "cableado": {
+    "visible": true,
+    "margenM": 1
+  }
+}

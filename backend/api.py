@@ -1,7 +1,6 @@
 """Servidor local de M Sound. Las funciones de proyectos se habilitan con PostgreSQL."""
 import json
 import os
-import subprocess
 import logging
 from contextlib import asynccontextmanager
 from threading import Lock
@@ -16,8 +15,12 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from fastapi.staticfiles import StaticFiles
 from psycopg.types.json import Jsonb
 
-from .motor import MapaGrande, mapa
-from .retardos import propuesta
+from motor_acustico import (
+    ErrorDeEntrada, LimiteDeTrabajo, calcular_mapa, leer_escenario, proponer_alineacion,
+)
+
+from .calculos import instalar_calculos
+from .correo import configurado
 from .respaldo import crear
 from .web import instalar
 
@@ -53,6 +56,20 @@ async def fallo(request, error):
     return JSONResponse({"errores": mensajes, "error": mensajes[0]}, status_code=error.status_code, headers=error.headers)
 
 
+@api.exception_handler(ErrorDeEntrada)
+async def dato_invalido(request, error):
+    """El motor no conoce HTTP: aquí se traduce su error. 413 permite al navegador calcular por su cuenta."""
+    mensajes = getattr(error, "errores", [str(error)])
+    return JSONResponse({"errores": mensajes, "error": mensajes[0], "campo": error.campo, "detalles": mensajes},
+                        status_code=413 if isinstance(error, LimiteDeTrabajo) else 422)
+
+
+@api.exception_handler(ArithmeticError)
+async def fuera_de_rango(request, error):
+    mensaje = "Parámetros fuera del rango numérico."
+    return JSONResponse({"errores": [mensaje], "error": mensaje}, status_code=422)
+
+
 async def leer_json(request: Request, limite: int):
     if request.headers.get("content-type", "").split(";")[0].strip().lower() != "application/json":
         raise HTTPException(415, "Se requiere application/json.")
@@ -73,39 +90,14 @@ async def entrada(request: Request):
     return await leer_json(request, 1024 * 1024)
 
 
-def procesar(operacion, datos, **opciones):
-    mensaje = json.dumps(dict(operacion=operacion, datos=datos, **opciones), allow_nan=False)
-    try:
-        proceso = subprocess.run(
-            ["node", str(RAIZ / "backend/escenario.mjs")], input=mensaje, encoding="utf-8",
-            capture_output=True, check=True, timeout=12,
-        )
-    except (OSError, subprocess.SubprocessError):
-        raise HTTPException(503, "Motor de escenarios no disponible.")
-    resultado = json.loads(proceso.stdout)
-    if "errores" in resultado:
-        raise HTTPException(resultado.get("estado", 422), resultado["errores"])
-    return resultado
-
-
 @api.post("/api/v1/retardos/alinear")
 def alinear(receptorId: str | None = None, datos=Depends(entrada)):
-    parametros = procesar("alinear", datos, receptorId=receptorId)
-    try:
-        return propuesta(**parametros)
-    except (ArithmeticError, ValueError):
-        raise HTTPException(422, "Retardos fuera de rango.")
+    return proponer_alineacion(datos, receptorId)
 
 
 @api.post("/api/v1/mapas")
 def calcular(variante: Literal["A", "B"] = "A", datos=Depends(entrada)):
-    parametros = procesar("mapa", datos, variante=variante)
-    try:
-        return mapa(parametros)
-    except MapaGrande:
-        raise HTTPException(413, "Aumenta el paso de la malla o reduce la banda.")
-    except (ArithmeticError, ValueError):
-        raise HTTPException(422, "Parámetros fuera del rango numérico.")
+    return calcular_mapa(datos, variante)
 
 
 def sesion(request: Request, token: HTTPAuthorizationCredentials | None = Depends(credenciales)):
@@ -139,7 +131,8 @@ def sesion(request: Request, token: HTTPAuthorizationCredentials | None = Depend
 
 @api.get("/api/v1/capacidades")
 def capacidades():
-    return {"proyectos": bool(os.getenv("MSOUND_DATABASE_URL"))}
+    base = bool(os.getenv("MSOUND_DATABASE_URL"))
+    return {"proyectos": base, "correo": base, "recuperacion": base and configurado()}
 
 
 @api.get("/api/v1/proyectos")
@@ -167,7 +160,7 @@ def guardar(revision: int, acceso=Depends(sesion), datos=Depends(entrada)):
     db, propietario, editor = acceso
     if not editor:
         raise HTTPException(403, "Tu acceso es de solo lectura.")
-    escenario = procesar("validar", datos)["escenario"]
+    escenario = leer_escenario(datos)
     if len(escenario["id"]) > 200:
         raise HTTPException(422, "El ID del proyecto supera 200 caracteres.")
     if revision == 0:
@@ -193,6 +186,7 @@ def servicio_local():
     return FileResponse(RAIZ / "frontend/dist/sw.js", media_type="text/javascript", headers={"Cache-Control": "no-cache"})
 
 
-instalar(api, sesion, leer_json, procesar, respaldar)
+instalar_calculos(api, entrada)
+instalar(api, sesion, leer_json, respaldar)
 
 api.mount("/", StaticFiles(directory=RAIZ / "frontend", html=True))

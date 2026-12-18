@@ -20,6 +20,8 @@ export const cruz = (a: Vector, b: Vector): Vector => [a[1] * b[2] - a[2] * b[1]
 export const unidad = (a: Vector) => escalar(a, 1 / Math.hypot(...a));
 
 export interface Camara {
+  posicion?: Vector;
+  haciaCamara?: Vector;
   proyectar: (punto: Vector) => Vector | null;
   desproyectar: (pantalla: Pantalla, eje: 1 | 2, coordenada: number) => Vector | null;
   visible: (normal: Vector, sobreLaCara: Vector) => boolean;
@@ -74,6 +76,8 @@ export function crearCamara(plano: Plano, vista: Vista3d, ancho: number, alto: n
   const cx = ancho / 2;
   const cy = alto * 0.46;
   return {
+    posicion: perspectiva ? origen : undefined,
+    haciaCamara: atras,
     proyectar(punto) {
       const delta = restar(punto, centro);
       const profundidad = producto(restar(origen, punto), atras);

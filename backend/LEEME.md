@@ -65,12 +65,12 @@ La sesión es una cookie `HttpOnly` y `SameSite=Strict` que dura 30 días.
 | Método y ruta | Cuerpo | Respuesta |
 |---|---|---|
 | `POST /api/auth/registro` | `{ usuario, contrasena }` | `201 { usuario }` y abre sesión. `409` si ya existe. |
-| `POST /api/auth/entrar` | `{ usuario, contrasena }` | `200 { usuario }`. `401` si no coincide; `429` tras 5 fallos seguidos (15 min). |
+| `POST /api/auth/entrar` | `{ usuario, contrasena }` | `200 { usuario }`. `401` si no coincide; `429` tras 7 fallos seguidos (15 min). |
 | `POST /api/auth/salir` | `{}` | `204` |
 | `GET /api/auth/yo` | — | `200 { usuario }` o `401` |
 
 Usuario: de 3 a 32 caracteres (`a-z`, `0-9`, `.`, `_`, `-`), sin distinguir mayúsculas.
-Contraseña: de 8 a 200 caracteres.
+El registro pide nombre completo, correo electrónico, usuario y contraseña. Para entrar solo se necesitan usuario y contraseña. Se admiten de 1 a 200 caracteres en la contraseña. Se recomienda una frase larga y única.
 
 ### Planos y escenarios (necesitan sesión)
 

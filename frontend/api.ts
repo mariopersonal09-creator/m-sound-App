@@ -4,6 +4,8 @@
 export interface UsuarioPublico {
   usuario: string;
   creado: string;
+  nombreCompleto?: string | null;
+  correo?: string | null;
 }
 
 export interface MetaDocumento {
@@ -75,8 +77,26 @@ export async function yo(): Promise<UsuarioPublico | null> {
   }
 }
 
-export const registrar = async (usuario: string, contrasena: string) =>
-  (await pedir<{ usuario: UsuarioPublico }>("POST", "/api/auth/registro", { usuario, contrasena })).usuario;
+/** Qué ofrece el servidor. El de Node no tiene esta ruta: sin cambio de correo ni recuperación. */
+export async function capacidades(): Promise<{ correo?: boolean; recuperacion?: boolean }> {
+  try {
+    return await pedir<{ correo?: boolean; recuperacion?: boolean }>("GET", "/api/v1/capacidades");
+  } catch {
+    return {};
+  }
+}
+
+export const registrar = async (usuario: string, contrasena: string, correo: string, nombreCompleto: string) =>
+  (await pedir<{ usuario: UsuarioPublico }>("POST", "/api/auth/registro", { usuario, contrasena, correo, nombreCompleto })).usuario;
+
+/** Pide el enlace. El servidor responde igual exista o no la cuenta. */
+export const recuperar = (correo: string) => pedir<void>("POST", "/api/auth/recuperar", { correo });
+
+export const restablecer = (token: string, contrasena: string) =>
+  pedir<{ usuario: string }>("POST", "/api/auth/restablecer", { token, contrasena });
+
+export const cambiarCorreo = (correo: string, contrasena: string) =>
+  pedir<{ correo: string }>("POST", "/api/auth/correo", { correo, contrasena });
 
 export const entrar = async (usuario: string, contrasena: string) =>
   (await pedir<{ usuario: UsuarioPublico }>("POST", "/api/auth/entrar", { usuario, contrasena })).usuario;

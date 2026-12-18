@@ -67,6 +67,43 @@ class Pruebas(unittest.TestCase):
         diferencia = max(abs(a-b) for a, b in zip(mapa["niveles"], local["niveles"], strict=True))
         print(variante, datos["analisis"]["modoSuma"], "error máximo en dB", diferencia)
         self.assertLess(diferencia, 1e-7)
+
+    def test_calculadoras(self):
+        def pedir(ruta, datos, estado=200):
+            respuesta = self.cliente.post("/api/calculos/" + ruta, json=datos)
+            self.assertEqual(respuesta.status_code, estado, respuesta.text[:200])
+            return respuesta.json()
+
+        self.assertAlmostEqual(pedir("velocidad-sonido", {"temperatura": 20})["velocidad"], 343.42, 2)
+        onda = pedir("longitud-onda", {"frecuencia": 1000})
+        self.assertAlmostEqual(onda["lambda"], 0.343)
+        self.assertEqual(onda["procedencia"]["origen"], "modelo_ideal")
+        fase = pedir("fase", {"frecuencia": 100, "diferenciaTiempo": 0.0025})
+        self.assertAlmostEqual(abs(fase["envueltaGrados"]), 90)
+        nivel = {"nivelReferencia": 100, "distanciaReferencia": 1, "distancia": 2, "escala": "calibrada"}
+        self.assertAlmostEqual(pedir("spl", nivel)["nivel"], 93.9794, 4)
+        punto = lambda nombre, y: {"nombre": nombre, "posicion": {"x": 0, "y": y, "z": 0}}
+        retardo = {"fuentes": [punto("PA", 0), punto("Torre", 3.43)], "receptor": punto("Público", 13.43)}
+        self.assertEqual(pedir("retardo", retardo)["recibenRetardo"], ["Torre"])
+        datos = ejemplo("p3-recta-frente-a-j")
+        self.assertEqual(pedir("escenario", {"escenario": datos})["escenario"]["nombre"], datos["nombre"])
+        self.assertEqual(pedir("longitud-onda", {"frecuencia": -5}, 422)["campo"], "Frecuencia (Hz)")
+        pedir("spl", nivel | {"escala": "x"}, 422)
+        pedir("retardo", {"fuentes": "nada"}, 422)
+        pedir("fase", [1], 400)
+
+    def test_funciona_sin_node(self):
+        from unittest.mock import patch
+        with patch("subprocess.Popen", side_effect=AssertionError("La API no debe lanzar procesos")):
+            for nombre in ["ocho-cajas", "p3-recta-frente-a-j"]:
+                datos = ejemplo(nombre)
+                for variante in ["A", "B"]:
+                    if variante in datos["variantes"]:
+                        res = self.cliente.post("/api/v1/mapas?variante=" + variante, json=datos)
+                        self.assertEqual(res.status_code, 200, res.text[:200])
+            res = self.cliente.post("/api/v1/retardos/alinear", json=ejemplo("10m-frente-a-13-43m"))
+            self.assertEqual(res.status_code, 200, res.text[:200])
+
     def test_excepciones(self):
         datos = ejemplo("p2-dos-cajas")
         datos["audiencia"][0]["malla"].update(xMin=-2, xMax=0, yMin=0, yMax=1, paso=1)
@@ -180,7 +217,7 @@ class Pruebas(unittest.TestCase):
         with psycopg.connect(dsn) as db:
             db.execute((RAIZ / "backend/esquema.sql").read_text("utf8"))
         with TemporaryDirectory() as carpeta, patch.dict(os.environ, MSOUND_DATABASE_URL=dsn, MSOUND_BACKUP_DIR=carpeta):
-            datos = dict(usuario=uuid4().hex, contrasena=secrets.token_urlsafe())
+            datos = dict(nombreCompleto="Cliente de prueba", usuario=uuid4().hex, contrasena=secrets.token_urlsafe(), correo="cuenta@ejemplo.test")
             c = self.cliente
             self.assertEqual(c.post("/api/auth/registro", json=datos, headers={"Origin":"https://otro.test"}).status_code, 403)
             self.assertEqual(c.post("/api/auth/registro", json=datos).status_code, 201)
@@ -202,3 +239,97 @@ class Pruebas(unittest.TestCase):
             self.assertEqual(c.get(ruta).json()["contenido"],plano["contenido"])
             self.assertEqual(c.delete(ruta+"?revision=1").status_code,409)
             self.assertEqual(c.delete(ruta+"?revision=2").status_code,200)
+
+    @unittest.skipUnless(os.getenv("MSOUND_TEST_DATABASE_URL"), "Requiere PostgreSQL de prueba")
+    def test_intentos_y_recuperacion(self):
+        import re
+        from unittest.mock import patch
+        dsn = os.environ["MSOUND_TEST_DATABASE_URL"]
+        with psycopg.connect(dsn) as db:
+            db.execute((RAIZ / "backend/esquema.sql").read_text("utf8"))
+        enviados = []
+        entorno = dict(MSOUND_DATABASE_URL=dsn, MSOUND_SMTP_SERVIDOR="127.0.0.1", MSOUND_CORREO_REMITENTE="m@sound.test")
+        with TemporaryDirectory() as carpeta, patch.dict(os.environ, entorno, MSOUND_BACKUP_DIR=carpeta), \
+                patch("backend.web.enviar", lambda *partes: enviados.append(partes)):
+            direcciones = iter(range(1, 250))
+
+            def pedir(ruta, datos, cliente=None):
+                # Otra dirección en cada petición: aquí se prueba el límite por usuario, no el de por minuto.
+                c = cliente or TestClient(api, client=(f"10.0.0.{next(direcciones)}", 1))
+                return c.post("/api/auth/" + ruta, json=datos)
+
+            usuario, correo = uuid4().hex, uuid4().hex + "@ejemplo.test"
+            buena = dict(nombreCompleto="Cliente de prueba", usuario=usuario, contrasena="clave-original")
+            mala = dict(usuario=usuario, contrasena="clave-equivocada")
+            self.assertEqual(pedir("registro", buena).status_code, 400)
+            for invalido in ["a@b", "a b@c.co", "a@b.co\nBcc: x@y.co", "x", 3]:
+                self.assertEqual(pedir("registro", buena | {"correo": invalido}).status_code, 400)
+            abierta = TestClient(api)
+            self.assertEqual(pedir("registro", buena | {"correo": correo.upper()}, abierta).status_code, 201)
+            self.assertEqual(abierta.get("/api/auth/yo").json()["usuario"]["correo"], correo)
+
+            for intento in range(1, 8):
+                res = pedir("entrar", mala)
+                self.assertEqual(res.status_code, 401)
+                self.assertEqual("Te queda" in res.json()["error"], 4 <= intento <= 6)
+            self.assertEqual(pedir("entrar", buena).status_code, 429)
+            self.assertEqual(abierta.get("/api/auth/yo").status_code, 200)  # la sesión abierta sigue
+            fantasma = dict(usuario=uuid4().hex, contrasena="clave-equivocada")
+            self.assertEqual([pedir("entrar", fantasma).status_code for _ in range(8)], [401] * 7 + [429])
+
+            desconocido = pedir("recuperar", {"correo": "nadie@ejemplo.test"})
+            conocido = pedir("recuperar", {"correo": correo})
+            self.assertEqual((desconocido.status_code, desconocido.text), (conocido.status_code, conocido.text))
+            self.assertEqual([e[0] for e in enviados], [correo])
+            token = re.search(r"http://testserver/cuenta.html#recuperar=([\w-]+)", enviados[0][2])[1]
+            nueva = dict(token=token, contrasena="clave-nueva-1")
+            self.assertEqual(pedir("restablecer", nueva | {"contrasena": "corta"}).status_code, 400)
+            self.assertEqual(pedir("restablecer", nueva).json(), {"usuario": usuario})
+            self.assertEqual(pedir("restablecer", nueva).status_code, 400)  # un solo uso
+            self.assertEqual(abierta.get("/api/auth/yo").status_code, 401)  # cierra las sesiones
+            self.assertEqual(pedir("entrar", buena).status_code, 401)
+            self.assertEqual(pedir("entrar", buena | {"contrasena": "clave-nueva-1"}, abierta).status_code, 200)
+
+            for _ in range(5):
+                pedir("recuperar", {"correo": correo})
+            self.assertEqual(len(enviados), 4)  # tres por hora, más el que ya se usó
+            vencido = re.search(r"recuperar=([\w-]+)", enviados[-1][2])[1]
+            with psycopg.connect(dsn) as db:
+                db.execute("UPDATE msound_recuperaciones SET vence=now()")
+            self.assertEqual(pedir("restablecer", nueva | {"token": vencido}).status_code, 400)
+
+            otro = {"correo": "otro-" + correo}
+            self.assertEqual(pedir("correo", otro | {"contrasena": "clave-equivocada"}, abierta).status_code, 401)
+            self.assertEqual(pedir("correo", otro | {"contrasena": "clave-nueva-1"}).status_code, 401)
+            self.assertEqual(pedir("correo", otro | {"contrasena": "clave-nueva-1"}, abierta).json(), otro)
+
+            remoto = TestClient(api, base_url="https://falso.test")
+            self.assertEqual(pedir("recuperar", {"correo": correo}, remoto).status_code, 503)
+            with patch.dict(os.environ, MSOUND_URL="https://msound.test/"):
+                self.assertEqual(pedir("recuperar", otro, remoto).status_code, 202)
+            self.assertIn("\nhttps://msound.test/cuenta.html#", enviados[-1][2])
+            del os.environ["MSOUND_SMTP_SERVIDOR"]
+            self.assertEqual(pedir("recuperar", {"correo": correo}).status_code, 503)
+
+    def test_menu_de_terminal(self):
+        import sys
+        entorno = {k: v for k, v in os.environ.items() if not k.startswith("MSOUND_")}
+        with TemporaryDirectory() as vacia:  # sin PostgreSQL: nunca toca la base local
+            teclas = ["4", "2", "", "0", "2", "1", "1", "", "2", "1", "1", "0", "3", "1", "1", "0",
+                      "5", "1", "ana", "a@b.co", "clave-larga", "0", "0"]
+            res = subprocess.run([sys.executable, str(RAIZ / "backend/main.py")], input="\n".join(teclas) + "\n",
+                                 env=entorno | {"LOCALAPPDATA": vacia}, capture_output=True, encoding="utf8", timeout=60)
+        self.assertEqual(res.returncode, 0, res.stderr)
+        for texto in ["343,42 m/s", "1599 puntos", "Dispersión P90", "Caja A: añadir 10,00 ms", "Hasta luego."]:
+            self.assertIn(texto, res.stdout)
+        self.assertNotIn("Traceback", res.stdout)
+
+    def test_peticiones_por_direccion(self):
+        from unittest.mock import patch
+        with patch.dict(os.environ):
+            os.environ.pop("MSOUND_SMTP_SERVIDOR", None)
+            una, otra = (TestClient(api, client=(ip, 1)) for ip in ("10.9.9.1", "10.9.9.2"))
+            datos = {"correo": "a@ejemplo.test"}
+            estados = [una.post("/api/auth/recuperar", json=datos).status_code for _ in range(31)]
+            self.assertEqual(estados, [503] * 30 + [429])
+            self.assertEqual(otra.post("/api/auth/recuperar", json=datos).status_code, 503)

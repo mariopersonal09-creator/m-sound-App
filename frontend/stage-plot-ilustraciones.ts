@@ -202,20 +202,34 @@ function monitor(ctx: CanvasRenderingContext2D) {
   linea(ctx, 27, 87, 93, 87, "#8b9294", 1.3);
 }
 
+function cajon(ctx: CanvasRenderingContext2D) {
+  caja(ctx, 11, 11, 98, 98, 6, "#b77846", "#e4b780", 2);
+  caja(ctx, 16, 16, 88, 84, 6, "#342e2d", "#532e20", 2);
+  caja(ctx, 21, 21, 78, 74, 4, "#423b38", "#76665a", 1.5);
+  // El canto claro de la tapa marca el lado de golpe.
+  caja(ctx, 12, 102, 96, 7, 2, "#e6ba80", "#6b4029", 1.4);
+}
+
 function conga(ctx: CanvasRenderingContext2D, x: number, y: number, r: number) {
   ovalo(ctx,x,y,r+3,r+3,madera,"#4b3a30",1.7);
   ovalo(ctx,x,y,r+1,r+1,"#aca7a1","#3e3a37",1.3);
   ovalo(ctx,x,y,r-2,r-2,"#eee1bd","#7c674f",1.3);
   ovalo(ctx,x,y,r-5,r-5,null,"#d0bf94",.9);
-  tornillos(ctx,x,y,r+1.7,5,acero,2);
+  tornillos(ctx,x,y,r+1.7,6,acero,2);
 }
 
 function congas(ctx: CanvasRenderingContext2D) {
   linea(ctx, 24, 66, 96, 54, "#575d60", 6);
   linea(ctx, 43, 75, 36, 85, metal, 3.5);
   linea(ctx, 79, 75, 87, 84, metal, 3.5);
-  conga(ctx,38,65,22);
-  conga(ctx,84,54,19);
+  conga(ctx,35,60,20);
+  conga(ctx,85,60,20);
+}
+
+function congasTres(ctx: CanvasRenderingContext2D) {
+  conga(ctx, 31, 37, 20);
+  conga(ctx, 89, 37, 20);
+  conga(ctx, 60, 78, 20);
 }
 
 function cajaVallenata(ctx: CanvasRenderingContext2D) {
@@ -265,7 +279,9 @@ const ilustraciones: Partial<Record<Tipo, Ilustracion>> = {
   pa: [pa, 18, 26, 84, 70],
   sub: [subgrave, 15, 22, 90, 76],
   monitor: [monitor, 13, 32, 94, 62],
-  congas: [congas, 11, 30, 98, 63],
+  cajon: [cajon, 10, 10, 100, 100],
+  congas: [congas, 10, 32, 100, 56],
+  congasTres: [congasTres, 6, 12, 108, 91],
   cajaVallenata: [cajaVallenata, 29, 32, 62, 62],
 };
 

@@ -26,6 +26,39 @@
         <p id="b-estado" class="sub" aria-live="polite">Sin plano.</p>
       </section>
 
+      <section aria-labelledby="b-t-ritmo">
+        <h2 id="b-t-ritmo">Movimiento</h2>
+        <div class="fila">
+          <button type="button" id="b-tocar">Reproducir</button>
+          <button type="button" id="b-reposo">Reposo</button>
+        </div>
+        <label class="campo">Ciclo de 4 pulsos <output id="b-fase-v"></output>
+          <input id="b-fase" type="range" min="0" max="100" step="1">
+        </label>
+        <label class="campo">Tempo <output id="b-tempo-v"></output>
+          <input id="b-tempo" type="range" min="60" max="140" step="5">
+        </label>
+        <details id="b-medidas">
+          <summary>Medidas por instrumento</summary>
+          <label class="campo">Aplicar a
+            <select id="b-tipo"><option value="acordeon">Acordeón</option><option value="guitarra">Guitarra</option><option value="bajo">Bajo</option></select>
+          </label>
+          <div id="b-valores"></div>
+          <p class="sub" id="b-origen"></p>
+          <p class="sub">Los recorridos son de extremo a extremo. En blanco se estiman según la talla del plano. Los valores ingresados en mm se usan tal cual.</p>
+          <h3>Ensayo de cuatro pulsos</h3>
+          <label class="boton-archivo">Cargar CSV…<input id="b-ensayo" type="file" accept=".csv,text/csv"></label>
+          <button type="button" id="b-plantilla">Plantilla</button>
+          <p class="sub" id="b-datos" role="status"></p>
+          <p class="sub">Un ciclo a intervalos iguales, sin repetir el final. Elimina columnas sin datos. Tensión 1 y 2 corresponden a derecha e izquierda en acordeón, cuerno y culata en cuerdas. La cadera es positiva hacia la izquierda del músico.</p>
+          <button type="button" id="b-evaluar" hidden>Evaluar 16 fases</button>
+          <div id="b-errores" class="sub" role="status"></div>
+          <button type="button" id="b-quitar" hidden>Quitar ensayo</button>
+          <button type="button" id="b-restaurar">Restablecer instrumento</button>
+        </details>
+        <p class="sub">Acordeón, guitarra y bajo de pie. Mueve el ciclo para inspeccionar una pose.</p>
+      </section>
+
       <section aria-labelledby="b-t-camara">
         <h2 id="b-t-camara">Cámara</h2>
         <div class="vistas" role="group" aria-label="Vistas fijas">

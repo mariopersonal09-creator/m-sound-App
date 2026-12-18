@@ -57,7 +57,7 @@ export const conjuntos: Conjunto[] = [
     { tipo: "micInstrumento", dx: -0.95, dy: -0.6, giro: 40, etiqueta: "Mic. redoblante", modelo: "Shure SM57", senales: ["Redoblante"] },
     { tipo: "micAereo", dx: -0.85, dy: 0.65, giro: -30, etiqueta: "Aéreo izq.", modelo: "Shure SM81", senales: ["Aéreo L"] },
     { tipo: "micAereo", dx: 1.05, dy: 0.8, giro: 30, etiqueta: "Aéreo der.", modelo: "Shure SM81", senales: ["Aéreo R"] },
-    monitor(1.15, 0.2, "Monitor batería"),
+    monitor(1.37, 0.2, "Monitor batería"),
   ] },
   { id: "percusion-latina", nombre: "Percusión latina", descripcion: "Congas con músico, timbales y bongó con sus micrófonos y monitor.", piezas: [
     { tipo: "congas", dx: 0, dy: 0, musico: true, etiqueta: "Congas" },
@@ -88,7 +88,7 @@ export const conjuntos: Conjunto[] = [
   ] },
   { id: "caja-guacharaca", nombre: "Caja y guacharaca", descripcion: "Caja vallenata y guacharaca con sus micrófonos y monitor.", piezas: [
     { tipo: "cajaVallenata", dx: -0.45, dy: 0, etiqueta: "Caja vallenata" },
-    { tipo: "micJirafaCorta", dx: -0.45, dy: -0.6, etiqueta: "Mic. caja", modelo: "Shure BETA 52A", senales: ["Caja vallenata"] },
+    { tipo: "micJirafaCorta", dx: -0.45, dy: -0.5, etiqueta: "Mic. caja", modelo: "Shure BETA 52A", senales: ["Caja vallenata"] },
     { tipo: "guacharaca", dx: 0.5, dy: 0, etiqueta: "Guacharaca" },
     { tipo: "micInstrumento", dx: 0.5, dy: -0.7, etiqueta: "Mic. guacharaca", modelo: "Shure SM57", senales: ["Guacharaca"] },
     monitor(0, -1.35, "Monitor caja y guacharaca"),

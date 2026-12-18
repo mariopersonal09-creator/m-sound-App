@@ -48,3 +48,9 @@ body.banco { max-width: none; padding: 16px 20px 32px; }
 .banco-informe .mal { color: var(--error); }
 .banco-informe .ojo { color: var(--aviso); }
 .banco-informe ul { margin: 0; padding-left: 18px; }
+
+#b-medidas { margin-top: 10px; font-size: 13px; }
+#b-medidas summary { color: var(--cian); cursor: pointer; }
+#b-valores .campo { grid-template-columns: 1fr 86px; align-items: center; }
+#b-valores input { min-width: 0; }
+#b-restaurar { margin-top: 8px; }

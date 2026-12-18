@@ -11,6 +11,8 @@ import psycopg
 import uvicorn
 from psycopg import sql
 
+from .correo import cargar
+
 RAIZ = Path(os.environ["LOCALAPPDATA"]) / "MSound"
 BIN = RAIZ / "postgres18/node_modules/@embedded-postgres/windows-x64/native/bin"
 PRIVADO = RAIZ / "privado"
@@ -61,6 +63,8 @@ def configurar():
         usuarios = db.execute("SELECT 1 FROM msound_usuarios LIMIT 1").fetchone()
         db.execute("GRANT SELECT, INSERT ON msound_usuarios, msound_cuentas TO msound_app")
         db.execute("GRANT SELECT, INSERT, DELETE ON msound_sesiones TO msound_app")
+        db.execute("GRANT UPDATE (sal, clave) ON msound_cuentas TO msound_app")
+        db.execute("GRANT SELECT, INSERT, UPDATE, DELETE ON msound_correos, msound_recuperaciones, msound_intentos TO msound_app")
         db.execute("GRANT SELECT, INSERT, UPDATE, DELETE ON msound_planos, msound_proyectos TO msound_app")
         huella = sha256(secreto("acceso.txt", crear=not usuarios).encode()).digest()
         db.execute(
@@ -105,6 +109,7 @@ def base_local():
 
 if __name__ == "__main__":
     try:
+        cargar(PRIVADO / "correo.json")
         with base_local():
             uvicorn.run("backend.api:api", host="127.0.0.1", port=int(os.getenv("MSOUND_PORT", "5173")), access_log=False)
     except KeyboardInterrupt:

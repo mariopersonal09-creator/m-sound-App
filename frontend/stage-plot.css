@@ -38,11 +38,7 @@
 .plot-asistente p { margin: var(--pl-espacio-2) 0 0; overflow-wrap: anywhere; }
 .plot-asistente p[data-error="true"] { color: var(--error); }
 @media (max-width: 540px) { .plot-pedido { flex-direction: column; align-items: stretch; gap: var(--pl-espacio-2); } }
-.stage-plot .plot-pestanas-asistente { grid-template-columns: repeat(2, 1fr); max-width: 24rem; margin: var(--pl-espacio-2) 0 0; }
 .plot-revision-barra { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--pl-espacio-2); margin-top: var(--pl-espacio-2); }
-.plot-asistente #resumen-revision { margin: 0; font-weight: 650; }
-.plot-asistente #resumen-revision:focus { outline: none; }
-.plot-asistente #resumen-revision[data-error="true"] { color: var(--error); }
 #lista-revision { display: grid; gap: 4px; max-height: 20rem; overflow: auto; margin: var(--pl-espacio-2) 0 0; padding: 0; list-style: none; }
 #lista-revision li { display: grid; grid-template-columns: 3.6rem minmax(0, 1fr) auto; align-items: center; gap: var(--pl-espacio-2); padding: 5px 8px; background: #0d1520; border: 1px solid var(--pl-borde); border-left: 3px solid var(--pl-tenue); border-radius: 6px; }
 #lista-revision li[data-gravedad="alta"] { border-left-color: var(--error); }
@@ -231,8 +227,6 @@ li[data-gravedad="media"] .plot-gravedad { color: var(--aviso); }
 #lista-versiones select[data-estado="aprobada"] { color: var(--pl-aprobado); }
 #cambios-version { margin-top: var(--pl-espacio-3); padding-top: var(--pl-espacio-2); border-top: 1px solid var(--pl-borde); }
 #cambios-version ul { margin: var(--pl-espacio-1) 0 0; padding-left: 20px; }
-.plot-modo-exportar { display: inline-flex; align-items: center; gap: var(--pl-espacio-2); margin: 0; font-size: var(--pl-texto-pequeno); color: var(--pl-tenue); }
-.plot-modo-exportar select { width: auto; font-size: var(--pl-texto-pequeno); }
 .plot-serie { padding: var(--pl-espacio-2) var(--pl-espacio-4); }
 .plot-serie > summary { display: flex; align-items: center; min-height: var(--pl-toque); cursor: pointer; font-weight: 650; }
 .plot-serie-campos { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--pl-espacio-3); margin: var(--pl-espacio-2) 0; }
@@ -349,16 +343,12 @@ li[data-gravedad="media"] .plot-gravedad { color: var(--aviso); }
   .stage-plot .plot-cabecera h1 { margin: 0; font-size: var(--pl-texto-titulo); white-space: nowrap; }
   .stage-plot .plot-cabecera .plot-acciones { gap: var(--pl-espacio-1); justify-content: flex-end; margin-left: auto; }
   .stage-plot .plot-cabecera button { padding: 0 var(--pl-espacio-2); font-size: var(--pl-texto-pequeno); }
-  .stage-plot #modo-exportar { max-width: 132px; }
   .stage-plot .plot-ajustes { gap: var(--pl-espacio-2); padding: var(--pl-espacio-1) var(--pl-espacio-3) var(--pl-espacio-2); margin-bottom: var(--pl-espacio-2); }
   .stage-plot .plot-ajustes label { margin: 0; font-size: var(--pl-texto-pequeno); }
   .stage-plot .plot-ajustes .plot-nombre { flex-basis: 150px; }
   .stage-plot .plot-ajustes input[type="number"] { width: 76px; }
-  /* Versiones y Asistente comparten una fila mientras están cerrados. */
-  .stage-plot .plot-contenido { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: var(--pl-espacio-2); align-items: start; }
-  .stage-plot .plot-contenido > * { grid-column: 1 / -1; }
-  .stage-plot .plot-contenido > :is(.plot-versiones, details.plot-asistente) { grid-column: auto; margin: 0 0 var(--pl-espacio-2); padding: 0 var(--pl-espacio-3); }
-  .stage-plot .plot-contenido > :is(.plot-versiones, details.plot-asistente)[open] { grid-column: 1 / -1; padding-bottom: var(--pl-espacio-2); }
+  .stage-plot details.plot-asistente { margin: 0 0 var(--pl-espacio-2); padding: 0 var(--pl-espacio-3); }
+  .stage-plot details.plot-asistente[open] { padding-bottom: var(--pl-espacio-2); }
   .stage-plot .plot-lienzo { padding: var(--pl-espacio-2) var(--pl-espacio-3) var(--pl-espacio-3); }
   .stage-plot .plot-lienzo h2 { margin-bottom: var(--pl-espacio-1); }
   .stage-plot .plot-camara { margin-bottom: var(--pl-espacio-1); gap: var(--pl-espacio-1); }
@@ -369,8 +359,6 @@ li[data-gravedad="media"] .plot-gravedad { color: var(--aviso); }
   .stage-plot .plot-canvas { height: clamp(300px, calc(100dvh - 300px), 620px); }
 }
 @media screen and (min-width: 631px) and (max-width: 900px) {
-  /* Panel angosto: los selectores conservan su nombre accesible y se oculta el rótulo visible. */
-  .stage-plot .plot-modo-exportar { font-size: 0; gap: 0; }
   .stage-plot .plot-ajustes input[type="number"] { width: 60px; }
   .stage-plot .plot-ajustes .plot-nombre { flex-basis: 110px; }
   .stage-plot .plot-ajustes button { padding: 0 var(--pl-espacio-2); font-size: var(--pl-texto-pequeno); }
@@ -383,8 +371,6 @@ li[data-gravedad="media"] .plot-gravedad { color: var(--aviso); }
   .stage-plot .plot-cabecera h1 { margin: 0; font-size: var(--pl-texto-titulo); }
   .stage-plot .plot-cabecera .plot-acciones { gap: var(--pl-espacio-1); }
   .stage-plot .plot-cabecera button { padding: 0 var(--pl-espacio-2); font-size: var(--pl-texto-pequeno); }
-  .stage-plot .plot-modo-exportar { font-size: 0; gap: 0; }
-  .stage-plot #modo-exportar { max-width: 118px; }
   .stage-plot .plot-lienzo { padding: var(--pl-espacio-2) var(--pl-espacio-3) var(--pl-espacio-3); }
   .stage-plot .plot-lienzo h2 { margin-bottom: var(--pl-espacio-1); }
 }
@@ -414,7 +400,6 @@ li[data-gravedad="media"] .plot-gravedad { color: var(--aviso); }
   .stage-plot :is(.plot-herramientas, .plot-cabecera .plot-acciones) { display: flex; flex-wrap: nowrap; align-items: center; gap: var(--pl-espacio-1); width: 100%; min-width: 0; overflow-x: auto; padding: 2px; scrollbar-width: thin; overscroll-behavior-x: contain; }
   .stage-plot :is(.plot-herramientas, .plot-cabecera .plot-acciones) > * { flex: 0 0 auto; margin-left: 0; white-space: nowrap; }
   .stage-plot .plot-herramientas .plot-zoom { flex-wrap: nowrap; }
-  .stage-plot .plot-cabecera #modo-exportar { max-width: 132px; }
 }
 
 /* Planos guardados en la cuenta del servidor (stage-plot-nube.ts). */
@@ -428,3 +413,49 @@ li[data-gravedad="media"] .plot-gravedad { color: var(--aviso); }
 #dialogo-nube li button { width: 100%; text-align: left; }
 #dialogo-nube .nube-pie { font-size: .9rem; opacity: .8; }
 #dialogo-nube a { color: #7fd3ff; }
+
+.plot-entrega { margin-top: 16px; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 270px), 1fr)); gap: var(--pl-espacio-4); min-width: 0; }
+.plot-entrega > * { min-width: 0; margin: 0; padding: 0; }
+.plot-entrega > * + * { padding-top: var(--pl-espacio-4); border-top: 1px solid var(--pl-borde); }
+.plot-entrega :is(label, label select) { width: 100%; }
+.plot-entrega label { margin-bottom: var(--pl-espacio-2); }
+.plot-entrega .plot-acciones + .plot-acciones { margin-top: var(--pl-espacio-2); }
+.plot-entrega #resumen-revision { margin: 0; font-weight: 650; }
+.plot-entrega #resumen-revision:focus { outline: none; }
+.plot-entrega #resumen-revision[data-error="true"] { color: var(--error); }
+.plot-entrega #lista-revision li { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+.plot-entrega .plot-hallazgo-acciones { justify-content: flex-start; }
+.plot-opciones-fila { display: flex; flex-wrap: wrap; align-items: center; gap: var(--pl-espacio-2) var(--pl-espacio-3); margin-top: var(--pl-espacio-2); }
+.plot-capas h3 { margin: var(--pl-espacio-3) 0 0; font-size: var(--pl-texto-pequeno); }
+/* Los desplegables con rótulo en fila pierden su flecha: se repone. */
+.stage-plot :is(.plot-capas, .plot-filtros-mas, .plot-versiones, .plot-serie) > summary::before { content: "▸"; margin-right: var(--pl-espacio-1); }
+.stage-plot :is(.plot-capas, .plot-filtros-mas, .plot-versiones, .plot-serie)[open] > summary::before { content: "▾"; }
+
+.stage-plot .secuencia { position: relative; margin-bottom: 8px; padding: 8px 12px 10px; }
+.stage-plot .secuencia > summary { margin: 0; cursor: pointer; font-size: 17px; line-height: 1.25; font-weight: 650; }
+.secuencia nav { max-width: 1120px; margin: 5px auto 0; display: grid; grid-template-columns: 1fr 2fr 2fr 2fr 1fr; position: relative; }
+.actores { grid-column: 1 / -1; display: flex; text-align: center; color: var(--pl-claro); font-weight: 650; font-size: 16px; line-height: 20px; }
+.actores span { width: 25%; }
+.actores span::after { content: ""; display: block; position: absolute; top: 21px; bottom: -4px; margin-left: 12.5%; border-left: 1px dashed #778ba3; }
+.secuencia nav a { grid-column: 2 / 3; position: relative; text-align: center; padding: 2px 4px 1px; color: #95ceff; font-size: 15px; line-height: 19px; text-decoration: none; border-bottom: 2px solid currentColor; }
+@media screen and (min-width: 1120px) {
+  .secuencia[open] summary { position: absolute; top: 50%; transform: translateY(-50%); width: 155px; padding-left: 20px; text-indent: -20px; }
+  .secuencia[open] nav { margin: 0 auto; width: calc(100% - 160px); left: 80px; }
+}
+@media screen and (max-width: 650px) {
+  .stage-plot .secuencia { padding-inline: 4px; }
+  .stage-plot .plot-contenido { clear: both; }
+  .stage-plot .regresar-secuencia { font-size: 14px; padding: 3px 8px; }
+  .actores { font-size: 15px; }
+  .secuencia nav a { font-size: 14px; line-height: 17px; padding-block: 3px; overflow-wrap: anywhere; }
+}
+.secuencia nav a::after { content: ""; position: absolute; right: 0; bottom: -5px; border: 4px solid transparent; border-right: 0; border-left: 8px solid currentColor; }
+.secuencia nav .respuesta { color: #82dfc4; border-bottom-style: dashed; }
+.secuencia nav .respuesta::after { left: 0; right: auto; transform: rotate(180deg); }
+.secuencia nav .validar { grid-column: 3 / 4; }
+.secuencia nav .volver { grid-column: 2 / 4; }
+.secuencia nav .exportar { grid-column: 2 / 5; }
+.secuencia nav a:is(:hover,:focus-visible) { background: #224262; color: white; }
+.stage-plot :target { scroll-margin-top: 48px; outline: 2px solid #438ff2; outline-offset: 2px; }
+.regresar-secuencia { position: sticky; top: 6px; z-index: 4; float: right; margin: 0 0 6px 8px; padding: 6px 10px; background: #173650; color: #cbe6ff; border-radius: 6px; font-size: 13px; }
+@media print { .secuencia, .regresar-secuencia { display: none; } }

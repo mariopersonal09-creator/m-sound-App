@@ -8,11 +8,12 @@ Con Node 24 o posterior, ejecuta `npm ci` y `npm run build:offline`. Entra a `po
 
 | Módulo | Qué revisar |
 |---|---|
-| `compartido/core` | Una sola copia del núcleo TypeScript. Las pruebas de física y los archivos patrón siguen en tests. |
+| `compartido/core` | Núcleo TypeScript para el navegador, la edición portátil y el servidor Node. Las pruebas de física y los archivos patrón siguen en tests. |
+| `motor_acustico` | Motor Python independiente, con la validación de escenarios. Lo usa FastAPI. Ver [motor acústico](motor_acustico.md). |
 | `compartido/servicios` | Registro de operaciones, tipos y servicios de calculadoras, interferencias, arreglos, escenarios, asistente y visor. |
 | `frontend/servidor.ts` | Ejecuta el registro localmente y conserva las promesas, los errores de entrada y el control de resultados desactualizados. |
 | `frontend/escenario*.ts` | En localhost se intenta Python para mapas y retardos. La edición portátil y el modo sin servidor calculan con TypeScript. Los errores de validación se muestran. |
-| `backend/api.py` y `backend/web.py` | FastAPI mantiene las claves de equipo y añade cuentas por sesión, planos y escenarios en PostgreSQL. Node sigue siendo necesario en el servidor para el lector y las migraciones TypeScript. |
+| `backend/api.py` y `backend/web.py` | FastAPI mantiene las claves de equipo y añade cuentas por sesión, planos y escenarios en PostgreSQL. Calcula y valida con `motor_acustico`, sin Node en ejecución. |
 | `backend/app.ts` | Conserva la alternativa Node y sus rutas HTTP. Sus cuentas y archivos JSON son independientes de PostgreSQL. |
 | `scripts/portatil.mjs` | Empaqueta las páginas sin módulos externos y genera el inventario de caché para la edición web. |
 
@@ -33,4 +34,4 @@ Con Node 24 o posterior, ejecuta `npm ci` y `npm run build:offline`. Entra a `po
 
 ## Pruebas automatizadas
 
-Ejecuta `npm run typecheck`, `npm test -- --maxWorkers=2 --testTimeout=20000` y `npm run test:api`. Para FastAPI usa `python -m unittest -v backend.test_api` en el entorno virtual con `MSOUND_TEST_DATABASE_URL` apuntando a PostgreSQL desechable. La suite de recuperación crea un esquema temporal. No uses una base real para estas pruebas.
+Ejecuta `npm run typecheck`, `npm test -- --maxWorkers=2 --testTimeout=20000` y `npm run test:api`. Para FastAPI usa `python -m unittest -v backend.test_api` en el entorno virtual con `MSOUND_TEST_DATABASE_URL` apuntando a PostgreSQL desechable. Para el motor y su paridad con TypeScript usa `python -X utf8 -m unittest tests.motor.test_motor`. La suite de recuperación crea un esquema temporal. No uses una base real para estas pruebas.

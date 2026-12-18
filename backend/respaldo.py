@@ -11,16 +11,17 @@ import psycopg
 from psycopg import sql
 
 ANTERIORES = ("msound_usuarios", "msound_equipos", "msound_proyectos")
-TABLAS = (*ANTERIORES, "msound_cuentas", "msound_planos")
-VERSION = b"msound-pg-2"
+SEGUNDA = (*ANTERIORES, "msound_cuentas", "msound_planos")
+TABLAS = (*SEGUNDA, "msound_correos")
+VERSION = b"msound-pg-4"
+CONTENIDO = {b"msound-pg-1": ANTERIORES, b"msound-pg-2": SEGUNDA, b"msound-pg-3": TABLAS, VERSION: TABLAS}
 
 
 def comprobar(archivo):
     with ZipFile(archivo) as copia:
         version = copia.read("version")
-        tablas = ANTERIORES if version == b"msound-pg-1" else TABLAS
-        if (sorted(copia.namelist()) != sorted(["version", *tablas])
-                or version not in (b"msound-pg-1", VERSION) or copia.testzip() is not None):
+        if (version not in CONTENIDO or sorted(copia.namelist()) != sorted(["version", *CONTENIDO[version]])
+                or copia.testzip() is not None):
             raise ValueError("Copia incompleta o incompatible.")
 
 
@@ -60,12 +61,15 @@ def restaurar(dsn, archivo):
     comprobar(archivo)
     with psycopg.connect(dsn) as db, ZipFile(archivo) as copia:
         db.execute(Path(__file__).with_name("esquema.sql").read_text("utf8"))
-        db.execute("LOCK TABLE msound_usuarios, msound_equipos, msound_proyectos, msound_cuentas, msound_planos, msound_sesiones IN ACCESS EXCLUSIVE MODE NOWAIT")
+        db.execute("LOCK TABLE " + ", ".join(TABLAS) + ", msound_sesiones IN ACCESS EXCLUSIVE MODE NOWAIT")
         for tabla in TABLAS:
             if db.execute(sql.SQL("SELECT 1 FROM {} LIMIT 1").format(sql.Identifier(tabla))).fetchone():
                 raise ValueError("El destino ya contiene datos. Usa una base vacía.")
-        for tabla in (ANTERIORES if copia.read("version") == b"msound-pg-1" else TABLAS):
+        version = copia.read("version")
+        for tabla in CONTENIDO[version]:
             orden = sql.SQL("COPY {} FROM STDIN WITH (ENCODING 'UTF8')").format(sql.Identifier(tabla))
+            if tabla == "msound_cuentas" and version != VERSION:
+                orden = sql.SQL("COPY msound_cuentas (id,nombre,sal,clave,creada) FROM STDIN WITH (ENCODING 'UTF8')")
             with db.cursor().copy(orden) as filas, copia.open(tabla) as entrada:
                 while bloque := entrada.read(65536):
                     filas.write(bloque)

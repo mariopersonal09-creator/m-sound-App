@@ -90,7 +90,7 @@ describe("usuarios y sesiones", () => {
   it("registra, recuerda la sesión y la cierra", async () => {
     const api = cliente();
     expect((await api("GET", "/api/auth/yo")).estado).toBe(401);
-    const registro = await api("POST", "/api/auth/registro", { usuario: "  Mario ", contrasena: "clave-segura-1" });
+    const registro = await api("POST", "/api/auth/registro", { nombreCompleto: "Ana Pérez", correo: "ana@example.test", usuario: "  Mario ", contrasena: "clave-segura-1" });
     expect(registro.estado).toBe(201);
     expect(registro.datos.usuario.usuario).toBe("mario");
     expect(registro.cabeceras.get("set-cookie")).toMatch(/HttpOnly; SameSite=Strict/);
@@ -105,19 +105,31 @@ describe("usuarios y sesiones", () => {
     expect(usuarios).not.toContain("clave-segura-1");
   });
 
-  it("valida el registro", async () => {
+  it("guarda el perfil y después solo pide usuario y contraseña", async () => {
     const api = cliente();
-    expect((await api("POST", "/api/auth/registro", { usuario: "mario", contrasena: "otra-clave-9" })).estado).toBe(409);
-    const corta = await api("POST", "/api/auth/registro", { usuario: "ana", contrasena: "123" });
-    expect(corta).toMatchObject({ estado: 400, datos: { campo: "contrasena" } });
-    expect((await api("POST", "/api/auth/registro", { usuario: "a b", contrasena: "clave-segura-1" })).datos.campo).toBe("usuario");
+    const credenciales = { usuario: "prueba", contrasena: "ñ" };
+    const perfil = { nombreCompleto: "Ana Pérez", correo: "ana@example.test" };
+    expect((await api("POST", "/api/auth/registro", credenciales)).estado).toBe(400);
+    expect((await api("POST", "/api/auth/registro", { ...credenciales, ...perfil, correo: "mal" })).estado).toBe(400);
+    expect((await api("POST", "/api/auth/registro", { ...credenciales, ...perfil })).estado).toBe(201);
+    await api("POST", "/api/auth/salir", {});
+    expect((await api("POST", "/api/auth/entrar", credenciales)).estado).toBe(200);
+    expect((await api("GET", "/api/auth/yo")).datos.usuario).toMatchObject(perfil);
   });
 
-  it("inicia sesión y bloquea tras cinco intentos fallidos", async () => {
+  it("valida el registro", async () => {
+    const api = cliente();
+    expect((await api("POST", "/api/auth/registro", { nombreCompleto: "Ana Pérez", correo: "ana@example.test", usuario: "mario", contrasena: "otra-clave-9" })).estado).toBe(409);
+    const vacia = await api("POST", "/api/auth/registro", { nombreCompleto: "Ana Pérez", correo: "ana@example.test", usuario: "ana", contrasena: "" });
+    expect(vacia).toMatchObject({ estado: 400, datos: { campo: "contrasena" } });
+    expect((await api("POST", "/api/auth/registro", { nombreCompleto: "Ana Pérez", correo: "ana@example.test", usuario: "a b", contrasena: "clave-segura-1" })).datos.campo).toBe("usuario");
+  });
+
+  it("inicia sesión y bloquea tras siete intentos fallidos", async () => {
     const api = cliente();
     expect((await api("POST", "/api/auth/entrar", { usuario: "nadie", contrasena: "x".repeat(8) })).estado).toBe(401);
     expect((await api("POST", "/api/auth/entrar", { usuario: "MARIO", contrasena: "clave-segura-1" })).estado).toBe(200);
-    for (let i = 0; i < 5; i++) await api("POST", "/api/auth/entrar", { usuario: "mario", contrasena: "equivocada" });
+    for (let i = 0; i < 7; i++) await api("POST", "/api/auth/entrar", { usuario: "mario", contrasena: "equivocada" });
     const bloqueado = await api("POST", "/api/auth/entrar", { usuario: "mario", contrasena: "clave-segura-1" });
     expect(bloqueado.estado).toBe(429);
   });
@@ -137,8 +149,8 @@ describe("planos y escenarios", () => {
   it("guarda, lista, cambia y borra planos de cada usuario por separado", async () => {
     const ana = cliente();
     const luis = cliente();
-    await ana("POST", "/api/auth/registro", { usuario: "ana", contrasena: "clave-de-ana-1" });
-    await luis("POST", "/api/auth/registro", { usuario: "luis", contrasena: "clave-de-luis-1" });
+    await ana("POST", "/api/auth/registro", { nombreCompleto: "Ana Pérez", correo: "ana@example.test", usuario: "ana", contrasena: "clave-de-ana-1" });
+    await luis("POST", "/api/auth/registro", { nombreCompleto: "Ana Pérez", correo: "ana@example.test", usuario: "luis", contrasena: "clave-de-luis-1" });
 
     expect((await cliente()("GET", "/api/planos")).estado).toBe(401);
     const creado = await ana("POST", "/api/planos", { contenido: PLANO });

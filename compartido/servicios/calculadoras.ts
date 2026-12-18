@@ -1,4 +1,4 @@
-// Servicios de la página de calculadoras (frontend/index.html): retardo, longitud de onda,
+// Servicios de la página de calculadoras (frontend/calculadoras.html): retardo, longitud de onda,
 // fase, SPL, mapa de una caja y ancho de cobertura. Reciben los valores tal como los escribe la
 // persona (ms, grados) y devuelven resultados del núcleo, listos para mostrar.
 

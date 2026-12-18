@@ -63,8 +63,8 @@ export function validarNombreUsuario(valor: unknown): string {
 }
 
 export function validarContrasena(valor: unknown): string {
-  if (typeof valor !== "string" || valor.length < 8) {
-    throw new ErrorHttp(400, "La contraseña debe tener al menos 8 caracteres.", { campo: "contrasena" });
+  if (typeof valor !== "string" || valor.length < 1) {
+    throw new ErrorHttp(400, "Escribe una contraseña.", { campo: "contrasena" });
   }
   if (valor.length > 200) throw new ErrorHttp(400, "La contraseña no puede pasar de 200 caracteres.", { campo: "contrasena" });
   return valor;
@@ -76,7 +76,7 @@ export class LimitadorIntentos {
   #maxFallos: number;
   #bloqueoMs: number;
 
-  constructor(maxFallos = 5, bloqueoMs = 15 * 60 * 1000) {
+  constructor(maxFallos = 7, bloqueoMs = 15 * 60 * 1000) {
     this.#maxFallos = maxFallos;
     this.#bloqueoMs = bloqueoMs;
   }

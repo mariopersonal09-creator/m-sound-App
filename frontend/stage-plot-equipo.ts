@@ -1,3 +1,10 @@
+import { balancear, movimiento } from "./stage-plot-dinamica.ts";
+import { pielDeAnillos } from "./stage-plot-humano.ts";
+import { correasMusico } from "./stage-plot-correas.ts";
+import { metalDeViento, vestirMicrofono } from "./stage-plot-metales.ts";
+import type { DetallePanel } from "./stage-plot-paneles.ts";
+import { acabadoReferencia } from "./stage-plot-acabados-comerciales.ts";
+import { vestirGabinete } from "./stage-plot-gabinetes.ts";
 import { esBateria, estaturaInicial, medidasIniciales, musicoVisible, type Elemento } from "./stage-plot-modelo.ts";
 import { capsulaDeVoz, limitesPiezas, montarMusico } from "./stage-plot-poses.ts";
 import { alFrenteDelTubo, figuraSaxofonista, giroDelPabellon } from "./stage-plot-saxofonista.ts";
@@ -6,12 +13,73 @@ import { cruz, escalar, giroZ, restar, sumar, unidad, type Vector } from "./stag
 import { cascosBateria, referenciaDeEquipo } from "./stage-plot-backline.ts";
 
 export interface Pieza {
+  piernaFlexionada?: boolean;
+  anclajesCorrea?: [number,number];
+  clavijero?:boolean;
+  traccion?:import("./stage-plot-equilibrio.ts").Traccion;
+  fuelle?:boolean;
+  correaMusico?: "banda" | "ribete" | "hebilla" | "broche";
   vertices: Vector[];
   caras: number[][];
   color: string;
   brillo?: number;
+  pulido?: boolean;
+  tuboRecto?: boolean;
+  tuboCurvo?: boolean;
+  pasoPerfil?: number;
+  torneado?: boolean;
+  tudel?: boolean;
+  numeroCuerda?: number;
+  traste?: number;
+  apoyoTraste?: number;
+  respaldo?: "dorso del mástil" | "borde de bajos" | "borde de agudos";
+  boton?: string;
+  dedoBoton?: 0 | 2;
+  digitacion?: { cuerda: number; traste?: number } | { boton: string };
+  contactoMano?: "piston" | "vara" | "apoyo" | "trinche";
+  bordePabellon?: number;
+  conectorMicro?: boolean;
+  ladosCilindro?: number;
+  panel3d?: "conexiones" | "borde" | "asa" | "placa" | "rack" | "esquina";
+  frente?: "rejilla" | "tejido" | "jack" | "xlr" | "perilla" | "piloto" | "respiradero";
+  pintura?: boolean;
+  superficie?: DetallePanel;
+  botonera?: "agudos" | "bajos";
+  campanaPlato?: boolean;
+  salidasModulo?: readonly number[];
+  pedalBombo?: boolean;
+  tensor?: boolean;
+  aroConga?: boolean;
+  radioInterior?: number;
+  tapa?: { bajo:boolean; anclas:Vector[] };
+  herraje?: "simple"|"doble"|"pastillaBajo"|"puenteBajo"|"puente";
+  mandoInstrumento?: boolean;
+  ejeVeta?: [number,number];
+  material?: "madera" | "laca" | "goma" | "bronce" | "cromo" | "parche" | "malla" | "cuerda";
   planta?: "equipo" | "soporte";
   golpe?: true;
+  /** Radio del parche o zona de teclas bajo la mano, en metros. */
+  apoyoMano?: number;
+  /** Vértices por sección de una superficie humana de contorno suave. */
+  anilloSuave?: number;
+  capaOjo?: number;
+  ladoOjo?: number;
+  /** Intensidad de cada vértice del relieve de los ojos y los labios. */
+  luzFacial?: number[];
+  unionSien?: "inicio" | "fin";
+  texturaCabello?: "rizado" | "ondulado" | "rapado";
+  unionCuello?: "inicio" | "fin";
+  sombraAros?: number[];
+  yema?: boolean;
+  pulgar?: boolean;
+  apoyoPiston?: boolean;
+  pulsa?: "tecla" | "parche";
+  caraContacto?: "tecla" | "parche";
+  acabado?: "rostro" | "pelo" | "tela" | "oreja" | "nariz";
+  prenda?: "camisa" | "pantalon";
+  manga?: "brazo" | "antebrazo";
+  /** Borde compartido entre la piel del antebrazo y la palma. */
+  unionMuneca?: "inicio" | "fin";
 }
 
 const carasCubo = [[0, 3, 2, 1], [4, 5, 6, 7], [0, 1, 5, 4], [1, 2, 6, 5], [2, 3, 7, 6], [3, 0, 4, 7]];
@@ -19,6 +87,16 @@ const metal = "#738092";
 const negro = "#101824";
 const chasis = "#2f3b4e";
 const dorado = "#b9904d";
+// Acabados de la paleta de equipo. Se asignan antes de incorporar al músico.
+const acabados = new Map<string,Pieza["material"]>();
+for (const tono of ["#95522f","#a75e36","#ad673d","#9c5630","#aa6437","#895337","#d6a46c",
+  "#b77846","#9a4733","#b78856","#4b332d","#bf9464","#b77d41","#b87e45"]) acabados.set(tono,"madera");
+for (const tono of [metal,"#c7c4bc","#a49b8c","#a6a9a8","#a1aab7"]) acabados.set(tono,"cromo");
+for (const tono of ["#ebdcca","#d9c4a2","#dbc39c","#e0cab1"]) acabados.set(tono,"parche");
+acabados.set(dorado,"bronce");
+acabados.set("#ddbd79","bronce");
+acabados.set("#c0c7cc","malla");
+acabados.set("#cfcbc1","cuerda");
 const visibleEnPlanta = (pieza: Pieza, planta: NonNullable<Pieza["planta"]> = "equipo"): Pieza => ({ ...pieza, planta });
 const superficieDeGolpe = (pieza: Pieza): Pieza => ({ ...pieza, golpe: true });
 
@@ -37,9 +115,10 @@ function barra(inicio: Vector, fin: Vector, ancho: number, color = metal): Pieza
 }
 
 // Una superficie larga debe poder quedar detrás de herrajes pequeños a distintas profundidades de cámara.
-function dividirFrente(pieza: Pieza, franjas: number): Pieza {
-  const [a, b, , , d, c] = pieza.vertices;
-  pieza.caras = pieza.caras.filter((_, i) => i !== 2);
+function dividirFrente(pieza: Pieza, franjas: number, reverso=false): Pieza {
+  const cara=reverso ? carasCubo[4] : carasCubo[2];
+  const [a,b,c,d]=cara.map(i=>pieza.vertices[i]);
+  pieza.caras=pieza.caras.filter(f=>!f.every((indice,j)=>indice===cara[j]));
   for (let i = 0; i < franjas; i++) {
     const t = i / franjas, u = (i + 1) / franjas;
     const indice = pieza.vertices.length;
@@ -65,7 +144,7 @@ function cilindro(centro: Vector, radioX: number, radioY: number, largo: number,
     const j = (i + 1) % lados;
     caras.push([i, j, j + lados, i + lados]);
   }
-  return { color, brillo, vertices, caras };
+  return { color, brillo, vertices, caras, ladosCilindro: lados };
 }
 
 interface PanelAltavoz {
@@ -98,7 +177,44 @@ function superficieAltavoz(exterior: PanelAltavoz, interiores: readonly PanelAlt
   });
 }
 
-function altavoz(tipo: "pa" | "sub" | "monitor"): Pieza[] {
+// Los dos laterales de la cuña son trapezoidales. El hueco del asa
+// comparte borde con el panel para que la carcasa nunca tape el receso.
+function monitorDetallado(ancho:number,alto:number):Pieza[] {
+  const [cuna,...piezas]=altavoz("monitor",ancho,alto);
+  const grafito="#232932";
+  for (const pieza of piezas) {
+    if (pieza.frente) continue;
+    pieza.color="#353c46";
+    pieza.pintura=true;
+    pieza.panel3d="borde";
+  }
+  piezas.push({...cuna,caras:[carasCubo[0],carasCubo[4]],pintura:true,color:grafito});
+  for(const [indice,tipo] of [[2,"conexiones"],[3,"asa"],[5,"asa"]] as const){
+    const exterior=carasCubo[indice].map(i=>cuna.vertices[i]);
+    const rect=(r:number,s:number,relieve:number):Vector[] =>
+      [[-r,-s],[r,-s],[r,s],[-r,s]].map(([u,v]):Vector=>{
+        if(indice===2) return [u,-.5+relieve,.2+v];
+        const lado=indice===3?1:-1;
+        return [lado*(.5-relieve),.09+lado*u,.355+v];
+      });
+    const anillo=(fuera:Vector[],dentro:Vector[],color:string,pintura=false)=>{
+      piezas.push({vertices:[...fuera,...dentro],color,pintura,caras:fuera.map((_,i)=>{
+        const j=(i+1)%4;
+        return [i,j,j+4,i+4];
+      })});
+    };
+    const r=indice===2 ? .14 : .21, s=indice===2 ? .121 : .193;
+    const marco=rect(r,s,0), borde=rect(r-.012,s-.019,.005);
+    const hueco=rect(r-.024,s-.036,indice===2 ? .019 : .042);
+    anillo(exterior,marco,grafito,true);
+    anillo(marco,borde,"#505864");
+    anillo(borde,hueco,"#0f1318");
+    piezas.push({vertices:hueco,caras:[[0,1,2,3]],color:"#12181c",panel3d:tipo});
+  }
+  return piezas;
+}
+
+function altavoz(tipo: "pa" | "sub" | "monitor", ancho: number, alto: number): Pieza[] {
   if (tipo === "monitor") {
     const cuna = caja(0, 0, 0, 1, 1, 1, chasis);
     cuna.vertices[4][2] = 0.40;
@@ -114,7 +230,29 @@ function altavoz(tipo: "pa" | "sub" | "monitor"): Pieza[] {
       panel(-.5, -.44, -.5, .5, "#515b67"), panel(.44, .5, -.5, .5, "#515b67"),
       panel(-.44, .44, -.5, -.43, "#515b67"), panel(-.44, .44, .43, .5, "#515b67"),
     ];
-    for (let i = 0; i < 8; i++) piezas.push(panel(-.44, .44, -.43 + i * .1075, -.43 + (i + 1) * .1075, i % 2 ? "#26303a" : "#303a46"));
+    // Dos paños contiguos sobre la pendiente. El cono queda a la izquierda como en planta.
+    const rejilla = "#202730";
+    const marco = (x: number, radioX: number): PanelAltavoz =>
+      ({ x, z: 0, radioX, radioZ: .43, y: 0, color: rejilla });
+    const cono = marco(-.16, .28), bocina = marco(.28, .16);
+    const frente = [
+      ...superficieAltavoz(cono, [
+        { ...cono, radioX: .245, radioZ: .286, color: "#69737d" },
+        { ...cono, radioX: .224, radioZ: .261, color: "#343e49" },
+        { ...cono, radioX: .195, radioZ: .228, color: "#505a65" },
+        { ...cono, radioX: .093, radioZ: .108, color: "#202833" },
+      ], true),
+      ...superficieAltavoz(bocina, [
+        { ...bocina, radioX: .123, radioZ: .183, color: "#687582" },
+        { ...bocina, radioX: .105, radioZ: .161, color: "#414c58" },
+        { ...bocina, radioX: .043, radioZ: .056, color: negro },
+      ]),
+    ];
+    for (const pieza of frente) {
+      pieza.frente = "rejilla";
+      pieza.vertices = pieza.vertices.map(([x, , y]) => [x, y, .7 + .6 * y]);
+      piezas.push(pieza);
+    }
     return piezas;
   }
   const gabinete = caja(0, 0, 0, 1, 1, 1, "#353b43");
@@ -127,11 +265,13 @@ function altavoz(tipo: "pa" | "sub" | "monitor"): Pieza[] {
   ];
   const pa = tipo === "pa";
   const centro = pa ? .345 : .575;
+  // Radio físico limitado por el ancho del bafle y el espacio libre bajo la bocina.
+  const radio = Math.min(.394 * ancho, (pa ? .255 : .332) * alto);
+  const cono = (factor: number, color: string, y: number) =>
+    panel(centro, radio * factor / alto, color, radio * factor / ancho, y);
   piezas.push(...superficieAltavoz(panel(centro, pa ? .297 : .377, "#171d24"), [
-    panel(centro, pa ? .255 : .332, "#5c6875", .394, -.509),
-    panel(centro, pa ? .232 : .302, "#343e47", .354, -.52),
-    panel(centro, pa ? .088 : .128, "#767f88", .135, -.517),
-    panel(centro, pa ? .063 : .102, "#505862", .105, -.525),
+    cono(1, "#5c6875", -.509), cono(.9, "#343e47", -.52),
+    cono(.35, "#767f88", -.517), cono(.27, "#505862", -.525),
   ], true));
   if (pa) {
     piezas.push(...superficieAltavoz(panel(.797, .155, "#171d24"), [
@@ -145,6 +285,7 @@ function altavoz(tipo: "pa" | "sub" | "monitor"): Pieza[] {
       panel(.123, .034, "#080c11", .156, -.522, x),
     ]));
   }
+  for (const pieza of piezas.slice(2)) pieza.frente = "rejilla";
   for (const x of [-.424, .424]) for (const z of [.067, .933]) {
     piezas.push(cilindro([x, -.506, z], .010, .008, .012, "#78838c", true));
   }
@@ -219,40 +360,147 @@ function yamahaDBR12({ ancho, fondo, alto, alturaSoporte }: Elemento): Pieza[] {
   return piezas;
 }
 
-function bateria(): Pieza[] {
+function bateria(detalle=false): Pieza[] {
   const cascos = "#9a4733";
   const parches = "#e0cab1";
   const piezas = [
     cilindro([0.07, 0.08, 0.24], 0.185, 0.235, 0.42, cascos, true),
     cilindro([0.07, -0.34, 0.24], 0.189, 0.238, 0.023, metal, true),
     cilindro([0.07, -0.364, 0.24], 0.168, 0.209, 0.006, "#20252b", true),
-    cilindro([0.07, -0.371, 0.24], 0.05, 0.061, 0.008, parches, true),
+    detalle ? cilindro([.145,-.371,.166],.038,.046,.005,"#101217",true)
+      : cilindro([0.07, -0.371, 0.24], 0.05, 0.061, 0.008, parches, true),
     cilindro([-0.01, 0.40, 0.29], 0.16, 0.1, 0.04, negro),
   ];
+  if(detalle){
+    piezas[2].material="parche";
+    piezas[3].frente="respiradero";
+    for(const lado of [-1,1]){
+      const x=.07+lado*.223;
+      piezas.push(barra([.07+lado*.16,-.21,.155],[x,-.26,.012],.012,metal),
+        cilindro([x,-.26,0],.013,.015,.023,negro));
+    }
+    for(let j=0;j<10;j++){
+      const t=j*Math.PI/5,x=.07+.182*Math.cos(t),z=.24+.227*Math.sin(t);
+      piezas.push(cilindro([x,-.334,z],.009,.011,.037,metal,true),
+        barra([x,-.34,z],[x,.072,z],.007,metal));
+    }
+  }
   for (const [x, y, z, r, h] of [[-0.27, -0.021, 0.42, 0.125, 0.08], [-0.04, 0.08, 0.48, 0.113, 0.13], [0.20, 0.09, 0.48, 0.125, 0.14], [0.36, 0.29, 0.32, 0.145, 0.20]]) {
     piezas.push(cilindro([x, y, z], r, r * 1.06, h, cascos));
     piezas.push(cilindro([x, y, z + h], r * 1.02, r * 1.08, 0.012, metal));
     piezas.push(superficieDeGolpe(cilindro([x, y, z + h + 0.013], r * 0.88, r * 0.94, 0.006, parches)));
-    piezas.push(barra([x, y, 0], [x, y, z], 0.015));
+    if(!detalle || x<-.2) piezas.push(barra([x, y, 0], [x, y, z], 0.015));
+    if(detalle && x>.3){
+      for(const a of [-.5,1.57,3.65]){
+        const u=x+r*Math.cos(a),v=y+r*Math.sin(a);
+        const pie:Vector=[u+.019*Math.cos(a),v+.021*Math.sin(a),.01];
+        piezas.push(barra([u,v,z+.08],pie,.009,metal),
+          cilindro([pie[0],pie[1],0],.01,.012,.019,negro));
+      }
+    }else if(detalle && x>-.2){
+      piezas.push(barra([.07,.02,.45],[x,y,z+.035],.018,metal));
+    }
+    if(detalle){
+      piezas.push(cilindro([x,y,z-.009],r*1.02,r*1.08,.009,metal));
+      for(let i=0;i<8;i++){
+        const a=i*Math.PI/4,u=x+r*1.022*Math.cos(a),v=y+r*1.085*Math.sin(a);
+        piezas.push({...barra([u,v,z+.006],[u,v,z+h+.006],.005,metal),tensor:true},
+          cilindro([u,v,z+h*.32],.007,.008,h*.36,metal));
+      }
+    }
   }
   for (const [x, y, z, r] of [[-0.35, -0.24, 0.68, 0.153], [0.34, -0.24, 0.79, 0.163], [-0.27, 0.25, 0.82, 0.17]]) {
     piezas.push(barra([x, y, 0], [x, y, z + 0.03], 0.011));
     piezas.push(superficieDeGolpe(cilindro([x, y, z], r, r * 1.12, 0.013, dorado, false, 0.95)));
     piezas.push(cilindro([x, y, z + 0.014], r * 0.25, r * 0.27, 0.021, "#ddbd79", false, 0.6));
-    for (const pie of [-0.08, 0.08]) piezas.push(barra([x, y, 0.07], [x + pie, y + 0.07, 0.025], 0.009));
+    if(detalle){
+      piezas.push(cilindro([x,y,z+.035],.014,.017,.009,negro),
+        cilindro([x,y,z+.044],.008,.009,.009,metal),
+        barra([x-.014,y,z+.054],[x+.014,y,z+.054],.006,metal));
+    }else for (const pie of [-0.08, 0.08]) piezas.push(barra([x, y, 0.07], [x + pie, y + 0.07, 0.025], 0.009));
+  }
+  if(detalle){
+    for(const [x,y] of [[-.35,-.24],[.34,-.24],[-.27,.25],[-.27,-.021]]){
+      piezas.push(cilindro([x,y,.13],.013,.015,.03,metal));
+      for(let j=0;j<3;j++){
+        const a=j*Math.PI*2/3+.5,u=x+.104*Math.cos(a),v=y+.116*Math.sin(a);
+        piezas.push(barra([x,y,.15],[u,v,.012],.01,metal),
+          barra([x,y,.065],[(x+u)/2,(y+v)/2,.081],.006,metal),
+          cilindro([u,v,0],.012,.014,.018,negro));
+      }
+    }
   }
   return piezas;
 }
 
-function guitarra(bajo: boolean, conSoporte = true): Pieza[] {
+// Poste, arandela, eje y palomilla. Los perfiles están en coordenadas
+// locales del clavijero y siguen el giro del instrumento al tocar.
+function afinador(inicio:Vector, i:number, bajo:boolean, calibre:number):Pieza[] {
+  const lado = bajo && i>=2 ? 1 : -1;
+  const z = bajo ? .888 + (i===1 || i===2 ? .065 : 0) : .876+i*.019;
+  const x = bajo ? lado*.021+.003 : -.014-i*.003;
+  const r = bajo ? .006 : .004;
+  const piezas:Pieza[] = [];
+  const perfil = (filas:number[][],horizontal=false)=>{
+    const anillos=filas.map(([t,a,b])=>Array.from({length:12},(_,j):Vector=>{
+      const u=Math.cos(j*Math.PI/6)*a, v=Math.sin(j*Math.PI/6)*b;
+      return horizontal ? [x+lado*t,-.078+u,z+lado*v] : [x+u,-t,z+v];
+    }));
+    piezas.push({...pielDeAnillos(anillos,metal),pulido:true});
+  };
+  perfil([[.105,.014,.0056],[.11,.014,.0056],[.115,.011,.0045],[.116,.008,.0035]]);
+  perfil([[.115,r,.002],[.136,r,.002],[.138,r*1.2,.0025],[.141,r,.002]]);
+  perfil([[.141,r*.65,.0013],[.143,r*.54,.0011]]);
+  piezas.push(caja(x,-.144,z-.00022,r*.87,.0012,.00044,"#343a42"));
+  const largo = bajo ? .036 : .039;
+  perfil([[0,.008,.003],[largo,.008,.003]],true);
+  perfil([[largo-.003,.008,.003],[largo,.011,.004],[largo+.003,.014,.006],
+    [largo+.006,.015,.008],[largo+.011,.015,.0085],[largo+.015,.013,.008],
+    [largo+.017,.009,.006],[largo+.018,.005,.003]],true);
+  const punto=(t:number):Vector=>[x-lado*(r+.0007)*Math.cos(t),-.132+t*.001,z+(r+.0007)*.43*Math.sin(t)];
+  const fin=punto(0);
+  const tramos=Math.ceil((z-inicio[2])/.018);
+  let a=inicio;
+  for(let j=1;j<=tramos;j++){
+    const b=sumar(inicio,escalar(restar(fin,inicio),j/tramos));
+    piezas.push(barra(a,b,calibre,"#cfcbc1"));
+    a=b;
+  }
+  const vueltas=Array.from({length:25},(_,k)=>{
+    const t=k*Math.PI/8, centro=punto(t);
+    return Array.from({length:6},(_,j):Vector=>{
+      const u=calibre*.5*Math.cos(j*Math.PI/3);
+      return sumar(centro,[-lado*u*Math.cos(t),-lado*calibre*.63*Math.sin(j*Math.PI/3),u*.43*Math.sin(t)]);
+    });
+  });
+  piezas.push({...pielDeAnillos(vueltas,"#cfcbc1"),pulido:true});
+  return piezas;
+}
+
+function guitarra(bajo: boolean, conSoporte = true, detalle = false): Pieza[] {
   const contorno = [[-0.17, 0.107], [-0.105, 0.080], [-0.02, 0.073], [0.089, 0.080], [0.172, 0.108],
     [0.204, 0.153], [0.198, 0.20], [0.16, 0.25], [0.152, 0.28], [0.17, 0.315],
     [0.173, 0.365], [0.15, 0.397], [0.131, 0.39], [0.115, 0.35], [0.08, 0.332],
     [0.045, 0.35], [-0.046, 0.38], [-0.081, 0.398], [-0.112, bajo ? 0.505 : 0.46],
     [-0.136, bajo ? 0.516 : 0.47], [-0.166, 0.421], [-0.174, 0.369], [-0.145, 0.307],
     [-0.147, 0.271], [-0.197, 0.215], [-0.209, 0.169], [-0.203, 0.133]];
+  // Redondear los dos lóbulos y los recortes con arcos cuadráticos.
+  // La tangente de salida de cada arco enlaza con la del siguiente.
+  if (detalle) {
+    const guia = contorno.slice();
+    contorno.length = 0;
+    guia.forEach(([x,z],i) => {
+      const a = guia[(i+guia.length-1)%guia.length], b = guia[(i+1)%guia.length];
+      for (let j=0;j<4;j++) {
+        const t=j/4, u=(1-t)**2/2, v=t*t/2;
+        contorno.push([x+u*(a[0]-x)+v*(b[0]-x),z+u*(a[1]-z)+v*(b[1]-z)]);
+      }
+    });
+  }
   const n = contorno.length;
-  const cuerpo: Pieza = { color: bajo ? "#a85e33" : "#31748a", vertices: [], caras: [], brillo: 0.07 };
+  const cuerpo: Pieza = { material: "madera", ejeVeta: detalle ? [10,66] : [2,13], color: bajo ? "#a85e33" : "#31748a", vertices: [], caras: [], brillo: 0.07 };
+  // En el canto trasero, entre el cuerno superior y el botón de la culata.
+  if(detalle) cuerpo.anclajesCorrea=[2*n+19*4,2*n+2*4];
   for (const [y, escala] of [[-0.12, 0.94], [-0.104, 1], [-0.056, 1], [-0.04, 0.94]]) {
     for (const [x, z] of contorno) cuerpo.vertices.push([x * escala, y, 0.26 + (z - 0.26) * escala]);
   }
@@ -260,6 +508,7 @@ function guitarra(bajo: boolean, conSoporte = true): Pieza[] {
   cuerpo.caras.push(cara.map(i => i + 3 * n).reverse());
   // Dividir la tapa en bandas mantiene visibles puente, cuerdas y pastillas sobre los recortes del cuerpo.
   const borde = cuerpo.vertices.slice(0, n);
+  if(detalle) cuerpo.tapa={bajo,anclas:[0,24,72].map((i):Vector=>[i,(borde[i][0]+.25)*1536,(.55-borde[i][2])*1536])};
   const niveles = [...new Set(borde.map(v => v[2]))].sort((a, b) => a - b);
   for (let k = 1; k < niveles.length; k++) {
     const z0 = niveles[k - 1], z1 = niveles[k], mitad = (z0 + z1) / 2;
@@ -285,15 +534,43 @@ function guitarra(bajo: boolean, conSoporte = true): Pieza[] {
   const clavijero = caja(0.007, -0.08, 0.854, bajo ? 0.09 : 0.074, 0.052, 0.139, "#bf9464");
   for (const v of clavijero.vertices.slice(4)) { v[0] = v[0] * 0.76 + (bajo ? 0.005 : -0.025); v[2] -= v[0] * 0.22; }
   const piezas = [visibleEnPlanta(cuerpo), dividirFrente(caja(0, -0.081, 0.34, 0.064, 0.064, 0.53, "#b78856"), 12),
-    dividirFrente(caja(0, -0.118, 0.355, 0.062, 0.014, 0.507, "#4b332d"), 16), clavijero,
+    dividirFrente(caja(0, -0.124, 0.355, 0.062, 0.026, 0.507, "#4b332d"), 24), clavijero,
     caja(0, -0.128, 0.17, 0.098, 0.018, 0.022, metal)];
+  if(detalle) {
+    piezas[4].herraje=bajo?"puenteBajo":"puente";
+    piezas[1].respaldo="dorso del mástil";
+    clavijero.clavijero=true;
+    dividirFrente(piezas[1],28,true);
+    dividirFrente(clavijero,10);
+    piezas.push(caja(0,-.136,.857,.064,.019,.005,"#e7dcc8"));
+  }
   const cuerdas = bajo ? 4 : 6;
+  const posicionTraste = (n:number) => .86 - .678 * (1 - 2 ** (-n / 12));
+  const frenteTraste = -.141;
   for (let i = 0; i < cuerdas; i++) {
     const t = i / (cuerdas - 1), x = 0.052 * (t - 0.5);
     const inicio: Vector = [x * 1.35, -0.146, 0.181], fin: Vector = [x * 0.90, -0.146, 0.86];
-    const tramo = escalar(restar(fin, inicio), 1 / 6);
-    for (let j = 0; j < 6; j++)
-      piezas.push(barra(sumar(inicio, escalar(tramo, j)), sumar(inicio, escalar(tramo, j + 1)), 0.0027, "#cfcbc1"));
+    const divisiones = detalle ? 24 : 6;
+    const calibre = (bajo ? .0032 : .0025) - t*.00125;
+    // Con músico, la cuerda cambia de pendiente en la corona del traste.
+    const traste = detalle && !conSoporte ? (i===cuerdas/2-1 ? 6 : i===cuerdas/2 ? 8 : 0) : 0;
+    const fraccion = (posicionTraste(traste)+.0015-inicio[2])/(fin[2]-inicio[2]);
+    const corte = Math.round(fraccion*divisiones);
+    const corona = sumar(inicio,escalar(restar(fin,inicio),fraccion));
+    corona[1] = frenteTraste-calibre/2;
+    const punto = (j:number) => !traste ? sumar(inicio,escalar(restar(fin,inicio),j/divisiones))
+      : j<=corte ? sumar(inicio,escalar(restar(corona,inicio),j/corte))
+      : sumar(corona,escalar(restar(fin,corona),(j-corte)/(divisiones-corte)));
+    for (let j = 0; j < divisiones; j++) {
+      const parte = barra(punto(j),punto(j+1),calibre,"#cfcbc1");
+      if (traste && j===corte) parte.apoyoTraste=traste;
+      if (detalle) parte.numeroCuerda = i;
+      piezas.push(parte);
+    }
+    if (detalle) {
+      piezas.push(...afinador(fin,i,bajo,(bajo ? .0032 : .0025)-t*.00125));
+      continue;
+    }
     const lado = bajo && i >= 2 ? 1 : -1;
     const z = 0.875 + (bajo ? i % 2 * 0.075 : i * 0.020);
     const clavija = lado * 0.042 - (bajo ? 0 : i * 0.003);
@@ -301,14 +578,20 @@ function guitarra(bajo: boolean, conSoporte = true): Pieza[] {
       caja(clavija + lado * 0.018, -0.081, z - 0.004, 0.015, 0.028, 0.015, metal));
   }
   for (let traste = 1; traste <= (bajo ? 24 : 22); traste++) {
-    const z = 0.86 - 0.678 * (1 - 2 ** (-traste / 12));
-    piezas.push(caja(0, -0.13, z, 0.061, 0.004, 0.003, "#a49b8c"));
+    const z = posicionTraste(traste);
+    piezas.push({...caja(0, frenteTraste+.002, z, 0.061, 0.004, 0.003, "#a49b8c"),traste});
+    if(detalle && [3,5,7,9,12,15,17,19,21,24].includes(traste)){
+      const centro=posicionTraste(traste-.5);
+      for(const x of traste%12?[0]:[-.013,.013])
+        piezas.push(cilindro([x,-.137,centro],.0045,.0033,.001,"#e7dcc8",true));
+    }
   }
   for (const z of bajo ? [0.225, 0.305] : [0.218, 0.279, 0.328]) {
     piezas.push(caja(0, -0.133, z, 0.111, 0.019, bajo || z === 0.218 ? 0.033 : 0.014, bajo ? negro : "#dbd2b7"));
+    if(detalle) piezas.at(-1)!.herraje=bajo?"pastillaBajo":z===.218?"doble":"simple";
   }
   for (const z of bajo ? [0.17, 0.22, 0.27] : [0.205, 0.26])
-    piezas.push(cilindro([0.112, -0.12, z], 0.015, 0.011, 0.025, bajo ? metal : "#dacdaf", true));
+    piezas.push({...cilindro([0.112, -0.12, z], 0.015, 0.011, 0.025, bajo ? metal : "#dacdaf", true),mandoInstrumento:detalle});
   if (!conSoporte) return piezas;
   for (const lado of [-1, 1]) {
     const pie = lado * 0.235, cuna = lado * 0.112;
@@ -322,10 +605,136 @@ function guitarra(bajo: boolean, conSoporte = true): Pieza[] {
   return piezas;
 }
 
-function teclado(): Pieza[] {
-  const piezas = [caja(0, 0, 0.808, 1, 1, 0.15, negro), caja(0, 0.05, 0.942, 0.98, 0.7, 0.045, "#913b3e"),
-    caja(0, 0.21, 0.985, 0.23, 0.25, 0.012, "#35475a"), barra([-0.34, -0.3, 0.03], [0.33, -0.24, 0.82], 0.025),
-    barra([0.34, 0.29, 0.03], [-0.33, 0.23, 0.82], 0.025), barra([-0.48, 0.29, 0.035], [0.47, 0.29, 0.035], 0.028)];
+function amplificacion(tipo: "cabezoteBajo" | "gabineteBajo" | "ampliGuitarra"): Pieza[] {
+  const cabeza = tipo === "cabezoteBajo", combo = tipo === "ampliGuitarra";
+  const alto = combo ? .94 : 1;
+  const cuerpo = caja(0, 0, 0, 1, 1, alto, "#252931");
+  cuerpo.caras = cuerpo.caras.filter(c => c !== carasCubo[2]);
+  const marco = { x: 0, y: -.5, z: alto / 2, radioX: .5, radioZ: alto / 2, color: "#373e48" };
+  const interior = { ...marco, radioX: .46, radioZ: alto / 2 - .04 };
+  const piezas = [cuerpo, ...superficieAltavoz(marco, [interior]).slice(0, -1)];
+  const corte = cabeza ? .04 : combo ? .74 : .96;
+  // Paños contiguos, sin caras superpuestas que tapen los conos al girar.
+  if (!cabeza) {
+    const filas = combo ? 1 : 4, paso = (corte - .04) / filas;
+    for (let i = 0; i < filas; i++) for (const x of [-.23, .23]) {
+      const paño = { ...marco, x, z: .04 + paso * (i + .5), radioX: .23, radioZ: paso / 2,
+        color: combo ? "#a57f60" : "#202832" };
+      const aro = (r: number, color: string) => ({ ...paño, radioX: r * (combo ? .209 : .19),
+        radioZ: r * (combo ? .243 : .103), color });
+      const rejilla = superficieAltavoz(paño, [aro(1, combo ? "#49382e" : "#53606c"),
+        aro(.87, combo ? "#725540" : "#303946"), aro(.36, combo ? "#3c302b" : negro)], true);
+      for (const p of rejilla) p.frente = combo ? "tejido" : "rejilla";
+      piezas.push(...rejilla);
+    }
+  }
+  if (combo || cabeza) {
+    const radioZ = (alto - .04 - corte) / 2;
+    for (let i = 0; i < 8; i++) {
+      const celda = { ...marco, x: (i - 3.5) * .115, z: corte + radioZ, radioX: .0575, radioZ,
+        color: combo ? "#d6b073" : "#909ba4" };
+      const r = i === 7 ? .019 : .034;
+      piezas.push(...superficieAltavoz(celda, [{ ...celda, radioX: r,
+        radioZ: r * (combo ? 1.16 : 3.33), color: i === 7 ? "#ff6b3f" : negro }], true));
+      piezas[piezas.length-1].frente = i === 0 ? "jack" : i === 7 ? "piloto" : "perilla";
+    }
+  }
+  if (combo) {
+    for (const x of [-.125, .125]) piezas.push(caja(x, 0, alto, .052, .15, .06, metal));
+    piezas.push(caja(0, 0, .968, .23, .12, .032, negro));
+  } else if (cabeza) {
+    for (const x of [-.24, .24]) for (let i = 0; i < 5; i++)
+      piezas.push(caja(x, -.22 + .11 * i, .99, .31, .045, .01, negro));
+  }
+  return piezas;
+}
+
+function conexiones(tipo: "di" | "caja" | "energia"): Pieza[] {
+  const di = tipo === "di", energia = tipo === "energia";
+  const piezas = [caja(0, 0, 0, 1, 1, .85, negro),
+    caja(0, 0, .85, .85, .96, .1, di ? "#30739a" : energia ? "#456950" : "#485764")];
+  for (const x of [-.46, .46]) piezas.push(caja(x, 0, .85, .08, 1, .15, chasis));
+  if (di) {
+    piezas.push(caja(0, .12, .95, .52, .09, .05, "#bfd5df"));
+    for (const x of [-.21, .21]) piezas.push({...cilindro([x, -.36, .95], .07, .054, .05, negro), frente:"jack"});
+  } else if (energia) {
+    for (const x of [-.27, 0, .27]) {
+      piezas.push(caja(x, 0, .95, .21, .49, .04, negro));
+      for (const dx of [-.04, .04]) piezas.push(caja(x + dx, 0, .99, .024, .19, .01, metal));
+    }
+  } else {
+    for (const x of [-.28, 0, .28]) for (const y of [-.21, .21])
+      piezas.push({...cilindro([x, y, .95], .104, .13, .05, negro), frente:"xlr"});
+  }
+  return piezas;
+}
+
+function cajonPeruano(): Pieza[] {
+  const nogal = "#895337", arce = "#d6a46c";
+  const cuerpo = caja(0, .012, .034, 1, .976, .928, nogal);
+  cuerpo.caras = cuerpo.caras.filter(c => c !== carasCubo[4]);
+  const piezas = [cuerpo, caja(0, -.493, .034, 1, .034, .928, arce),
+    caja(0, 0, .962, 1, 1, .015, "#b77846"),
+    caja(0, 0, .977, .91, .91, .023, "#342e2d")];
+  for (const x of [-.39, .39]) for (const y of [-.39, .39])
+    piezas.push(caja(x, y, 0, .14, .14, .034, negro));
+  // Abertura trasera inscrita en el panel, circular a 32 × 49 cm.
+  const dorso = { x: 0, y: -.5, z: .498, radioX: .5, radioZ: .464, color: nogal };
+  for (const pieza of superficieAltavoz(dorso, [
+    { ...dorso, y: -.501, z: .63, radioX: .19, radioZ: .124, color: "#ba8252" },
+    { ...dorso, y: -.501, z: .63, radioX: .16, radioZ: .105, color: "#231c19" },
+  ], true)) {
+    pieza.vertices = pieza.vertices.map(([x, y, z]) => [-x, -y, z]);
+    piezas.push(pieza);
+  }
+  return piezas;
+}
+
+// Cubrir únicamente los bordes entre los controles. Una tapa completa
+// atraviesa las teclas o los pads al ordenar las caras por su centro.
+function marcoPanel(base: Pieza, xs: number[], ys: number[]) {
+  base.caras = base.caras.filter(c => c !== carasCubo[1]);
+  const z = base.vertices[4][2];
+  for (const [j,y] of ys.entries()) for (const [i,x] of xs.entries()) {
+    const k = base.vertices.push([x,y,z])-1;
+    if (i && j && !(i%2===0 && j%2===0)) base.caras.push([k-xs.length-1,k-xs.length,k,k-1]);
+  }
+}
+
+function teclado(detalle=false): Pieza[] {
+  const piezas = [caja(0, 0, 0.808, 1, 1, 0.14, negro), caja(0, 0.153, 0.948, 0.98, 0.494, 0.039, "#913b3e"),
+    caja(0, 0.21, 0.985, 0.23, 0.25, 0.012, "#35475a"),
+    ...[-1,1].flatMap(lado => [
+      barra([lado*.34, lado*.023, .02], [-lado*.33, lado*.023, .805], .025),
+      visibleEnPlanta(caja(lado*.34, 0, 0, .032, .87, .034, chasis), "soporte"),
+      caja(-lado*.33, 0, .78, .032, .77, .028, chasis),
+    ]),
+    barra([0,-.085,.418],[0,.085,.418],.046)];
+  // Dividir la base por teclas y profundidad evita que una sola cara
+  // oculte la digitación cuando se mira desde el público.
+  const base = piezas[0];
+  base.caras = base.caras.filter(c => c !== carasCubo[1]);
+  if (detalle) marcoPanel(base, [-.5,-.465,.465,.5], [-.5,-.465,-.095,-.094,.4,.5]);
+  else for (let j = 0; j <= 10; j++) for (let i = 0; i <= 17; i++) {
+    const k = base.vertices.push([i / 17 - .5, j / 10 - .5, .948]) - 1;
+    if (i && j) base.caras.push([k-19, k-18, k, k-1]);
+  }
+  if(detalle){
+    piezas[1].superficie="teclado";
+    piezas.splice(2,1);
+    // El teclado de presentación tiene 88 notas, de La a Do. Dividir
+    // las blancas en el cambio de ancho deja libres las teclas negras.
+    const paso=.93/52;
+    const negra=(i:number)=>i>=0 && i<51 && ![1,4].includes(i%7);
+    for(let i=0;i<52;i++){
+      const x=paso*(i-25.5);
+      const izq=negra(i-1)?.31:0,der=negra(i)?.31:0;
+      piezas.push({...caja(x,-.388,.948,paso*.966,.154,.038,"#e7e5d9"),superficie:"marfil"},
+        {...caja(x+paso*(izq-der)/2,-.203,.948,paso*(.966-izq-der),.216,.038,"#e7e5d9"),superficie:"marfil"});
+      if(negra(i)) piezas.push({...caja(x+paso/2,-.2,.948,paso*.58,.21,.052,negro),superficie:"ebano"});
+    }
+    return piezas;
+  }
   for (let i = 0; i < 17; i++) {
     const x = -0.455 + i * 0.056;
     piezas.push(caja(x, -0.28, 0.948, 0.052, 0.37, 0.038, "#e7e5d9"));
@@ -362,19 +771,54 @@ function truss(elemento: Elemento): Pieza[] {
 }
 
 /** Con `trono` en falso se omite el banco: lo pone el montaje del baterista, a su estatura. */
-function bateriaElectronica(malla: boolean, td17: boolean, trono = true): Pieza[] {
+function bateriaElectronica(malla: boolean, td17: boolean, trono = true, detalle = false): Pieza[] {
   const goma = "#232b37";
   const soporte = "#909eae";
+  // El brazo sale del extremo del rack hacia el baterista. Dejar libres
+  // el recorrido del charles y la salida de los dos conectores traseros.
+  const mx = -.398, my = .402;
+  const anchoModulo = .188, fondoModulo = .155;
+  const modulo = caja(mx, my, .61, anchoModulo, fondoModulo, .068, negro);
+  modulo.salidasModulo = [.21, .115];
+  const pantalla = detalle ? caja(mx, my, .678, .176, .143, .004, "#49b9dd")
+    : caja(mx, my, .678, .116, .08, .004, "#49b9dd");
+  if (detalle) {
+    pantalla.superficie = "modulo";
+    modulo.pintura = true;
+  }
+  const pata = (x:number,y:number) => detalle ? cilindro([x,y,.03],.012,.015,.56,soporte)
+    : barra([x,y,.03],[x,y,.59],.029,soporte);
   const piezas = [
-    barra([-0.43, -0.13, 0.03], [-0.43, -0.13, 0.59], 0.029, soporte), barra([0.43, -0.13, 0.03], [0.43, -0.13, 0.59], 0.029, soporte),
-    barra([-0.43, 0.29, 0.03], [-0.43, 0.29, 0.59], 0.029, soporte), barra([0.43, 0.29, 0.03], [0.43, 0.29, 0.59], 0.029, soporte),
+    pata(-.43,-.13), pata(.43,-.13), pata(-.43,.29), pata(.43,.29),
     barra([-0.43, -0.13, 0.59], [0.43, -0.13, 0.59], 0.025, soporte), barra([-0.43, -0.13, 0.59], [-0.43, 0.29, 0.59], 0.025, soporte),
     barra([0.43, -0.13, 0.59], [0.43, 0.29, 0.59], 0.025, soporte), caja(0, 0.20, 0.03, 0.14, 0.19, 0.045, negro),
     // Torre del bombo: el parche mira al baterista y el pedal queda de su lado.
     caja(0, 0.19, 0.04, 0.16, 0.08, 0.27, chasis), cilindro([0, 0.248, 0.23], 0.063, 0.062, 0.018, goma, true),
-    caja(-0.38, 0.25, 0.63, 0.19, 0.20, 0.087, negro), caja(-0.38, 0.26, 0.718, 0.116, 0.080, 0.009, "#49b9dd", 0.25),
+    modulo, pantalla,
   ];
-  if (trono) piezas.push(cilindro([0, 0.42, 0.35], 0.11, 0.10, 0.05, goma), barra([0, 0.42, 0.04], [0, 0.42, 0.35], 0.025));
+  if (detalle) {
+    for (const posicion of modulo.salidasModulo) {
+      const toma = cilindro([mx+(posicion-.5)*anchoModulo,my-fondoModulo/2,.644],.007,.009,.004,metal,true);
+      toma.frente="jack";
+      piezas.push(toma);
+    }
+    for (const x of [-.43,.43]) for (const y of [-.13,.29]) {
+      piezas.push(cilindro([x,y,.555],.021,.026,.051,negro),
+        cilindro([x,y,.552],.018,.022,.006,metal),
+        cilindro([x,y,.034],.017,.021,.021,goma),
+        cilindro([x,y-.025,.58],.006,.007,.008,metal,true));
+    }
+    for (const p of piezas) if (p.color===soporte) p.material="cromo";
+  }
+  if (trono) {
+    const asiento = cilindro([0,.42,.35],.11,.10,.05,goma);
+    if (detalle) {
+      asiento.material="goma";
+      piezas.push(cilindro([0,.42,.343],.098,.089,.007,negro),
+        cilindro([0,.42,.04],.011,.014,.31,metal), cilindro([0,.42,.20],.018,.022,.024,negro));
+    } else piezas.push(barra([0,.42,.04],[0,.42,.35],.025));
+    piezas.push(asiento);
+  }
   const pads = [[-0.23, 0.10, 0.54], [-0.17, -0.12, 0.65], [0.09, -0.14, 0.66], [0.29, 0.14, 0.57]];
   if (malla && !td17) pads.push([0.25, -0.14, 0.63]);
   for (const [i, [x, y, z]] of pads.entries()) {
@@ -384,37 +828,73 @@ function bateriaElectronica(malla: boolean, td17: boolean, trono = true): Pieza[
       barra(anclaje, [x, y, z - 0.025], 0.018, soporte), barra([x, y, z - 0.025], [x, y, z], 0.023, chasis));
     piezas.push(cilindro([x, y, z], radio, radio * 1.15, malla ? 0.068 : 0.043, negro));
     piezas.push(superficieDeGolpe(cilindro([x, y, z + (malla ? 0.069 : 0.044)], radio * 0.82, radio * 0.94, 0.005, malla ? "#c0c7cc" : "#454c58")));
-    if (td17) for (let k = 0; k < 6; k++) {
+    if (detalle) piezas[piezas.length-2].material="goma";
+    if (td17 || detalle) for (let k = 0; k < 6; k++) {
       const angulo = k * Math.PI / 3;
       piezas.push(caja(x + radio * 0.91 * Math.cos(angulo), y + radio * 1.04 * Math.sin(angulo), z + 0.018,
-        0.012, 0.015, 0.052, metal));
+        0.012, 0.015, malla ? .052 : .026, metal));
+      if (detalle) {
+        const tornillo = cilindro([x+radio*.91*Math.cos(angulo),y+radio*1.04*Math.sin(angulo),z+(malla ? .07 : .044)],
+          .005,.006,.005,metal);
+        tornillo.tensor = true;
+        piezas.push(tornillo);
+      }
     }
   }
-  const platos = [[-0.37, -0.21, 0.8], [0.36, -0.23, 0.91], [-0.32, 0.16, 0.73]];
+  const platos = [[-0.37, -0.21, 0.8], [0.36, -0.23, 0.91], [td17 ? -.375 : -.32, 0.16, 0.73]];
   if (malla) platos.push([0.34, 0.22, 0.87]);
   for (const [i, [x, y, z]] of platos.entries()) {
     const hiHat = td17 && i === 2;
     const anclaje: Vector = [Math.sign(x) * 0.43, y < 0 ? -0.13 : y, 0.59];
     if (hiHat) {
-      piezas.push(barra([x, y, 0.024], [x, y, z + 0.04], 0.015, soporte),
+      piezas.push(detalle ? cilindro([x,y,.024],.007,.009,z-.024,metal)
+        : barra([x, y, 0.024], [x, y, z + 0.04], 0.015, soporte),
         caja(x, y + 0.054, 0.004, 0.045, 0.115, 0.022, negro));
+      if (detalle) {
+        piezas.push(cilindro([x,y,.028],.012,.015,.34,metal),
+          cilindro([x,y,.35],.016,.02,.033,goma),
+          barra([x,y,.37],[x+.031,y,.37],.008,metal),
+          caja(x,y+.061,.026,.037,.089,.006,metal));
+        for (let j=0;j<6;j++) piezas.push(caja(x,y+.034+j*.012,.032,.031,.004,.002,goma));
+      }
       for (const [dx, dy] of [[-0.072, -0.06], [0.072, -0.06], [0, 0.09]])
         piezas.push(visibleEnPlanta(barra([x, y, 0.10], [x + dx, y + dy, 0.01], 0.012), "soporte"));
     } else {
       piezas.push(barra(anclaje, [anclaje[0], anclaje[1], z - 0.068], 0.017, soporte),
-        barra([anclaje[0], anclaje[1], z - 0.068], [x, y, z + 0.028], 0.014, soporte));
+        barra([anclaje[0], anclaje[1], z - 0.068], [x, y, detalle ? z : z + 0.028], 0.014, soporte));
     }
     const radio = td17 && i === 3 ? 0.15 : hiHat ? 0.11 : 0.133;
     // Las baquetas van a los pads y al hi-hat (el tercer plato), no a los platos altos.
     const plato = cilindro([x, y, z], radio, radio * 1.1, 0.018, "#323c49", false, 0.91);
+    if (detalle) { plato.material="goma"; plato.superficie="plato"; }
     piezas.push(i === 2 ? superficieDeGolpe(plato) : plato);
     piezas.push(cilindro([x, y, z + 0.02], 0.042, 0.048, 0.019, goma, false, 0.68));
+    if (detalle) {
+      const campana = piezas[piezas.length-1];
+      campana.material="goma";
+      const fijacion = [cilindro([x,y,z+.039],.018,.021,.008,negro),
+        cilindro([x,y,z+.047],.012,.014,.006,metal),
+        cilindro([x,y,z+.053],.004,.005,hiHat ? .061 : .014,metal),
+        barra([x-.016,y,z+.057],[x+.016,y,z+.057],.007,metal)];
+      for (const pieza of [campana,...fijacion]) pieza.campanaPlato = i!==2;
+      piezas.push(...fijacion);
+    }
   }
   for (const x of [-0.43, 0.43]) for (const y of [-0.13, 0.29])
     piezas.push(visibleEnPlanta(caja(x, y, 0, 0.062, 0.082, 0.034, negro), "soporte"));
-  piezas.push(barra([-0.43, 0.25, 0.59], [-0.38, 0.25, 0.636], 0.026, chasis),
-    caja(0, 0.33, 0.005, 0.061, 0.16, 0.032, metal), barra([0, 0.30, 0.038], [0, 0.262, 0.228], 0.012),
+  piezas.push(barra([-.43,.29,.59], [mx,my,.614], .023, metal),
+    { ...caja(0, 0.33, 0.005, 0.061, 0.16, 0.032, metal), pedalBombo:true }, barra([0, 0.30, 0.038], [0, 0.262, 0.228], 0.012),
     cilindro([0, 0.275, 0.23], 0.022, 0.023, 0.027, "#bcae99", true));
+  if (detalle) {
+    // Eje de la maza entre dos montantes y pisadera estriada.
+    piezas.push(caja(0,.34,.037,.051,.122,.005,goma),
+      barra([-.041,.29,.092],[.041,.29,.092],.011,metal),
+      caja(0,.395,.042,.049,.023,.005,metal));
+    for (const x of [-.035,.035]) piezas.push(
+      cilindro([x,.29,.01],.006,.007,.084,metal),
+      cilindro([x,.29,.084],.009,.011,.015,negro));
+    for (let k=0;k<7;k++) piezas.push(caja(0,.303+k*.011,.042,.04,.004,.002,metal));
+  }
   if (trono) for (const [dx, dy] of [[-0.09, -0.045], [0.09, -0.045], [0, 0.073]])
     piezas.push(visibleEnPlanta(barra([0, 0.42, 0.12], [dx, 0.42 + dy, 0.012], 0.017), "soporte"));
   return piezas;
@@ -523,11 +1003,15 @@ function luminaria(tipo: Elemento["tipo"]): Pieza[] {
   return piezas;
 }
 
-function acordeonCorona(): Pieza[] {
+function acordeonCorona(detalle=false): Pieza[] {
   const piezas = [dividirFrente(caja(-0.354, 0, 0.035, 0.28, 0.88, 0.91, "#9c403e"), 12),
     dividirFrente(caja(0.356, 0, 0.035, 0.265, 0.88, 0.91, "#9c403e"), 12)];
+  if(detalle){
+    piezas[0]={...caja(-.354,0,.035,.28,.88,.91,"#9c403e"),superficie:"agudos",respaldo:"borde de agudos"};
+    piezas[1]={...caja(.356,0,.035,.265,.88,.91,"#9c403e"),superficie:"bajos",respaldo:"borde de bajos"};
+  }
   // Secciones transversales alternas forman las caras inclinadas de cada pliegue.
-  const fuelle: Pieza = { vertices: [], caras: [], color: "#65433c" };
+  const fuelle: Pieza = { vertices: [], caras: [], color: "#65433c", fuelle:true };
   const pliegues = 12;
   for (let i = 0; i <= 2 * pliegues; i++) {
     const x = -0.226 + i * 0.456 / (2 * pliegues);
@@ -539,18 +1023,36 @@ function acordeonCorona(): Pieza[] {
       const a = (i - 1) * 4 + j, b = (i - 1) * 4 + (j + 1) % 4;
       fuelle.caras.push([a, b, b + 4, a + 4]);
     }
-    if (exterior) piezas.push(caja(x, -f, 0.49 - h, 0.007, 0.012, 2 * h, "#d6b18e"));
+    if (exterior) {
+      piezas.push(caja(x, -f, 0.49 - h, 0.007, 0.012, 2 * h, detalle?"#ae8c6c":"#d6b18e"));
+      if(detalle){
+        piezas.push(caja(x,0,.49+h,.007,f*2,.008,"#ceae8c"));
+        for(const z of [.49-h,.49+h-.043]) piezas.push(caja(x,-f-.008,z,.011,.023,.044,metal));
+      }
+    }
   }
-  piezas.push(fuelle, dividirFrente(caja(-0.405, -0.459, 0.083, 0.164, 0.044, 0.80, "#492f30"), 12),
+  if(detalle) piezas.push(fuelle);
+  else piezas.push(fuelle, dividirFrente(caja(-0.405, -0.459, 0.083, 0.164, 0.044, 0.80, "#492f30"), 12),
     dividirFrente(caja(-0.275, -0.448, 0.095, 0.079, 0.033, 0.77, "#d0bca1"), 12));
-  for (let i = 0; i < 10; i++)
+  if(!detalle) for (let i = 0; i < 10; i++)
     piezas.push(caja(-0.275, -0.469, 0.13 + 0.072 * i, 0.061, 0.008, 0.025, "#554445"));
   for (const [fila, cantidad] of [10, 11, 10].entries()) for (let i = 0; i < cantidad; i++) {
-    piezas.push(cilindro([-0.456 + fila * 0.052, -0.482, 0.128 + (fila === 1 ? 0 : 0.035) + i * 0.069],
-      0.018, 0.023, 0.018, "#f1e6d0", true));
+    piezas.push({...cilindro([-0.456 + fila * 0.052, -0.482, 0.128 + (fila === 1 ? 0 : 0.035) + i * 0.069],
+      0.018, 0.023, 0.018, "#f1e6d0", true), boton:`agudos · fila ${fila+1} · botón ${cantidad-i}`,
+      dedoBoton:fila!==2 ? undefined : cantidad-i===4 ? 0 : cantidad-i===5 ? 2 : undefined});
   }
-  for (const x of [0.33, 0.40]) for (let i = 0; i < 6; i++)
-    piezas.push(cilindro([x, -0.441, 0.23 + i * 0.102], 0.02, 0.024, 0.03, "#e9d9bd", true));
+  for (const [fila,x] of [0.33, 0.40].entries()) for (let i = 0; i < 6; i++)
+    piezas.push({...cilindro([x, -0.441, 0.23 + i * 0.102], 0.02, 0.024, 0.03, "#e9d9bd", true),
+      boton:`bajos · fila ${fila+1} · botón ${6-i}`,
+      dedoBoton:fila!==0 ? undefined : 6-i===3 ? 0 : 6-i===4 ? 2 : undefined});
+  if(detalle) for(const p of piezas) if(p.ladosCilindro) {
+    p.superficie="nacar";
+    p.botonera=p.vertices[0][0]>0 ? "bajos" : "agudos";
+    for(const v of p.vertices) {
+      if(v[0]>0) v[0]+=.018;
+      else v[1]+=.035;
+    }
+  }
   for (const x of [-0.39, 0.38]) for (const y of [-0.29, 0.28])
     piezas.push(caja(x, y, 0, 0.081, 0.12, 0.036, negro));
   return piezas;
@@ -561,9 +1063,11 @@ function instrumentoRegional(tipo: Elemento["tipo"]): Pieza[] {
     const piezas = [caja(0, 0, 0.06, 0.57, 0.78, 0.82, "#313143"), caja(-0.38, 0, 0.025, 0.24, 0.94, 0.94, "#b74b42"),
       caja(0.38, 0, 0.025, 0.24, 0.94, 0.94, "#b74b42")];
     for (let i = 0; i < 10; i++) {
-      piezas.push(caja(-0.255 + 0.056 * i, 0, 0.084, 0.015, 0.84, 0.82, "#716b78"));
-      piezas.push(caja(0.388, -0.485, 0.09 + i * 0.079, 0.12, 0.028, 0.029, "#f4e7c5"));
+      piezas.push(caja(-.234 + .052 * i, 0, .055, .012, .84, .856, "#cfaa87"));
+      piezas.push(caja(.388, -.485, .09 + i * .079, .12, .028, .029, "#f4e7c5"));
     }
+    for (const x of [-.38, .38]) for (const y of [-.33, .33])
+      piezas.push(caja(x, y, .965, .16, .035, .02, "#d6bc97"));
     for (const x of [-0.425, -0.374, -0.329]) for (const z of [0.20, 0.34, 0.48, 0.62, 0.76]) {
       piezas.push(cilindro([x, -0.472, z], 0.013, 0.024, 0.027, "#e9dbc6", true));
     }
@@ -586,9 +1090,9 @@ function instrumentoRegional(tipo: Elemento["tipo"]): Pieza[] {
   return piezas;
 }
 
-function viento(trombon: boolean, conSoporte = true): Pieza[] {
+function viento(trombon: boolean, conSoporte = true, detalle = false): Pieza[] {
   const tubo = trombon ? 0.105 : 0.11;
-  const piezas = [barra([-0.15, 0.45, 0.60], [-0.15, -0.32, 0.60], tubo, dorado), barra([-0.15, 0.45, 0.60], [0.20, 0.45, 0.57], tubo, dorado),
+  const piezas = [barra([-0.15, 0.45, 0.60], [-0.15, -0.32, 0.60], tubo, dorado), barra([-0.15, 0.45, 0.60], [0.20, 0.45, 0.57], trombon ? .068 : tubo, dorado),
     barra([0.20, 0.45, 0.57], [0.20, -0.32, 0.57], tubo, "#d8b26e"),
     cilindro([0.20, -0.20, 0.57], 0.088, 0.081, 0.26, dorado, true, 2.95),
     cilindro([0.20, -0.461, 0.57], 0.266, 0.25, 0.015, "#e5c077", true),
@@ -604,24 +1108,69 @@ function viento(trombon: boolean, conSoporte = true): Pieza[] {
 
   if (!conSoporte) return piezas;
   // Campana hacia abajo, encajada sobre el cono del soporte.
-  const trompeta = piezas.map(pieza => ({ ...pieza,
+  const trompeta = (detalle ? metalDeViento(false,true) : piezas).map(pieza => ({ ...pieza,
     vertices: pieza.vertices.map(([x, y, z]): Vector => [(x - 0.20) * 0.84, (0.57 - z) * 0.94, 0.12 + (y + 0.487) * 0.885]),
   }));
   return [...tripode().map(pieza => visibleEnPlanta(pieza, "soporte")), cilindro([0, 0, 0.025], 0.16, 0.15, 0.06, chasis),
     cilindro([0, 0, 0.086], 0.217, 0.224, 0.035, negro),
-    cilindro([0, 0, 0.119], 0.16, 0.17, 0.15, negro, false, 0.39),
+    ...(detalle ? [] : [cilindro([0, 0, 0.119], 0.16, 0.17, 0.15, negro, false, 0.39)]),
     ...trompeta.map(pieza => visibleEnPlanta(pieza))];
 }
 
-function congas(tres: boolean): Pieza[] {
+// Casco abombado de una sola pieza. El perfil sigue los radios del modelo
+// de medición y su circunferencia máxima, sin cortes horizontales en la veta.
+function cascoConga(x:number,y:number,h:number,rx:number,ry:number):Pieza{
+  const n=40,vertices:Vector[]=[],caras:number[][]=[];
+  for(let j=0;j<=14;j++){
+    const t=j/14;
+    const r=t<=.7 ? 1-.35*((.7-t)/.7)**2 : 1-.12*((t-.7)/.3)**2;
+    for(let i=0;i<n;i++){
+      const a=i*Math.PI*2/n,k=j*n+i,l=j*n+(i+1)%n;
+      vertices.push([x+rx*r*Math.cos(a),y+ry*r*Math.sin(a),.035+t*(h-.035)]);
+      if(j<14) caras.push([k,l,l+n,k+n]);
+    }
+  }
+  return {vertices,caras,color:"#995635",material:"madera",ejeVeta:[0,14*n]};
+}
+
+function congas(tres: boolean,detalle=false): Pieza[] {
   const orden = tres ? [[-0.26, 0.17], [0.26, 0.17], [0, -0.23]] : [[-0.24, 0], [0.24, 0]];
   const radio = tres ? 0.17 : 0.185;
   const profundidad = tres ? 0.216 : 0.41;
   return orden.flatMap(([x, y], i) => {
     const h = [0.82, 0.97, 0.90][i];
+    const cuerpo = (z: number, fin: number, inicio: number, final: number, color: string) =>
+      cilindro([x, y, z], radio * 1.22 * inicio, profundidad * inicio, fin - z, color, false, final / inicio);
     return [cilindro([x, y, 0], radio * 0.8, profundidad * 0.64, 0.035, chasis),
-      cilindro([x, y, 0.035], radio, profundidad * 0.77, h - 0.035, "#875231", false, 1.19),
-      cilindro([x, y, h], radio * 1.22, profundidad, 0.022, metal), cilindro([x, y, h + 0.023], radio * 1.06, profundidad * 0.91, 0.006, "#d9c4a2")];
+      ...(detalle ? [cascoConga(x,y,h,radio*1.22,profundidad)] : [
+      cuerpo(.035, h * .58, .65, .98, "#95522f"),
+      cuerpo(h * .58, h * .78, .98, 1, "#a75e36"),
+      cuerpo(h * .78, h, 1, .88, "#ad673d")]),
+      ...(detalle?Array.from({length:6},(_,j)=>{
+        const a=Math.PI*j/3;
+        const u=x+radio*1.235*Math.cos(a),v=y+profundidad*1.01*Math.sin(a);
+        const z=h*.77;
+        return [
+          cilindro([u,v,z-.027],.022,.036,.009,"#282624"),
+          cilindro([u,v,z-.023],.021,.034,.036,metal),
+          cilindro([u,v,z+.013],.014,.024,.012,"#35383b"),
+          cilindro([u,v,z+.025],.016,.026,.014,metal),
+          cilindro([x+radio*1.16*Math.cos(a),y+profundidad*.95*Math.sin(a),h-.024],.014,.025,.024,metal)
+        ];
+      }).flat():[]),
+      ...Array.from({ length: 6 }, (_, j) => {
+        const a = Math.PI * j / 3;
+        if(detalle){
+          const punto=(t:number):Vector=>[x+radio*(1.235-.075*t)*Math.cos(a),
+            y+profundidad*(1.01-.06*t)*Math.sin(a),h*(.77+.23*t)];
+          return Array.from({length:7},(_,k)=>({
+            ...barra(punto(k/7),punto((k+1)/7),.011,"#adb7c0"),tensor:true
+          }));
+        }
+        return barra([x + radio * 1.2 * Math.cos(a), y + profundidad * .98 * Math.sin(a), h * .77],
+          [x + radio * 1.16 * Math.cos(a), y + profundidad * .95 * Math.sin(a), h], .017, "#c7c4bc");
+      }).flat(),
+      {...cilindro([x, y, h], radio * 1.22, profundidad, 0.022, metal), aroConga:true}, {...cilindro([x, y, h + 0.023], radio * 1.06, profundidad * 0.91, 0.006, "#d9c4a2"), caraContacto:"parche" as const}];
   });
 }
 
@@ -639,8 +1188,8 @@ function congasLP({ ancho, fondo, alto, alturaSoporte = 0.20 }: Elemento): Pieza
       caja(x, y + r * sy * 0.78, unión - 0.023, 0.052, 0.033, 0.058, metal),
       cilindro([x, y, base], r * sx * 0.6, r * sy * 0.6, alto * 0.58, "#9c5630", false, 1.82),
       cilindro([x, y, base + alto * 0.58], r * sx * 1.092, r * sy * 1.092, alto * 0.396, "#aa6437", false, 0.895),
-      visibleEnPlanta(cilindro([x, y, aro], r * sx * 1.07, r * sy * 1.07, alto * 0.018, metal)),
-      cilindro([x, y, aro + alto * 0.018], r * sx * 0.96, r * sy * 0.96, alto * 0.006, "#dbc39c"),
+      visibleEnPlanta({...cilindro([x, y, aro], r * sx * 1.07, r * sy * 1.07, alto * 0.018, metal), aroConga:true}),
+      {...cilindro([x, y, aro + alto * 0.018], r * sx * 0.96, r * sy * 0.96, alto * 0.006, "#dbc39c"), caraContacto:"parche"},
     );
     for (let lug = 0; lug < 6; lug++) {
       const angulo = lug * Math.PI / 3;
@@ -669,7 +1218,7 @@ function tecladoMontage({ ancho, fondo, alto, alturaSoporte = 0.84 }: Elemento):
   const paso = ancho * 0.87 / 52;
   for (let tecla = 0; tecla < 52; tecla++) {
     const x = (tecla - 25.5) * paso;
-    piezas.push(caja(x, y - cuerpo * 0.225, z + alto * 0.84, paso * 0.95, cuerpo * 0.52, alto * 0.075, "#eae7dc"));
+    piezas.push({...caja(x, y - cuerpo * 0.225, z + alto * 0.84, paso * 0.95, cuerpo * 0.52, alto * 0.075, "#eae7dc"), caraContacto:"tecla"});
     if (tecla < 51 && ![1, 4].includes(tecla % 7)) {
       piezas.push(caja(x + paso * 0.5, y - cuerpo * 0.108, z + alto * 0.915, paso * 0.60, cuerpo * 0.286, alto * 0.085, negro));
     }
@@ -742,12 +1291,208 @@ function platilloMedido(elemento: Elemento, diametro: number): Pieza[] {
   return piezas;
 }
 
+// Casco abierto por debajo. Las secciones cortas dejan visibles las
+// cuerdas y los tensores al girar el instrumento en el visor.
+function cascoRegional(x:number, rx:number, ry:number, z:number, alto:number, pie:number, color:string): Pieza {
+  const n=48, vertices:Vector[]=[], caras:number[][]=[];
+  for(let j=0;j<=8;j++){
+    const t=j/8, radio=pie+(1-pie)*t+.025*Math.sin(Math.PI*t);
+    for(let i=0;i<n;i++){
+      const a=2*Math.PI*i/n, u=j*n+i, v=j*n+(i+1)%n;
+      vertices.push([x+rx*radio*Math.cos(a),ry*radio*Math.sin(a),z+alto*t]);
+      if(j<8) caras.push([u,v,v+n,u+n]);
+    }
+  }
+  return {vertices,caras,color,material:"madera",ejeVeta:[0,8*n]};
+}
+
+// Construir la sección circular en metros para que el alto del tambor
+// no estire la cuerda de las vueltas horizontales.
+function sogaAlegre(ruta:Vector[], escala:Vector):Pieza {
+  const puntos=ruta.map(([x,y,z]):Vector=>[x*escala[0],y*escala[1],z*escala[2]]);
+  let guia:Vector=[1,0,0];
+  const filas=puntos.map((p,i)=>{
+    const eje=unidad(restar(puntos[i+1] ?? p,puntos[i-1] ?? p));
+    if(i===0 && Math.abs(eje[0])>.9) guia=[0,1,0];
+    const v=unidad(cruz(eje,guia));
+    guia=cruz(v,eje);
+    return Array.from({length:8},(_,j):Vector=>{
+      const a=j*Math.PI/4;
+      const [x,y,z]=sumar(p,escalar(sumar(escalar(guia,Math.cos(a)),escalar(v,Math.sin(a))),.0024));
+      return [x/escala[0],y/escala[1],z/escala[2]];
+    });
+  });
+  return {...pielDeAnillos(filas,"#cfb583"),tensor:true};
+}
+
+function percusionRegional(tipo:"bongo"|"tamborAlegre"|"cajaVallenata", escala:Vector): Pieza[] {
+  const alegre=tipo==="tamborAlegre", par=tipo==="bongo";
+  const piezas:Pieza[]=par ? [...tripode(),cilindro([0,0,.045],.019,.025,.735,metal),
+    caja(0,0,.754,.118,.12,.026,negro),
+    cilindro([0,0,.64],.029,.037,.048,negro),barra([0,0,.664],[.079,0,.664],.012),
+    caja(0,0,.78,.24,.105,.051,"#895337")] : [];
+  // Radios circulares a las medidas nominales del bongó (62 x 48 cm).
+  const radio=alegre ? .48 : .495;
+  const tambores=par ? [[-.24,.218,.282],[.24,.175,.226]] : [[0,radio,radio]];
+  for (const [x,rx,ry] of tambores) {
+    const base=par ? .74 : 0, h=par ? .96 : alegre ? .912 : .915;
+    const pie=par ? .84 : alegre ? .64 : .8, alto=h-base;
+    const anillo=(z:number,r:number,grosor:number,color:string):Pieza=>
+      ({ ...cilindro([x,0,z],rx*r,ry*r,grosor,color),aroConga:true,radioInterior:.914,material:alegre?"madera":"cromo" });
+    const banda=par ? .012 : .022;
+    piezas.push(cascoRegional(x,rx*.91,ry*.91,base+banda,alto-banda,pie,alegre?"#96502c":par?"#ab602d":"#88422c"),
+      anillo(base,pie*.94,banda,alegre?"#66381e":metal),
+      anillo(h,1,par ? .025 : .059,alegre?"#734224":metal));
+    const nivel=h+(par ? .025 : .059);
+    const tono=alegre ? "#b59573" : x<0 ? "#c6a67e" : "#ceb895";
+    const parche=cilindro([x,0,nivel],rx*.914,ry*.914,1-nivel,tono,false,.985);
+    parche.material="parche";
+    parche.caraContacto="parche";
+    piezas.push(parche);
+    const posicion=(a:number,r:number,z:number):Vector=>[x+rx*r*Math.cos(a),ry*r*Math.sin(a),z];
+    if (alegre) {
+      for(let i=0;i<10;i++){
+        const a=i*Math.PI/5;
+        piezas.push({...barra(posicion(a,.78,.395),posicion(a,.945,.602),.048,"#5e321e"),material:"madera"});
+        for(const lado of [-1,1]){
+          const p=posicion(a+lado*.066,.927,.503);
+          const q=posicion(a+lado*.29,1.013,.944);
+          const ruta=Array.from({length:7},(_,j)=>sumar(p,escalar(restar(q,p),j/6)));
+          ruta.push(posicion(a+lado*Math.PI/10,1.015,.955));
+          piezas.push(sogaAlegre(ruta,escala));
+        }
+        for(const z of [.483,.493,.503]){
+          const r=.78+.165*(z-.395)/.207+.068;
+          // Cada vuelta abraza el frente de la cuña y sigue hasta la siguiente.
+          piezas.push(sogaAlegre([posicion(a-.076,r-.013,z),posicion(a-.05,r,z),
+            posicion(a+.05,r,z),posicion(a+.076,r-.013,z),
+            posicion(a+Math.PI/5-.076,r-.013,z)],escala));
+        }
+      }
+    } else {
+      const cantidad=par?4:6;
+      for(let i=0;i<cantidad;i++){
+        const a=(i+(par ? .5 : .25))*Math.PI*2/cantidad;
+        const z=base+alto*(par ? .19 : .48);
+        const punto=(t:number)=>posicion(a,.9+.056*t,z+t*(h-z));
+        const r=par ? .016 : .03;
+        const desde=par ? .026 : .076;
+        const final=punto(1), inicio=punto(desde/(h-z));
+        const varilla=cilindro(inicio,r*.32,r*.37,h-z-desde,metal);
+        for(const v of varilla.vertices.slice(varilla.ladosCilindro)) {
+          v[0]+=final[0]-inicio[0];
+          v[1]+=final[1]-inicio[1];
+        }
+        varilla.tensor=true;
+        piezas.push(varilla);
+        const [u,v]=punto(0), [m,n]=punto(1);
+        const altura=par ? .038 : .088;
+        const anclaje=posicion(a,.77,z+altura*.22);
+        piezas.push(barra(anclaje,[u,v,anclaje[2]],r*1.61,"#444342"),
+          cilindro([u,v,z-.012],r*1.52,r*1.55,altura,metal),
+          cilindro([u,v,z+desde],r*.87,r,.006,negro),
+          cilindro([u,v,z+desde+.006],r*.8,r*.95,.008,metal),
+          cilindro([u,v,z-.022],r,r,.012,negro),
+          cilindro([m,n,h-(par ? .009 : .025)],r,r*1.2,par ? .028 : .071,metal),
+          cilindro([m,n,h+(par ? .019 : .046)],r*.67,r*.8,par ? .006 : .013,"#383d44"));
+      }
+    }
+  }
+  return piezas;
+}
+
 function bongo(): Pieza[] {
   return [...tripode(), barra([0, 0, 0.045], [0, 0, 0.74], 0.048), caja(0, 0, 0.72, 0.36, 0.16, 0.075, chasis),
     ...[[-0.24, 0.218, 0.39], [0.24, 0.175, 0.32]].flatMap(([x, r, d]) => [
       cilindro([x, 0, 0.74], r * 0.84, d * 0.84, 0.22, "#925230", false, 1.17), cilindro([x, 0, 0.96], r, d, 0.025, metal),
       cilindro([x, 0, 0.986], r * 0.9, d * 0.9, 0.014, "#e2cc9d"),
     ])];
+}
+
+function guacharaca3d(): Pieza[] {
+  const anillo=(z:number,r:number)=>Array.from({length:16},(_,i):Vector=>{
+    const a=i*Math.PI/8;
+    return [r*Math.cos(a),.03+r*.13/.12*Math.sin(a),z];
+  });
+  const filas=[anillo(.04,.298),anillo(.052,.327),anillo(.115,.327)];
+  for(let j=0;j<29;j++){
+    const z=.12+j*.026;
+    filas.push(anillo(z,.331),anillo(z+.008,.358),anillo(z+.014,.358));
+  }
+  filas.push(anillo(.882,.327),anillo(.936,.327),anillo(.95,.296));
+  const cuerpo=pielDeAnillos(filas,"#b77d41");
+  cuerpo.ejeVeta=[0,cuerpo.vertices.length-16];
+  const piezas=[cuerpo];
+  for(const z of [.069,.092,.888,.911])
+    piezas.push(cilindro([0,.03,z],.332,.36,.009,"#523623"));
+  // El montaje en manos sustituye la última pieza por el trinche articulado.
+  piezas.push(barra([.30,-.39,.35],[.21,-.27,.79],.075,metal));
+  return piezas;
+}
+
+function campana3d(): Pieza[] {
+  // El borde se repliega hacia el fondo para cerrar la chapa sin tapar la boca.
+  const seccion=(y:number,rx:number,rz:number)=>Array.from({length:24},(_,i):Vector=>{
+    const a=i*Math.PI/12;
+    const curva=(v:number)=>Math.sign(v)*Math.abs(v)**.42;
+    return [rx*curva(Math.cos(a)),y,.49+rz*curva(Math.sin(a))];
+  });
+  const cuerpo=pielDeAnillos([seccion(.47,.26,.235),seccion(.42,.31,.269),seccion(.1,.365,.32),
+    seccion(-.21,.42,.39),seccion(-.465,.482,.445),seccion(-.49,.488,.451),
+    seccion(-.5,.476,.438),seccion(-.493,.452,.41),seccion(-.18,.382,.344),
+    seccion(.11,.317,.282),seccion(.425,.246,.201)],"#68717b");
+  cuerpo.bordePabellon=6;
+  cuerpo.pulido=true;
+  cuerpo.sombraAros=[.68,.76,.86,.9,1,1.28,1.35,.6,.31,.13,.05];
+  return [cuerpo,caja(0,.299,.73,.225,.225,.073,negro),
+    cilindro([0,.30,.8],.089,.062,.091,metal),cilindro([0,.30,.89],.041,.028,.067,metal),
+    barra([-.114,.30,.959],[.114,.30,.959],.052,metal)];
+}
+
+function timbales3d():Pieza[]{
+  const piezas=[...tripode(),cilindro([0,0,.05],.014,.025,.684,metal),
+    cilindro([0,0,.42],.022,.04,.036,negro),barra([-.28,0,.61],[.27,0,.61],.028)];
+  for(const [x,r] of [[-.24,.203],[.23,.216]]){
+    const ry=r*1.16/.63;
+    const aro=(z:number,f:number,h:number,color:string):Pieza=>({
+      ...cilindro([x,.05,z],r*f,ry*f,h,color),aroConga:true,radioInterior:.923
+    });
+    const casco=cilindro([x,.05,.577],r,ry,.135,"#c79a54");
+    casco.anilloSuave=casco.ladosCilindro;
+    casco.ladosCilindro=undefined;
+    casco.pulido=true;
+    piezas.push(casco,aro(.57,1.014,.009,metal),aro(.712,1.035,.023,metal),
+      cilindro([x,.05,.735],r*.955,ry*.955,.008,"#ebdcca"));
+    for(let i=0;i<8;i++){
+      const a=(i+.5)*Math.PI/4;
+      const u=x+r*1.037*Math.cos(a), v=.05+ry*1.037*Math.sin(a);
+      piezas.push(cilindro([u,v,.604],.013,.023,.034,metal),
+        cilindro([u,v,.638],.006,.011,.077,metal),
+        cilindro([u,v,.711],.012,.022,.024,metal),
+        cilindro([u,v,.735],.008,.014,.005,"#39404a"));
+    }
+  }
+  piezas.push(barra([0,0,.68],[0,.33,.857],.019),barra([0,.33,.857],[0,.33,.932],.019),
+    ...campana3d().map(p=>({...p,vertices:p.vertices.map(([x,y,z]):Vector=>[x*.183,.16+y*.38,.874+z*.118])})));
+  return piezas;
+}
+
+function monitoreo3d():Pieza[]{
+  const cuerpo=caja(0,0,.027,.82,.76,.373,"#202731");
+  cuerpo.pintura=true;
+  cuerpo.superficie="inEar";
+  const piezas=[cuerpo];
+  for(const lado of [-1,1]){
+    const x=lado*.33;
+    for(const y of [-.28,.28]) piezas.push(cilindro([x,y,0],.033,.033,.027,negro));
+    piezas.push(cilindro([x,.25,.4],.033,.033,.035,metal),
+      cilindro([x,.25,.435],.026,.026,.051,negro));
+    const antena=cilindro([x,.25,.486],.015,.015,.494,"#20242b",false,.69);
+    antena.material="goma";
+    for(const v of antena.vertices.slice(16)){v[0]+=lado*.102;v[1]+=.061;}
+    piezas.push(antena);
+  }
+  return piezas;
 }
 
 function campana(): Pieza[] {
@@ -784,8 +1529,18 @@ function saxofon(enManos = false): Pieza[] {
     });
     for (let i = 1; i < anillos.length; i++) piezas.push({ vertices: [...anillos[i - 1], ...anillos[i]], caras, color: dorado });
   } else piezas.push(...ruta.slice(0, -1).map((p, i) => barra(p, ruta[i + 1], 0.13 + i * 0.006, dorado)));
-  piezas.push(barra([-0.25, 0, 0.89], [-0.35, -0.11, 0.95], 0.095, negro),
-    cilindro([0.24, -0.20, 0.29], 0.091, 0.093, 0.22, dorado, false, 2.55),
+  if(enManos){
+    // El pico se aplana entre los labios y se ensancha hacia el tudel.
+    // La escala vertical del saxo difiere de las dos escalas horizontales.
+    const secciones=[[-.017,.026,.005],[0,.030,.006],[.033,.034,.012],[.082,.04,.019],[.11,.043,.021]];
+    piezas.push(pielDeAnillos(secciones.map(([avance,ancho,alto])=>
+      Array.from({length:16},(_,j):Vector=>{
+        const t=j*Math.PI/8, u=ancho*Math.cos(t);
+        const caida=.06*(Math.max(0,avance)/.11)**1.55;
+        return [-.35+avance/1.1-.74*u,-.11+avance+.67*u,.95-caida+alto*Math.sin(t)];
+      })),negro));
+  } else piezas.push(barra([-0.25, 0, 0.89], [-0.35, -0.11, 0.95], 0.095, negro));
+  piezas.push(cilindro([0.24, -0.20, 0.29], 0.091, 0.093, 0.22, dorado, false, 2.55),
     cilindro([0.24, -0.20, 0.511], 0.24, 0.247, 0.02, "#e3b66a"),
     cilindro([0.24, -0.20, 0.533], 0.187, 0.192, 0.005, "#72502f"));
   if (enManos) {
@@ -805,7 +1560,7 @@ function saxofon(enManos = false): Pieza[] {
 
 function formas(elemento: Elemento): Pieza[] {
   switch (elemento.tipo) {
-    case "pa": case "sub": case "monitor": return altavoz(elemento.tipo);
+    case "pa": case "sub": case "monitor": return altavoz(elemento.tipo, elemento.ancho, elemento.alto);
     case "bateria": return bateria();
     case "bateriaCompacta": case "bateriaMalla": return bateriaElectronica(elemento.tipo === "bateriaMalla", elemento.modeloComercial === "Roland TD-17KVX2");
     case "pad": return multipad();
@@ -832,7 +1587,10 @@ function formas(elemento: Elemento): Pieza[] {
       return [cilindro([0, 0.43, z], 0.46, radio, 0.85, "#813d37", true),
         cilindro([0, -0.425, z], 0.48, radio * 1.01, 0.04, metal, true),
         cilindro([0, -0.466, z], 0.422, radio * 0.91, 0.01, "#dbcab7", true),
-        ...[-0.31, 0.31].map(x => barra([x, 0.18, z - radio * 0.66], [x * 1.24, 0.25, 0.035], 0.04))];
+        ...[-0.31, 0.31].flatMap(x => [
+          barra([x, 0.18, z - radio * 0.66], [x * 1.24, 0.25, 0.035], 0.04),
+          visibleEnPlanta(cilindro([x * 1.24, .25, 0], .035, .035, .041, negro), "soporte"),
+        ])];
     }
     case "tom": case "tomPiso": case "redoblante": case "redoblanteAlto": case "timbalSolo": {
       const sobreMesa = elemento.tipo === "tom";
@@ -841,7 +1599,10 @@ function formas(elemento: Elemento): Pieza[] {
       const cuerpo = elemento.tipo === "timbalSolo" ? dorado : elemento.tipo.startsWith("redoblante") ? metal : "#884736";
       return [cilindro([0, 0, base], 0.46, 0.46, 0.94 - base, cuerpo), cilindro([0, 0, 0.94], 0.49, 0.49, 0.043, metal),
         cilindro([0, 0, 0.984], 0.451, 0.451, 0.016, "#e2d1b7"),
-        ...(sobreMesa ? [] : tomPiso ? [[-0.34, -0.27], [0.34, -0.27], [0, 0.40]].map(([x, y]) => barra([x, y, 0.045], [x, y, 0.60], 0.033))
+        ...(sobreMesa ? [] : tomPiso ? [[-0.34, -0.27], [0.34, -0.27], [0, 0.40]].flatMap(([x, y]) => [
+          barra([x, y, 0.045], [x, y, 0.60], 0.033),
+          visibleEnPlanta(cilindro([x,y,0], .032, .032, .054, negro), "soporte"),
+        ])
           : [...tripode(), barra([0, 0, 0.06], [0, 0, base], 0.037)])];
     }
     case "platillo": case "hiHat": {
@@ -850,8 +1611,7 @@ function formas(elemento: Elemento): Pieza[] {
         cilindro([0, 0, 0.92], 0.46, 0.46, 0.026, dorado, false, 0.94),
         cilindro([0, 0, hiHat ? 0.881 : 0.948], hiHat ? 0.447 : 0.15, hiHat ? 0.447 : 0.15, 0.028, "#d4b371", false, 0.85)];
     }
-    case "cajon": return [caja(0, 0, 0, 1, 1, 1, "#8c5834"), caja(0, -0.499, 0.04, 0.94, 0.022, 0.91, "#bf986f"),
-      cilindro([0, 0.501, 0.65], 0.17, 0.15, 0.009, negro, true)];
+    case "cajon": return cajonPeruano();
     case "tamborAlegre": return [cilindro([0, 0, 0.02], 0.28, 0.28, 0.89, "#9a5338", false, 1.55),
       cilindro([0, 0, 0.912], 0.48, 0.48, 0.067, "#8c7465"), cilindro([0, 0, 0.980], 0.433, 0.433, 0.02, "#ead2aa"),
       ...Array.from({ length: 8 }, (_, i) => {
@@ -861,17 +1621,7 @@ function formas(elemento: Elemento): Pieza[] {
           barra([x * 0.34, y * 0.34, 0.43], [x * 0.42, y * 0.42, 0.62], 0.063, "#68432d")];
       }).flat()];
     case "toys": return [caja(-0.18, 0.04, 0.02, 0.43, 0.78, 0.47, dorado), cilindro([0.27, -0.04, 0.025], 0.16, 0.26, 0.87, "#b87e45")];
-    case "cabezoteBajo": return [caja(0, 0, 0, 1, 1, 1, negro), caja(0, -0.50, 0.17, 0.91, 0.015, 0.62, metal),
-      ...[-0.32, -0.20, -0.08, 0.04, 0.16, 0.28].map(x => cilindro([x, -0.513, 0.49], 0.034, 0.12, 0.019, negro, true))];
-    case "gabineteBajo": case "ampliGuitarra": {
-      const bajo = elemento.tipo === "gabineteBajo";
-      const piezas = [caja(0, 0, 0, 1, 1, 1, negro), caja(0, -0.497, 0.06, 0.905, 0.016, 0.875, bajo ? chasis : "#947569")];
-      for (const z of bajo ? [0.18, 0.39, 0.60, 0.81] : [0.45]) for (const x of [-0.22, 0.22]) {
-        piezas.push(cilindro([x, -0.509, z], 0.18, bajo ? 0.086 : 0.23, 0.013, bajo ? "#16212c" : "#564842", true));
-      }
-      if (!bajo) piezas.push(caja(0, -0.475, 0.925, 0.90, 0.04, 0.054, metal));
-      return piezas;
-    }
+    case "cabezoteBajo": case "gabineteBajo": case "ampliGuitarra": return amplificacion(elemento.tipo);
     case "alfombra": return [caja(0, 0, 0, 1, 1, 0.25, "#1f2935"), caja(0, 0, 0.25, 0.97, 0.97, 0.21, "#334154")];
     case "basePlatillo": case "baseHiHat": case "baseRedoblante": case "sillaBateria": case "atril": case "mesaPercusion": case "baseCongas": {
       const piezas = [...tripode(), barra([0, 0, 0.06], [0, 0, 0.88], 0.046)];
@@ -909,12 +1659,22 @@ function formas(elemento: Elemento): Pieza[] {
     }
     case "truss": return truss(elemento);
     case "luz": return [caja(0, 0, 0, 0.9, 0.9, 0.93, chasis), cilindro([0, -0.46, 0.51], 0.32, 0.30, 0.08, "#7acde8", true, 0.98, 0.52)];
-    case "tarima": return [caja(0, 0, 0, 1, 1, 0.96, "#20293b"), caja(0, 0, 0.96, 1, 1, 0.04, "#566377")];
-    case "caja": case "di": case "energia": {
-      const acento = elemento.tipo === "energia" ? "#9ccb8f" : "#6aa2bb";
-      return [caja(0, 0, 0, 1, 1, 0.95, chasis), caja(0, 0, 0.95, 0.78, 0.74, 0.05, acento),
-        ...[-0.25, 0, 0.25].map(x => cilindro([x, -0.1, 1], 0.075, 0.11, 0.016, negro))];
+    case "tarima": {
+      const base = caja(0, 0, 0, 1, 1, .96, "#20293b");
+      const piso = caja(0, 0, .96, 1, 1, .04, "#566377");
+      // El pintor ordena por profundidad media. Una cara única tapa los pies y
+      // soportes del fondo cuando la cámara mira la tarima de lado.
+      base.caras = base.caras.filter(c => c !== carasCubo[1]);
+      piso.caras = piso.caras.filter(c => c !== carasCubo[0] && c !== carasCubo[1]);
+      const nx = Math.min(16, Math.ceil(elemento.ancho / .22));
+      const ny = Math.min(16, Math.ceil(elemento.fondo / .22));
+      for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) {
+        const k = piso.vertices.push([i / nx - .5, j / ny - .5, 1]) - 1;
+        if (i && j) piso.caras.push([k - nx - 2, k - nx - 1, k, k - 1]);
+      }
+      return [base, piso];
     }
+    case "caja": case "di": case "energia": return conexiones(elemento.tipo);
     default: return [caja(0, 0, 0, 1, 1, 1, "#516373"), caja(0, -0.501, 0.43, 0.45, 0.012, 0.19, "#9ecda0")];
   }
 }
@@ -966,11 +1726,13 @@ function modeloMedido(elemento: Elemento): Pieza[] | undefined {
 type Huella = { vertices: Vector[]; soporte: boolean };
 type MontajeMusical = ReturnType<typeof montarMusico> | ReturnType<typeof figuraSaxofonista>;
 type ModeloLocal = { clave: string; piezas: Pieza[]; musico?: MontajeMusical; huellas?: Huella[] };
-const cache = new WeakMap<Elemento, ModeloLocal>();
+const cacheBase = new WeakMap<Elemento, ModeloLocal>();
+const cacheCurvas = new WeakMap<Elemento, ModeloLocal>();
 const plantaDeHerrajes = new Set<Elemento["tipo"]>(["basePlatillo", "baseHiHat", "baseRedoblante", "baseTeclado", "baseCongas",
   "baseGuitarra", "pedalBombo", "pedalSustain", "mesaPercusion", "voz", "micAereo", "micInstrumento", "micJirafaCorta"]);
 
-function modeloLocal(elemento: Elemento, mostrarMusicos = true): ModeloLocal {
+function modeloLocal(elemento: Elemento, mostrarMusicos = true, detalle = false): ModeloLocal {
+  const cache = detalle ? cacheCurvas : cacheBase;
   const { ancho, fondo, alto, alturaSoporte, referencia } = elemento;
   const visible = musicoVisible(elemento, mostrarMusicos);
   const clave = [ancho, fondo, alto, alturaSoporte, elemento.tipo, referencia, elemento.modeloComercial, elemento.saxo, JSON.stringify(elemento.musico), visible].join("|");
@@ -978,7 +1740,7 @@ function modeloLocal(elemento: Elemento, mostrarMusicos = true): ModeloLocal {
   if (!registro || clave !== registro.clave) {
     const { tipo, musico } = elemento;
     if (tipo === "saxofonista" && visible) {
-      const montaje = figuraSaxofonista(elemento, saxofon(true));
+      const montaje = figuraSaxofonista(elemento, saxofon(true),detalle);
       registro = { clave, piezas: [...montaje.cuerpo, ...montaje.manos, ...montaje.correa, ...montaje.instrumento], musico: montaje };
       cache.set(elemento, registro);
       return registro;
@@ -986,29 +1748,71 @@ function modeloLocal(elemento: Elemento, mostrarMusicos = true): ModeloLocal {
     if (tipo === "saxofon" && visible) {
       // El saxofón suelto toma la figura del saxofonista, con la estatura elegida.
       const base = medidasIniciales("saxofonista"), talla = (musico?.estatura ?? estaturaInicial) / estaturaInicial;
-      const montaje = figuraSaxofonista({ ...elemento, ancho: base.ancho * talla, fondo: base.fondo * talla, alto: base.alto * talla }, saxofon(true));
+      const montaje = figuraSaxofonista({ ...elemento, ancho: base.ancho * talla, fondo: base.fondo * talla, alto: base.alto * talla }, saxofon(true),detalle);
       registro = { clave, piezas: [...montaje.cuerpo, ...montaje.manos, ...montaje.correa, ...montaje.instrumento], musico: montaje };
       cache.set(elemento, registro);
       return registro;
     }
     const medido = modeloMedido(elemento);
     let formasBase = () => formas(elemento);
-    if (visible && (tipo === "guitarra" || tipo === "bajo")) formasBase = () => guitarra(tipo === "bajo", false);
-    if (visible && tipo === "trompeta") formasBase = () => viento(false, false);
-    if (musico && tipo === "bateria" && !medido) formasBase = () => bateria().filter((_, i) => i !== 4);
-    if (musico && (tipo === "bateriaMalla" || tipo === "bateriaCompacta") && !medido)
-      formasBase = () => bateriaElectronica(tipo === "bateriaMalla", elemento.modeloComercial === "Roland TD-17KVX2", false);
+    if(detalle && (tipo==="bongo" || tipo==="tamborAlegre" || tipo==="cajaVallenata"))
+      formasBase=()=>percusionRegional(tipo,[ancho,fondo,alto]);
+    if(detalle && tipo==="guacharaca") formasBase=guacharaca3d;
+    if(detalle && tipo==="timbales") formasBase=timbales3d;
+    if(detalle && tipo==="campana") formasBase=campana3d;
+    if(detalle && tipo==="inEar") formasBase=monitoreo3d;
+    if(detalle && tipo==="monitor") formasBase=()=>monitorDetallado(ancho,alto);
+    if(detalle && tipo==="teclado" && !medido) formasBase=()=>teclado(true);
+    if(detalle && tipo==="acordeon") formasBase=()=>acordeonCorona(true);
+    if (tipo==="congas" || tipo==="congasTres" || tipo==="percusion") formasBase=()=>congas(tipo==="congasTres",detalle);
+    if (tipo === "guitarra" || tipo === "bajo") formasBase = () => guitarra(tipo === "bajo", !visible, detalle);
+    if (visible && tipo === "trompeta") formasBase = () => detalle ? metalDeViento(false) : viento(false,false);
+    if (!visible && detalle && tipo === "trompeta") formasBase = () => viento(false,true,true);
+    if (detalle && tipo === "trombon") formasBase = () => metalDeViento(true);
+    if (tipo === "bateria" && !medido) formasBase = () => bateria(detalle).filter((_, i) => !musico || i !== 4);
+    if ((musico || detalle) && (tipo === "bateriaMalla" || tipo === "bateriaCompacta") && !medido)
+      formasBase = () => bateriaElectronica(tipo === "bateriaMalla", elemento.modeloComercial === "Roland TD-17KVX2", !musico, detalle);
     let instrumento = medido ?? formasBase().map(pieza => tipo === "truss" ? pieza : {
       ...pieza, vertices: pieza.vertices.map(([x, y, z]): Vector => [x * ancho, y * fondo, z * alto]),
     });
+    for (const pieza of instrumento) {
+      const acabado = acabados.get(pieza.color);
+      if (acabado) pieza.material = acabado;
+    }
+    if (elemento.modeloComercial) acabadoReferencia(elemento.modeloComercial,instrumento);
+    if(detalle && (tipo==="voz" || tipo==="micInalambrico" || tipo==="micInstrumento" || tipo==="micAereo"))
+      instrumento=vestirMicrofono(elemento,instrumento);
+    if(detalle && tipo==="pad" && !medido){
+      marcoPanel(instrumento[0], [-.485,-.4205,-.1595,-.1305,.1305,.1595,.4205,.485].map(x=>x*ancho),
+        [-.455,-.389,-.211,-.184,-.006,.021,.199,.213,.421,.455].map(y=>y*fondo));
+      instrumento[1]={...caja(0,.317*fondo,.97*alto,.88*ancho,.208*fondo,.017*alto,"#242b32"),superficie:"multipad"};
+      for(const pad of instrumento.slice(-9)) pad.superficie="pad";
+    }
+    if (tipo === "micAereo" && !medido) {
+      // Añadir al final para conservar los índices de cápsula y conector.
+      for (const [x,y] of [[-.44,-.25],[.44,-.25],[0,.44]])
+        instrumento.push(visibleEnPlanta(cilindro([x*ancho,y*fondo,0],.018,.018,.014*alto,negro),"soporte"));
+    }
     // Las teclas quedan del lado del intérprete, en el fondo local, con músico o sin él.
     if (tipo === "teclado") instrumento = instrumento.map(pieza => ({
       ...pieza, vertices: pieza.vertices.map(([x, y, z]): Vector => [-x, -y, z]),
     }));
     const montaje = tipo !== "saxofonista" && (visible || (musico && esBateria(tipo)))
-      ? montarMusico(elemento, instrumento, Boolean(medido)) : undefined;
+      ? montarMusico(elemento, instrumento, Boolean(medido), detalle) : undefined;
+    // Resolver la profundidad del mango entre los dedos sin modificar las cotas de la baqueta.
+    const baquetas = montaje?.baquetas.map(p=>{
+      if (!detalle || !p.anilloSuave) return p;
+      const n = p.anilloSuave;
+      const a = p.vertices.slice(0,n), b = p.vertices.slice(-n);
+      const filas = [0,.38,.68,.8,.86,.89,.92,.95,.98,1].map(t=>
+        a.map((v,j)=>sumar(v,escalar(restar(b[j],v),t))));
+      return pielDeAnillos(filas,p.color);
+    }) ?? [];
+    const correas=detalle && visible && montaje ? correasMusico(elemento,montaje.instrumento,montaje.cuerpo) : [];
     const piezas = montaje ? [...montaje.instrumento, ...montaje.asiento,
-      ...(visible ? [...montaje.cuerpo, ...montaje.manos, ...montaje.baquetas] : [])] : instrumento;
+      ...(visible ? [...montaje.cuerpo, ...montaje.manos, ...baquetas,...correas] : [])] : instrumento;
+    const paso=detalle && visible && movimiento(elemento);
+    if(paso && montaje) balancear(paso,piezas,montaje.cuerpo,[...montaje.manosCentro,...montaje.contactos]);
     registro = { clave, piezas, musico: visible ? montaje : undefined };
     cache.set(elemento, registro);
   }
@@ -1028,12 +1832,12 @@ function contornoSuperior(vertices: Vector[]): Vector[] {
   return [...cadena(puntos), ...cadena(puntos.reverse())];
 }
 
-export function montajeMusico(elemento: Elemento, mostrarMusicos = true) {
-  return musicoVisible(elemento, mostrarMusicos) ? modeloLocal(elemento, mostrarMusicos).musico : undefined;
+export function montajeMusico(elemento: Elemento, mostrarMusicos = true, detalle = false) {
+  return musicoVisible(elemento, mostrarMusicos) ? modeloLocal(elemento, mostrarMusicos, detalle).musico : undefined;
 }
 
 export function limitesMontaje(elemento: Elemento, giro = 0, mostrarMusicos = true) {
-  const { piezas } = modeloLocal(elemento, mostrarMusicos);
+  const { piezas } = modeloLocal(elemento, mostrarMusicos, musicoVisible(elemento, mostrarMusicos));
   return limitesPiezas(giro === 0 ? piezas : piezas.map(p => ({ ...p, vertices: p.vertices.map(v => giroZ(v, giro)) })));
 }
 
@@ -1043,7 +1847,7 @@ export function usaProyeccionMusico(e: Elemento, mostrarMusicos = true) {
 }
 
 export function proyeccionesDelMontaje(elemento: Elemento, mostrarMusicos = true) {
-  const { piezas, musico } = modeloLocal(elemento, mostrarMusicos);
+  const { piezas, musico } = modeloLocal(elemento, mostrarMusicos, musicoVisible(elemento, mostrarMusicos));
   return piezas.map(p => ({
     puntos: contornoSuperior(p.vertices), color: p.color, z: limitesPiezas([p]).max[2],
     humano: musico?.cuerpo.includes(p) || musico?.manos.includes(p),
@@ -1051,15 +1855,22 @@ export function proyeccionesDelMontaje(elemento: Elemento, mostrarMusicos = true
 }
 
 export function huellasDeEquipo(elemento: Elemento, mostrarMusicos = true): Huella[] {
-  const registro = modeloLocal(elemento, mostrarMusicos);
+  const registro = modeloLocal(elemento, mostrarMusicos, musicoVisible(elemento, mostrarMusicos));
   registro.huellas ??= registro.piezas.filter(pieza => registro.musico || pieza.planta || plantaDeHerrajes.has(elemento.tipo)).map(pieza => ({
     vertices: contornoSuperior(pieza.vertices), soporte: pieza.planta === "soporte" || plantaDeHerrajes.has(elemento.tipo),
   })).filter(huella => huella.vertices.length > 2).sort((a, b) => Number(b.soporte) - Number(a.soporte));
   return registro.huellas;
 }
 
-export function equipo(elemento: Elemento, mostrarMusicos = true): Pieza[] {
-  return modeloLocal(elemento, mostrarMusicos).piezas.map(pieza => ({
+export function piezasLocales(elemento: Elemento, mostrarMusicos = true, vista3d = true): Pieza[] {
+  const curvas = vista3d && ["timbales","campana","guacharaca","inEar","trompeta","trombon","voz","micInalambrico","micInstrumento","micAereo","cajaVallenata","tamborAlegre","bongo","monitor","guitarra","bajo","congas","congasTres","percusion","bateria","teclado","acordeon","bateriaMalla","bateriaCompacta","pad"].includes(elemento.tipo);
+  const base = modeloLocal(elemento, mostrarMusicos, curvas || (vista3d && musicoVisible(elemento,mostrarMusicos))).piezas;
+  const gabinete = vista3d && !esDBR12(elemento) && ["pa","sub","ampliGuitarra","gabineteBajo","cabezoteBajo"].includes(elemento.tipo);
+  return gabinete ? vestirGabinete(elemento,base) : base;
+}
+
+export function equipo(elemento: Elemento, mostrarMusicos = true, vista3d = false): Pieza[] {
+  return piezasLocales(elemento, mostrarMusicos, vista3d).map(pieza => ({
     ...pieza, vertices: pieza.vertices.map(punto => sumar(giroZ(punto, elemento.giro), [elemento.x, elemento.y, elemento.z])),
   }));
 }

@@ -2,33 +2,35 @@
 
 Los módulos de campo usan el registro TypeScript de `compartido/servicios/` en el propio navegador. Las cuentas requieren servidor. Escenario dispone de motores locales y puede delegar en Python. Consulta la [guía de integración](../docs/integracion.md).
 
-- `index.html` y `estilos.css`: la página, con la identidad M-Sound azul y negra.
-- `main.ts`: lee los campos, los envía al motor local (servicio `calculadoras`) y muestra los
+- `index.html`, `inicio.css` e `inicio.ts`: el inicio, con cuatro entradas (montar, predecir, medir y
+  calculadoras) y **Mi cuenta**. También guarda la aplicación para abrirla sin conexión.
+- `estilos.css`: estilos comunes, con la identidad M-Sound azul y negra.
+- `calculadoras.html` y `main.ts`: lee los campos, los envía al motor local (servicio `calculadoras`) y muestra los
   resultados. **No contiene cálculos**: todos están en `compartido/core/` y tienen pruebas.
 - `mapa_vista.ts`: dibuja en planta el mapa de una caja. Usa una escala de color
   secuencial de un solo tono, en escalones de 3 dB, y muestra un dato emergente al pasar
   el cursor.
 - `interferencias.html`, `interferencias.css` e `interferencias.ts` (Etapa 3): página de
   interferencias entre dos cajas. Muestra la curva por frecuencia de un receptor, los
-  niveles por tercio de octava y el mapa de dos cajas. Se llega a ella desde el enlace de
-  la cabecera de `index.html`.
+  niveles por tercio de octava y el mapa de dos cajas. Se abre desde `index.html`.
 - `arreglo.html`, `arreglo.css` y `arreglo.ts` (Etapa 4): página del arreglo vertical
   genérico. Compara dos configuraciones (A y B) con la misma audiencia, banda y excitación,
   y muestra la tabla de uniformidad, el perfil del frente al fondo, el corte vertical y el
-  mapa en planta. También se llega desde la cabecera de `index.html`.
+  mapa en planta. Se abre desde `index.html`.
 - `escenario.html`, `escenario.css` y `escenario.ts` (Etapa 5A): abre un escenario
   `.msound.json`, muestra qué contiene, reproduce sus cifras A/B, propone B alineando en un
   receptor y lo guarda. `escenario_archivo.ts` abre y descarga archivos en el navegador, sin
-  conexión. También se llega desde la cabecera de `index.html`.
+  conexión. Se abre desde `index.html`.
 - `asistente.html`, `asistente.css` y `asistente.ts` (Etapa 5B): asistente de retardos sin IA.
   Abre un escenario, entiende la pregunta o usa el menú, muestra la tabla, la explicación, los
   supuestos y la sensibilidad, y permite aceptar, guardar y verificar sin IA. Usa
-  `escenario_archivo.ts` y `escenario.css`. También se llega desde la cabecera de `index.html`.
+  `escenario_archivo.ts` y `escenario.css`. Se abre desde `index.html`.
 - `medicion.html`, `medicion.css` y `medicion.ts` (Etapa 6): graba tomas (o las simula), muestra
   el impulso con la primera llegada, arma la sesión y compara con un escenario. `medicion_audio.ts`
   graba con Web Audio y tiene el modo simulado; `captura_worklet.ts` copia las muestras en el hilo
-  de audio. También se llega desde la cabecera de `index.html`.
-- `stage-plot.html`, `stage-plot.css` y `stage-plot.ts`: editor de escenario enlazado desde inicio.
+  de audio. Se abre desde `index.html`.
+- `stage-plot.html`, `stage-plot.css` y `stage-plot.ts`: editor de escenario enlazado desde inicio,
+  en tres pasos (Armar, Conectar y Entregar).
   `stage-plot-modelo.ts` guarda el montaje y migra los archivos 2D de la versión 1.
   El editor filtra la biblioteca por categoría y actualiza el inventario por modelo debajo de la vista.
   `stage-plot-espacio.ts`, `stage-plot-equipo.ts`, `stage-plot-3d.ts` y `stage-plot-visor.ts`

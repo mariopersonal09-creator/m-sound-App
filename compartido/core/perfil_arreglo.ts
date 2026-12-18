@@ -175,6 +175,7 @@ function tramo(xs: number[], x: number): { i: number; t: number } | { extremo: n
   if (x >= xs[n - 1]) return { extremo: n - 1 };
   let i = 1;
   while (xs[i] < x) i++;
+  if (xs[i] === x) return { extremo: i }; // en una muestra vale su dato, sin sumarle vueltas de 360°
   return { i, t: (x - xs[i - 1]) / (xs[i] - xs[i - 1]) };
 }
 

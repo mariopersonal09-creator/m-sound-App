@@ -9,6 +9,8 @@ const abierta = $<HTMLDivElement>("c-abierta");
 const formulario = $<HTMLFormElement>("c-formulario");
 const nombre = $<HTMLInputElement>("c-nombre");
 const clave = $<HTMLInputElement>("c-clave");
+const cliente = $<HTMLInputElement>("c-cliente");
+const direccion = $<HTMLInputElement>("c-direccion");
 const mensaje = $<HTMLParagraphElement>("c-mensaje");
 const seccionPlanos = $<HTMLElement>("c-seccion-planos");
 const seccionEscenarios = $<HTMLElement>("c-seccion-escenarios");
@@ -133,7 +135,7 @@ async function calcular(d: MetaDocumento) {
     }
     const envoltura = elemento("div", undefined, "tabla-desplazable");
     envoltura.append(tabla);
-    resultadoAB.replaceChildren(titulo, envoltura, elemento("p", "Calculado con el mismo núcleo (core/) que usa la interfaz.", "procedencia"));
+    resultadoAB.replaceChildren(titulo, envoltura, elemento("p", "Calculado en el servidor, con el mismo modelo que usa la interfaz.", "procedencia"));
   } else {
     const detalle = elemento("details");
     detalle.append(elemento("summary", "Ver el resultado completo (JSON)"), elemento("pre", JSON.stringify(r.resultado, null, 2)));
@@ -151,11 +153,18 @@ async function mostrarSesion() {
     return;
   }
   abierta.hidden = !usuario;
-  formulario.hidden = !!usuario;
+  $("volver-inicio").hidden = !usuario;
+  document.body.classList.toggle("acceso", !usuario);
+  if (usuario && modo !== "restablecer") $("titulo-cuenta").textContent = "Mi cuenta";
+  $("c-perfil").textContent = [usuario?.nombreCompleto, usuario?.correo].filter(Boolean).join(" · ");
+  $("c-usuario").textContent = "";
+  formulario.hidden = !!usuario && modo !== "restablecer";
   seccionPlanos.hidden = seccionEscenarios.hidden = !usuario;
   resultadoAB.replaceChildren();
   if (!usuario) return;
   $<HTMLElement>("c-usuario").textContent = usuario.usuario;
+  $("c-correo").hidden = !servidor.correo;
+  $("c-correo-actual").textContent = usuario.correo ?? "sin registrar. Añádelo para poder recuperar tu contraseña.";
   try {
     await Promise.all([mostrarLista("planos"), mostrarLista("escenarios")]);
   } catch (error) {
@@ -163,31 +172,104 @@ async function mostrarSesion() {
   }
 }
 
-async function enviarSesion(accion: "entrar" | "registrar") {
-  if (!formulario.reportValidity()) return;
+type Modo = "entrar" | "crear" | "recuperar" | "restablecer";
+const AYUDA_CREAR = "Usuario: de 3 a 32 caracteres (letras sin tilde, números, punto o guion). Elige tu contraseña. Te recomendamos una frase larga y única.";
+let modo: Modo = "entrar";
+let servidor: { correo?: boolean; recuperacion?: boolean } = {};
+let codigo = "";
+
+/** Un solo formulario: cada modo muestra sus campos. Los ocultos se desactivan para que no exijan un valor. */
+function ponerModo(nuevo: Modo) {
+  modo = nuevo;
+  $("titulo-cuenta").textContent = { entrar: "Iniciar sesión", crear: "Crear cuenta", recuperar: "Recuperar contraseña", restablecer: "Cambiar contraseña" }[modo];
+  const conCorreo = modo === "recuperar" || modo === "crear";
+  const ver = (campo: string, entrada: HTMLInputElement, visible: boolean) => {
+    $(campo).hidden = entrada.disabled = !visible;
+  };
+  ver("c-campo-cliente", cliente, modo === "crear");
+  ver("c-campo-nombre", nombre, modo === "entrar" || modo === "crear");
+  ver("c-campo-clave", clave, modo !== "recuperar");
+  ver("c-campo-correo", direccion, conCorreo);
+  clave.autocomplete = modo === "entrar" ? "current-password" : "new-password";
+  $("c-texto-clave").textContent = modo === "restablecer" ? "Contraseña nueva" : "Contraseña";
+  $("c-entrar").textContent = { entrar: "Entrar", crear: "Crear cuenta", recuperar: "Enviar enlace", restablecer: "Guardar contraseña" }[modo];
+  $("c-registrar").textContent = modo === "entrar" ? "Crear cuenta" : "Volver a entrar";
+  $("c-olvido").hidden = modo !== "entrar" || !servidor.recuperacion;
+  $("c-ayuda").textContent = {
+    entrar: "",
+    crear: AYUDA_CREAR,
+    recuperar: "Escribe el correo de tu cuenta. El enlace vence en 30 minutos.",
+    restablecer: "Se cerrarán las sesiones abiertas en otros equipos.",
+  }[modo];
+}
+
+async function enviarFormulario() {
+  const boton = $<HTMLButtonElement>("c-entrar");
+  boton.disabled = true;
   try {
-    const usuario = accion === "entrar" ? await api.entrar(nombre.value, clave.value) : await api.registrar(nombre.value, clave.value);
-    clave.value = "";
-    avisar(accion === "entrar" ? `Hola, ${usuario.usuario}.` : `Cuenta «${usuario.usuario}» creada.`);
-    await mostrarSesion();
+    if (modo === "recuperar") {
+      await api.recuperar(direccion.value);
+      ponerModo("entrar");
+      avisar("Si ese correo tiene una cuenta, en unos minutos te llegará un enlace. Revisa también el correo no deseado.");
+      return;
+    }
+    if (modo === "restablecer") {
+      const { usuario } = await api.restablecer(codigo, clave.value);
+      codigo = clave.value = "";
+      ponerModo("entrar");
+      nombre.value = usuario;
+      avisar("Contraseña cambiada. Ya puedes entrar.");
+      await mostrarSesion();
+      return;
+    }
+    const usuario = modo === "entrar" ? await api.entrar(nombre.value, clave.value)
+      : await api.registrar(nombre.value, clave.value, direccion.value, cliente.value);
+    avisar(modo === "entrar" ? `Hola, ${usuario.usuario}.` : `Cuenta «${usuario.usuario}» creada.`);
+    formulario.reset();
+    location.replace("./index.html");
   } catch (error) {
     avisar(textoError(error), true);
     if (error instanceof api.ErrorApi && error.campo === "contrasena") clave.focus();
     else if (error instanceof api.ErrorApi && error.campo === "usuario") nombre.focus();
+  } finally {
+    boton.disabled = false;
   }
 }
 
 formulario.addEventListener("submit", evento => {
   evento.preventDefault();
-  void enviarSesion("entrar");
+  void enviarFormulario();
 });
 $<HTMLButtonElement>("c-registrar").addEventListener("click", () => {
-  clave.autocomplete = "new-password";
-  void enviarSesion("registrar");
+  avisar("");
+  ponerModo(modo === "entrar" ? "crear" : "entrar");
+  clave.value = "";
+  (modo === "crear" ? cliente : nombre).focus();
+});
+$<HTMLButtonElement>("c-olvido").addEventListener("click", () => {
+  avisar("");
+  ponerModo("recuperar");
+  direccion.focus();
+});
+$<HTMLFormElement>("c-correo-formulario").addEventListener("submit", async evento => {
+  evento.preventDefault();
+  const nuevo = $<HTMLInputElement>("c-correo-nuevo"), actual = $<HTMLInputElement>("c-correo-clave");
+  try {
+    const { correo } = await api.cambiarCorreo(nuevo.value, actual.value);
+    nuevo.value = "";
+    $("c-correo-actual").textContent = correo;
+    avisar("Correo de recuperación guardado.");
+  } catch (error) {
+    avisar(textoError(error), true);
+  } finally {
+    actual.value = "";
+  }
 });
 $<HTMLButtonElement>("c-salir").addEventListener("click", async () => {
   try {
     await api.salir();
+    formulario.reset();
+    ponerModo("entrar");
     avisar("Sesión cerrada.");
   } catch (error) {
     avisar(textoError(error), true);
@@ -217,4 +299,17 @@ subir.addEventListener("change", async () => {
   }
 });
 
-void mostrarSesion();
+async function iniciar() {
+  servidor = await api.capacidades();
+  const enlace = /^#recuperar=([\w-]+)$/.exec(location.hash);
+  if (enlace) {
+    codigo = enlace[1];
+    history.replaceState(null, "", location.pathname); // el código no se queda en la dirección ni en el historial
+  }
+  ponerModo(enlace ? "restablecer" : "entrar");
+  await mostrarSesion();
+}
+
+void iniciar();
+// El enlace puede abrirse en una pestaña que ya estaba en esta página.
+addEventListener("hashchange", () => void iniciar());

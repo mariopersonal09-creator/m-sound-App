@@ -4,7 +4,8 @@ import { elementoBackline, listasBackline } from "../../frontend/stage-plot-back
 import { equipo, limitesMontaje, montajeMusico } from "../../frontend/stage-plot-equipo.ts";
 import { coordenadasEscenario, elementoEnPunto, vistaPlano } from "../../frontend/stage-plot-lienzo.ts";
 import { elementoNuevo, leerPlano, planoNuevo, type Elemento, type Tipo } from "../../frontend/stage-plot-modelo.ts";
-import { limitesPiezas } from "../../frontend/stage-plot-poses.ts";
+import { limitesPiezas, opcionesCodo } from "../../frontend/stage-plot-poses.ts";
+import { refinarContorno, unirMangas } from "../../frontend/stage-plot-humano.ts";
 import { analizarPlano, encoger, seCruzan, TOLERANCIA_CRUCE } from "../../frontend/banco3d-analisis.ts";
 import { giroZ, type Vector } from "../../frontend/stage-plot-espacio.ts";
 
@@ -16,12 +17,98 @@ const casos: [Tipo, "pie" | "sentado"][] = [
   ["cajaVallenata","sentado"], ["tamborAlegre","sentado"], ["cajon","sentado"],
   ["trombon","pie"], ["saxofon","pie"], ["guacharaca","pie"], ["campana","pie"], ["toys","pie"],
 ];
+it.each(["voz","guitarra","acordeon","teclado","congas","bateriaMalla","saxofonista"] as const)(
+  "%s conserva los dos puños y hombros al unir las mangas del visor", tipo => {
+    const { cuerpo } = montajeMusico({ ...elementoNuevo(tipo,0,0), musico: { visible:true } })!;
+    const vista = unirMangas(cuerpo);
+    expect(vista.length).toBe(cuerpo.length-4);
+    for (const brazo of cuerpo.filter(p => p.manga === "brazo")) {
+      const manga = vista.find(p => p.vertices[0] === brazo.vertices[0])!;
+      const inferior = cuerpo[cuerpo.indexOf(brazo)+2];
+      expect(manga.vertices.slice(-10)).toEqual(expect.arrayContaining(inferior.vertices.slice(-10)));
+      expect(manga.vertices.every(v => v.every(Number.isFinite))).toBe(true);
+      expect(manga.caras.filter(f => f.length !== 4)).toHaveLength(2);
+    }
+  });
 const distancia = (a: Vector,b: Vector) => Math.hypot(...a.map((v,i) => v-b[i]));
+it.each(["voz","guitarra","acordeon","teclado","congas","bateriaMalla","saxofonista"] as const)(
+  "%s mantiene las dos muñecas continuas y sin tapas internas al acercarse", tipo => {
+    for (const estatura of [1.2,1.75,2.2]) {
+      const m = montajeMusico({ ...elementoNuevo(tipo,0,0), saxo: "tenor", musico: { visible: true, estatura } })!;
+      const brazos = m.cuerpo.filter(p => p.unionMuneca === "fin");
+      const palmas = m.manos.filter(p => p.unionMuneca === "inicio");
+      expect(brazos).toHaveLength(2);
+      expect(palmas).toHaveLength(2);
+      for (const i of [0,1]) for (const detalle of [false,true]) {
+        const a = detalle ? refinarContorno(brazos[i]) : brazos[i];
+        const b = detalle ? refinarContorno(palmas[i]) : palmas[i];
+        const n = a.anilloSuave!;
+        expect(a.vertices.slice(-n)).toEqual(b.vertices.slice(0,n));
+        expect(a.caras.some(f => f.every(k => k >= a.vertices.length-n))).toBe(false);
+        expect(b.caras.some(f => f.every(k => k < n))).toBe(false);
+        expect([...a.vertices,...b.vertices].every(v => v.every(Number.isFinite))).toBe(true);
+      }
+    }
+  });
+it("al girar el codo para librar el instrumento mantiene las longitudes y la muñeca fija", () => {
+  for (const escala of [.7, 1, 1.25]) {
+    const hombro: Vector = [.178, .054, 1.4];
+    const muñeca: Vector = [.178, .054 - .37*escala, 1.4 - .28*escala];
+    const candidatos = opcionesCodo(hombro, muñeca, [.4, .2, -1], escala);
+    expect(candidatos.length).toBeGreaterThan(1);
+    for (const codo of candidatos) {
+      expect(distancia(hombro,codo)).toBeCloseTo(.32*escala, 6);
+      expect(distancia(codo,muñeca)).toBeCloseTo(.275*escala, 6);
+    }
+  }
+});
+
+it("el detalle de primer plano mantiene los vértices originales y los contactos del músico", () => {
+  const figura = montajeMusico({ ...elementoNuevo("acordeon", 0, 0), musico: { visible: true } })!;
+  const original = figura.cuerpo.find(p => p.anilloSuave)!;
+  const copia = structuredClone(original);
+  const detalle = refinarContorno(original);
+  expect(detalle.vertices.length).toBe(2 * original.vertices.length);
+  expect(detalle.vertices.filter((_,i) => i % 2 === 0)).toEqual(copia.vertices);
+  expect(original).toEqual(copia);
+});
+it.each(["guitarra", "bajo", "acordeon", "teclado", "congas"] as const)(
+  "%s conserva los diez dedos y las yemas alcanzan las dos zonas de contacto", tipo => {
+    for (const estatura of [1.2, 1.75, 2.2]) {
+      const m = montajeMusico({ ...elementoNuevo(tipo, 0, 0), musico: { visible: true, estatura } })!;
+      // Cada dedo tiene siete anillos de ocho vértices; el último rodea la yema.
+      const dedos = m.manos.filter(p => p.vertices.length === 7 * 8);
+      expect(dedos).toHaveLength(10);
+      expect(m.manos.every(p => p.vertices.every(v => v.every(Number.isFinite)))).toBe(true);
+      m.contactos.forEach((contacto, i) => {
+        const yemas = dedos.slice(i * 5, i * 5 + 5).flatMap(p => p.vertices.slice(-8));
+        expect(Math.min(...yemas.map(v => distancia(v, contacto)))).toBeLessThan(.03);
+      });
+    }
+  });
 const caja = (p: Parameters<typeof limitesPiezas>[0][number]) => limitesPiezas([p]);
 const distanciaCaja = (q: Vector,{ min,max }: ReturnType<typeof caja>) =>
   Math.hypot(...q.map((v,i)=>Math.max(min[i]-v,v-max[i],0)));
 
 describe("Músicos en el escenario", () => {
+  it("el cajonero toca el frente sin cruzar las piernas con los antebrazos",()=>{
+    for(const estatura of [1.2,1.5,1.75,1.95,2.2]){
+      const e={...elementoNuevo("cajon",0,0),musico:{estatura,postura:"sentado" as const,apariencia:{pantalon:"#b0322f"}}};
+      const {cuerpo,manos,instrumento}=montajeMusico(e)!;
+      const piernas=cuerpo.filter(p=>p.color==="#b0322f");
+      expect(piernas).toHaveLength(4);
+      for(const p of [...cuerpo.filter(p=>p.manga),...manos]){
+        expect(piernas.some(l=>seCruzan(l.vertices,p.vertices)),estatura+" m "+p.manga).toBe(false);
+      }
+      const frente=limitesPiezas(instrumento).min[1];
+      const dedos=manos.filter(p=>p.yema && !p.pulgar);
+      expect(dedos).toHaveLength(8);
+      for(const p of dedos) expect(Math.abs(caja(p).max[1]-frente)).toBeLessThan(.002);
+      const detalle=equipo(e,true,true).filter(p=>p.color==="#b0322f");
+      expect(detalle).toHaveLength(2);
+      for(const p of detalle) expect(p.caras.filter(c=>c.length>4)).toHaveLength(2);
+    }
+  });
   it("muestra al vocalista de un SM58 guardado, frente a la cápsula, y permite ocultarlo", () => {
     const mic = { ...elementoNuevo("voz", 4, 3), modeloComercial: "Shure SM58", giro: 90 };
     const cargar = (elemento: Elemento) => leerPlano(JSON.stringify({ ...planoNuevo(), elementos: [elemento] })).elementos[0];
@@ -76,7 +163,9 @@ describe("Músicos en el escenario", () => {
         const centros = [p.vertices.slice(0,mitad),p.vertices.slice(mitad)].map(v => [0,1,2].map(k =>
           v.reduce((s,a)=>s+a[k],0)/v.length) as Vector);
         expect(distancia(centros[0],m.puntas![i])).toBeLessThan(.03);
-        expect(distancia(centros[1],m.manosCentro[i])).toBeLessThan(.03);
+        // El mango atraviesa la mano y sobresale por detrás del centro de agarre.
+        expect(distancia(centros[1],m.manosCentro[i])).toBeCloseTo(.028, 5);
+        expect(distancia(centros[0],centros[1])).toBeCloseTo(distancia(centros[0],m.manosCentro[i])+.028, 5);
       });
     }
     if (["trompeta","trombon","saxofon"].includes(tipo)) expect(distancia(m.boca,m.boquilla!)).toBeLessThan(.03);

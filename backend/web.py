@@ -1,5 +1,6 @@
 """Interfaz de cuentas y documentos compatible con el cliente TypeScript."""
 import hashlib
+import logging
 import os
 import re
 import secrets
@@ -10,15 +11,48 @@ from typing import Literal
 from uuid import uuid4
 
 import psycopg
-from fastapi import Depends, HTTPException, Request, Response
+from fastapi import BackgroundTasks, Depends, HTTPException, Request, Response
 from fastapi.responses import JSONResponse
 from psycopg.types.json import Jsonb
 
+from motor_acustico import comparar_ab, leer_escenario
+
+from .correo import configurado, enviar
+
 Tipo = Literal["planos", "escenarios"]
+MAXIMO_FALLOS = 7
+BLOQUEO = 15  # minutos
 
 
-def instalar(api, sesion, leer_json, procesar, respaldar):
-    intentos = deque()
+def derivar(clave, sal):
+    return hashlib.scrypt(clave.encode(), salt=sal, n=16384, r=8, p=1, dklen=64)
+
+
+def enviar_recuperacion(dsn, correo, sitio):
+    """Un enlace de un solo uso por cada cuenta con ese correo. Como máximo tres por hora y cuenta."""
+    try:
+        with psycopg.connect(dsn, connect_timeout=4) as db:
+            db.execute("DELETE FROM msound_recuperaciones WHERE vence < now() - interval '30 minutes'")
+            cuentas = db.execute("""SELECT c.id, c.nombre FROM msound_cuentas c JOIN msound_correos m ON m.cuenta=c.id
+                WHERE m.correo=%s FOR UPDATE OF m""", (correo,)).fetchall()
+            enlaces = []
+            for cuenta, nombre in cuentas:
+                if db.execute("SELECT count(*) FROM msound_recuperaciones WHERE cuenta=%s", (cuenta,)).fetchone()[0] < 3:
+                    token = secrets.token_urlsafe(32)
+                    db.execute("INSERT INTO msound_recuperaciones VALUES (%s,%s,now()+interval '30 minutes')",
+                               (hashlib.sha256(token.encode()).digest(), cuenta))
+                    # Tras «#» el navegador no envía el código al servidor ni queda en registros.
+                    enlaces.append(f"Usuario {nombre}:\n{sitio}/cuenta.html#recuperar={token}\n")
+        if enlaces:
+            enviar(correo, "Recupera tu contraseña de M-Sound", "Pediste cambiar tu contraseña de M-Sound.\n\n"
+                   + "\n".join(enlaces) + "\nEl enlace vence en 30 minutos y sirve una sola vez."
+                   "\nSi no lo pediste, ignora este correo: tu contraseña sigue igual.\n")
+    except Exception as error:
+        logging.error("No se envió el correo de recuperación (%s).", type(error).__name__)
+
+
+def instalar(api, sesion, leer_json, respaldar):
+    intentos = {}
     mutex = Lock()
 
     @api.middleware("http")
@@ -57,12 +91,13 @@ def instalar(api, sesion, leer_json, procesar, respaldar):
 
     @api.get("/api/auth/yo")
     def yo(request: Request, db=Depends(conexion)):
-        fila = db.execute("""SELECT c.nombre,c.creada FROM msound_cuentas c
+        fila = db.execute("""SELECT c.nombre,c.creada,m.correo,c.nombre_completo FROM msound_cuentas c
             JOIN msound_sesiones s ON s.cuenta=c.id JOIN msound_usuarios u ON u.id=c.id
+            LEFT JOIN msound_correos m ON m.cuenta=c.id
             WHERE s.huella=%s AND s.vence>now() AND u.vigente_hasta>now()""", (huella(request),)).fetchone()
         if not fila:
             raise HTTPException(401, "Inicia sesión.")
-        return {"usuario": {"usuario": fila[0], "creado": fila[1]}}
+        return {"usuario": {"usuario": fila[0], "creado": fila[1], "correo": fila[2], "nombreCompleto": fila[3]}}
 
     @api.post("/api/auth/salir")
     def salir(request: Request, response: Response, datos=Depends(cuerpo), db=Depends(conexion)):
@@ -70,42 +105,135 @@ def instalar(api, sesion, leer_json, procesar, respaldar):
         response.delete_cookie("msound_pg", httponly=True, samesite="strict")
         return {"ok": True}
 
+    def validar_clave(clave):
+        if not isinstance(clave, str) or not 1 <= len(clave) <= 200:
+            raise HTTPException(400, "La contraseña debe tener entre 1 y 200 caracteres.")
+        return clave
+
+    def validar_correo(correo):
+        correo = correo.strip().lower() if isinstance(correo, str) else ""
+        if len(correo) > 254 or not re.fullmatch(r"[^\s@<>,;:\"()]+@[a-z0-9-]+(\.[a-z0-9-]+)+", correo, re.ASCII):
+            raise HTTPException(400, "Escribe un correo válido.")
+        return correo
+
+    def frenar(request):
+        """30 peticiones por minuto desde cada dirección: una persona no bloquea a las demás."""
+        direccion = request.client.host if request.client else ""
+        with mutex:
+            ahora = monotonic()
+            for otra in [d for d, veces in intentos.items() if veces[-1] < ahora - 60]:
+                del intentos[otra]
+            veces = intentos.setdefault(direccion, deque())
+            while veces and veces[0] < ahora - 60:
+                veces.popleft()
+            if len(veces) >= 30:
+                raise HTTPException(429, "Espera un minuto antes de volver a intentarlo.")
+            veces.append(ahora)
+
+    def comprobar_clave(db, nombre, clave):
+        """Devuelve (id, creada) si la contraseña coincide. Tras 7 fallos seguidos bloquea ese usuario 15 minutos.
+
+        Cuenta igual los usuarios que no existen, para no revelar cuáles existen. El intento se anota
+        antes de comprobar: varias peticiones a la vez no pueden pasar del límite.
+        """
+        marca = hashlib.sha256(nombre.encode()).digest()
+        db.execute("DELETE FROM msound_intentos WHERE ultimo < now() - %s * interval '1 minute'", (BLOQUEO,))
+        fallos, espera = db.execute(
+            """INSERT INTO msound_intentos AS i VALUES (%s,1,now()) ON CONFLICT (huella) DO UPDATE SET
+               fallos=i.fallos+1, ultimo=CASE WHEN i.fallos>=%s THEN i.ultimo ELSE now() END
+               RETURNING fallos, ceil(extract(epoch FROM ultimo - now()) / 60 + %s)::int""",
+            (marca, MAXIMO_FALLOS, BLOQUEO)).fetchone()
+        db.commit()
+        if fallos > MAXIMO_FALLOS:
+            raise HTTPException(429, f"Demasiados intentos fallidos. Vuelve a intentarlo en {max(1, espera)} min.")
+        fila = db.execute("SELECT id,sal,clave,creada FROM msound_cuentas WHERE nombre=%s", (nombre,)).fetchone()
+        derivada = derivar(clave, fila[1] if fila else secrets.token_bytes(16))
+        if not fila or not secrets.compare_digest(fila[2], derivada):
+            quedan = MAXIMO_FALLOS - fallos
+            aviso = f" Espera {BLOQUEO} minutos para volver a intentarlo." if not quedan else (
+                f" Te queda{'n' if quedan > 1 else ''} {quedan} intento{'s' if quedan > 1 else ''}." if quedan <= 3 else "")
+            raise HTTPException(401, "Usuario o contraseña incorrectos." + aviso)
+        db.execute("DELETE FROM msound_intentos WHERE huella=%s", (marca,))
+        return fila[0], fila[3]
+
+    @api.post("/api/auth/correo")
+    def cambiar_correo(request: Request, datos=Depends(cuerpo), db=Depends(conexion)):
+        """Cambia el correo de recuperación. Pide la contraseña: una sesión abierta no basta."""
+        frenar(request)
+        correo, clave = validar_correo(datos.get("correo")), validar_clave(datos.get("contrasena"))
+        fila = db.execute("""SELECT c.nombre FROM msound_cuentas c JOIN msound_sesiones s ON s.cuenta=c.id
+            WHERE s.huella=%s AND s.vence>now()""", (huella(request),)).fetchone()
+        if not fila:
+            raise HTTPException(401, "Inicia sesión.")
+        uid, _ = comprobar_clave(db, fila[0], clave)
+        db.execute("""INSERT INTO msound_correos VALUES (%s,%s)
+            ON CONFLICT (cuenta) DO UPDATE SET correo=excluded.correo""", (uid, correo))
+        # Un enlace enviado al correo anterior deja de servir.
+        db.execute("DELETE FROM msound_recuperaciones WHERE cuenta=%s", (uid,))
+        db.commit()
+        respaldar()
+        return {"correo": correo}
+
+    @api.post("/api/auth/recuperar", status_code=202)
+    def recuperar(request: Request, tareas: BackgroundTasks, datos=Depends(cuerpo)):
+        frenar(request)
+        correo = validar_correo(datos.get("correo"))
+        local = request.url.hostname in ("127.0.0.1", "localhost", "testserver")
+        # En un dominio el enlace sale de la configuración: el encabezado Host lo escribe quien pide.
+        sitio = os.getenv("MSOUND_URL") or (str(request.base_url) if local else "")
+        if not configurado() or not sitio or not os.getenv("MSOUND_DATABASE_URL"):
+            raise HTTPException(503, "La recuperación por correo no está configurada en este servidor.")
+        # Se busca y se envía después de responder: ni el texto ni la demora dicen si el correo existe.
+        tareas.add_task(enviar_recuperacion, os.environ["MSOUND_DATABASE_URL"], correo, sitio.rstrip("/"))
+        return {"ok": True}
+
+    @api.post("/api/auth/restablecer")
+    def restablecer(request: Request, datos=Depends(cuerpo), db=Depends(conexion)):
+        frenar(request)
+        clave, token = validar_clave(datos.get("contrasena")), datos.get("token")
+        fila = db.execute("DELETE FROM msound_recuperaciones WHERE huella=%s AND vence>now() RETURNING cuenta",
+                          (hashlib.sha256(token.encode()).digest(),)).fetchone() if isinstance(token, str) else None
+        if not fila:
+            raise HTTPException(400, "El enlace ya se usó o venció. Pide uno nuevo.")
+        sal = secrets.token_bytes(16)
+        nombre, = db.execute("UPDATE msound_cuentas SET sal=%s, clave=%s WHERE id=%s RETURNING nombre",
+                             (sal, derivar(clave, sal), fila[0])).fetchone()
+        # Quien tuviera una sesión abierta u otro enlace queda fuera.
+        db.execute("DELETE FROM msound_sesiones WHERE cuenta=%s", fila)
+        db.execute("DELETE FROM msound_recuperaciones WHERE cuenta=%s", fila)
+        db.execute("DELETE FROM msound_intentos WHERE huella=%s", (hashlib.sha256(nombre.encode()).digest(),))
+        db.commit()
+        respaldar()
+        return {"usuario": nombre}
+
     @api.post("/api/auth/{accion}")
     def autenticar(accion: Literal["registro", "entrar"], request: Request, response: Response,
                    datos=Depends(cuerpo), db=Depends(conexion)):
-        nombre, clave = datos.get("usuario"), datos.get("contrasena")
+        nombre = datos.get("usuario")
         if not isinstance(nombre, str) or not re.fullmatch(r"[a-z0-9][a-z0-9._-]{2,31}", nombre.strip().lower()):
             raise HTTPException(400, "Usa entre 3 y 32 caracteres para el usuario.")
-        if not isinstance(clave, str) or not 8 <= len(clave) <= 200:
-            raise HTTPException(400, "La contraseña debe tener entre 8 y 200 caracteres.")
-        nombre = nombre.strip().lower()
-        with mutex:
-            ahora = monotonic()
-            while intentos and intentos[0] < ahora - 60:
-                intentos.popleft()
-            if len(intentos) >= 30:
-                raise HTTPException(429, "Espera un minuto antes de volver a intentarlo.")
-            intentos.append(ahora)
-        fila = db.execute("SELECT id,sal,clave,creada FROM msound_cuentas WHERE nombre=%s", (nombre,)).fetchone()
-        sal = fila[1] if fila else secrets.token_bytes(16)
-        derivada = hashlib.scrypt(clave.encode(), salt=sal, n=16384, r=8, p=1, dklen=64)
+        nombre, clave = nombre.strip().lower(), validar_clave(datos.get("contrasena"))
+        correo = validar_correo(datos.get("correo")) if accion == "registro" else None
+        frenar(request)
         if accion == "registro":
+            cliente = datos.get("nombreCompleto")
+            if not isinstance(cliente, str) or not 1 <= len(cliente.strip()) <= 120 or any(ord(c) < 32 for c in cliente.strip()):
+                raise HTTPException(400, "Escribe tu nombre completo.")
             local = request.url.hostname in ("127.0.0.1", "localhost", "testserver")
             if os.getenv("MSOUND_REGISTRO", "1" if local else "0") != "1":
                 raise HTTPException(403, "El registro está cerrado.")
-            uid = uuid4()
+            uid, sal = uuid4(), secrets.token_bytes(16)
             db.execute("INSERT INTO msound_usuarios VALUES (%s,%s,true,'infinity')", (uid, secrets.token_bytes(32)))
-            alta = db.execute("""INSERT INTO msound_cuentas (id,nombre,sal,clave)
-                VALUES (%s,%s,%s,%s) ON CONFLICT DO NOTHING RETURNING creada""",
-                (uid, nombre, sal, derivada)).fetchone()
+            alta = db.execute("""INSERT INTO msound_cuentas (id,nombre,sal,clave,nombre_completo)
+                VALUES (%s,%s,%s,%s,%s) ON CONFLICT DO NOTHING RETURNING creada""",
+                (uid, nombre, sal, derivar(clave, sal), cliente.strip())).fetchone()
             if not alta:
                 raise HTTPException(409, "Usuario ya registrado.")
+            db.execute("INSERT INTO msound_correos VALUES (%s,%s)", (uid, correo))
             creada = alta[0]
             response.status_code = 201
         else:
-            if not fila or not secrets.compare_digest(fila[2], derivada):
-                raise HTTPException(401, "Usuario o contraseña incorrectos.")
-            uid, creada = fila[0], fila[3]
+            uid, creada = comprobar_clave(db, nombre, clave)
         token = secrets.token_urlsafe(32)
         db.execute("DELETE FROM msound_sesiones WHERE vence<=now() OR huella=%s", (huella(request),))
         db.execute("INSERT INTO msound_sesiones VALUES (%s,%s,now()+interval '30 days')",
@@ -146,7 +274,7 @@ def instalar(api, sesion, leer_json, procesar, respaldar):
 
     @api.get("/api/escenarios/{id}/ab")
     def comparar(id: str, acceso=Depends(sesion)):
-        return procesar("ab", consulta("escenarios", acceso, id)["contenido"])
+        return comparar_ab(consulta("escenarios", acceso, id)["contenido"])
 
     @api.get("/api/{tipo}/{id}")
     def leer(tipo: Tipo, id: str, acceso=Depends(sesion)):
@@ -164,7 +292,7 @@ def instalar(api, sesion, leer_json, procesar, respaldar):
             db.execute("""INSERT INTO msound_planos (propietario,plano_id,nombre,contenido,revision)
                 VALUES (%s,%s,%s,%s,1)""", (propietario, id, nombre, Jsonb(contenido)))
         else:
-            escenario = procesar("validar", contenido)["escenario"]
+            escenario = leer_escenario(contenido)
             id = escenario["id"]
             if len(id) > 200:
                 raise HTTPException(422, "ID demasiado largo.")

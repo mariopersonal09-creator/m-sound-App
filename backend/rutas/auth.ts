@@ -9,7 +9,7 @@ import { cuerpo, exigirUsuario, type Contexto } from "../contexto.ts";
 import type { Enrutador } from "../http.ts";
 import { enviarJson, ErrorHttp, exigirObjeto } from "../http.ts";
 
-const publico = (u: Usuario) => ({ usuario: u.usuario, creado: u.creado });
+const publico = (u: Usuario) => ({ usuario: u.usuario, creado: u.creado, nombreCompleto: u.nombreCompleto, correo: u.correo });
 
 async function abrirSesion(ctx: Contexto, usuario: Usuario, estado: number): Promise<void> {
   const token = nuevoToken();
@@ -24,7 +24,15 @@ export function rutasAuth(api: Enrutador<Contexto>): void {
     const datos = exigirObjeto(await cuerpo(ctx));
     const usuario = validarNombreUsuario(datos.usuario);
     const contrasena = validarContrasena(datos.contrasena);
-    const creado = await ctx.almacen.crearUsuario({ usuario, ...(await protegerContrasena(contrasena)) });
+    const nombreCompleto = typeof datos.nombreCompleto === "string" ? datos.nombreCompleto.trim() : "";
+    const correo = typeof datos.correo === "string" ? datos.correo.trim().toLowerCase() : "";
+    if (!nombreCompleto || nombreCompleto.length > 120 || /[\x00-\x1f]/.test(nombreCompleto)) {
+      throw new ErrorHttp(400, "Escribe tu nombre completo.", { campo: "nombreCompleto" });
+    }
+    if (correo.length > 254 || !/^[^\s@<>,;:"()]+@[a-z0-9-]+(?:\.[a-z0-9-]+)+$/.test(correo)) {
+      throw new ErrorHttp(400, "Escribe un correo electrónico válido.", { campo: "correo" });
+    }
+    const creado = await ctx.almacen.crearUsuario({ usuario, nombreCompleto, correo, ...(await protegerContrasena(contrasena)) });
     await abrirSesion(ctx, creado, 201);
   });
 

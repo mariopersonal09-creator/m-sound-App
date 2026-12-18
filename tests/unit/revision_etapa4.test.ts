@@ -64,6 +64,11 @@ describe("1. fase del perfil por el camino más corto", () => {
     expect(Math.abs(interpolarFase([0, 10], [170, -170], 5))).toBeCloseTo(180, 10);
   });
 
+  it("en una muestra devuelve su dato aunque la vecina esté desenrollada", () => {
+    expect(interpolarFase([-60, 0, 60], [200, 0, 30], 0)).toBe(0);
+    expect(interpolarFase([0, 90, 180], [-170, 170, 0], 90)).toBe(170);
+  });
+
   it("entre bandas: a √2 kHz la fase es ±180° y D apunta al lado negativo", () => {
     const d = directividadDesdePerfil(perfilDePrueba()).preparar(Math.PI, 0, C)(1000 * Math.SQRT2);
     expect(d.re).toBeCloseTo(-1, 10);
