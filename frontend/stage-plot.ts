@@ -1446,10 +1446,6 @@ function programarRevision() {
   revisionPendiente = setTimeout(revisarPlanoActual, 250);
 }
 
-document.querySelector(".regresar-secuencia")?.addEventListener("click", () => {
-  control<HTMLDetailsElement>("secuencia").open = true;
-});
-
 function irAlEquipo(id: string) {
   const elemento = plano.elementos.find(e => e.id === id);
   if (!elemento) return;
