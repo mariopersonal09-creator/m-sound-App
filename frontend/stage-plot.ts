@@ -29,7 +29,7 @@ import { alturaParalInicial, catalogoComercial, conParal, esDBR12, fichaComercia
 import { LIMITE_FICHA, leerFicha, proponerFicha, type FichaMusico } from "./stage-plot-ficha.ts";
 import { EquipoSinCatalogo, prepararAdiciones } from "./stage-plot-asistente.ts";
 import { resumenRevision, revisarPlano, type Gravedad, type Hallazgo } from "./stage-plot-revision.ts";
-import { conectarNube } from "./stage-plot-nube.ts";
+import { CLAVE_VINCULO_NUBE, conectarNube } from "./stage-plot-nube.ts";
 
 function control<T extends HTMLElement>(id: string): T {
   const nodo = document.getElementById(id);
@@ -146,6 +146,9 @@ const visor = new VisorStage3d(lienzo3d, {
   },
 });
 
+/** Otra pestaña guardó su borrador después del último guardado de esta. */
+let cambioEnOtraPestana = false;
+
 function persistir(mensaje = "Borrador guardado en este navegador.") {
   plano.elementos = soltarPatchSinCaja(plano.elementos);
   actualizarCableado();
@@ -155,6 +158,8 @@ function persistir(mensaje = "Borrador guardado en este navegador.") {
   programarRevision();
   try {
     localStorage.setItem(CLAVE_PLANO, JSON.stringify(plano));
+    if (cambioEnOtraPestana) mensaje = "Borrador guardado desde esta pestaña: reemplazó los cambios de la otra.";
+    cambioEnOtraPestana = false;
     avisar(mensaje);
   } catch {
     avisar("No se pudo guardar el borrador. Usa Guardar plano para conservar los cambios.", true);
@@ -971,8 +976,9 @@ function poderReemplazar() {
   return respaldo === JSON.stringify(plano) || window.confirm("¿Reemplazar el plano actual? Los cambios que no hayas guardado en un archivo se perderán.");
 }
 
-function reemplazar(nuevo: Plano, mensaje: string, desdeArchivo = false) {
-  if (!poderReemplazar()) return;
+/** Devuelve false si la persona canceló y el plano actual sigue igual. */
+function reemplazar(nuevo: Plano, mensaje: string, desdeArchivo = false): boolean {
+  if (!poderReemplazar()) return false;
   cancelarGestoPlanta();
   plano = nuevo;
   respaldo = JSON.stringify(desdeArchivo ? nuevo : planoNuevo());
@@ -987,6 +993,7 @@ function reemplazar(nuevo: Plano, mensaje: string, desdeArchivo = false) {
   visor.encuadrar();
   refrescarPlano();
   persistir(mensaje);
+  return true;
 }
 
 function mostrarConsumo(elemento: Elemento) {
@@ -2711,15 +2718,22 @@ function lienzoExportado(montaje3d = false, incluirCreditos = false, vista3d: Vi
 const nube = conectarNube({
   contenido: () => plano,
   nombre: () => plano.nombre.trim() || nombreArchivo(),
-  abrir: (texto, mensaje) => {
-    const anterior = plano;
-    reemplazar(leerPlano(texto), mensaje, true);
-    return plano !== anterior;
-  },
+  abrir: (texto, mensaje) => reemplazar(leerPlano(texto), mensaje, true),
   avisar,
 });
-control("nuevo-plano").addEventListener("click", () => { nube.olvidar(); reemplazar(planoNuevo(), "Plano nuevo listo para editar."); });
-control("ejemplo-plano").addEventListener("click", () => { nube.olvidar(); reemplazar(planoDemostracion3d(), "Ejemplo de banda cargado."); });
+// Un borrador ilegible o ausente no puede seguir atado a un plano de la cuenta.
+if (!inicio.borrador) nube.olvidar();
+
+// Todas las pestañas comparten un borrador. Si otra lo cambia, esta lo dice antes de pisarlo.
+window.addEventListener("storage", evento => {
+  if (evento.key === CLAVE_VINCULO_NUBE) nube.releer();
+  if (evento.key !== CLAVE_PLANO || !evento.newValue || evento.newValue === JSON.stringify(plano)) return;
+  cambioEnOtraPestana = true;
+  avisar("Este plano cambió en otra pestaña. Recarga esta página para ver esa versión; si sigues editando aquí, tus cambios reemplazarán los de la otra pestaña.", true);
+});
+// El vínculo con la cuenta se suelta solo si el plano de verdad se reemplazó.
+control("nuevo-plano").addEventListener("click", () => { if (reemplazar(planoNuevo(), "Plano nuevo listo para editar.")) nube.olvidar(); });
+control("ejemplo-plano").addEventListener("click", () => { if (reemplazar(planoDemostracion3d(), "Ejemplo de banda cargado.")) nube.olvidar(); });
 control("abrir-plano").addEventListener("click", () => archivo.click());
 control("guardar-plano").addEventListener("click", () => {
   const contenido = JSON.stringify(plano, null, 2);
@@ -2734,8 +2748,7 @@ archivo.addEventListener("change", async () => {
   try {
     if (elegido.size > 5 * 1024 * 1024) throw new Error("El plano supera el tamaño máximo de 5 MB.");
     const leido = leerPlano(await elegido.text());
-    nube.olvidar();
-    reemplazar(leido, "Plano abierto.", true);
+    if (reemplazar(leido, "Plano abierto.", true)) nube.olvidar();
   } catch (error) {
     avisar(error instanceof Error ? error.message : "No se pudo abrir el plano.", true);
   }

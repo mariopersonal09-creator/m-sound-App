@@ -108,7 +108,7 @@ Ya existe `deshacer` en `stage-plot.ts` y el plano se guarda en `localStorage`. 
 - [x] Agrupar varios a la vez: lista con casillas en el panel «Elemento» (agrupar o quitar del grupo). No hay selección múltiple sobre el escenario.
 - [x] Deshacer y rehacer (botones ↶ ↷, Ctrl+Z, Ctrl+Y, Ctrl+Mayús+Z), hasta 60 pasos; lo escrito seguido cuenta como un paso. El historial no sobrevive al recargar la página.
 - [ ] Probar con mouse real y con un montaje real (huellas y medidas).
-- [ ] Hacer commit de todo el trabajo.
+- [x] Hacer commit de todo el trabajo (2026-12-17).
 
 ## G. Control de calidad (2026-12-02)
 - [x] Secuencias al azar en Edge (arrastres, deshacer, versiones, asistente, series, medir, área): ningún borrador quedó sin poder abrirse.
@@ -162,3 +162,9 @@ Ya existe `deshacer` en `stage-plot.ts` y el plano se guarda en `localStorage`. 
 ## M. Diagrama de secuencia (2026-12-14)
 - [x] Sustituye la navegación del apartado L. Las flechas del diagrama enlazan a las herramientas en una sola página. «Ir al equipo» selecciona el elemento en el plano.
 - [x] La revisión se actualiza al editar. Los enlaces anteriores a Conectar y Entregar llevan a canales y revisión.
+
+## N. Guardado confiable (2026-12-17)
+- [x] El vínculo con el plano de la cuenta (id y revisión) se guarda junto al borrador (`msound:stage-plot:nube`). Al recargar, «Guardar en mi cuenta» actualiza ese plano en vez de crear una copia.
+- [x] «Nuevo plano», «Cargar ejemplo» y «Abrir plano» sueltan el vínculo solo si el plano se reemplazó; cancelar la confirmación lo conserva.
+- [x] Si otra pestaña cambia el borrador, esta avisa antes de pisarlo y, al guardar, dice que reemplazó los cambios de la otra. El vínculo con la cuenta se sincroniza entre pestañas.
+- Comprobado en el navegador: recarga → PUT al mismo plano con su revisión; cancelar/aceptar «Nuevo plano»; aviso entre dos pestañas. Pruebas en `stage-plot-nube.test.ts`.

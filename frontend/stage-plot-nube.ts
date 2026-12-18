@@ -14,12 +14,38 @@ export interface OpcionesNube {
 
 
 
+/** Clave del vínculo entre el borrador de este navegador y un plano de la cuenta. */
+export const CLAVE_VINCULO_NUBE = "msound:stage-plot:nube";
+
+export interface VinculoNube { id: string | null; revision?: number }
+
+type Almacen = Pick<Storage, "getItem" | "setItem" | "removeItem">;
+
+export function leerVinculo(almacen: Almacen): VinculoNube {
+  try {
+    const datos: unknown = JSON.parse(almacen.getItem(CLAVE_VINCULO_NUBE) ?? "null");
+    if (!datos || typeof datos !== "object") return { id: null };
+    const { id, revision } = datos as Record<string, unknown>;
+    if (typeof id !== "string" || !id) return { id: null };
+    return { id, revision: typeof revision === "number" && Number.isInteger(revision) ? revision : undefined };
+  } catch {
+    return { id: null };
+  }
+}
+
+export function escribirVinculo(almacen: Almacen, id: string | null, revision?: number) {
+  try {
+    if (id) almacen.setItem(CLAVE_VINCULO_NUBE, JSON.stringify({ id, revision }));
+    else almacen.removeItem(CLAVE_VINCULO_NUBE);
+  } catch { /* Sin almacenamiento local el vínculo dura lo que dure la página. */ }
+}
+
 function mensajeError(error: unknown): string {
   if (error instanceof api.ErrorApi && error.estado === 401) return "Inicia sesión en Mi cuenta para usar los planos del servidor.";
   return error instanceof Error ? error.message : "No se pudo hablar con el servidor.";
 }
 
-export function conectarNube(o: OpcionesNube): { olvidar: () => void } {
+export function conectarNube(o: OpcionesNube): { olvidar: () => void; releer: () => void } {
   const guardar = document.getElementById("guardar-nube") as HTMLButtonElement;
   const abrir = document.getElementById("abrir-nube") as HTMLButtonElement;
   const dialogo = document.getElementById("dialogo-nube") as HTMLDialogElement;
@@ -27,12 +53,13 @@ export function conectarNube(o: OpcionesNube): { olvidar: () => void } {
   const estado = document.getElementById("nube-estado") as HTMLParagraphElement;
 
   // El plano del servidor que se está editando: «Guardar en mi cuenta» lo actualiza.
-  let idActual: string | null = null;
-  // Solo actualizamos lo que esta página abrió o guardó explícitamente.
-  let revision: number | undefined;
+  // Se guarda junto al borrador para que una recarga no lo pierda y el siguiente
+  // guardado no cree una copia nueva en la cuenta.
+  let { id: idActual, revision } = leerVinculo(localStorage);
   const recordar = (id: string | null, numero?: number) => {
     idActual = id;
     revision = numero;
+    escribirVinculo(localStorage, id, numero);
   };
 
   async function abrirDocumento(id: string) {
@@ -98,5 +125,9 @@ export function conectarNube(o: OpcionesNube): { olvidar: () => void } {
     abrirDocumento(pedido).catch(error => o.avisar(mensajeError(error), true));
   }
 
-  return { olvidar: () => recordar(null) };
+  return {
+    olvidar: () => recordar(null),
+    /** Relee el vínculo cuando otra pestaña lo cambió. */
+    releer: () => ({ id: idActual, revision } = leerVinculo(localStorage)),
+  };
 }
