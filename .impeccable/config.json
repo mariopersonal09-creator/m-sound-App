@@ -11,6 +11,18 @@
         ],
         "createdAt": "2026-12-18T04:43:02.932Z",
         "reason": "Claude: #foto-elemento vive en un figure oculto y stage-plot.ts le asigna src al elegir un equipo con foto; no es una imagen rota"
+      },
+      {
+        "rule": "overused-font",
+        "value": "inter",
+        "createdAt": "2026-12-19T15:55:03.421Z",
+        "reason": "user confirmed: el 2026-12-19 se pidió conservar inter como fuente de la identidad de M-Sound"
+      },
+      {
+        "rule": "overused-font",
+        "value": "montserrat",
+        "createdAt": "2026-12-19T15:55:03.612Z",
+        "reason": "user confirmed: el 2026-12-19 se pidió conservar montserrat como fuente de la identidad de M-Sound"
       }
     ]
   }
