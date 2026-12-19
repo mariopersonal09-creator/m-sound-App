@@ -28,7 +28,7 @@ import { nombreRiderEnIngles, elementoBackline, inventarioRider, listasBackline,
 import { alturaParalInicial, catalogoComercial, conParal, esDBR12, fichaComercial, medidasDBR12, nombreComercial } from "./stage-plot-marcas.ts";
 import { LIMITE_FICHA, leerFicha, proponerFicha, type FichaMusico } from "./stage-plot-ficha.ts";
 import { EquipoSinCatalogo, prepararAdiciones } from "./stage-plot-asistente.ts";
-import { resumenRevision, revisarPlano, type Gravedad, type Hallazgo } from "./stage-plot-revision.ts";
+import { esHallazgoDeCanales, resumenRevision, revisarPlano, type Gravedad, type Hallazgo } from "./stage-plot-revision.ts";
 import { CLAVE_VINCULO_NUBE, conectarNube } from "./stage-plot-nube.ts";
 
 function control<T extends HTMLElement>(id: string): T {
@@ -1439,6 +1439,7 @@ pedidoAsistente.addEventListener("input", () => {
 // Revisar el plano: controles con reglas fijas sobre el plano actual.
 const listaRevision = control<HTMLOListElement>("lista-revision");
 const resumenRevisionPlano = control("resumen-revision");
+const botonContinuar = control("continuar-guardar");
 const nombresGravedad: Record<Gravedad, string> = { alta: "Alta", media: "Media", baja: "Baja" };
 
 function programarRevision() {
@@ -1454,6 +1455,13 @@ function irAlEquipo(id: string) {
   if (plano.capas && !capaVisible(plano, grupo)) { plano.capas.push(grupo); actualizarCapas(); }
   seleccionar(id);
   control("titulo-escenario").closest("section")?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+}
+
+/** Los canales se editan en el panel «Elemento»: deja el cursor en la primera entrada o en «Añadir canal». */
+function irALosCanales(id: string) {
+  irAlEquipo(id);
+  control("titulo-canales-elemento").scrollIntoView({ block: "center" });
+  (entradas.querySelector("input") ?? botonAgregarEntrada).focus({ preventScroll: true });
 }
 
 function corregirHallazgo(hallazgo: Hallazgo) {
@@ -1482,8 +1490,9 @@ function filaDeHallazgo(hallazgo: Hallazgo) {
   if (primero && plano.elementos.some(e => e.id === primero)) {
     const ir = document.createElement("button");
     ir.type = "button";
-    ir.textContent = "Ir al equipo";
-    ir.addEventListener("click", () => irAlEquipo(primero));
+    const deCanales = esHallazgoDeCanales(hallazgo);
+    ir.textContent = deCanales ? "Ir a los canales" : "Ir al equipo";
+    ir.addEventListener("click", () => (deCanales ? irALosCanales : irAlEquipo)(primero));
     acciones.append(ir);
   }
   if (hallazgo.correccion) {
@@ -1505,7 +1514,13 @@ function revisarPlanoActual() {
   resumenRevisionPlano.dataset.error = String(hallazgos.some(h => h.gravedad === "alta"));
   listaRevision.replaceChildren(...hallazgos.map(filaDeHallazgo));
   listaRevision.hidden = hallazgos.length === 0;
+  // La revisión avisa, no bloquea: con avisos abiertos también se puede seguir.
+  botonContinuar.textContent = hallazgos.length ? "Aceptar avisos y continuar" : "Continuar";
 }
+botonContinuar.addEventListener("click", () => {
+  control("titulo-guardar").scrollIntoView({ block: "center" });
+  control("titulo-guardar").focus({ preventScroll: true });
+});
 control("revisar-plano").addEventListener("click", revisarPlanoActual);
 pedidoAsistente.addEventListener("keydown", evento => {
   if (evento.key === "Enter" && !evento.isComposing && (evento.ctrlKey || evento.metaKey)) {
@@ -2737,6 +2752,10 @@ control("guardar-plano").addEventListener("click", () => {
   respaldo = JSON.stringify(plano);
   avisar("Descarga del plano editable iniciada.");
 });
+// Guardar está en la cabecera y después de la revisión: ambos sitios usan la misma acción.
+for (const boton of document.querySelectorAll<HTMLButtonElement>("[data-pulsa]")) {
+  boton.addEventListener("click", () => control(boton.dataset.pulsa!).click());
+}
 archivo.addEventListener("change", async () => {
   const elegido = archivo.files?.[0];
   archivo.value = "";

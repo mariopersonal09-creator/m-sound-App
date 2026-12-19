@@ -36,19 +36,6 @@
     </div>
 
     <p id="estado-plano" class="plot-estado sub" role="status" aria-live="polite"></p>
-    <details class="tarjeta plot-asistente"><summary>Asistente: agregar equipos escribiendo</summary>
-        <form id="asistente-plano">
-      <div class="plot-pedido">
-        <label for="pedido-asistente">Pedido</label>
-        <textarea id="pedido-asistente" rows="1" maxlength="1000" aria-describedby="ayuda-asistente" placeholder="Agrega dos Shure SM58 al frente y una batería al fondo"></textarea>
-        <button class="plot-primario" type="submit">Agregar al plano</button>
-      </div>
-      <small id="ayuda-asistente">Separa los equipos con comas, «y» o saltos de línea. Izquierda y derecha se ven desde el público.</small>
-      <p id="respuesta-asistente" role="status" aria-live="polite" hidden></p>
-      <button type="button" id="personalizados-asistente" hidden>Agregar usando modelos genéricos</button>
-      <button type="button" id="deshacer-asistente" hidden>Deshacer este pedido</button>
-    </form>
-    </details>
 
     <div class="plot-editor">
       <div class="plot-escena-columna">
@@ -155,24 +142,6 @@
             <ul id="lista-creditos-fotos"></ul>
           </details>
         </section>
-        <details class="tarjeta plot-serie" id="panel-serie">
-          <summary>Altavoces en serie (anillo o línea)</summary>
-          <form id="formulario-serie" class="plot-serie-campos">
-            <label>Forma<select id="forma-serie"></select></label>
-            <label>Altavoz<select id="tipo-serie"></select></label>
-            <label>Cantidad<input id="cantidad-serie" type="number" min="2" max="16" step="1" value="6" required></label>
-            <label><span id="rotulo-radio-serie">Radio (m)</span><input id="radio-serie" type="number" min="0.3" max="50" step="any" value="2" required></label>
-            <label>Nombre de cada caja<input id="prefijo-serie" maxlength="10" value="G"></label>
-            <button class="plot-anadir" type="submit">Colocar en el escenario</button>
-          </form>
-          <p class="sub">El centro es el equipo seleccionado, o el centro del escenario si no hay ninguno. Las cajas quedan agrupadas, orientadas y numeradas (G1, G2…).</p>
-        </details>
-        <details class="tarjeta plot-serie" id="panel-ficha">
-          <summary>Ficha de músico</summary>
-      <a href="./ficha-musico.html" download>Descargar formulario para el músico</a>
-      <label>Importar ficha JSON<input id="ficha-archivo" type="file" accept=".json,application/json"></label>
-      <p id="ficha-propuesta" role="status"></p><button id="ficha-confirmar" type="button" hidden>Agregar propuesta</button>
-    </details>
         <section class="tarjeta plot-inventario" aria-labelledby="titulo-inventario">
           <div class="plot-encabezado-panel">
             <h2 id="titulo-inventario">Instrumentos y equipos en el escenario</h2>
@@ -189,7 +158,7 @@
       </div>
 
       <aside class="tarjeta plot-panel plot-biblioteca" aria-labelledby="titulo-biblioteca">
-        <h2 id="titulo-biblioteca">Biblioteca</h2>
+        <h2 id="titulo-biblioteca">Agregar equipos</h2>
         <div class="plot-pestanas" role="tablist" aria-label="Contenido de la biblioteca">
           <button id="pestana-equipos" type="button" role="tab" aria-selected="true" aria-controls="vista-equipos">Equipos</button>
           <button id="pestana-conjuntos" type="button" role="tab" aria-selected="false" aria-controls="vista-conjuntos" tabindex="-1">Conjuntos</button>
@@ -217,6 +186,37 @@
           <p class="sub plot-ayuda-tarjetas">Reemplaza el plano por un montaje listo para ajustar. Guarda antes tu plano si lo quieres conservar.</p>
           <div id="lista-escenarios" class="plot-tarjetas"></div>
         </div>
+        <details class="plot-agregar plot-asistente">
+          <summary>Escribir un pedido</summary>
+          <form id="asistente-plano">
+            <label for="pedido-asistente">Pedido</label>
+            <textarea id="pedido-asistente" rows="4" maxlength="1000" aria-describedby="ayuda-asistente" placeholder="Agrega dos Shure SM58 al frente y una batería al fondo"></textarea>
+            <button class="plot-primario" type="submit">Agregar al plano</button>
+            <small id="ayuda-asistente">Separa los equipos con comas, «y» o saltos de línea. Izquierda y derecha se ven desde el público.</small>
+            <p id="respuesta-asistente" role="status" aria-live="polite" hidden></p>
+            <button type="button" id="personalizados-asistente" hidden>Agregar usando modelos genéricos</button>
+            <button type="button" id="deshacer-asistente" hidden>Deshacer este pedido</button>
+          </form>
+        </details>
+        <details class="plot-agregar" id="panel-ficha">
+          <summary>Ficha de músico</summary>
+          <a href="./ficha-musico.html" download>Descargar formulario para el músico</a>
+          <label>Importar ficha JSON<input id="ficha-archivo" type="file" accept=".json,application/json"></label>
+          <p id="ficha-propuesta" role="status"></p>
+          <button id="ficha-confirmar" type="button" hidden>Agregar propuesta</button>
+        </details>
+        <details class="plot-agregar" id="panel-serie">
+          <summary>Altavoces en serie</summary>
+          <form id="formulario-serie">
+            <label>Forma<select id="forma-serie"></select></label>
+            <label>Altavoz<select id="tipo-serie"></select></label>
+            <label>Cantidad<input id="cantidad-serie" type="number" min="2" max="16" step="1" value="6" required></label>
+            <label><span id="rotulo-radio-serie">Radio (m)</span><input id="radio-serie" type="number" min="0.3" max="50" step="any" value="2" required></label>
+            <label>Nombre de cada caja<input id="prefijo-serie" maxlength="10" value="G"></label>
+            <button class="plot-anadir" type="submit">Colocar en el escenario</button>
+          </form>
+          <p class="sub">El centro es el equipo seleccionado, o el centro del escenario si no hay ninguno. Las cajas quedan agrupadas, orientadas y numeradas (G1, G2…).</p>
+        </details>
       </aside>
 
       <aside class="tarjeta plot-panel plot-inspector" aria-labelledby="titulo-elemento">
@@ -317,7 +317,7 @@
           </div>
           <datalist id="circuitos-usados"></datalist>
           <div>
-          <h3>Canales</h3>
+          <h3 id="titulo-canales-elemento">Canales</h3>
           <div id="entradas-elemento"></div>
           <button id="agregar-entrada" class="plot-anadir" type="button">+ Añadir canal</button>
           </div>
@@ -388,59 +388,67 @@
       <p class="sub">Estimación geométrica entre cajas. Verifica el ajuste con medición acústica en el sitio.</p>
       <div id="ret-tabla"></div>
     </details>
-      <aside class="tarjeta plot-panel plot-entrega" aria-label="Entregar el plano">
-        <section class="plot-revision" aria-labelledby="titulo-revision">
-          <h2 id="titulo-revision">Revisar el plano</h2>
-      <div class="plot-revision-barra">
-        <p id="resumen-revision" role="status" aria-live="polite" tabindex="-1"></p>
-        <button type="button" id="revisar-plano">Revisar de nuevo</button>
-      </div>
-      <ol id="lista-revision"></ol>
-      <p class="sub">Revisa canales, monitores, espacio, PA, cables y energía con reglas fijas. Los límites son provisionales hasta verificarlos con fuentes.</p>
-    </section>
-        <section class="plot-notas" aria-labelledby="titulo-notas">
-      <h2 id="titulo-notas">Notas de montaje</h2>
-      <textarea id="notas-plano" aria-labelledby="titulo-notas" rows="3" maxlength="2500" placeholder="Monitoreo, energía, tarimas o instrucciones para el equipo técnico"></textarea>
-    </section>
-        <section aria-labelledby="titulo-documento">
-          <h2 id="titulo-documento">Sacar el documento</h2>
-          <label>Qué incluye
-        <select id="modo-exportar" aria-label="Qué incluye la exportación">
-          <option value="vista">Vista actual</option>
-          <option value="hoja">Hoja completa (planta + frente + listas)</option>
-        </select>
-          </label>
-          <label>Idioma
-        <select id="idioma-documento" aria-label="Idioma del documento exportado">
-          <option value="es">Español</option>
-          <option value="en">English</option>
-        </select>
-          </label>
-          <div class="plot-acciones">
-            <button id="imprimir-plano" class="plot-primario" type="button">Imprimir / PDF</button>
-            <button id="exportar-png" type="button">Exportar PNG</button>
-            <button id="configurar-hoja" type="button">Hoja en planta</button>
-          </div>
-          <div class="plot-acciones">
-            <button id="area-impresion" type="button" aria-pressed="false" title="Arrastra un rectángulo sobre el plano para imprimir o exportar solo esa zona">Área de impresión</button>
-            <button id="quitar-area" type="button" hidden>Quitar área</button>
-          </div>
-        </section>
+    <section class="tarjeta plot-panel plot-entrega" aria-label="Revisar, guardar y entregar el plano">
+      <section class="plot-notas" aria-labelledby="titulo-notas">
+        <h2 id="titulo-notas">Notas de montaje</h2>
+        <textarea id="notas-plano" aria-labelledby="titulo-notas" rows="3" maxlength="2500" placeholder="Monitoreo, energía, tarimas o instrucciones para el equipo técnico"></textarea>
+      </section>
+      <section class="plot-revision" aria-labelledby="titulo-revision">
+        <h2 id="titulo-revision">Revisar el plano</h2>
+        <div class="plot-revision-barra">
+          <p id="resumen-revision" role="status" aria-live="polite" tabindex="-1"></p>
+          <button type="button" id="revisar-plano">Revisar de nuevo</button>
+        </div>
+        <ol id="lista-revision"></ol>
+        <button type="button" id="continuar-guardar" class="plot-primario">Continuar</button>
+        <p class="sub">Revisa canales, monitores, espacio, PA, cables y energía con reglas fijas. Los límites son provisionales hasta verificarlos con fuentes.</p>
+      </section>
+      <section class="plot-guardar" aria-labelledby="titulo-guardar">
+        <h2 id="titulo-guardar" tabindex="-1">Guardar el plano</h2>
+        <div class="plot-acciones">
+          <button type="button" data-pulsa="guardar-plano">Guardar en un archivo</button>
+          <button type="button" data-pulsa="guardar-nube">Guardar en mi cuenta</button>
+        </div>
         <details class="plot-versiones" id="panel-versiones">
-      <summary>Versiones del plano <span id="conteo-versiones" class="plot-medidas"></span></summary>
-      <div class="plot-versiones-guardar">
-        <label>Nombre de la versión<input id="nombre-version" maxlength="60" placeholder="Propuesta para el cliente"></label>
-        <label>Estado<select id="estado-version"></select></label>
-        <button id="guardar-version" type="button">Guardar versión</button>
-      </div>
-      <p id="versiones-vacio" class="sub">Guarda una versión antes de cambios grandes o antes de enviar el plano. Quedan en este navegador (hasta 20).</p>
-      <ul id="lista-versiones"></ul>
-      <div id="cambios-version" hidden>
-        <h3 id="titulo-cambios-version"></h3>
-        <ul id="detalle-cambios-version"></ul>
-      </div>
-    </details>
-      </aside>
+          <summary>Versiones del plano <span id="conteo-versiones" class="plot-medidas"></span></summary>
+          <div class="plot-versiones-guardar">
+            <label>Nombre de la versión<input id="nombre-version" maxlength="60" placeholder="Propuesta para el cliente"></label>
+            <label>Estado<select id="estado-version"></select></label>
+            <button id="guardar-version" type="button">Guardar versión</button>
+          </div>
+          <p id="versiones-vacio" class="sub">Guarda una versión antes de cambios grandes o antes de enviar el plano. Quedan en este navegador (hasta 20).</p>
+          <ul id="lista-versiones"></ul>
+          <div id="cambios-version" hidden>
+            <h3 id="titulo-cambios-version"></h3>
+            <ul id="detalle-cambios-version"></ul>
+          </div>
+        </details>
+      </section>
+      <section aria-labelledby="titulo-documento">
+        <h2 id="titulo-documento">Sacar el documento</h2>
+        <label>Idioma
+          <select id="idioma-documento" aria-label="Idioma del documento exportado">
+            <option value="es">Español</option>
+            <option value="en">English</option>
+          </select>
+        </label>
+        <div class="plot-acciones">
+          <button id="area-impresion" type="button" aria-pressed="false" title="Arrastra un rectángulo sobre el plano para imprimir o exportar solo esa zona">Área de impresión</button>
+          <button id="quitar-area" type="button" hidden>Quitar área</button>
+          <button id="configurar-hoja" type="button">Hoja en planta</button>
+        </div>
+        <label>Qué incluye
+          <select id="modo-exportar" aria-label="Qué incluye la exportación">
+            <option value="vista">Vista actual</option>
+            <option value="hoja">Hoja completa (planta + frente + listas)</option>
+          </select>
+        </label>
+        <div class="plot-acciones">
+          <button id="imprimir-plano" class="plot-primario" type="button">Imprimir / PDF</button>
+          <button id="exportar-png" type="button">Exportar PNG</button>
+        </div>
+      </section>
+    </section>
   </main>
   <dialog id="dialogo-hoja" aria-labelledby="titulo-hoja">
     <header><h2 id="titulo-hoja">Hoja en planta</h2><button id="cerrar-hoja" type="button">Cerrar</button></header>

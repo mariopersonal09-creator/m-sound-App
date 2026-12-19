@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { escenarios, planoDeEscenario } from "../../frontend/stage-plot-conjuntos.ts";
 import { elementoNuevo, planoNuevo, type Elemento, type Plano, type Tipo } from "../../frontend/stage-plot-modelo.ts";
-import { giroHacia, resumenRevision, revisarPlano } from "../../frontend/stage-plot-revision.ts";
+import { esHallazgoDeCanales, giroHacia, resumenRevision, revisarPlano } from "../../frontend/stage-plot-revision.ts";
 
 const controles = (plano: Plano) => revisarPlano(plano).map(h => h.control);
 const escenario = (id: string) => planoDeEscenario(escenarios.find(e => e.id === id)!);
@@ -168,4 +168,12 @@ describe("revisión del plano: detalles", () => {
     revisarPlano(plano);
     expect(performance.now() - inicio).toBeLessThan(500);
   });
+});
+
+it("solo los avisos de canales llevan a los canales del equipo", () => {
+  const plano = planoNuevo();
+  poner(plano, "voz", 4, 2, { entradas: [] });
+  const hallazgos = revisarPlano(plano);
+  expect(hallazgos.filter(esHallazgoDeCanales).map(h => h.control)).toEqual(["microfono-sin-canal"]);
+  expect(hallazgos.length).toBeGreaterThan(1);
 });

@@ -171,3 +171,9 @@ Ya existe `deshacer` en `stage-plot.ts` y el plano se guarda en `localStorage`. 
 - [x] Levantamiento funcional interno en `docs/interno/levantamiento-stage-plot.md` (borrador, no va en la app).
 - [x] Se quitó de la página el «Diagrama de secuencia» y el enlace «↑ Secuencia» (apartado M): el diagrama es documentación interna y vive en el levantamiento. Los enlaces viejos `#conectar` y `#entregar` siguen llevando a canales y revisión.
 - Comprobado en el navegador: recarga → PUT al mismo plano con su revisión; cancelar/aceptar «Nuevo plano»; aviso entre dos pestañas. Pruebas en `stage-plot-nube.test.ts`.
+
+## O. La página sigue el orden del trabajo (2026-12-19)
+- [x] «Agregar equipos» reúne biblioteca, conjuntos, escenarios, pedido escrito, ficha de músico y altavoces en serie.
+- [x] Después de los retardos van notas, revisión, guardado con versiones y documento (idioma, área, hoja, contenido y salida). No hay fases ni pasos numerados.
+- [x] Los avisos de canales llevan a «Ir a los canales»; los demás conservan «Ir al equipo». «Continuar» lleva a guardar y no bloquea si quedan avisos.
+- [x] En celular las medidas del montaje van antes del escenario, igual que en el computador.

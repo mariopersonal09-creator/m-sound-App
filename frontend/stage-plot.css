@@ -29,15 +29,16 @@
   background: var(--tarjeta); border: 1px solid var(--pl-borde-activo); border-radius: 8px; color: var(--texto); box-shadow: 0 8px 24px #0009; }
 .plot-estado:empty { display: none; }
 .plot-estado[data-error="true"] { color: var(--error); }
-.plot-asistente { padding: var(--pl-espacio-2) var(--pl-espacio-4); margin-bottom: var(--pl-espacio-3); }
-.plot-asistente label { flex: 0 0 auto; font-weight: 650; font-size: var(--pl-texto-normal); white-space: nowrap; }
-.plot-pedido { display: flex; align-items: center; gap: var(--pl-espacio-2); margin: 0; }
-.plot-pedido textarea { flex: 1; min-width: 0; resize: vertical; min-height: 36px; }
-.plot-asistente small { display: none; margin-top: var(--pl-espacio-2); color: var(--tenue); }
-.plot-asistente:focus-within small { display: block; }
-.plot-asistente p { margin: var(--pl-espacio-2) 0 0; overflow-wrap: anywhere; }
+/* Formas de agregar que acompañan a la biblioteca: pedido escrito, ficha de músico y altavoces en serie. */
+.plot-agregar { margin-top: var(--pl-espacio-2); padding-top: var(--pl-espacio-1); border-top: 1px solid var(--pl-borde); }
+.plot-agregar > summary { cursor: pointer; font-weight: 650; }
+.plot-agregar form { display: grid; gap: var(--pl-espacio-2); margin: var(--pl-espacio-1) 0 var(--pl-espacio-2); }
+.plot-agregar label { margin: 0; }
+.plot-agregar :is(input, select) { width: 100%; min-width: 0; }
+.plot-agregar a { color: var(--cian); }
+.plot-asistente small { color: var(--tenue); }
+.plot-asistente p { margin: 0; overflow-wrap: anywhere; }
 .plot-asistente p[data-error="true"] { color: var(--error); }
-@media (max-width: 540px) { .plot-pedido { flex-direction: column; align-items: stretch; gap: var(--pl-espacio-2); } }
 .plot-revision-barra { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--pl-espacio-2); margin-top: var(--pl-espacio-2); }
 #lista-revision { display: grid; gap: 4px; max-height: 20rem; overflow: auto; margin: var(--pl-espacio-2) 0 0; padding: 0; list-style: none; }
 #lista-revision li { display: grid; grid-template-columns: 3.6rem minmax(0, 1fr) auto; align-items: center; gap: var(--pl-espacio-2); padding: 5px 8px; background: #0d1520; border: 1px solid var(--pl-borde); border-left: 3px solid var(--pl-tenue); border-radius: 6px; }
@@ -67,7 +68,7 @@ li[data-gravedad="media"] .plot-gravedad { color: var(--aviso); }
 .plot-filtros-mas > summary { display: flex; align-items: center; gap: var(--pl-espacio-1); cursor: pointer; color: var(--pl-tenue); font-size: var(--pl-texto-pequeno); font-weight: 700; }
 .plot-filtros-mas > summary span { font-weight: 500; color: var(--pl-cian-claro); }
 .plot-filtros input, .plot-filtros select { width: 100%; padding: var(--pl-espacio-1) var(--pl-espacio-2); font-size: var(--pl-texto-pequeno); }
-#biblioteca-plano { display: grid; gap: var(--pl-espacio-2); max-height: clamp(380px, 40vw, 570px); overflow-y: auto; padding: 2px var(--pl-espacio-1); scrollbar-color: #416078 #111821; }
+#biblioteca-plano { display: grid; gap: var(--pl-espacio-2); max-height: clamp(260px, calc(100dvh - 630px), 570px); overflow-y: auto; padding: 2px var(--pl-espacio-1); scrollbar-color: #416078 #111821; }
 .plot-grupo { display: grid; gap: var(--pl-espacio-1); }
 .plot-grupo h3 { margin: 1px 0 var(--pl-espacio-1); color: var(--pl-tenue); font: 650 12px/1.4 Inter, "Segoe UI", sans-serif; }
 .stage-plot .plot-tipo { display: flex; align-items: center; gap: var(--pl-espacio-2); min-width: 0; text-align: left; padding: var(--pl-espacio-1) var(--pl-espacio-2); }
@@ -82,7 +83,7 @@ li[data-gravedad="media"] .plot-gravedad { color: var(--aviso); }
 .stage-plot .plot-chips button { padding: 3px 8px; font-size: 12px; border-radius: 999px; background: #131e2b; color: var(--pl-tenue); }
 .stage-plot .plot-chips button[aria-pressed="true"] { background: #0e4a7a; border-color: var(--cian); color: var(--texto); }
 .plot-ayuda-tarjetas { margin: 0 0 var(--pl-espacio-2); font-size: 12px; }
-.plot-tarjetas { display: grid; gap: var(--pl-espacio-2); max-height: clamp(380px, 40vw, 570px); overflow-y: auto; padding: 2px var(--pl-espacio-1); scrollbar-color: #416078 #111821; }
+.plot-tarjetas { display: grid; gap: var(--pl-espacio-2); max-height: clamp(260px, calc(100dvh - 630px), 570px); overflow-y: auto; padding: 2px var(--pl-espacio-1); scrollbar-color: #416078 #111821; }
 .stage-plot .plot-tarjeta { display: grid; gap: 3px; text-align: left; padding: var(--pl-espacio-2); border-radius: 8px; }
 .plot-tarjeta strong { font-size: 13px; color: var(--texto); }
 .plot-tarjeta span { font-size: 12px; line-height: 1.35; color: var(--pl-tenue); font-weight: 400; }
@@ -218,7 +219,7 @@ li[data-gravedad="media"] .plot-gravedad { color: var(--aviso); }
 .plot-entrada select { width: 100%; min-width: 0; }
 .stage-plot .plot-anadir { color: var(--cian); }
 .plot-editar { margin-top: var(--pl-espacio-3); padding-top: var(--pl-espacio-3); border-top: 1px solid var(--borde); }
-.plot-versiones { margin: 0 0 var(--pl-espacio-3); padding: var(--pl-espacio-2) var(--pl-espacio-4); }
+.plot-versiones { margin-top: var(--pl-espacio-2); }
 .plot-versiones > summary { display: flex; align-items: center; gap: var(--pl-espacio-2); min-height: var(--pl-toque); cursor: pointer; font-weight: 650; }
 .plot-versiones-guardar { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--pl-espacio-3); margin: var(--pl-espacio-2) 0; }
 .plot-versiones-guardar label:first-child { flex: 1 1 220px; }
@@ -230,11 +231,6 @@ li[data-gravedad="media"] .plot-gravedad { color: var(--aviso); }
 #lista-versiones select[data-estado="aprobada"] { color: var(--pl-aprobado); }
 #cambios-version { margin-top: var(--pl-espacio-3); padding-top: var(--pl-espacio-2); border-top: 1px solid var(--pl-borde); }
 #cambios-version ul { margin: var(--pl-espacio-1) 0 0; padding-left: 20px; }
-.plot-serie { padding: var(--pl-espacio-2) var(--pl-espacio-4); }
-.plot-serie > summary { display: flex; align-items: center; min-height: var(--pl-toque); cursor: pointer; font-weight: 650; }
-.plot-serie-campos { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--pl-espacio-3); margin: var(--pl-espacio-2) 0; }
-.plot-serie-campos label { margin: 0; min-width: 110px; flex: 1 1 110px; }
-.plot-serie-campos :is(select, input) { width: 100%; }
 .stage-plot #medir-plano[aria-pressed="true"] { border-color: #ffd27a; color: #ffe3a3; background: #2b2210; }
 .stage-plot #area-impresion[aria-pressed="true"] { border-color: #4abdff; color: var(--pl-cian-claro); background: #12293a; }
 .plot-tabla-energia { width: 100%; }
@@ -283,8 +279,6 @@ li[data-gravedad="media"] .plot-gravedad { color: var(--aviso); }
   .stage-plot .plot-zoom button { width: 26px; font-size: var(--pl-texto-normal); }
 }
 /* Escala de la superficie de edición y de los controles. */
-.plot-asistente > summary { cursor: pointer; font-weight: 650; }
-.plot-asistente form { margin-top: var(--pl-espacio-2); }
 .stage-plot :is(button, summary, select, input:not([type=checkbox]), textarea, .casilla, #capas-escenario label, .plot-inicio) { min-width: var(--pl-toque); min-height: var(--pl-toque); }
 .stage-plot summary { line-height: var(--pl-toque); }
 .plot-canvas { height: clamp(240px, calc(100dvh - 400px), 620px); }
@@ -330,10 +324,9 @@ li[data-gravedad="media"] .plot-gravedad { color: var(--aviso); }
 .stage-plot .plot-rotacion input[type="range"] { min-height: var(--pl-toque); }
 @media (pointer: coarse), (max-width: 630px) { .stage-plot { --pl-toque: 44px; } }
 
-/* Celular: el escenario va primero, sin ayudas de teclado y con avisos compactos. */
+/* Celular: mismo orden que en el computador, sin ayudas de teclado y con avisos compactos. */
 @media screen and (max-width: 630px) {
   .stage-plot .plot-contenido { display: flex; flex-direction: column; }
-  .stage-plot .plot-editor { order: -1; margin-bottom: var(--pl-espacio-3); }
   .stage-plot .plot-estado { bottom: 8px; padding: var(--pl-espacio-1) var(--pl-espacio-3); font-size: var(--pl-texto-pequeno); width: max-content; pointer-events: none; }
 }
 @media (pointer: coarse) { .stage-plot #ayuda-teclado { display: none; } }
@@ -350,8 +343,6 @@ li[data-gravedad="media"] .plot-gravedad { color: var(--aviso); }
   .stage-plot .plot-ajustes label { margin: 0; font-size: var(--pl-texto-pequeno); }
   .stage-plot .plot-ajustes .plot-nombre { flex-basis: 150px; }
   .stage-plot .plot-ajustes input[type="number"] { width: 76px; }
-  .stage-plot details.plot-asistente { margin: 0 0 var(--pl-espacio-2); padding: 0 var(--pl-espacio-3); }
-  .stage-plot details.plot-asistente[open] { padding-bottom: var(--pl-espacio-2); }
   .stage-plot .plot-lienzo { padding: var(--pl-espacio-2) var(--pl-espacio-3) var(--pl-espacio-3); }
   .stage-plot .plot-lienzo h2 { margin-bottom: var(--pl-espacio-1); }
   .stage-plot .plot-camara { margin-bottom: var(--pl-espacio-1); gap: var(--pl-espacio-1); }
@@ -422,7 +413,8 @@ li[data-gravedad="media"] .plot-gravedad { color: var(--aviso); }
 .plot-entrega > * + * { padding-top: var(--pl-espacio-4); border-top: 1px solid var(--pl-borde); }
 .plot-entrega :is(label, label select) { width: 100%; }
 .plot-entrega label { margin-bottom: var(--pl-espacio-2); }
-.plot-entrega .plot-acciones + .plot-acciones { margin-top: var(--pl-espacio-2); }
+.plot-entrega .plot-acciones + label { margin-top: var(--pl-espacio-2); }
+.plot-entrega #continuar-guardar { margin-top: var(--pl-espacio-2); }
 .plot-entrega #resumen-revision { margin: 0; font-weight: 650; }
 .plot-entrega #resumen-revision:focus { outline: none; }
 .plot-entrega #resumen-revision[data-error="true"] { color: var(--error); }
@@ -431,7 +423,7 @@ li[data-gravedad="media"] .plot-gravedad { color: var(--aviso); }
 .plot-opciones-fila { display: flex; flex-wrap: wrap; align-items: center; gap: var(--pl-espacio-2) var(--pl-espacio-3); margin-top: var(--pl-espacio-2); }
 .plot-capas h3 { margin: var(--pl-espacio-3) 0 0; font-size: var(--pl-texto-pequeno); }
 /* Los desplegables con rótulo en fila pierden su flecha: se repone. */
-.stage-plot :is(.plot-capas, .plot-filtros-mas, .plot-versiones, .plot-serie) > summary::before { content: "▸"; margin-right: var(--pl-espacio-1); }
-.stage-plot :is(.plot-capas, .plot-filtros-mas, .plot-versiones, .plot-serie)[open] > summary::before { content: "▾"; }
+.stage-plot :is(.plot-capas, .plot-filtros-mas, .plot-versiones) > summary::before { content: "▸"; margin-right: var(--pl-espacio-1); }
+.stage-plot :is(.plot-capas, .plot-filtros-mas, .plot-versiones)[open] > summary::before { content: "▾"; }
 
 .stage-plot :target { scroll-margin-top: 48px; outline: 2px solid #438ff2; outline-offset: 2px; }

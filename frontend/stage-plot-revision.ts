@@ -22,6 +22,10 @@ export interface Hallazgo {
   correccion?: { texto: string; aplicar: (plano: Plano) => void };
 }
 
+const controlesDeCanales = new Set(["canal-repetido", "canal-sin-fuente", "microfono-sin-canal"]);
+/** Se corrige en los canales del equipo, no en su posición. */
+export const esHallazgoDeCanales = (hallazgo: Hallazgo) => controlesDeCanales.has(hallazgo.control);
+
 /** Límites provisionales; se reemplazan por los de revision.csv cuando estén verificados. */
 export const LIMITES = {
   /** Distancia máxima de un monitor de piso a su músico, en metros. */
