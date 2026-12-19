@@ -17,7 +17,7 @@ button:disabled { opacity: .45; cursor: not-allowed; }
   margin: 0; border: 0; border-radius: 0; min-width: 48px; min-height: 40px; font-weight: 700; background: var(--fondo);
 }
 .segmentado button + button { border-left: 1px solid var(--azul); }
-.segmentado button[aria-pressed="true"] { background: var(--azul); color: #fff; }
+.segmentado button[aria-pressed="true"] { background: #0071e8; color: #fff; }
 .barra .casilla { min-height: 40px; }
 
 #v-lienzo {
