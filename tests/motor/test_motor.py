@@ -249,6 +249,10 @@ class Paridad(unittest.TestCase):
         fuentes = [{"nombre": "A", "posicion": {"x": 0, "y": 0, "z": 1.5}, "retardo": 0.002},
                    {"nombre": "B", "posicion": {"x": 4.5, "y": -1, "z": 2}}]
         receptor = {"nombre": "R", "posicion": {"x": 1, "y": 9, "z": 1.2}}
+        igualadas = [{"nombre": "PA", "posicion": {"x": 0, "y": 14, "z": 0}},
+                     {"nombre": "REF", "posicion": {"x": 0, "y": 3, "z": 0}, "retardo": 11 / 343}]
+        punto = {"nombre": "R", "posicion": {"x": 0, "y": 0, "z": 0}}
+        self.assertEqual(motor.alinear_en_receptor(igualadas, punto)["recibenRetardo"], [])
         casos = [
             ("velocidad", motor.velocidad_por_temperatura, [[20], [-10.5], [-600], ["20"], [None]]),
             ("onda", motor.longitud_de_onda, [[100, 343], [1000, 340.5], [0, 343], [50, -1]]),
@@ -256,7 +260,7 @@ class Paridad(unittest.TestCase):
             ("nivel", motor.nivel_a_distancia, [[100, 1, 8, "calibrada"], [-12, 2, 1, "relativa"], [100, 0, 8, "relativa"]]),
             ("retardo", motor.alinear_en_receptor, [
                 [fuentes, receptor, 343], [fuentes[1:], receptor, 345.2], [[], receptor, 343], [fuentes, {}, 343],
-                [[fuentes[0], fuentes[0]], receptor, 343], [fuentes, receptor, 0]]),
+                [[fuentes[0], fuentes[0]], receptor, 343], [fuentes, receptor, 0], [igualadas, punto, 343]]),
         ]
         fases = [[1000, 0.00125, 0, 0, False], [80, -0.02, 1, -2, True], [500, 0.001, 0, 0, False], [0, 1, 0, 0, False]]
         pedidos = [{"funcion": n, "args": a} for n, _, lista in casos for a in lista]

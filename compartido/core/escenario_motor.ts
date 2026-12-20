@@ -5,6 +5,7 @@
 // cada receptor se llama por su ID (único), y la tabla de nombres sirve para mostrarlos.
 
 import { NOMBRE_EXCITACION } from "./bandas.ts";
+import { TOLERANCIA_EMPATE } from "./constantes.ts";
 import type { LineaPerfil, MallaCorte } from "./corte.ts";
 import { directividadDesdePolar, directividadLinea, type Directividad } from "./elemento.ts";
 import {
@@ -23,9 +24,6 @@ import {
 } from "./retardo.ts";
 import { compararArreglos, type ComparacionAB, type Rango } from "./uniformidad.ts";
 import { ErrorDeEntrada } from "./validacion.ts";
-
-/** Por debajo de esta separación (s) dos llegadas se consideran simultáneas (la del caso 10–13). */
-export const TOLERANCIA_EMPATE = 1e-12;
 
 const nombreVariante = (e: Escenario, cual: "A" | "B"): Variante => {
   const v = e.variantes[cual];

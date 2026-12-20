@@ -6,6 +6,8 @@ from .base import (
     exigir_no_negativo, exigir_positivo, exigir_punto, procedencia, redondear, texto,
 )
 
+TOLERANCIA_EMPATE = 1e-12  # s; por debajo, dos llegadas se consideran simultáneas
+
 
 def velocidad_por_temperatura(temperatura):
     """c ≈ 331,3 + 0,606·T, con T en °C."""
@@ -112,7 +114,8 @@ def alinear_en_receptor(fuentes, receptor, velocidad=VELOCIDAD_SONIDO_DEFECTO):
     """Retardo que hay que añadir a cada vía para igualar las llegadas en un receptor."""
     lista = llegadas(fuentes, receptor, velocidad)
     ultima = max(x["tiempo"] for x in lista)
-    ajustes = [{"fuente": x["fuente"], "ajuste": ultima - x["tiempo"]} for x in lista]
+    ajustes = [{"fuente": x["fuente"], "ajuste": falta if (falta := ultima - x["tiempo"]) > TOLERANCIA_EMPATE else 0}
+               for x in lista]
     supuestos = ["Campo directo en aire homogéneo, sin reflexiones.", f"Velocidad del sonido {texto(velocidad)} m/s.",
                  "Posiciones tomadas como puntos (centro acústico de cada caja)."]
     if not any(f.get("retardo") for f in fuentes):

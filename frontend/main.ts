@@ -155,10 +155,13 @@ function calcularRetardo(): void {
     const ms = (s: number) => fmt(s * 1000, 3);
 
     const resumen = el("div", undefined, "resultado");
-    const titular = alineacion.recibenRetardo.length === 0
+    // Lo que se mostraría como 0,000 ms cuenta como llegada simultánea.
+    const seVe = (s: number) => s >= 0.5e-6;
+    const visibles = alineacion.ajustes.filter(a => seVe(a.ajuste));
+    const titular = visibles.length === 0
       ? `En ${alineacion.receptor} todas las cajas ya llegan a la vez: no hace falta añadir retardo.`
-      : `Para alinear en ${alineacion.receptor}, añade: ` + alineacion.ajustes
-        .filter(a => a.ajuste > 0).map(a => `${a.fuente} +${ms(a.ajuste)} ms`).join(" · ");
+      : `Para alinear en ${alineacion.receptor}, añade: ` + visibles
+        .map(a => `${a.fuente} +${ms(a.ajuste)} ms`).join(" · ");
     resumen.append(el("p", titular, "grande"));
     resumen.append(tabla(
       ["Caja", "Distancia (m)", "Llega a (ms)", "Retardo a añadir (ms)", "Retardo total (ms)"],
@@ -174,8 +177,8 @@ function calcularRetardo(): void {
       ["Receptor", "Separación antes (ms)", "Llega primero antes", "Separación después (ms)", "Llega primero después"],
       informe.receptores.map(c => {
         const despues = el("span", ms(c.despues.separacion), c.receptor === alineacion.receptor ? "destacado" : undefined);
-        return [c.receptor, ms(c.antes.separacion), c.antes.separacion > 0 ? c.antes.primera : "—",
-          despues, c.despues.separacion > 1e-12 ? c.despues.primera : "—"];
+        return [c.receptor, ms(c.antes.separacion), seVe(c.antes.separacion) ? c.antes.primera : "—",
+          despues, seVe(c.despues.separacion) ? c.despues.primera : "—"];
       }),
     ));
     comparacion.append(el("p",

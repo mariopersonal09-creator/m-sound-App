@@ -46,6 +46,26 @@ describe("llegadas y alineación", () => {
     expect(al.ajustes[1].ajuste).toBeCloseTo(0.01, 12);
   });
 
+  it("no recomienda retardo si las llegadas ya coinciden salvo el redondeo", () => {
+    const fuentes: Fuente[] = [
+      { nombre: "PA", posicion: { x: 0, y: 14, z: 0 } },
+      { nombre: "REF", posicion: { x: 0, y: 3, z: 0 }, retardo: 11 / 343 },
+    ];
+    const al = alinearEnReceptor(fuentes, { nombre: "R", posicion: origen });
+    expect(al.recibenRetardo).toEqual([]);
+    expect(al.ajustes.map(a => a.ajuste)).toEqual([0, 0]);
+  });
+
+  it("conserva los ajustes reales aunque sean de un microsegundo", () => {
+    const fuentes: Fuente[] = [
+      { nombre: "A", posicion: { x: 10, y: 0, z: 0 }, retardo: 1e-6 },
+      { nombre: "B", posicion: { x: -10, y: 0, z: 0 } },
+    ];
+    const al = alinearEnReceptor(fuentes, { nombre: "R", posicion: origen });
+    expect(al.recibenRetardo).toEqual(["B"]);
+    expect(al.ajustes[1].ajuste).toBeCloseTo(1e-6, 15);
+  });
+
   it("declara procedencia de modelo ideal y el supuesto de τ = 0", () => {
     const al = alinearEnReceptor([{ nombre: "A", posicion: { x: 1, y: 0, z: 0 } }], { nombre: "R", posicion: origen });
     expect(al.procedencia.origen).toBe("modelo_ideal");

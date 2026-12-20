@@ -6,7 +6,7 @@ import numpy as np
 
 from .arreglo import ubicar_elementos
 from .base import ErrorDeEntrada, LimiteDeTrabajo, coma, fijo, procedencia, texto
-from .calculadoras import alinear_en_receptor, evaluar_receptor
+from .calculadoras import TOLERANCIA_EMPATE, alinear_en_receptor, evaluar_receptor
 from .directividad import Linea, Perfil, polar_desde_recurso
 from .escenario import MODELO_CALCULO, configuracion_de, leer_escenario
 from .suma import (
@@ -15,7 +15,6 @@ from .suma import (
 )
 from .uniformidad import comparar, resumen
 
-TOLERANCIA_EMPATE = 1e-12  # s
 MAXIMO_LLEGADAS = 20_000
 MAXIMO_TRAYECTOS = 2_000_000
 

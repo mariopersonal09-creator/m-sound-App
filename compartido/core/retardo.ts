@@ -5,7 +5,7 @@
 // Para igualar llegadas en un receptor se añade a cada vía:  máx(tⱼ) − tᵢ.
 // Retardo positivo = llegada posterior (docs/convenciones.md).
 
-import { VELOCIDAD_SONIDO_DEFECTO } from "./constantes.ts";
+import { TOLERANCIA_EMPATE, VELOCIDAD_SONIDO_DEFECTO } from "./constantes.ts";
 import { distancia, exigirPunto, type Punto3D } from "./geometria.ts";
 import { procedencia, type Procedencia } from "./resultado.ts";
 import { ErrorDeEntrada, exigirNoNegativo, exigirPositivo } from "./validacion.ts";
@@ -101,7 +101,10 @@ export function alinearEnReceptor(
 ): Alineacion {
   const lista = llegadas(fuentes, receptor, velocidad);
   const ultima = Math.max(...lista.map(l => l.tiempo));
-  const ajustes = lista.map(l => ({ fuente: l.fuente, ajuste: ultima - l.tiempo }));
+  const ajustes = lista.map(l => {
+    const falta = ultima - l.tiempo;
+    return { fuente: l.fuente, ajuste: falta > TOLERANCIA_EMPATE ? falta : 0 };
+  });
   return {
     receptor: receptor.nombre,
     llegadas: lista,
