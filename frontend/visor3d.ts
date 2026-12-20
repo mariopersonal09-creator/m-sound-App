@@ -46,9 +46,9 @@ function bloqueProcedencia(p: Procedencia, titulo: string): HTMLElement {
 // ---------- colores de dibujo (identidad M-Sound) ----------
 
 const C = {
-  fondo: "#0d1520", rejilla: "#1a2531", rejillaFuerte: "#26364a", ejeX: "#0077ff", ejeY: "#00b4ff", ejeZ: "#9aa6b8",
-  cajaFrente: "#0077ff", cajaLado: "#13253b", cajaBorde: "#4da3ff", elemFrente: "#00b4ff", elemLado: "#10202f",
-  flecha: "#00b4ff", receptor: "#e6e9f2", texto: "#e6e9f2", tenue: "#9aa6b8", resalte: "#ffffff",
+  fondo: "#181715", rejilla: "#24221f", rejillaFuerte: "#3a3732", ejeX: "#f8f7f4", ejeY: "#00b4ff", ejeZ: "#aaa69d",
+  cajaFrente: "#0082b8", cajaLado: "#12303f", cajaBorde: "#4dc8ff", elemFrente: "#00b4ff", elemLado: "#122834",
+  flecha: "#00b4ff", receptor: "#f8f7f4", texto: "#f8f7f4", tenue: "#aaa69d", resalte: "#ffffff",
 };
 
 // ---------- estado ----------
@@ -102,7 +102,7 @@ function linea(b: BaseCamara, a: Punto3D, c: Punto3D, color: string, ancho = 1):
 function texto(b: BaseCamara, p: Punto3D, t: string, color = C.texto, dx = 8, dy = -8): void {
   const q = proyectar(b, lienzo, p);
   if (!q.visible) return;
-  ctx.font = "12px Inter, 'Segoe UI', system-ui, sans-serif";
+  ctx.font = "12px 'DM Sans', 'Segoe UI', system-ui, sans-serif";
   ctx.lineWidth = 3; ctx.strokeStyle = C.fondo; ctx.strokeText(t, q.x + dx, q.y + dy);
   ctx.fillStyle = color; ctx.fillText(t, q.x + dx, q.y + dy);
 }

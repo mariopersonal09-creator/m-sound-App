@@ -4,25 +4,34 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>M Sound · Visor 3D</title>
-<link rel="stylesheet" href="./estilos.css">
+<meta name="description" content="Recorre en 3D las cajas, los arreglos, los receptores y el mapa de nivel de un escenario.">
+<link rel="stylesheet" href="./sistema.css">
 <link rel="stylesheet" href="./visor3d.css">
 </head>
 <body>
-<header class="cabecera">
-  <p class="marca">M<span>-SOUND</span></p>
-  <h1>Visor 3D acústico</h1>
-  <p class="sub">Abre un <code>.msound.json</code> y recorre en 3D las cajas, los arreglos, los receptores y el mapa de nivel calculado por el motor. Todo ocurre en este equipo, sin conexión. <a href="./index.html">← Inicio</a></p>
+<header class="barra-app">
+  <a class="marca" href="./index.html" aria-label="M-Sound, ir al inicio">M<span>-SOUND</span></a>
+  <a href="./index.html">Inicio</a>
 </header>
 
+<div class="titular">
+  <h1>Visor 3D acústico</h1>
+  <p class="sub">Abre un <code>.msound.json</code> y recorre en 3D las cajas, los receptores y el mapa de nivel. No necesita conexión.</p>
+</div>
+
 <main>
-  <section class="tarjeta ancha" aria-labelledby="t-archivo">
-    <h2 id="t-archivo">Archivo</h2>
-    <label class="boton-archivo">Abrir escenario…<input id="v-abrir" type="file" accept=".json,application/json"></label>
-    <p class="sub">Hay ejemplos en la carpeta <code>msound-app/escenarios/</code>: el caso de 10 m frente a 13,43 m, dos cajas (P2) y la columna recta frente a la J (P3).</p>
-    <div id="v-estado" aria-live="polite"><p class="sub">Todavía no hay ningún escenario abierto.</p></div>
+  <section class="seccion banco" aria-labelledby="t-archivo">
+    <div class="mando">
+      <h2 id="t-archivo">Archivo</h2>
+      <label class="boton-archivo primario">Abrir escenario…<input id="v-abrir" type="file" accept=".json,application/json"></label>
+      <p class="sub">Hay ejemplos en la carpeta <code>msound-app/escenarios/</code>: el caso de 10 m frente a 13,43 m, dos cajas (P2) y la columna recta frente a la J (P3).</p>
+    </div>
+    <div class="obra">
+      <div id="v-estado" aria-live="polite"><p class="sub">Todavía no hay ningún escenario abierto.</p></div>
+    </div>
   </section>
 
-  <section class="tarjeta ancha" aria-labelledby="t-vista" id="v-sec-vista" hidden>
+  <section class="seccion" aria-labelledby="t-vista" id="v-sec-vista" hidden>
     <h2 id="t-vista">Vista 3D</h2>
     <div class="barra">
       <div class="segmentado" role="group" aria-label="Variante">
@@ -38,13 +47,13 @@
       <canvas id="v-lienzo" tabindex="0" aria-label="Vista 3D del escenario. Arrastra para girar, rueda o pellizco para acercar; con el teclado, flechas para girar y + o − para acercar."></canvas>
       <div id="v-emergente" class="emergente" hidden></div>
     </div>
-    <p class="sub ayuda">Arrastra para girar · rueda o pellizco para acercar y alejar · pasa el cursor (o toca) sobre la audiencia para leer el nivel · teclado: flechas y + / −.</p>
+    <p class="sub">Arrastra para girar. Usa la rueda o el pellizco para acercar y alejar. Pasa el cursor (o toca) sobre la audiencia para leer el nivel. Con el teclado: flechas y + / −.</p>
     <div id="v-leyenda"></div>
     <div id="v-info"></div>
   </section>
 </main>
 
-<p class="pie">M-Sound · Visor 3D. Los niveles salen del motor (<code>core/</code>); esta página solo dibuja. Geometrías de los ejemplos: inventadas.</p>
+<footer class="pie"><p>Las geometrías de los ejemplos son inventadas.</p></footer>
 <script type="module" src="./dist/frontend/visor3d.js"></script>
 </body>
 </html>

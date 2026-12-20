@@ -3338,3 +3338,6 @@ if (location.hash === "#conectar") control("titulo-canales").scrollIntoView();
 if (location.hash === "#entregar") control("titulo-revision").scrollIntoView();
 // El estado con el que se abre la página es el primer punto del historial.
 anotarCambio();
+
+// El dibujo usa DM Sans: se repinta cuando la letra ya está lista.
+void Promise.all(["600", "700"].map(peso => document.fonts.load(`${peso} 12px 'DM Sans'`))).then(repintar);

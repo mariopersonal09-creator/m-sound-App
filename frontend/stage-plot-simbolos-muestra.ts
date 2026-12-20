@@ -72,26 +72,27 @@ export function lienzoDeMuestra(tinta: boolean) {
   canvas.height = altura * 2;
   const ctx = canvas.getContext("2d")!;
   ctx.scale(2, 2);
-  const fondo = tinta ? "#ffffff" : "#101925", texto = tinta ? "#14273a" : "#e5efff";
+  const fondo = tinta ? "#ffffff" : "#121212", texto = tinta ? "#14273a" : "#f8f7f4";
+  const letra = tinta ? "'Segoe UI', sans-serif" : "'DM Sans', 'Segoe UI', sans-serif";
   ctx.fillStyle = fondo;
   ctx.fillRect(0, 0, ancho, altura);
   ctx.fillStyle = texto;
-  ctx.font = "700 30px 'Segoe UI', sans-serif";
+  ctx.font = `700 30px ${letra}`;
   ctx.fillText("M-Sound · Símbolos de Planta 2D", borde, 43);
   let y = 68;
   for (const grupo of catalogo) {
-    ctx.font = "700 17px 'Segoe UI', sans-serif";
+    ctx.font = `700 17px ${letra}`;
     ctx.fillText(grupo.nombre, borde, y + 18);
     y += encabezado;
     grupo.tipos.forEach((tipo, i) => {
       const x = borde + i % columnas * celda;
       const arriba = y + Math.floor(i / columnas) * alto;
-      ctx.strokeStyle = tinta ? "#b1bfd0" : "#344b64";
+      ctx.strokeStyle = tinta ? "#b1bfd0" : "#34312d";
       ctx.strokeRect(x, arriba, celda - 8, alto - 8);
       pintar(ctx, tipo, tinta, x + (celda - 8) / 2, arriba + 40);
       ctx.save();
       ctx.fillStyle = texto;
-      ctx.font = "600 13px 'Segoe UI', sans-serif";
+      ctx.font = `600 13px ${letra}`;
       ctx.textAlign = "center";
       ctx.fillText(tipos[tipo].nombre, x + (celda - 8) / 2, arriba + 91, celda - 20);
       ctx.restore();

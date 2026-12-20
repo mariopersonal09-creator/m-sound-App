@@ -4,19 +4,23 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Mi cuenta · M-Sound</title>
-<link rel="stylesheet" href="./estilos.css">
+<meta name="description" content="Entra a tu cuenta de M-Sound y administra tus planos y escenarios guardados.">
+<link rel="stylesheet" href="./sistema.css">
 <link rel="stylesheet" href="./escenario.css">
 <link rel="stylesheet" href="./cuenta.css">
 </head>
 <body>
-<header class="cabecera">
+<header class="barra-app">
   <p class="marca">M<span>-SOUND</span></p>
-  <h1 id="titulo-cuenta">Iniciar sesión</h1>
-  <a id="volver-inicio" hidden href="./index.html">Ir al inicio →</a>
+  <a id="volver-inicio" hidden href="./index.html">Ir al inicio</a>
 </header>
 
+<div class="titular">
+  <h1 id="titulo-cuenta">Iniciar sesión</h1>
+</div>
+
 <main>
-  <section class="tarjeta ancha" aria-labelledby="t-sesion">
+  <section class="seccion" aria-labelledby="t-sesion">
     <h2 id="t-sesion">Acceso a M-Sound</h2>
     <div id="c-abierta" hidden>
       <p><strong id="c-usuario"></strong></p>
@@ -37,7 +41,7 @@
       <label id="c-campo-clave"><span id="c-texto-clave">Contraseña</span><input id="c-clave" name="contrasena" type="password" autocomplete="current-password" required maxlength="200"></label>
       <label id="c-campo-correo" hidden>Correo electrónico<input id="c-direccion" name="correo" type="email" autocomplete="email" required maxlength="254" disabled></label>
       <div class="fila-botones">
-        <button type="submit" id="c-entrar">Entrar</button>
+        <button type="submit" id="c-entrar" class="primario">Entrar</button>
         <button type="button" id="c-registrar">Crear cuenta</button>
         <button type="button" id="c-olvido" hidden>Olvidé mi contraseña</button>
       </div>
@@ -46,17 +50,16 @@
     <p id="c-mensaje" aria-live="polite"></p>
   </section>
 
-  <section class="tarjeta ancha" aria-labelledby="t-planos" id="c-seccion-planos" hidden>
+  <section class="seccion" aria-labelledby="t-planos" id="c-seccion-planos" hidden>
     <h2 id="t-planos">Planos del Stage Plot</h2>
-    <p class="sub">Para guardar uno nuevo, ábrelo en el <a href="./stage-plot.html">Stage Plot Designer</a> y pulsa <strong>Guardar en mi cuenta</strong></p>
-      <p id="c-perfil" class="sub"></p>
+    <p class="sub">Para guardar uno nuevo, ábrelo en el <a href="./stage-plot.html">Stage Plot Designer</a> y pulsa <strong>Guardar en mi cuenta</strong>.</p>
     <div class="tabla-desplazable"><table>
       <thead><tr><th>Nombre</th><th>Actualizado</th><th>Tamaño</th><th>Acciones</th></tr></thead>
       <tbody id="c-planos"></tbody>
     </table></div>
   </section>
 
-  <section class="tarjeta ancha" aria-labelledby="t-escenarios" id="c-seccion-escenarios" hidden>
+  <section class="seccion" aria-labelledby="t-escenarios" id="c-seccion-escenarios" hidden>
     <h2 id="t-escenarios">Escenarios</h2>
     <div class="fila-botones">
       <label class="boton-archivo">Subir escenario…<input id="c-subir" type="file" accept=".json,application/json"></label>

@@ -180,8 +180,8 @@ function dibujarImpulso(p: TomaProcesada): void {
   for (let i = 0; i < n; i++) pico = Math.max(pico, Math.abs(p.impulso[i]));
   const px = (t: number) => m.izq + (t / tMax) * (ancho - m.izq - m.der);
   const py = (v: number) => m.arr + (0.5 - (pico ? v / pico : 0) / 2) * (alto - m.arr - m.aba);
-  ctx.font = "12px Inter, 'Segoe UI', system-ui, sans-serif";
-  ctx.fillStyle = color("--tenue"); ctx.strokeStyle = "#1c2734"; ctx.lineWidth = 1;
+  ctx.font = "12px 'DM Sans', 'Segoe UI', system-ui, sans-serif";
+  ctx.fillStyle = color("--tenue"); ctx.strokeStyle = "#2a2825"; ctx.lineWidth = 1;
   const paso = tMax > 0.05 ? 0.01 : 0.005;
   ctx.textAlign = "center"; ctx.textBaseline = "top";
   for (let t = 0; t <= tMax + 1e-9; t += paso) {

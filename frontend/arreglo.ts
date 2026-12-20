@@ -76,7 +76,7 @@ function prepararLienzo(canvas: HTMLCanvasElement, alto: number): CanvasRenderin
   return ctx;
 }
 
-const FUENTE = "12px Inter, 'Segoe UI', system-ui, sans-serif";
+const FUENTE = "12px 'DM Sans', 'Segoe UI', system-ui, sans-serif";
 
 /**
  * Rellena una celda montándola 1 px sobre la siguiente: con pantallas escaladas (devicePixelRatio)
@@ -88,7 +88,7 @@ function celda(ctx: CanvasRenderingContext2D, x0: number, y0: number, x1: number
 
 /** Misma rampa validada que los mapas anteriores: un tono, luminosidad monótona, escalones de 3 dB. */
 const RAMPA = ["#d6ebff", "#a6d2ff", "#72b6ff", "#3d97ff", "#0f78f0", "#0a5fc2", "#0a4891", "#0b3263"];
-const BAJO_RANGO = "#1a222d";
+const BAJO_RANGO = "#2a2825";
 const ESCALON_DB = 3;
 const colorDe = (nivel: number, referencia: number) => {
   if (!Number.isFinite(nivel)) return BAJO_RANGO;
@@ -189,7 +189,7 @@ function dibujarPerfil(marca?: number): void {
   const py = (db: number) => m.arr + ((yMax - Math.max(yMin, Number.isFinite(db) ? db : yMin)) / (yMax - yMin)) * (alto - m.arr - m.aba);
   Object.assign(canvas.dataset, { izq: m.izq, der: m.der });
 
-  ctx.font = FUENTE; ctx.fillStyle = color("--tenue"); ctx.strokeStyle = "#1c2734"; ctx.lineWidth = 1;
+  ctx.font = FUENTE; ctx.fillStyle = color("--tenue"); ctx.strokeStyle = "#2a2825"; ctx.lineWidth = 1;
   const pasoDb = yMax - yMin > 30 ? 10 : 5;
   for (let db = yMax; db >= yMin; db -= pasoDb) {
     ctx.beginPath(); ctx.moveTo(m.izq, py(db)); ctx.lineTo(ancho - m.der, py(db)); ctx.stroke();

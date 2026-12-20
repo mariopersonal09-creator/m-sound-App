@@ -1,27 +1,16 @@
-/* Página Mi cuenta (se suma a estilos.css y escenario.css). */
-.cuenta-formulario:not([hidden]) { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; max-width: 640px; }
-.cuenta-formulario .fila-botones, .cuenta-formulario .sub { grid-column: 1 / -1; margin: 0; }
-.cuenta-formulario [hidden] { display: none; }
-#c-correo { margin-top: 12px; }
-#c-correo form { margin-top: 10px; }
-.acciones { display: flex; flex-wrap: wrap; gap: 6px; }
-.acciones button, .acciones a { margin: 0; padding: 4px 9px; font-size: 14px; }
-.acciones a { border: 1px solid var(--azul); border-radius: 6px; text-decoration: none; }
-.acciones button.peligro { border-color: #7a3b3b; color: var(--error); }
-#c-mensaje[data-error="true"] { color: var(--error); }
-.vacio { color: var(--tenue); }
-#c-ab pre { max-height: 320px; overflow: auto; background: #0d1520; padding: 10px; border-radius: 8px; font-size: 12px; }
-
-body.acceso { max-width: 490px; margin: clamp(16px, 9vh, 100px) auto 0; padding: 0 18px; }
-.acceso .cabecera { margin-bottom: 20px; }
-.acceso .cabecera h1 { margin: 10px 0; font-size: 30px; }
-.acceso main { display: block; }
-.acceso .tarjeta { padding: clamp(16px, 4vw, 28px); }
-.acceso #t-sesion, .acceso #c-ayuda:empty, #c-mensaje:empty { display: none; }
-.acceso .cuenta-formulario:not([hidden]) { grid-template-columns: 1fr; gap: 16px; }
-.acceso label { display: grid; gap: 6px; font-size: 15px; }
-.acceso input { width: 100%; min-height: 44px; font-size: 16px; }
-.acceso .fila-botones { display: grid; gap: 8px; }
-.acceso button { min-height: 42px; margin: 0; }
-.acceso #c-entrar { color: white; background: #0068d6; border-color: #438ff2; font-weight: 650; }
+/* Mi cuenta (se suma a sistema.css). */
+.cuenta-formulario:not([hidden]) { display: grid; gap: var(--space-md); max-width: 26rem; }
+.cuenta-formulario .fila-botones { margin-top: var(--space-xs); }
+.cuenta-formulario input { min-height: 48px; }
+.acciones { display: flex; flex-wrap: wrap; gap: var(--space-xs); }
+.acciones a { min-height: 40px; }
+.acciones button.peligro { border-color: var(--color-error); color: var(--color-error); }
+#c-mensaje:empty, #c-ayuda:empty { display: none; }
+#c-mensaje[data-error="true"] { color: var(--color-error); }
 #c-perfil { overflow-wrap: anywhere; }
+.vacio { color: var(--color-muted); }
+#c-ab pre { max-height: 320px; overflow: auto; margin: 0; padding: var(--space-sm); background: var(--color-paper-3); font-family: var(--font-code); font-size: var(--text-xs); }
+.acceso .seccion { display: block; padding: 0; border: 0; }
+.acceso #t-sesion { display: none; }
+.acceso .fila-botones { display: grid; }
+.acceso .fila-botones button { min-height: 48px; }

@@ -14,7 +14,7 @@ import { contiene, crearCamara, cruz, escalar, giroZ, producto, restar, sumar, u
 import { apoyoEnPiso, fotoEnRotulo, iluminarCara, rotuloVisible, ubicarRotulo, type Apoyo, type CajaRotulo } from "./stage-plot-acabado-3d.ts";
 import { musicoVisible, etiquetaElemento, tipos, type Elemento, type Plano } from "./stage-plot-modelo.ts";
 import { doc, etiquetaDocumento, texto } from "./stage-plot-idioma.ts";
-import { colorDeGrupo, conUnidad, dimensionesDelPlano } from "./stage-plot-lienzo.ts";
+import { colorDeGrupo, conUnidad, dimensionesDelPlano, letraDibujo } from "./stage-plot-lienzo.ts";
 import { fotoEnVista } from "./stage-plot-simbolos.ts";
 import { subdividirPerfil, refinarContorno, relieveDorso, relieveTenar, unirNudillo, unirMangas } from "./stage-plot-humano.ts";
 
@@ -52,6 +52,8 @@ interface Opciones {
   camaraFija?: Camara;
   seleccionado?: string;
   titulo?: string;
+  /** Paleta y letra del documento. Si falta, la decide el título. */
+  documento?: boolean;
 }
 
 const hacesPorTipo = {
@@ -874,20 +876,21 @@ function pintarApoyo(ctx: CanvasRenderingContext2D, camara: Camara, { x, y, radi
   ctx.restore();
 }
 
-function piso(ctx: CanvasRenderingContext2D, camara: Camara, plano: Plano, visible: boolean, apoyos: readonly Apoyo[]) {
+function piso(ctx: CanvasRenderingContext2D, camara: Camara, plano: Plano, visible: boolean, apoyos: readonly Apoyo[],
+  tonos: (typeof TONOS)[keyof typeof TONOS]) {
   const { ancho, fondo, alturaEscenario } = plano;
   const z = -alturaEscenario - 0.002;
   const alcance = Math.max(ancho, fondo) * 0.46;
   const paso = ancho > 25 || fondo > 25 ? 5 : 1;
   for (let x = -Math.ceil(alcance / paso) * paso; x <= ancho + alcance; x += paso) {
-    if (visible) linea(ctx, camara, [x, -alcance, z], [x, fondo + alcance, z], x % (paso * 5) === 0 ? "#294353" : "#1d303e", 0.8);
+    if (visible) linea(ctx, camara, [x, -alcance, z], [x, fondo + alcance, z], x % (paso * 5) === 0 ? tonos.mayor : tonos.menor, 0.8);
   }
   for (let y = -Math.ceil(alcance / paso) * paso; y <= fondo + alcance; y += paso) {
-    if (visible) linea(ctx, camara, [-alcance, y, z], [ancho + alcance, y, z], y === 0 ? "#315461" : "#1d303e", 0.8);
+    if (visible) linea(ctx, camara, [-alcance, y, z], [ancho + alcance, y, z], y === 0 ? tonos.cero : tonos.menor, 0.8);
   }
   // La losa y el canto frontal delimitan la plataforma principal.
   if (alturaEscenario > 0) {
-    pintarCaras(ctx, superficie(camara, [caja(ancho / 2, fondo / 2, -alturaEscenario, ancho, fondo, alturaEscenario, "#344051")]));
+    pintarCaras(ctx, superficie(camara, [caja(ancho / 2, fondo / 2, -alturaEscenario, ancho, fondo, alturaEscenario, tonos.losa)]));
   }
   const esquinas: Vector[] = [[0, 0, 0], [ancho, 0, 0], [ancho, fondo, 0], [0, fondo, 0]];
   const techo = esquinas.map(camara.proyectar);
@@ -895,25 +898,25 @@ function piso(ctx: CanvasRenderingContext2D, camara: Camara, plano: Plano, visib
     trazado(ctx, techo as Vector[]);
     const borde = camara.proyectar([ancho / 2, 0, 0]);
     const fondoPiso = camara.proyectar([ancho / 2, fondo, 0]);
-    ctx.fillStyle = "#454c56";
+    ctx.fillStyle = tonos.piso[1];
     if (borde && fondoPiso && Math.hypot(borde[0] - fondoPiso[0], borde[1] - fondoPiso[1]) > 1) {
       const luz = ctx.createLinearGradient(borde[0], borde[1], fondoPiso[0], fondoPiso[1]);
-      luz.addColorStop(0, "#363d48");
-      luz.addColorStop(0.42, "#464d5a");
-      luz.addColorStop(1, "#253043");
+      luz.addColorStop(0, tonos.piso[0]);
+      luz.addColorStop(0.42, tonos.piso[1]);
+      luz.addColorStop(1, tonos.piso[2]);
       ctx.fillStyle = luz;
     }
     ctx.fill();
     ctx.save();
     ctx.clip();
     if (visible) {
-      for (let x = paso; x < ancho; x += paso) linea(ctx, camara, [x, 0, 0], [x, fondo, 0], "#86a3bb38", 0.65);
-      for (let y = paso; y < fondo; y += paso) linea(ctx, camara, [0, y, 0], [ancho, y, 0], "#86a3bb38", 0.65);
+      for (let x = paso; x < ancho; x += paso) linea(ctx, camara, [x, 0, 0], [x, fondo, 0], tonos.lineaPiso, 0.65);
+      for (let y = paso; y < fondo; y += paso) linea(ctx, camara, [0, y, 0], [ancho, y, 0], tonos.lineaPiso, 0.65);
     }
     for (const apoyo of apoyos) pintarApoyo(ctx, camara, apoyo);
     ctx.restore();
   }
-  esquinas.forEach((p, i) => linea(ctx, camara, p, esquinas[(i + 1) % 4], i === 0 ? "#57c3df" : "#62778f", i === 0 ? 2.2 : 0.85));
+  esquinas.forEach((p, i) => linea(ctx, camara, p, esquinas[(i + 1) % 4], i === 0 ? tonos.frente : tonos.borde, i === 0 ? 2.2 : 0.85));
 }
 
 function etiquetas(ctx: CanvasRenderingContext2D, camara: Camara, objetos: {elemento: Elemento; altura: number}[], opciones: Opciones,
@@ -921,8 +924,9 @@ function etiquetas(ctx: CanvasRenderingContext2D, camara: Camara, objetos: {elem
   const elementos = objetos.map(o => o.elemento);
   const dibujadas: Etiqueta[] = [];
   const placas: (() => void)[] = [];
-  const { ancho, alto, seleccionado, titulo } = opciones;
-  ctx.font = `600 ${ancho > 1000 ? 13 : 11}px Inter, 'Segoe UI', sans-serif`;
+  const { ancho, alto, seleccionado, titulo } = opciones, documento = opciones.documento ?? titulo !== undefined;
+  const tonos = TONOS[documento ? "documento" : "pantalla"];
+  ctx.font = `600 ${ancho > 1000 ? 13 : 11}px ${letraDibujo(documento)}`;
   const ocupadas = [...siluetas];
   const posiciones = objetos.filter(({elemento}) => rotuloVisible(elemento.id === seleccionado, opciones.etiquetas)).map(({elemento,altura}) => {
     const montaje = montajeMusico(elemento, opciones.musicos);
@@ -957,11 +961,11 @@ function etiquetas(ctx: CanvasRenderingContext2D, camara: Camara, objetos: {elem
     const caja = ubicarRotulo([marca[0], marca[1]], { ancho: w, alto: altoEtiqueta }, { ancho, alto, arriba: titulo === undefined ? 5 : 67 }, ocupadas);
     if (caja) {
       const { x, y } = caja;
-      const acento = activo ? "#91ebff" : tipos[elemento.tipo].color;
+      const acento = activo ? tonos.activo : tipos[elemento.tipo].color;
       ctx.beginPath();
       ctx.moveTo(marca[0], marca[1]);
       ctx.lineTo(Math.max(x, Math.min(x + w, marca[0])), Math.max(y, Math.min(y + altoEtiqueta, marca[1])));
-      ctx.strokeStyle = activo ? "#91ebff" : "#a8bed199";
+      ctx.strokeStyle = activo ? tonos.activo : tonos.guia;
       ctx.lineWidth = activo ? 1.6 : 1;
       ctx.stroke();
       ctx.fillStyle = acento;
@@ -973,9 +977,9 @@ function etiquetas(ctx: CanvasRenderingContext2D, camara: Camara, objetos: {elem
         ctx.lineWidth = 1;
         ctx.beginPath();
         ctx.roundRect(x, y, w, altoEtiqueta, 4);
-        ctx.fillStyle = activo ? "#194252" : "#121c2bea";
+        ctx.fillStyle = activo ? tonos.placaActiva : tonos.placa;
         ctx.fill();
-        ctx.strokeStyle = activo ? "#67d5ee" : "#526475";
+        ctx.strokeStyle = activo ? tonos.filoActivo : tonos.filo;
         ctx.stroke();
         if (elemento.grupo) {
           ctx.fillStyle = colorDeGrupo(elementos, elemento.grupo);
@@ -991,13 +995,13 @@ function etiquetas(ctx: CanvasRenderingContext2D, camara: Camara, objetos: {elem
           ctx.fillStyle = acento;
           ctx.fillRect(x + 5, y + 5, 3, altoEtiqueta - 10);
         }
-        ctx.fillStyle = activo ? "#eeffff" : "#dbe7f4";
+        ctx.fillStyle = activo ? tonos.nombreActivo : tonos.nombre;
         ctx.textAlign = "left";
         let texto = nombre;
         while (texto.length > 2 && ctx.measureText(texto).width > w - inicioTexto - 6) texto = texto.endsWith("…") ? texto.slice(0, -2) + "…" : texto.slice(0, -1) + "…";
         ctx.fillText(texto, x + inicioTexto, y + (frente ? 13 : altoEtiqueta / 2 + 4), w - inicioTexto - 6);
         if (frente) {
-          ctx.fillStyle = "#a9c8d9";
+          ctx.fillStyle = tonos.cota;
           ctx.fillText(cota, x + inicioTexto, y + 27, w - inicioTexto - 6);
         }
       });
@@ -1022,6 +1026,18 @@ function zonaDeObjeto(caras: readonly Cara[]): CajaRotulo[] {
   const ancho = Math.min(130, (der - izq) * .82), alto = Math.min(108, (abajo - arriba) * .86);
   return [{ x: (izq + der - ancho) / 2, y: (arriba + abajo - alto) / 2, ancho, alto }];
 }
+
+// En pantalla, los tonos de tokens.css. El documento (PNG y PDF) conserva su paleta.
+const TONOS = {
+  documento: { fondo: ["#203246", "#111d2a", "#090f19"], mayor: "#294353", menor: "#1d303e", cero: "#315461", frente: "#57c3df", borde: "#62778f",
+    losa: "#344051", piso: ["#363d48", "#464d5a", "#253043"], lineaPiso: "#86a3bb38",
+    rotulo: "#8cd8e9", activo: "#91ebff", guia: "#a8bed199", placa: "#121c2bea", placaActiva: "#194252", filo: "#526475", filoActivo: "#67d5ee",
+    nombre: "#dbe7f4", nombreActivo: "#eeffff", cota: "#a9c8d9" },
+  pantalla: { fondo: ["#262421", "#1a1917", "#121212"], mayor: "#3a3732", menor: "#2a2825", cero: "#4a463f", frente: "#00b4ff", borde: "#7d776e",
+    losa: "#3b3833", piso: ["#3a3733", "#494641", "#2a2825"], lineaPiso: "#aaa69d38",
+    rotulo: "#aaa69d", activo: "#00b4ff", guia: "#aaa69d99", placa: "#121212ea", placaActiva: "#1c1b19", filo: "#4a463f", filoActivo: "#00b4ff",
+    nombre: "#f8f7f4", nombreActivo: "#ffffff", cota: "#aaa69d" },
+} as const;
 
 export function dibujar3d(ctx: CanvasRenderingContext2D, plano: Plano, vista: Vista3d, opciones: Opciones) {
   const { ancho, alto, titulo } = opciones;
@@ -1048,19 +1064,19 @@ export function dibujar3d(ctx: CanvasRenderingContext2D, plano: Plano, vista: Vi
     const apoyo = apoyoEnPiso(piezas);
     if (apoyo) apoyos.push(apoyo);
   }
+  const enDocumento = opciones.documento ?? titulo !== undefined, tonos = TONOS[enDocumento ? "documento" : "pantalla"];
   const fondo = ctx.createRadialGradient(ancho * 0.5, alto * 0.37, 2, ancho * 0.5, alto * 0.47, Math.max(ancho, alto) * 0.71);
-  fondo.addColorStop(0, "#203246");
-  fondo.addColorStop(0.58, "#111d2a");
-  fondo.addColorStop(1, "#090f19");
+  fondo.addColorStop(0, tonos.fondo[0]);
+  fondo.addColorStop(0.58, tonos.fondo[1]);
+  fondo.addColorStop(1, tonos.fondo[2]);
   ctx.fillStyle = fondo;
   ctx.fillRect(0, 0, ancho, alto);
-  piso(ctx, camara, plano, opciones.guias, apoyos);
+  piso(ctx, camara, plano, opciones.guias, apoyos, tonos);
   const frente = camara.proyectar([plano.ancho / 2, -0.44, -plano.alturaEscenario]);
   if (frente) {
-    ctx.font = "600 11px Inter, 'Segoe UI', sans-serif";
+    ctx.font = `600 11px ${letraDibujo(enDocumento)}`;
     ctx.textAlign = "center";
-    ctx.fillStyle = "#8cd8e9";
-    const enDocumento = titulo !== undefined;
+    ctx.fillStyle = tonos.rotulo;
     ctx.fillText(texto("frente", enDocumento), frente[0], Math.min(alto - 9, frente[1] + 19));
     // Izquierda y derecha se leen desde el público.
     const izquierda = camara.proyectar([0, -0.44, -plano.alturaEscenario]);
@@ -1083,11 +1099,11 @@ export function dibujar3d(ctx: CanvasRenderingContext2D, plano: Plano, vista: Vi
   const placas = etiquetas(ctx, camara, objetos, { ...opciones, musicos }, vista.modo === "frente", siluetas);
   if (titulo !== undefined) {
     ctx.textAlign = "left";
-    ctx.font = "700 26px Inter, 'Segoe UI', sans-serif";
-    ctx.fillStyle = "#e6f1ff";
+    ctx.font = `700 26px ${letraDibujo(enDocumento)}`;
+    ctx.fillStyle = enDocumento ? "#e6f1ff" : tonos.nombre;
     ctx.fillText(titulo, 26, 36, ancho - 52);
-    ctx.font = "500 13px Inter, 'Segoe UI', sans-serif";
-    ctx.fillStyle = "#8ad9e8";
+    ctx.font = `500 13px ${letraDibujo(enDocumento)}`;
+    ctx.fillStyle = enDocumento ? "#8ad9e8" : tonos.rotulo;
     ctx.fillText(`M-Sound · ${dimensionesDelPlano(plano, true)}`, 26, 58);
   }
   return {

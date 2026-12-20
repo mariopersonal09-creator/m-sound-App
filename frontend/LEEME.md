@@ -4,7 +4,11 @@ Los módulos de campo usan el registro TypeScript de `compartido/servicios/` en 
 
 - `index.html`, `inicio.css` e `inicio.ts`: el inicio, con cuatro entradas (montar, predecir, medir y
   calculadoras) y **Mi cuenta**. También guarda la aplicación para abrirla sin conexión.
-- `estilos.css`: estilos comunes, con la identidad M-Sound azul y negra.
+- `tokens.css` y `sistema.css`: colores, medidas y componentes del inicio, la cuenta, los módulos y el Stage Plot. En cada
+  cálculo los datos van en `.mando` (izquierda) y el resultado en `.obra` (derecha).
+- `fuentes.css`: Syne (títulos) y DM Sans (texto y cifras), incrustadas para funcionar sin conexión. Licencia OFL.
+  Los números van siempre en DM Sans: el cero de Syne se confunde con una «o».
+- `estilos.css`: diseño anterior. Ya ninguna página lo usa.
 - `calculadoras.html` y `main.ts`: lee los campos, los envía al motor local (servicio `calculadoras`) y muestra los
   resultados. **No contiene cálculos**: todos están en `compartido/core/` y tienen pruebas.
 - `mapa_vista.ts`: dibuja en planta el mapa de una caja. Usa una escala de color

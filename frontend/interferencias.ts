@@ -116,9 +116,9 @@ function dibujarCurva(): void {
   Object.assign(canvas.dataset, { izq: m.izq, der: m.der });
 
   // rejilla y ejes, recesivos
-  ctx.font = "12px Inter, 'Segoe UI', system-ui, sans-serif";
+  ctx.font = "12px 'DM Sans', 'Segoe UI', system-ui, sans-serif";
   ctx.fillStyle = color("--tenue");
-  ctx.strokeStyle = "#1c2734";
+  ctx.strokeStyle = "#2a2825";
   ctx.lineWidth = 1;
   for (let db = yMin; db <= yMax; db += 10) {
     ctx.beginPath(); ctx.moveTo(m.izq, py(db)); ctx.lineTo(ancho - m.der, py(db)); ctx.stroke();
@@ -222,7 +222,7 @@ function iniciarEmergenteCurva(): void {
 
 /** Misma rampa validada que el mapa de una caja (un tono, luminosidad monótona). */
 const RAMPA = ["#d6ebff", "#a6d2ff", "#72b6ff", "#3d97ff", "#0f78f0", "#0a5fc2", "#0a4891", "#0b3263"];
-const BAJO_RANGO = "#1a222d";
+const BAJO_RANGO = "#2a2825";
 const ESCALON_DB = 3;
 let ultimoMapa: ResultadoDe<"interferencias", "mapa"> | undefined;
 let geometriaMapa = { x0: 0, y0: 0, escala: 1, izq: 0, arr: 0 };
@@ -258,7 +258,7 @@ function dibujarMapa(): void {
     }
   }
   // ejes recesivos
-  ctx.fillStyle = color("--tenue"); ctx.font = "12px Inter, 'Segoe UI', system-ui, sans-serif";
+  ctx.fillStyle = color("--tenue"); ctx.font = "12px 'DM Sans', 'Segoe UI', system-ui, sans-serif";
   ctx.textAlign = "center"; ctx.textBaseline = "top";
   ctx.fillText(`x (m): ${fmt(x0, 0)} a ${fmt(x1, 0)}`, izq + (x1 - x0) * escala / 2, alto - 20);
   ctx.save(); ctx.translate(14, arr + (y1 - y0) * escala / 2); ctx.rotate(-Math.PI / 2);
@@ -267,7 +267,7 @@ function dibujarMapa(): void {
   for (const c of cajas) {
     ctx.beginPath(); ctx.arc(px(c.x), py(c.y), 7, 0, 2 * Math.PI);
     ctx.fillStyle = color("--texto"); ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = "#0b0f14"; ctx.stroke();
-    ctx.fillStyle = "#0b0f14"; ctx.textBaseline = "middle"; ctx.font = "bold 10px Inter, system-ui, sans-serif";
+    ctx.fillStyle = "#0b0f14"; ctx.textBaseline = "middle"; ctx.font = "bold 10px 'DM Sans', system-ui, sans-serif";
     ctx.fillText(c.nombre, px(c.x), py(c.y) + 0.5);
   }
   ctx.beginPath(); ctx.arc(px(receptor.x), py(receptor.y), 6, 0, 2 * Math.PI);

@@ -428,7 +428,7 @@ function dibujar() {
   ctx.clearRect(0, 0, w, h);
   const escena = dibujar3d(ctx, vista, vista3d(), {
     ancho: w, alto: h, etiquetas: capas.rotulos, guias: capas.guias, haces: capas.haces, fotos: false, musicos: capas.musicos,
-    titulo: capas.titulo ? plano.nombre : undefined,
+    titulo: capas.titulo ? plano.nombre : undefined, documento: false,
   });
   if (informe) depurar(ctx, escena.camara.proyectar, informe);
   document.body.dataset.listo = String(Date.now());
@@ -437,9 +437,9 @@ function dibujar() {
 type Proyectar = (p: Vector) => Vector | null;
 
 function etiqueta(ctx: CanvasRenderingContext2D, x: number, y: number, texto: string, color: string) {
-  ctx.font = "600 13px Inter, 'Segoe UI', sans-serif";
+  ctx.font = "600 13px 'DM Sans', 'Segoe UI', system-ui, sans-serif";
   const ancho = ctx.measureText(texto).width + 10;
-  ctx.fillStyle = "rgba(8, 14, 20, 0.82)";
+  ctx.fillStyle = "rgba(18, 18, 18, 0.86)";
   ctx.fillRect(x, y - 16, ancho, 20);
   ctx.strokeStyle = color; ctx.lineWidth = 1;
   ctx.strokeRect(x + 0.5, y - 15.5, ancho - 1, 19);
@@ -475,7 +475,7 @@ function depurar(ctx: CanvasRenderingContext2D, proyectar: Proyectar, r: Informe
       if (q) etiqueta(ctx, q[0] + 4, q[1] - 2, texto, color);
     }
     const o = proyectar([0, 0, 0]);
-    if (o) etiqueta(ctx, o[0] - 40, o[1] + 22, "0, 0, 0", "#d8e2ea");
+    if (o) etiqueta(ctx, o[0] - 40, o[1] + 22, "0, 0, 0", "#f8f7f4");
   }
   if (capas.cajas) {
     ctx.setLineDash([6, 4]);
@@ -649,3 +649,5 @@ const borrador = localStorage.getItem(CLAVE_PLANO);
 if (guardado) cargarTexto(guardado, "Último plano del banco", enlaceConCapas);
 else if (borrador) cargarTexto(borrador, "Borrador del Stage Plot", enlaceConCapas);
 else usarPlano(planoDemostracion3d(), "Ejemplo", enlaceConCapas);
+// El dibujo usa DM Sans: se repinta cuando la letra ya está lista.
+void Promise.all(["400", "600", "700"].map(peso => document.fonts.load(`${peso} 12px 'DM Sans'`))).then(dibujar);

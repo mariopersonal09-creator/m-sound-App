@@ -4,56 +4,69 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>M Sound · Asistente</title>
-<link rel="stylesheet" href="./estilos.css">
+<meta name="description" content="Pregunta qué pasa si alineas las cajas en un receptor y revisa las cifras del motor.">
+<link rel="stylesheet" href="./sistema.css">
 <link rel="stylesheet" href="./escenario.css">
 <link rel="stylesheet" href="./asistente.css">
 </head>
 <body>
-<header class="cabecera">
-  <p class="marca">M<span>-SOUND</span></p>
-  <h1>Asistente de retardos</h1>
-  <p class="sub">Pregunta qué pasa si alineas las cajas en un receptor. Las cifras salen del motor; las reglas que entienden la pregunta no usan IA y todo funciona sin conexión. <a href="./index.html">← Inicio</a></p>
+<header class="barra-app">
+  <a class="marca" href="./index.html" aria-label="M-Sound, ir al inicio">M<span>-SOUND</span></a>
+  <a href="./index.html">Inicio</a>
 </header>
 
+<div class="titular">
+  <h1>Asistente de retardos</h1>
+  <p class="sub">Pregunta qué pasa si alineas las cajas en un receptor. Responde con cifras calculadas, sin IA y sin conexión.</p>
+</div>
+
 <main>
-  <section class="tarjeta ancha" aria-labelledby="t-archivo">
-    <h2 id="t-archivo">1. Escenario</h2>
-    <div class="fila-botones">
-      <label class="boton-archivo">Abrir escenario…<input id="s-abrir" type="file" accept=".json,application/json"></label>
-      <button type="button" id="s-guardar" disabled>Guardar escenario</button>
-      <button type="button" id="s-verificar" disabled>Verificar sin IA</button>
+  <section class="seccion banco" aria-labelledby="t-archivo">
+    <div class="mando">
+      <h2 id="t-archivo">1. Escenario</h2>
+      <div class="fila-botones">
+        <label class="boton-archivo primario abrir-primero">Abrir escenario…<input id="s-abrir" type="file" accept=".json,application/json"></label>
+        <button type="button" id="s-guardar" disabled>Guardar escenario</button>
+        <button type="button" id="s-verificar" disabled>Verificar sin IA</button>
+      </div>
+      <p class="sub">Escenarios de retardos con cajas puntuales, por ejemplo <code>msound-app/escenarios/10m-frente-a-13-43m.msound.json</code>.</p>
     </div>
-    <p class="sub">Escenarios de retardos con cajas puntuales, por ejemplo <code>msound-app/escenarios/10m-frente-a-13-43m.msound.json</code>.</p>
-    <div id="s-estado" aria-live="polite"><p class="sub">Todavía no hay ningún escenario abierto.</p></div>
-    <h3>Sesión de medición (opcional)</h3>
-    <div class="fila-botones">
-      <label class="boton-archivo">Abrir sesión de medición…<input id="s-medicion" type="file" accept=".json,application/json"></label>
+    <div class="obra">
+      <div id="s-estado" aria-live="polite"><p class="sub">Todavía no hay ningún escenario abierto.</p></div>
+      <h3>Sesión de medición (opcional)</h3>
+      <div class="fila-botones">
+        <label class="boton-archivo">Abrir sesión de medición…<input id="s-medicion" type="file" accept=".json,application/json"></label>
+      </div>
+      <label class="casilla"><input id="s-usar-medido" type="checkbox" checked> Usar las llegadas medidas cuando el receptor las tenga</label>
+      <div id="s-medicion-estado" aria-live="polite"><p class="sub">Sin sesión: el ajuste sale de la geometría (y de la latencia propia, si el escenario la tiene).</p></div>
     </div>
-    <label class="casilla"><input id="s-usar-medido" type="checkbox" checked> Usar las llegadas medidas cuando el receptor las tenga</label>
-    <div id="s-medicion-estado" aria-live="polite"><p class="sub">Sin sesión: el ajuste sale de la geometría (y de la latencia propia, si el escenario la tiene).</p></div>
   </section>
 
-  <section class="tarjeta ancha" aria-labelledby="t-pregunta" id="s-sec-pregunta" hidden>
-    <h2 id="t-pregunta">2. Pregunta</h2>
-    <label>Escribe la pregunta
-      <input id="s-texto" type="text" placeholder="¿Qué pasa al frente y al fondo si alineo las cajas en el centro?">
-    </label>
-    <div class="fila-botones"><button type="button" id="s-preguntar">Preguntar</button></div>
-    <div id="s-interpretacion" aria-live="polite"></div>
-    <h3>O escoge en el menú</h3>
-    <div class="fila-controles">
-      <label>Acción<select id="s-accion">
-        <option value="alinear_en">Alinear en un receptor</option>
-        <option value="evaluar_ab">Comparar A y B guardadas</option>
-      </select></label>
-      <label>Receptor<select id="s-receptor"></select></label>
-      <label>Cota de c (± m/s)<input id="s-cota-c" type="number" step="any" min="0" value="1.2"></label>
-      <label>Cota de posiciones (± m)<input id="s-cota-p" type="number" step="any" min="0" value="0.05"></label>
+  <section class="seccion banco" aria-labelledby="t-pregunta" id="s-sec-pregunta" hidden>
+    <div class="mando">
+      <h2 id="t-pregunta">2. Pregunta</h2>
+      <label>Escribe la pregunta
+        <input id="s-texto" type="text" placeholder="¿Qué pasa al frente y al fondo si alineo las cajas en el centro?">
+      </label>
+      <div class="fila-botones"><button type="button" id="s-preguntar" class="primario">Preguntar</button></div>
     </div>
-    <div class="fila-botones"><button type="button" id="s-calcular">Calcular</button></div>
+    <div class="obra">
+      <div id="s-interpretacion" aria-live="polite"></div>
+      <h3>O escoge en el menú</h3>
+      <div class="fila-controles">
+        <label>Acción<select id="s-accion">
+          <option value="alinear_en">Alinear en un receptor</option>
+          <option value="evaluar_ab">Comparar A y B guardadas</option>
+        </select></label>
+        <label>Receptor<select id="s-receptor"></select></label>
+        <label>Cota de c (± m/s)<input id="s-cota-c" type="number" step="any" min="0" value="1.2"></label>
+        <label>Cota de posiciones (± m)<input id="s-cota-p" type="number" step="any" min="0" value="0.05"></label>
+      </div>
+      <div class="fila-botones"><button type="button" id="s-calcular">Calcular</button></div>
+    </div>
   </section>
 
-  <section class="tarjeta ancha" aria-labelledby="t-respuesta" id="s-sec-respuesta" hidden>
+  <section class="seccion" aria-labelledby="t-respuesta" id="s-sec-respuesta" hidden>
     <h2 id="t-respuesta">3. Respuesta</h2>
     <div id="s-respuesta" aria-live="polite"></div>
     <div class="fila-botones">
@@ -64,7 +77,7 @@
 </main>
 
 <footer class="pie">
-  <p>El asistente está en <code>core/asistente_*.ts</code> y usa el motor de <code>core/retardo.ts</code> a través de <code>core/escenario_motor.ts</code>, con pruebas. Desde la terminal: <code>node scripts/reproducir_ab.mjs &lt;archivo&gt;</code>.</p>
+  <p>Cálculo ideal, en campo directo. Revisa los supuestos antes de usarlo en un evento.</p>
 </footer>
 <script type="module" src="./dist/frontend/asistente.js"></script>
 </body>

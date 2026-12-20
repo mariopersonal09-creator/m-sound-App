@@ -1,13 +1,10 @@
-/* Estilos propios de la página de medición (se suman a estilos.css y escenario.css). */
+/* Medición de tomas (se suma a sistema.css). */
 #m-borrador:empty { display: none; }
-#m-borrador p { margin: 0; }
-.fila-botones .boton-archivo { margin-top: 0; }
-.lienzo { display: block; width: 100%; height: 260px; border-radius: 8px; background: #0d1520; }
-.cajas { border: 1px solid var(--borde); border-radius: 8px; padding: 8px 12px; margin: 12px 0; }
-.cajas legend { color: var(--tenue); font-size: 14px; padding: 0 4px; }
-.cajas label.casilla { display: inline-flex; margin-right: 16px; }
-.simulado { display: inline-block; margin-left: 6px; padding: 0 7px; border-radius: 999px; font-size: 12px; border: 1px solid var(--aviso); color: var(--aviso); }
-.medidor { display: grid; gap: 6px; margin-top: 10px; }
-.barra { height: 10px; border-radius: 5px; background: #1a222d; overflow: hidden; }
-.barra span { display: block; height: 100%; background: var(--azul); }
-.barra span.alto { background: var(--aviso); }
+#m-impulso { height: 260px; }
+.cajas { display: flex; flex-wrap: wrap; gap: 0 var(--space-md); margin: 0; padding: 0; border: 0; min-width: 0; }
+.cajas legend { padding: 0; color: var(--color-muted); font-size: var(--text-sm); }
+.simulado { display: inline-block; margin-left: var(--space-xs); color: var(--color-ink); font-size: var(--text-xs); font-weight: 600; }
+.medidor { display: grid; gap: var(--space-xs); font-variant-numeric: tabular-nums; }
+.barra { height: 12px; background: var(--color-rule); overflow: hidden; }
+.barra span { display: block; height: 100%; background: var(--color-accent); }
+.barra span.alto { background: var(--color-ink); }

@@ -22,7 +22,7 @@ export function dibujarGuias(ctx: CanvasRenderingContext2D, vista: VistaPlanta,
   ctx.lineWidth = 1.5;
   ctx.setLineDash([5, 4]);
   for (const { eje, valor, desde, hasta, central } of resultado.guias) {
-    ctx.strokeStyle = central ? "#72e6ff" : "#85ebbd";
+    ctx.strokeStyle = central ? "#00b4ff" : "#8be0a8";
     trazo(ctx, eje === "x" ? [p([valor, desde]), p([valor, hasta])] : [p([desde, valor]), p([hasta, valor])]);
   }
   ctx.setLineDash([]);
@@ -37,7 +37,7 @@ export function dibujarGuias(ctx: CanvasRenderingContext2D, vista: VistaPlanta,
     trazo(ctx, [origen, [desde[0] + extremo[0], desde[1] + extremo[1]]]);
     trazo(ctx, [destino, [hasta[0] + extremo[0], hasta[1] + extremo[1]]]);
     etiqueta([(desde[0] + hasta[0]) / 2 + (horizontal ? 0 : 18), (desde[1] + hasta[1]) / 2 + (horizontal ? 11 : 0)],
-      (metros < -1e-8 ? "−" : "") + medir(Math.abs(metros)), "#ffe3a3", "#2b2210");
+      (metros < -1e-8 ? "−" : "") + medir(Math.abs(metros)), "#ffd27a", "#1c1b19");
   }
   ctx.restore();
 }
@@ -53,7 +53,7 @@ export function dibujarCota(ctx: CanvasRenderingContext2D, vista: VistaPlanta, c
   if (!linea) return;
   const { desde, hasta } = linea;
   const nx = linea.normal[0] * (invertir ? -1 : 1), ny = linea.normal[1] * (invertir ? -1 : 1);
-  const color = impreso ? "#174475" : "#9dc7ff";
+  const color = impreso ? "#174475" : "#7dcfff";
   ctx.save();
   ctx.strokeStyle = color;
   ctx.lineWidth = impreso ? 1.5 : 1.25;
@@ -63,6 +63,6 @@ export function dibujarCota(ctx: CanvasRenderingContext2D, vista: VistaPlanta, c
   trazo(ctx, [desde, hasta]);
   ctx.setLineDash([]);
   for (const [x, y] of [desde, hasta]) trazo(ctx, [[x - (nx + ny) * 4, y + (nx - ny) * 4], [x + (nx + ny) * 4, y - (nx - ny) * 4]]);
-  etiqueta([(desde[0] + hasta[0]) / 2, (desde[1] + hasta[1]) / 2], medir(longitudCota(cota)), color, impreso ? "#ffffff" : "#15283e");
+  etiqueta([(desde[0] + hasta[0]) / 2, (desde[1] + hasta[1]) / 2], medir(longitudCota(cota)), color, impreso ? "#ffffff" : "#1c1b19");
   ctx.restore();
 }

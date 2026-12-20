@@ -177,3 +177,10 @@ Ya existe `deshacer` en `stage-plot.ts` y el plano se guarda en `localStorage`. 
 - [x] Después de los retardos van notas, revisión, guardado con versiones y documento (idioma, área, hoja, contenido y salida). No hay fases ni pasos numerados.
 - [x] Los avisos de canales llevan a «Ir a los canales»; los demás conservan «Ir al equipo». «Continuar» lleva a guardar y no bloquea si quedan avisos.
 - [x] En celular las medidas del montaje van antes del escenario, igual que en el computador.
+
+## Q. Diseño nuevo en pantalla (2026-12-20)
+- [x] La página y las ventanas usan `tokens.css` y `sistema.css`. El orden y las funciones no cambian.
+- [x] El dibujo 3D, de frente y en planta usa en pantalla los tonos y la letra de la app (`TONOS` y `letraDibujo`).
+- [x] El documento conserva su paleta y su letra: los tres PDF de prueba salen iguales a los de antes.
+- [x] Banco 3D, ficha del músico y muestra de símbolos también usan el diseño nuevo. La ficha lleva dentro sus letras y colores, porque se descarga suelta.
+- [x] La muestra de símbolos se imprime sobre blanco, sin márgenes negros.

@@ -4,27 +4,32 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>M Sound</title>
-<meta name="theme-color" content="#0b0f14">
+<meta name="description" content="Monta el escenario, predice el sonido, mide en el sitio y calcula retardos con M-Sound.">
+<meta name="theme-color" content="#121212">
 <link rel="manifest" href="./msound.webmanifest">
-<link rel="stylesheet" href="./estilos.css">
+<link rel="stylesheet" href="./sistema.css">
 <link rel="stylesheet" href="./inicio.css">
 </head>
 <body class="inicio" hidden>
-<header class="cabecera">
+<header class="barra-app">
   <p class="marca">M<span>-SOUND</span></p>
   <a href="./cuenta.html">Mi cuenta</a>
 </header>
 
-<main>
+<div class="titular">
   <h1>¿Qué vas a hacer?</h1>
+</div>
+
+<main>
   <ul class="entradas">
     <li>
-      <h2><a href="./stage-plot.html">Montar el escenario</a></h2>
+      <h2>Montar el escenario</h2>
       <p>Ubica músicos y equipos, asigna canales y monitores, y saca el PDF para el equipo técnico.</p>
+      <a class="boton primario" href="./stage-plot.html">Abrir el plano</a>
     </li>
     <li>
       <h2>Predecir el sonido</h2>
-      <p>Calcula cómo llega el sonido al público antes de montar.</p>
+      <p>Mira cómo va a llegar al público antes de montar.</p>
       <ul class="opciones">
         <li><a href="./interferencias.html">Interferencias entre dos cajas</a></li>
         <li><a href="./arreglo.html">Arreglo vertical (line array)</a></li>

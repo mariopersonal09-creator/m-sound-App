@@ -1,0 +1,31 @@
+/* Hallmark · tokens de M-Sound: carbón #121212, hueso #F8F7F4 y un solo acento, el azul #00B4FF del logo.
+   Los usan todas las páginas. ficha-musico.html lleva una copia, porque se descarga suelta. */
+:root {
+  --space-3xs: 2px; --space-2xs: 4px; --space-xs: 8px; --space-sm: 12px; --space-md: 16px;
+  --space-lg: 24px; --space-xl: 40px; --space-2xl: 64px; --space-3xl: 96px;
+  --text-xs: 0.8125rem; --text-sm: 0.875rem; --text-md: 1rem; --text-title: 1.0625rem;
+  --text-lg: 1.25rem; --text-section: 1.625rem; --text-dato: 2rem;
+  --text-display: clamp(2.25rem, 5vw, 4rem); --text-portada: clamp(2.75rem, 8.4vw, 7.25rem);
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1); --dur-micro: 160ms;
+  --container: 1360px; --gutter: 40px;
+
+  --color-paper: #121212; --color-paper-2: #1c1b19; --color-paper-3: #181715;
+  --color-ink: #f8f7f4; --color-muted: #aaa69d; --color-rule: #34312d; --color-field: #7d776e;
+  --color-accent: #00b4ff; --color-accent-ink: #121212;
+  --color-focus: #00b4ff;
+  --color-error: #ff8a80; --color-ok: #8be0a8;
+
+  --font-display: Syne, "Segoe UI", system-ui, sans-serif;
+  --font-body: "DM Sans", "Segoe UI", system-ui, sans-serif;
+  --font-code: ui-monospace, Consolas, monospace;
+  --radius: 0;
+
+  /* Nombres que leen los lienzos (interferencias.ts, arreglo.ts y medicion.ts). No los quites.
+     Las dos series están validadas para daltonismo sobre fondo oscuro; la segunda va discontinua. */
+  --texto: #f8f7f4; --tenue: #aaa69d; --cian: #00b4ff; --aviso: #ffd27a;
+  --serie-coherente: #3b8cf5; --serie-incoherente: #c8832a;
+  --serie-a: #3b8cf5; --serie-b: #c8832a;
+  color-scheme: dark;
+}
+@media (max-width: 60rem) { :root { --gutter: 24px; } }
+@media (max-width: 40rem) { :root { --gutter: 16px; --space-xl: 32px; } }

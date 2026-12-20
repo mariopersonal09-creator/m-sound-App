@@ -10,7 +10,7 @@ import { servicio, type ResultadoDe } from "./servidor.ts";
 
 /** De más nivel (claro) a menos nivel (oscuro). Un tono, luminosidad monótona. */
 const RAMPA = ["#d6ebff", "#a6d2ff", "#72b6ff", "#3d97ff", "#0f78f0", "#0a5fc2", "#0a4891", "#0b3263"];
-const BAJO_RANGO = "#1a222d";
+const BAJO_RANGO = "#2a2825";
 const ESCALON_DB = 3;
 
 export interface Contexto {
@@ -64,9 +64,9 @@ function dibujar(canvas: HTMLCanvasElement): void {
   }
 
   // Ejes: marcas cada 5 m, texto en tono secundario.
-  ctx.fillStyle = "#9aa6b8";
+  ctx.fillStyle = "#aaa69d";
   ctx.strokeStyle = "rgba(230,233,242,0.12)";
-  ctx.font = "11px Inter, Segoe UI, system-ui, sans-serif";
+  ctx.font = "11px 'DM Sans', 'Segoe UI', system-ui, sans-serif";
   ctx.textAlign = "center";
   for (let x = Math.ceil(x0 / 5) * 5; x <= x1; x += 5) {
     ctx.beginPath(); ctx.moveTo(px(x), margen.arr); ctx.lineTo(px(x), alto - margen.aba); ctx.stroke();
@@ -80,8 +80,8 @@ function dibujar(canvas: HTMLCanvasElement): void {
 
   // Caja y su eje (si está dentro del dibujo).
   const cx = px(caja.x), cy = py(caja.y);
-  ctx.strokeStyle = "#e6e9f2";
-  ctx.fillStyle = "#e6e9f2";
+  ctx.strokeStyle = "#f8f7f4";
+  ctx.fillStyle = "#f8f7f4";
   ctx.lineWidth = 2;
   ctx.beginPath();
   ctx.moveTo(cx, cy);

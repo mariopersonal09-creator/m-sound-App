@@ -170,7 +170,9 @@ function linea(ctx: CanvasRenderingContext2D, x1: number, y1: number, x2: number
   ctx.stroke();
 }
 
-const fuenteOrientacion = "600 11px Inter, 'Segoe UI', sans-serif";
+/** En pantalla, la letra de la app (tokens.css). El documento conserva la suya para no mover los textos impresos. */
+export const letraDibujo = (documento: boolean) => documento ? "Inter, 'Segoe UI', sans-serif" : "'DM Sans', 'Segoe UI', system-ui, sans-serif";
+const fuenteOrientacion = (documento: boolean) => `600 11px ${letraDibujo(documento)}`;
 const distanciaRotuloPublico = 34;
 
 function rejilla(ctx: CanvasRenderingContext2D, vista: Vista, plano: Plano, exportado: boolean, conLineas = true) {
@@ -180,10 +182,10 @@ function rejilla(ctx: CanvasRenderingContext2D, vista: Vista, plano: Plano, expo
   const minimo = Math.max(1, 28 / escala, Math.max(plano.ancho, plano.fondo) / 20);
   const paso = [1, 2, 5, 10, 20, 50, 100].find(valor => valor >= minimo) ?? 100;
 
-  ctx.fillStyle = exportado ? "#f3f7fb" : "#121e2b";
+  ctx.fillStyle = exportado ? "#f3f7fb" : "#1c1b19";
   ctx.fillRect(izquierda, arriba, ancho, alto);
-  ctx.strokeStyle = exportado ? "#dce3e9" : "#202d3a";
-  ctx.fillStyle = exportado ? "#415974" : "#a0b2c8";
+  ctx.strokeStyle = exportado ? "#dce3e9" : "#2a2825";
+  ctx.fillStyle = exportado ? "#415974" : "#aaa69d";
   ctx.font = "11px ui-monospace, monospace";
   ctx.textAlign = "center";
   // Sin rejilla quedan el contorno, la línea central, el frente y las medidas totales.
@@ -199,16 +201,16 @@ function rejilla(ctx: CanvasRenderingContext2D, vista: Vista, plano: Plano, expo
     if (py - arriba > 18 && frente - py > 16) ctx.fillText(cota(y), izquierda - 7, py + 4);
   }
   ctx.save();
-  ctx.strokeStyle = exportado ? "#aebbc8" : "#384a5b";
+  ctx.strokeStyle = exportado ? "#aebbc8" : "#4a463f";
   ctx.setLineDash([10, 4, 2, 4]);
   linea(ctx, izquierda + ancho / 2, arriba, izquierda + ancho / 2, frente);
   ctx.restore();
   ctx.fillStyle = exportado ? "#0067a51f" : "#4abdff24";
   ctx.fillRect(izquierda, frente - 5, ancho, 5);
-  ctx.fillStyle = exportado ? "#415974" : "#a0b2c8";
-  ctx.strokeStyle = exportado ? "#6e89a5" : "#6b86a1";
+  ctx.fillStyle = exportado ? "#415974" : "#aaa69d";
+  ctx.strokeStyle = exportado ? "#6e89a5" : "#7d776e";
   ctx.strokeRect(izquierda, arriba, ancho, alto);
-  ctx.strokeStyle = exportado ? "#0067a5" : "#4abdff";
+  ctx.strokeStyle = exportado ? "#0067a5" : "#00b4ff";
   ctx.lineWidth = 3;
   linea(ctx, izquierda, frente, derecha, frente);
   ctx.lineWidth = 1;
@@ -218,9 +220,9 @@ function rejilla(ctx: CanvasRenderingContext2D, vista: Vista, plano: Plano, expo
   ctx.textAlign = "right";
   ctx.fillText(cota(plano.fondo), izquierda - 7, arriba + 4);
   ctx.textAlign = "center";
-  ctx.font = fuenteOrientacion;
+  ctx.font = fuenteOrientacion(exportado);
   ctx.fillText(texto("fondo", exportado), izquierda + ancho / 2, arriba - 10);
-  ctx.fillStyle = exportado ? "#004f80" : "#79d3ff";
+  ctx.fillStyle = exportado ? "#004f80" : "#00b4ff";
   ctx.fillText(texto("frente", exportado), izquierda + ancho / 2, frente + distanciaRotuloPublico);
   // Izquierda y derecha se leen desde el público.
   if (ancho > (exportado ? 520 : 300)) {
@@ -242,9 +244,9 @@ function marcador(ctx: CanvasRenderingContext2D, marca: Marca, seleccionado: boo
   if (seleccionado) {
     ctx.beginPath();
     ctx.roundRect(-ancho / 2 - 5, -alto / 2 - 5, ancho + 10, alto + 10, 7);
-    ctx.fillStyle = "#52dbf722";
+    ctx.fillStyle = "#00b4ff22";
     ctx.fill();
-    ctx.strokeStyle = "#a4edff";
+    ctx.strokeStyle = "#00b4ff";
     ctx.lineWidth = 1.5;
     ctx.stroke();
   }
@@ -301,7 +303,7 @@ function marcosDeGrupos(ctx: CanvasRenderingContext2D, vista: Vista, plano: Plan
     ctx.fill();
     ctx.stroke();
     ctx.setLineDash([]);
-    ctx.font = `700 ${exportado ? 14 : 12}px Inter, 'Segoe UI', sans-serif`;
+    ctx.font = `700 ${exportado ? 14 : 12}px ${letraDibujo(exportado)}`;
     const ancho = ctx.measureText(nombre).width + 12, alto = exportado ? 20 : 18;
     ctx.restore();
     const x = Math.max(4, x0);
@@ -314,8 +316,8 @@ function marcosDeGrupos(ctx: CanvasRenderingContext2D, vista: Vista, plano: Plan
       ctx.beginPath();
       ctx.roundRect(etiqueta.x, etiqueta.y, ancho, alto, 4);
       ctx.fill();
-      ctx.fillStyle = exportado ? "#ffffff" : "#0b131d";
-      ctx.font = `700 ${exportado ? 14 : 12}px Inter, 'Segoe UI', sans-serif`;
+      ctx.fillStyle = exportado ? "#ffffff" : "#121212";
+      ctx.font = `700 ${exportado ? 14 : 12}px ${letraDibujo(exportado)}`;
       ctx.textAlign = "left";
       ctx.fillText(nombre, etiqueta.x + 6, etiqueta.y + alto * 0.7, ancho - 8);
       ctx.restore();
@@ -329,19 +331,19 @@ function dibujarArea(ctx: CanvasRenderingContext2D, vista: Vista, area: AreaImpr
   const y = vista.arriba + vista.alto - (area.y + area.fondo) * vista.escala;
   const ancho = area.ancho * vista.escala, alto = area.fondo * vista.escala;
   ctx.save();
-  ctx.fillStyle = "#4abdff14";
-  ctx.strokeStyle = "#4abdff";
+  ctx.fillStyle = "#00b4ff14";
+  ctx.strokeStyle = "#00b4ff";
   ctx.lineWidth = 1.5;
   ctx.setLineDash([8, 5]);
   ctx.fillRect(x, y, ancho, alto);
   ctx.strokeRect(x, y, ancho, alto);
   ctx.setLineDash([]);
   const texto = `${cota(area.ancho)} × ${cota(area.fondo)}`;
-  ctx.font = "700 12px Inter, 'Segoe UI', sans-serif";
+  ctx.font = `700 12px ${letraDibujo(false)}`;
   const w = ctx.measureText(texto).width + 12;
-  ctx.fillStyle = "#4abdff";
+  ctx.fillStyle = "#00b4ff";
   ctx.fillRect(x, y - 18, w, 18);
-  ctx.fillStyle = "#0b131d";
+  ctx.fillStyle = "#121212";
   ctx.textAlign = "left";
   ctx.fillText(texto, x + 6, y - 5);
   ctx.restore();
@@ -366,16 +368,16 @@ function dibujarMedicion(ctx: CanvasRenderingContext2D, vista: Vista, { a, b }: 
     ctx.arc(bx, by, 4, 0, Math.PI * 2);
     ctx.fill();
     const texto = `${conUnidad(distanciaEntre(a, b))}  (Δx ${cota(Math.abs(b[0] - a[0]))} · Δy ${cota(Math.abs(b[1] - a[1]))})`;
-    ctx.font = "700 12px Inter, 'Segoe UI', sans-serif";
+    ctx.font = `700 12px ${letraDibujo(false)}`;
     const w = ctx.measureText(texto).width + 14;
     const x = Math.max(4, Math.min(ancho - w - 4, vista.izquierda + vista.ancho - w, (ax + bx) / 2 - w / 2));
     const y = Math.max(4, vista.arriba + 2, Math.min(alto - 24, vista.arriba + vista.alto - 24, (ay + by) / 2 - 26));
-    ctx.fillStyle = "#2b2210";
+    ctx.fillStyle = "#1c1b19";
     ctx.beginPath();
     ctx.roundRect(x, y, w, 20, 4);
     ctx.fill();
     ctx.stroke();
-    ctx.fillStyle = "#ffe3a3";
+    ctx.fillStyle = "#ffd27a";
     ctx.textAlign = "left";
     ctx.fillText(texto, x + 7, y + 14);
   }
@@ -437,9 +439,9 @@ function dibujarEtiqueta(ctx: CanvasRenderingContext2D, vista: Vista, anchoLienz
   const { centro: [x, y], elemento, limites } = marca;
   const { nombre, detalle, canales } = rotuloDeEquipoEnPlanta(elemento, seleccionado, exportado);
   const fotoRotulo = seleccionado ? marca.fotoRotulo : undefined;
-  const fuente = `600 ${exportado ? 14 : anchoLienzo < 460 ? 11 : 12}px Inter, 'Segoe UI', sans-serif`;
-  const fuenteDetalle = `500 ${exportado ? 12 : 10}px Inter, 'Segoe UI', sans-serif`;
-  const fuenteCanal = `700 ${exportado ? 12 : 10}px Inter, 'Segoe UI', sans-serif`;
+  const fuente = `600 ${exportado ? 14 : anchoLienzo < 460 ? 11 : 12}px ${letraDibujo(exportado)}`;
+  const fuenteDetalle = `500 ${exportado ? 12 : 10}px ${letraDibujo(exportado)}`;
+  const fuenteCanal = `700 ${exportado ? 12 : 10}px ${letraDibujo(exportado)}`;
   ctx.save();
   const inicioTexto = fotoRotulo ? 31 : 10;
   ctx.font = fuenteCanal;
@@ -462,7 +464,7 @@ function dibujarEtiqueta(ctx: CanvasRenderingContext2D, vista: Vista, anchoLienz
   ocupadas.push(caja);
   const anchoCaja = caja.ancho, altoCaja = caja.alto;
   const acento = colorDePlano(elemento.tipo, exportado);
-  ctx.strokeStyle = exportado ? "#617180" : "#8296a9";
+  ctx.strokeStyle = exportado ? "#617180" : "#7d776e";
   ctx.lineWidth = seleccionado ? 1.15 : 0.85;
   const destinoX = Math.max(caja.x, Math.min(caja.x + anchoCaja, x));
   const destinoY = Math.max(caja.y, Math.min(caja.y + altoCaja, y));
@@ -472,9 +474,9 @@ function dibujarEtiqueta(ctx: CanvasRenderingContext2D, vista: Vista, anchoLienz
   linea(ctx, x + dx * fraccion, y + dy * fraccion, destinoX, destinoY);
   ctx.beginPath();
   ctx.roundRect(caja.x, caja.y, anchoCaja, altoCaja, 4);
-  ctx.fillStyle = exportado ? "#ffffff" : seleccionado ? "#163847" : "#101a28";
+  ctx.fillStyle = exportado ? "#ffffff" : seleccionado ? "#1c1b19" : "#121212";
   ctx.fill();
-  ctx.strokeStyle = seleccionado ? "#a4edff" : exportado ? "#a9b5bf" : "#3d5060";
+  ctx.strokeStyle = seleccionado ? "#00b4ff" : exportado ? "#a9b5bf" : "#4a463f";
   ctx.stroke();
   ctx.fillStyle = acento;
   if (!soloCanal) ctx.fillRect(caja.x + 4, caja.y + 5, 2, detalle ? 10 : altoCaja - 10);
@@ -486,26 +488,26 @@ function dibujarEtiqueta(ctx: CanvasRenderingContext2D, vista: Vista, anchoLienz
   const yPrincipal = caja.y + (detalle ? 10 : altoCaja / 2);
   ctx.textBaseline = "middle";
   if (!soloCanal) {
-    ctx.fillStyle = exportado ? "#14273a" : "#e6e9f2";
+    ctx.fillStyle = exportado ? "#14273a" : "#f8f7f4";
     ctx.textAlign = "left";
     const w = anchoCaja - inicioTexto - 6 - (anchoCanal ? anchoCanal + 5 : 0);
     ctx.fillText(textoEnAncho(ctx, nombre, w), caja.x + inicioTexto, yPrincipal);
   }
   if (canales) {
     const xCanal = caja.x + anchoCaja - anchoCanal - (soloCanal ? 4 : 3);
-    ctx.fillStyle = exportado ? "#edf0f3" : "#273646";
+    ctx.fillStyle = exportado ? "#edf0f3" : "#34312d";
     ctx.beginPath();
     ctx.roundRect(xCanal, yPrincipal - 6.5, anchoCanal, 13, 3);
     ctx.fill();
     ctx.font = fuenteCanal;
-    ctx.fillStyle = exportado ? "#14273a" : "#e5eef7";
+    ctx.fillStyle = exportado ? "#14273a" : "#f8f7f4";
     ctx.textAlign = "center";
     ctx.fillText(canales, xCanal + anchoCanal / 2, yPrincipal);
   }
   if (detalle) {
     ctx.font = fuenteDetalle;
     ctx.textAlign = "left";
-    ctx.fillStyle = exportado ? "#415974" : "#b4c6d8";
+    ctx.fillStyle = exportado ? "#415974" : "#aaa69d";
     ctx.fillText(textoEnAncho(ctx, detalle, anchoCaja - inicioTexto - 6), caja.x + inicioTexto, caja.y + 24);
   }
   ctx.restore();
@@ -561,7 +563,7 @@ export function dibujarPlano(ctx: CanvasRenderingContext2D, plano: Plano, ancho:
   hoja?: { vista: Vista; referencias: ReadonlyMap<string, ReferenciaHoja> }) {
   const base = hoja?.vista ?? vistaPlano(plano, ancho, alto, exportado);
   const vista = !exportado && edicion ? aplicarCamara(base, ancho, alto, edicion.camara) : base;
-  ctx.fillStyle = exportado ? "#ffffff" : "#0b131d";
+  ctx.fillStyle = exportado ? "#ffffff" : "#121212";
   ctx.fillRect(0, 0, ancho, alto);
   if (exportado && !hoja) {
     ctx.textAlign = "left";
@@ -576,7 +578,7 @@ export function dibujarPlano(ctx: CanvasRenderingContext2D, plano: Plano, ancho:
   if (plano.capas && !plano.capas.length) {
     ctx.save();
     ctx.fillStyle = exportado ? "#8a4b00" : "#ffd27a";
-    ctx.font = `700 ${exportado ? 16 : 13}px Inter, 'Segoe UI', sans-serif`;
+    ctx.font = `700 ${exportado ? 16 : 13}px ${letraDibujo(exportado)}`;
     ctx.textAlign = "center";
     ctx.fillText(texto("capasOcultas", exportado), vista.izquierda + vista.ancho / 2, vista.arriba + vista.alto / 2, vista.ancho - 16);
     ctx.restore();
@@ -596,7 +598,7 @@ export function dibujarPlano(ctx: CanvasRenderingContext2D, plano: Plano, ancho:
   ocupadas.push({ x: vista.izquierda + vista.ancho / 2 - 26, y: vista.arriba - 24, ancho: 52, alto: 18 });
   if (hoja) {
     ctx.save();
-    ctx.font = fuenteOrientacion;
+    ctx.font = fuenteOrientacion(exportado);
     const ancho = ctx.measureText(texto("frente", exportado)).width;
     ctx.restore();
     const base = vista.arriba + vista.alto + distanciaRotuloPublico;
@@ -625,7 +627,7 @@ export function dibujarPlano(ctx: CanvasRenderingContext2D, plano: Plano, ancho:
   const etiqueta = (punto: readonly [number, number], nombre: string, color: string, fondo: string, evitar = false, reservar = false) => {
     if (punto[0] < 0 || punto[0] > ancho || punto[1] < 0 || punto[1] > alto) return;
     ctx.save();
-    ctx.font = `700 ${exportado ? 12 : 11}px Inter, 'Segoe UI', sans-serif`;
+    ctx.font = `700 ${exportado ? 12 : 11}px ${letraDibujo(exportado)}`;
     const w = Math.min(ctx.measureText(nombre).width + 12, ancho - 8, 240);
     const h = 16;
     const caja = evitar ? situarEtiqueta(...punto, w, h, ancho, { arriba: exportado && !hoja ? 92 : 4, abajo: alto - 4 }, ocupadas, 40) : {
@@ -649,7 +651,7 @@ export function dibujarPlano(ctx: CanvasRenderingContext2D, plano: Plano, ancho:
     const tramos = puntos.slice(1).map((b, i) => ({ a: puntos[i], b, largo: distanciaEntre(puntos[i], b) }));
     const { a, b } = tramos.reduce((mejor, tramo) => tramo.largo > mejor.largo ? tramo : mejor);
     const ancla = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2] as const;
-    etiqueta(ancla, "CH " + canales, colores[color % colores.length], exportado ? "#ffffff" : "#211a32", true);
+    etiqueta(ancla, "CH " + canales, colores[color % colores.length], exportado ? "#ffffff" : "#121212", true);
   }
   const cotas = plano.ocultarCotas ? [] : plano.cotas ?? [];
   for (const cota of cotas) {
@@ -680,12 +682,12 @@ export function dibujarPlano(ctx: CanvasRenderingContext2D, plano: Plano, ancho:
   if (elegido && !exportado && edicion?.mostrarGiro !== false) {
     const { cx, cy, x, y } = manijaGiro(vista, elegido.elemento);
     ctx.save();
-    ctx.strokeStyle = "#7fe4ff";
+    ctx.strokeStyle = "#00b4ff";
     ctx.lineWidth = 1.5;
     linea(ctx, cx, cy, x, y);
     ctx.beginPath();
     ctx.arc(x, y, 7, 0, Math.PI * 2);
-    ctx.fillStyle = "#17485b";
+    ctx.fillStyle = "#121212";
     ctx.fill();
     ctx.stroke();
     ctx.restore();
@@ -693,8 +695,8 @@ export function dibujarPlano(ctx: CanvasRenderingContext2D, plano: Plano, ancho:
   if (!exportado && edicion?.rectangulo) {
     const { x, y, ancho, alto } = edicion.rectangulo;
     ctx.save();
-    ctx.fillStyle = "#70d4ed22";
-    ctx.strokeStyle = "#a4edff";
+    ctx.fillStyle = "#00b4ff22";
+    ctx.strokeStyle = "#00b4ff";
     ctx.setLineDash([5, 3]);
     ctx.fillRect(x, y, ancho, alto);
     ctx.strokeRect(x, y, ancho, alto);
