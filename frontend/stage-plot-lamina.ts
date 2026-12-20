@@ -1,5 +1,5 @@
 import { distribuirHoja, referenciasHoja } from "./stage-plot-hoja.ts";
-import { planoVisible, recortarPlano, tipos, gruposEquipo, type Plano } from "./stage-plot-modelo.ts";
+import { largoAlFrente, planoVisible, recortarPlano, tipos, gruposEquipo, type Plano } from "./stage-plot-modelo.ts";
 import { conUnidad, dibujarPlano, dimensionesDelPlano } from "./stage-plot-lienzo.ts";
 import { dibujarSimbolo, tamanoDeSimbolo } from "./stage-plot-planta.ts";
 import { colorDePlano } from "./stage-plot-simbolos.ts";
@@ -74,7 +74,8 @@ export function laminasPlanta(completo: Plano, conFotos = true) {
       ctx.clip();
       const factor = d.mmPorMetro * 4;
       const ancho = plano.ancho * factor, alto = plano.fondo * factor;
-      const vista = { izquierda: (anchoGrafico - ancho) / 2, arriba: (altoGrafico - alto) / 2 - 8, ancho, alto, escala: factor };
+      const publico = largoAlFrente(plano) * factor, lados = (plano.lados ?? 0) * factor, atras = (plano.atras ?? 0) * factor;
+      const vista = { izquierda: (anchoGrafico - ancho) / 2, arriba: (altoGrafico - alto - publico + atras) / 2 - 8, ancho, alto, escala: factor, publico, lados, atras };
       dibujarPlano(ctx, plano, anchoGrafico, altoGrafico, undefined, true, conFotos, undefined, undefined, undefined, { vista, referencias: porEquipo });
       ctx.restore();
     }

@@ -59,7 +59,7 @@ const camposPlano: Record<string, string> = {
   cotas: "cotas", ocultarCotas: "visibilidad de las cotas", cableado: "cableado y stage box",
 };
 const tratadosElemento = new Set(["id", "x", "y", "z", "giro", "ancho", "fondo", "alto", "etiqueta", "modeloComercial", "entradas", "grupo", "vatios", "circuito", "notas", "musico", "alturaSoporte"]);
-const tratadosPlano = new Set(["formato", "version", "nombre", "ancho", "fondo", "alturaEscenario", "elementos", "salidas", "energia", "retardos", "notas", "rider", "mostrarMusicos"]);
+const tratadosPlano = new Set(["formato", "version", "nombre", "ancho", "fondo", "alturaEscenario", "publico", "lados", "atras", "adelante", "elementos", "salidas", "energia", "retardos", "notas", "rider", "mostrarMusicos"]);
 
 function otrosCampos(anterior: object, actual: object, tratados: Set<string>, nombres: Record<string, string>): string[] {
   const a = anterior as Record<string, unknown>, b = actual as Record<string, unknown>;
@@ -82,6 +82,10 @@ export function compararPlanos(anterior: Plano, actual: Plano): string[] {
   if (anterior.ancho !== actual.ancho || anterior.fondo !== actual.fondo || anterior.alturaEscenario !== actual.alturaEscenario) {
     cambios.push(`Escenario: ${n(anterior.ancho)} × ${n(anterior.fondo)} m, tarima ${n(anterior.alturaEscenario)} m → ${n(actual.ancho)} × ${n(actual.fondo)} m, tarima ${n(actual.alturaEscenario)} m.`);
   }
+  if ((anterior.publico ?? 0) !== (actual.publico ?? 0)) cambios.push(`Zona de público: ${n(anterior.publico ?? 0)} m → ${n(actual.publico ?? 0)} m.`);
+  if ((anterior.lados ?? 0) !== (actual.lados ?? 0)) cambios.push(`Espacio a los lados: ${n(anterior.lados ?? 0)} m → ${n(actual.lados ?? 0)} m.`);
+  if ((anterior.atras ?? 0) !== (actual.atras ?? 0)) cambios.push(`Espacio de atrás: ${n(anterior.atras ?? 0)} m → ${n(actual.atras ?? 0)} m.`);
+  if ((anterior.adelante ?? 0) !== (actual.adelante ?? 0)) cambios.push(`Espacio de adelante: ${n(anterior.adelante ?? 0)} m → ${n(actual.adelante ?? 0)} m.`);
   const antes = new Map(anterior.elementos.map(elemento => [elemento.id, elemento]));
   const ahora = new Map(actual.elementos.map(elemento => [elemento.id, elemento]));
   for (const [id, elemento] of ahora) if (!antes.has(id)) cambios.push(`Añadido: ${etiquetaElemento(elemento)}.`);

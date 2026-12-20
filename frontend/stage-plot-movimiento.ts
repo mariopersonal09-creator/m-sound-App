@@ -1,4 +1,4 @@
-import { coordenada, girarGrupo, MAX_Z, PASO_REJILLA, sobreTablero, zSobreTarima, type Elemento, type Plano } from "./stage-plot-modelo.ts";
+import { cabeEnPlano, cimaDe, coordenada, enEscenario, girarGrupo, limitesPlano, MAX_Z, MIN_Z_ESCUCHA, PASO_REJILLA, pisoEn, sobreTablero, tieneZonas, zDeApoyo, zSobreTarima, type Elemento, type Plano } from "./stage-plot-modelo.ts";
 
 /** Posición y giro de un elemento en un momento dado, para poder deshacer un arrastre cancelado. */
 export interface Postura {
@@ -22,16 +22,26 @@ export function cargaDeTarima(plano: Plano, tarima: Elemento): Elemento[] {
   });
 }
 
+/**
+ * Z de una tarima que se quiere dejar en `z`. Si pisa el borde del escenario y parte de su carga quedaría por debajo de ese piso,
+ * la tarima se apoya sobre el escenario: así la carga no se entierra ni se separa de ella.
+ */
+export function nivelDeTarima(plano: Plano, tarima: Elemento, carga: readonly Elemento[], z: number): number {
+  return carga.some(e => z + tarima.alto < pisoEn(plano, e.x, e.y) - 1e-9) ? Math.max(0, z) : z;
+}
+
 /** Capturar antes del cambio para no confundir la carga con alturas manuales. */
 export function editarTarima(plano: Plano, t: Elemento, eje: "z" | "ancho" | "fondo" | "alto" | "giro", valor: number): boolean {
   const carga = cargaDeTarima(plano, t);
   const anterior = t[eje];
   t[eje] = valor;
+  if (eje === "z" || eje === "alto") t.z = nivelDeTarima(plano, t, carga, t.z);
   if (carga.length && t.z + t.alto > MAX_Z + 1e-6) {
     t[eje] = anterior;
     return false;
   }
-  for (const e of carga) e.z = zSobreTarima(plano, { ...e, z: 0 }) ?? 0;
+  // Al subir o bajar, la carga va con su tarima aunque esté justo en el filo. Al angostarla o girarla, lo que deja de estar encima baja.
+  for (const e of carga) e.z = eje === "z" ? Math.max(zDeApoyo(plano, e), cimaDe(t)) : zDeApoyo(plano, e);
   return true;
 }
 
@@ -58,7 +68,7 @@ export function girarConCarga(plano: Plano, elemento: Elemento, grados: number):
     const dx = otro.x - cx, dy = otro.y - cy;
     return [redondear(cx + dx * Math.cos(angulo) - dy * Math.sin(angulo)), redondear(cy + dx * Math.sin(angulo) + dy * Math.cos(angulo))] as const;
   });
-  if (nuevos.some(([x, y]) => x < 0 || x > plano.ancho || y < 0 || y > plano.fondo)) return false;
+  if (nuevos.some(([x, y]) => !cabeEnPlano(plano, x, y))) return false;
   todos.forEach((otro, i) => {
     [otro.x, otro.y] = nuevos[i];
     otro.giro = otro === elemento ? grados : ((otro.giro + delta) % 360 + 360) % 360;
@@ -93,9 +103,10 @@ export function moverEnGrupo(plano: Plano, elemento: Elemento, x0: number, y0: n
   elemento.x = nuevaX;
   elemento.y = nuevaY;
   if (!otros.length) return;
+  const { x0: izquierda, x1: derecha, y0: frente, y1: fondo } = limitesPlano(plano);
   for (const otro of otros) {
-    dx = Math.max(-otro.x, Math.min(plano.ancho - otro.x, dx));
-    dy = Math.max(-otro.y, Math.min(plano.fondo - otro.y, dy));
+    dx = Math.max(izquierda - otro.x, Math.min(derecha - otro.x, dx));
+    dy = Math.max(frente - otro.y, Math.min(fondo - otro.y, dy));
   }
   const redondear = (valor: number) => Math.round(valor * 1e6) / 1e6;
   elemento.x = redondear(x0 + dx);
@@ -106,12 +117,52 @@ export function moverEnGrupo(plano: Plano, elemento: Elemento, x0: number, y0: n
   }
 }
 
-/** Al mover un equipo sobre una tarima auxiliar se apoya en su cima; al sacarlo vuelve al piso. */
-export function apoyarEnTarimas(plano: Plano, elemento: Elemento): void {
-  for (const miembro of miembrosDe(plano, elemento)) {
-    const z = zSobreTarima(plano, miembro);
+/** Al mover un equipo sobre una tarima auxiliar se apoya en su cima; al sacarlo vuelve al piso del lugar. Una tarima lleva su carga al cambiar de piso. */
+export function apoyarEnTarimas(plano: Plano, elemento: Elemento, miembros = miembrosDe(plano, elemento)): void {
+  for (const tarima of miembros) if (tarima.tipo === "tarima") {
+    const z = nivelDeTarima(plano, tarima, cargaDeTarima(plano, tarima), zSobreTarima(plano, tarima) ?? tarima.z);
+    if (z !== tarima.z) editarTarima(plano, tarima, "z", z);
+  }
+  for (const miembro of miembros) {
+    const z = miembro.tipo === "tarima" ? undefined : zSobreTarima(plano, miembro);
     if (z !== undefined) miembro.z = z;
   }
+}
+
+/**
+ * Cambia las medidas del escenario o de sus zonas con `cambiar` y deja el plano válido: lo que queda fuera pasa al borde,
+ * y lo que cambia de piso (o pisaba uno que cambió de altura) vuelve a quedar apoyado. Devuelve cuántos equipos movió al borde.
+ */
+export function redimensionar(plano: Plano, cambiar: () => void): number {
+  const alturaPrevia = plano.alturaEscenario;
+  const previos = plano.elementos.map(e => ({ e, dentro: enEscenario(plano, e.x, e.y), apoyado: Math.abs(zDeApoyo(plano, e) - e.z) < 1e-6 }));
+  cambiar();
+  const { x0, x1, y0, y1 } = limitesPlano(plano);
+  let movidos = 0;
+  for (const { e } of previos) {
+    if (!cabeEnPlano(plano, e.x, e.y)) movidos++;
+    e.x = Math.max(x0, Math.min(x1, e.x));
+    e.y = Math.max(y0, Math.min(y1, e.y));
+  }
+  const cambioAltura = plano.alturaEscenario !== alturaPrevia;
+  // Quien escucha desde el piso del recinto conserva su altura sobre él.
+  const escucha = plano.retardos?.escucha;
+  if (cambioAltura && escucha && !enEscenario(plano, escucha.x, escucha.y)) {
+    const z = Math.round((escucha.z + alturaPrevia - plano.alturaEscenario) * 1e6) / 1e6;
+    escucha.z = Math.max(MIN_Z_ESCUCHA, Math.min(MAX_Z, z));
+  }
+  let tarimaMovida = false;
+  // Las tarimas van primero: de ellas depende la altura de lo que cargan.
+  for (const esTarima of [true, false]) for (const { e, dentro, apoyado } of previos) {
+    if ((e.tipo === "tarima") !== esTarima) continue;
+    const ahora = enEscenario(plano, e.x, e.y), piso = pisoEn(plano, e.x, e.y);
+    const cambia = dentro !== ahora || (cambioAltura && !ahora) || (tarimaMovida && !esTarima);
+    const z = apoyado && cambia ? zDeApoyo(plano, e) : Math.max(piso, e.z);
+    if (z === e.z) continue;
+    e.z = z;
+    if (esTarima) tarimaMovida = true;
+  }
+  return movidos;
 }
 
 /** Altura sobre la cima de una tarima dentro de la cual un equipo se pega a ella al arrastrarlo en la vista de frente, en metros. */
@@ -123,23 +174,30 @@ export const IMAN_TARIMA = 0.2;
  */
 export function arrastrarEn3d(plano: Plano, elemento: Elemento, [px, py, pz]: readonly [number, number, number], zInicial: number): void {
   const [x0, y0] = [elemento.x, elemento.y];
-  if (Math.abs(px - elemento.x) > 1e-8) elemento.x = coordenada(px, plano.ancho, plano.rejilla);
-  if (Math.abs(py - elemento.y) > 1e-8) elemento.y = coordenada(py, plano.fondo, plano.rejilla);
+  const { x0: izquierda, x1, y0: frente, y1 } = limitesPlano(plano);
+  if (Math.abs(px - elemento.x) > 1e-8) elemento.x = coordenada(px, x1, plano.rejilla, izquierda);
+  if (Math.abs(py - elemento.y) > 1e-8) elemento.y = coordenada(py, y1, plano.rejilla, frente);
   moverEnGrupo(plano, elemento, x0, y0);
   // Un temblor vertical menor que medio paso de rejilla no cuenta como cambio de altura.
   const tolerancia = plano.rejilla ? PASO_REJILLA / 2 : 0.01;
+  const piso = pisoEn(plano, elemento.x, elemento.y);
+  const horizontal = Math.abs(pz - zInicial) < tolerancia;
+  const companeros = miembrosDe(plano, elemento).filter(otro => otro !== elemento);
   if (elemento.tipo === "tarima") {
-    editarTarima(plano, elemento, "z", Math.abs(pz - zInicial) < tolerancia ? zInicial : coordenada(pz, MAX_Z, plano.rejilla));
+    editarTarima(plano, elemento, "z", horizontal ? zSobreTarima(plano, { ...elemento, z: zInicial }) ?? zInicial : coordenada(pz, MAX_Z, plano.rejilla, piso));
+    if (tieneZonas(plano)) apoyarEnTarimas(plano, elemento, companeros);
     return;
   }
-  if (Math.abs(pz - zInicial) < tolerancia) {
-    elemento.z = zInicial;
+  if (horizontal) {
+    // Si va sobre una tarima de su grupo, la altura la da ella, que pudo cambiar de piso durante el gesto.
+    if (!tieneZonas(plano) || !companeros.some(otro => cargaDeTarima(plano, otro).includes(elemento))) elemento.z = zInicial;
     apoyarEnTarimas(plano, elemento);
   } else {
-    elemento.z = coordenada(pz, MAX_Z, plano.rejilla);
+    elemento.z = coordenada(pz, MAX_Z, plano.rejilla, piso);
     // Imán: soltar un equipo dentro de una tarima, o apenas por encima, lo deja apoyado en su cima.
-    const cima = zSobreTarima(plano, { ...elemento, z: 0 });
+    const cima = zDeApoyo(plano, elemento);
     // Se mira lo que pide el puntero y lo ya ajustado: el redondeo a la rejilla no debe sacar al equipo del imán.
-    if (cima && Math.min(pz, elemento.z) <= cima + IMAN_TARIMA + 1e-9) elemento.z = cima;
+    if (cima > piso && Math.min(pz, elemento.z) <= cima + IMAN_TARIMA + 1e-9) elemento.z = cima;
+    if (tieneZonas(plano)) apoyarEnTarimas(plano, elemento, companeros);
   }
 }

@@ -9,7 +9,7 @@ import { filasDePatch } from "./stage-plot-cableado.ts";
 import { cargasPorCircuito } from "./stage-plot-energia.ts";
 import { montajeMusico } from "./stage-plot-equipo.ts";
 import { giroZ, type Vector } from "./stage-plot-espacio.ts";
-import { MAX_CANAL, posturaDeMusico, sobreTablero, type Elemento, type Plano, type Tipo } from "./stage-plot-modelo.ts";
+import { MAX_CANAL, pisoEn, posturaDeMusico, sobreTablero, type Elemento, type Plano, type Tipo } from "./stage-plot-modelo.ts";
 
 export type Gravedad = "alta" | "media" | "baja";
 
@@ -40,6 +40,8 @@ export const LIMITES = {
   delanteDelPA: 0.3,
   /** Distancia lateral máxima entre un micrófono de voz y una caja de PA para considerar el riesgo, en metros. */
   ladoDelPA: 3,
+  /** Hasta dónde delante de la tarima una caja sigue siendo del PA principal y no un refuerzo, en metros. */
+  adelantoPA: 3,
   /** Cable más largo que se acepta entre un equipo y la caja de escenario, en metros. */
   cableLargo: 25,
   /** Cuánto puede salir un equipo de la tarima antes de avisar, en metros. */
@@ -187,7 +189,7 @@ function revisarEspacio(plano: Plano): Hallazgo[] {
   const hallazgos: Hallazgo[] = [];
   // Las alturas libres pueden ser deliberadas. Advertir sin modificar planos existentes.
   for (const e of plano.elementos) {
-    if (e.z <= 0 || !["sub", "monitor", "teclado", "bateria", "bateriaMalla", "bateriaCompacta"].includes(e.tipo)) continue;
+    if (e.z <= pisoEn(plano, e.x, e.y) || !["sub", "monitor", "teclado", "bateria", "bateriaMalla", "bateriaCompacta"].includes(e.tipo)) continue;
     const debajo = plano.elementos.filter(t => t !== e && sobreTablero(t, e.x, e.y) && t.z < e.z);
     if (!debajo.some(t => t.tipo === "tarima")) continue;
     const cima = Math.max(...debajo.map(t => t.z + t.alto));
@@ -210,7 +212,9 @@ function revisarEspacio(plano: Plano): Hallazgo[] {
     const e = porId.get(aviso.elemento)!;
     if (aviso.apoyoParcial) hallazgos.push({ control: "apoyo-parcial", gravedad: "alta", mensaje: `${nombre(e)} ${aviso.texto}.`, elementos: [e.id] });
     if (aviso.exceso !== undefined && aviso.exceso > LIMITES.fueraDeTarima + 1e-9)
-      hallazgos.push({ control: "fuera-de-tarima", gravedad: "alta", mensaje: `${nombre(e)} sale ${Number((aviso.exceso * 100).toFixed(1)).toLocaleString("es-CO")} cm de la tarima.`, elementos: [e.id] });
+      hallazgos.push({ control: "fuera-de-tarima", gravedad: "alta", mensaje: `${nombre(e)} sale ${Number((aviso.exceso * 100).toFixed(1)).toLocaleString("es-CO")} cm de la ${aviso.borde}.`, elementos: [e.id] });
+    if (aviso.choque !== undefined && aviso.choque > LIMITES.fueraDeTarima + 1e-9)
+      hallazgos.push({ control: "choca-con-tarima", gravedad: "alta", mensaje: `${nombre(e)} está en el piso y se mete ${Number((aviso.choque * 100).toFixed(1)).toLocaleString("es-CO")} cm en la tarima.`, elementos: [e.id] });
   }
   return hallazgos;
 }
@@ -218,11 +222,13 @@ function revisarEspacio(plano: Plano): Hallazgo[] {
 function revisarPA(plano: Plano): Hallazgo[] {
   const hallazgos: Hallazgo[] = [];
   const pa = plano.elementos.filter(e => e.tipo === "pa");
-  if (pa.length >= 2) {
-    const izquierda = pa.filter(e => e.x < plano.ancho / 2).sort((a, b) => a.y - b.y);
-    const derecha = pa.filter(e => e.x > plano.ancho / 2).sort((a, b) => a.y - b.y);
+  // Los refuerzos de la zona de público no entran en la simetría, pero sí en el riesgo de realimentación.
+  const principal = pa.filter(e => e.y >= -LIMITES.adelantoPA);
+  if (principal.length >= 2) {
+    const izquierda = principal.filter(e => e.x < plano.ancho / 2).sort((a, b) => a.y - b.y);
+    const derecha = principal.filter(e => e.x > plano.ancho / 2).sort((a, b) => a.y - b.y);
     if (izquierda.length !== derecha.length) {
-      hallazgos.push({ control: "pa-asimetrico", gravedad: "baja", mensaje: `El PA tiene ${izquierda.length} caja(s) a la izquierda y ${derecha.length} a la derecha.`, elementos: pa.map(e => e.id) });
+      hallazgos.push({ control: "pa-asimetrico", gravedad: "baja", mensaje: `El PA tiene ${izquierda.length} caja(s) a la izquierda y ${derecha.length} a la derecha.`, elementos: principal.map(e => e.id) });
     } else {
       izquierda.forEach((l, i) => {
         const r = derecha[i];

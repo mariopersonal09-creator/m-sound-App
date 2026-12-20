@@ -1,4 +1,4 @@
-import { apoyoLibre, mapaApoyos } from "./stage-plot-apoyos.ts";
+import { apoyoLibre, mapaApoyos, nivelDelPiso } from "./stage-plot-apoyos.ts";
 import type { Elemento, Plano } from "./stage-plot-modelo.ts";
 import type { Pieza } from "./stage-plot-equipo.ts";
 import { ajustesCableado, rutasDeCableado } from "./stage-plot-cableado.ts";
@@ -317,18 +317,14 @@ function caidaMazo(inicio:Vector,pie:Vector,eje:Vector,vecinos:Vector[][]):Vecto
 
 export function prepararTendidos(plano:Plano,objetos:Objeto[],apoyos?:Set<number>):Tendido[]{
   if(!ajustesCableado(plano).visible) return [];
-  apoyos ??= mapaApoyos(objetos);
+  apoyos ??= mapaApoyos(objetos,-plano.alturaEscenario);
   const rutas=rutasDeCableado(plano), mapa=new Map(objetos.map(o=>[o.elemento.id,o]));
   // Evitar que el centro de un faldón largo oculte la caída del extremo.
   if(rutas.length) for(const o of objetos){
     if(o.elemento.tipo==="tarima") o.piezas=o.piezas.map(p=>panelCaja(p,true));
   }
   const salidas=new Map<string,ReturnType<typeof abanico>>();
-  const tarimas=plano.elementos.filter(e=>e.tipo==="tarima");
-  const nivel=([x,y]:Vector)=>Math.max(0,...tarimas.map(e=>{
-    const [u,v]=giroZ([x-e.x,y-e.y,0],-e.giro);
-    return Math.abs(u)<=e.ancho/2 && Math.abs(v)<=e.fondo/2?e.z+e.alto:0;
-  }));
+  const nivel=([x,y]:Vector)=>nivelDelPiso(plano,x,y);
   const tomas=new Map<string,ReturnType<typeof tomasCaja>>();
   for(const {caja} of rutas){
     if(tomas.has(caja.id)) continue;

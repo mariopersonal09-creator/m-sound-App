@@ -1,4 +1,4 @@
-import { alturaMontada, type Plano } from "./stage-plot-modelo.ts";
+import { alturaMontada, limitesPlano, tieneZonas, type Plano } from "./stage-plot-modelo.ts";
 
 export type Vector = [number, number, number];
 export type Pantalla = [number, number];
@@ -34,9 +34,30 @@ export function giroZ(punto: Vector, grados: number): Vector {
   return [punto[0] * coseno - punto[1] * seno, punto[0] * seno + punto[1] * coseno, punto[2]];
 }
 
+/**
+ * Dice si algo que está entero fuera de la tarima queda detrás de ella para la cámara. `min` y `max` son sus extremos en planta.
+ * Cada lado libre es un plano que separa las dos cosas: si la cámara está del lado del objeto en alguno, la tarima no lo puede tapar.
+ */
+export function detrasDeTarima(plano: Plano, camara: Pick<Camara, "posicion" | "haciaCamara">, min: readonly number[], max: readonly number[]): boolean {
+  const { posicion, haciaCamara } = camara;
+  const planos: [boolean, 0 | 1, number, -1 | 1][] = [
+    [max[0] <= 1e-6, 0, 0, -1], [min[0] >= plano.ancho - 1e-6, 0, plano.ancho, 1],
+    [max[1] <= 1e-6, 1, 0, -1], [min[1] >= plano.fondo - 1e-6, 1, plano.fondo, 1],
+  ];
+  const libres = planos.filter(([fuera]) => fuera);
+  return libres.length > 0 && libres.every(([, eje, borde, signo]) =>
+    (posicion ? posicion[eje] - borde : haciaCamara?.[eje] ?? signo) * signo <= 0);
+}
+
 function extremosEscena(plano: Plano) {
   const extremos: Vector[] = [];
   for (const x of [0, plano.ancho]) for (const y of [0, plano.fondo]) for (const z of [-plano.alturaEscenario, 0]) extremos.push([x, y, z]);
+  if (tieneZonas(plano)) {
+    const { x0, x1, y0, y1 } = limitesPlano(plano);
+    for (const x of [x0, x1]) for (const y of [y0, y1]) extremos.push([x, y, -plano.alturaEscenario]);
+  }
+  const escucha = plano.retardos?.escucha;
+  if (escucha) extremos.push([escucha.x, escucha.y, escucha.z]);
   for (const item of plano.elementos) {
     for (const x of [-item.ancho / 2, item.ancho / 2]) for (const y of [-item.fondo / 2, item.fondo / 2]) for (const z of [0, alturaMontada(item)]) {
       extremos.push(sumar(giroZ([x, y, z], item.giro), [item.x, item.y, item.z]));

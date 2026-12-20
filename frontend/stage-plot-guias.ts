@@ -1,5 +1,5 @@
 import type { Punto2d } from "./stage-plot-camara-2d.ts";
-import type { Elemento, Plano } from "./stage-plot-modelo.ts";
+import { limitesPlano, type Elemento, type Plano } from "./stage-plot-modelo.ts";
 import { limitesDeHuella, type Eje } from "./stage-plot-seleccion.ts";
 
 type Guia = { eje: Eje; valor: number; desde: number; hasta: number; central: boolean };
@@ -40,11 +40,17 @@ export function guiasDeArrastre(plano: Plano, ids: ReadonlySet<string>, escala: 
     }
     if (guia && !guias.some(otra => otra.eje === eje && Math.abs(otra.valor - guia!.valor) < 1e-8)) guias.push(guia);
   }
+  // Fuera de la tarima, las distancias útiles son a su borde y al final de la zona.
+  const { x0, x1, y0, y1 } = limitesPlano(plano);
+  const tramo = (centro: number, inicio: number, tarima: number, fin: number) =>
+    centro < 0 ? [inicio, 0] : centro > tarima ? [tarima, fin] : [0, tarima];
+  const [izquierda, derecha] = tramo(cx, x0, plano.ancho, x1);
+  const [frente, fondo] = tramo(cy, y0, plano.fondo, y1);
   const distancias: Distancia[] = [
-    { a: [0, cy], b: [x[0], cy], metros: x[0] },
-    { a: [x[1], cy], b: [plano.ancho, cy], metros: plano.ancho - x[1] },
-    { a: [cx, 0], b: [cx, y[0]], metros: y[0] },
-    { a: [cx, y[1]], b: [cx, plano.fondo], metros: plano.fondo - y[1] },
+    { a: [izquierda, cy], b: [x[0], cy], metros: x[0] - izquierda },
+    { a: [x[1], cy], b: [derecha, cy], metros: derecha - x[1] },
+    { a: [cx, frente], b: [cx, y[0]], metros: y[0] - frente },
+    { a: [cx, y[1]], b: [cx, fondo], metros: fondo - y[1] },
   ];
   return { guias, distancias };
 }

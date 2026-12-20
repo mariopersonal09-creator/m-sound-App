@@ -93,6 +93,7 @@ li[data-gravedad="media"] .plot-gravedad { color: var(--aviso); }
 .plot-panel, .plot-lienzo, .plot-lista, .plot-notas, .plot-inventario { padding: var(--pl-espacio-4); }
 .plot-panel h2, .plot-lista h2, .plot-lienzo h2, .plot-notas h2, .plot-inventario h2 { color: var(--color-ink); font-size: var(--pl-texto-titulo); }
 .plot-encabezado-panel { display: flex; align-items: baseline; justify-content: space-between; gap: var(--pl-espacio-2); }
+.plot-lienzo .plot-encabezado-panel h2 { flex: none; }
 .plot-medidas { font-size: var(--pl-texto-normal); color: var(--color-muted); font-variant-numeric: tabular-nums; }
 .plot-filtros { display: grid; gap: var(--pl-espacio-2); margin-bottom: var(--pl-espacio-2); }
 .plot-filtros-mas { display: grid; gap: var(--pl-espacio-2); }
@@ -172,17 +173,18 @@ li[data-gravedad="media"] .plot-gravedad { color: var(--aviso); }
 .plot-vista-pie { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--pl-espacio-2); margin-top: var(--pl-espacio-2); min-height: 23px; }
 .plot-vista-pie p { margin: 0; font-size: var(--pl-texto-pequeno); }
 .plot-vista-pie .plot-mostrar-fotos { font-size: var(--pl-texto-pequeno); color: var(--color-muted); }
-.plot-vista-pie .plot-switch-musicos { gap: .55rem; font-size: var(--pl-texto-pequeno); cursor: pointer; }
-.stage-plot #musicos-escenario {
+.stage-plot .plot-interruptor { gap: .55rem; cursor: pointer; }
+.plot-vista-pie .plot-interruptor { font-size: var(--pl-texto-pequeno); }
+.stage-plot .plot-interruptor input[role="switch"] {
   appearance: none; position: relative; flex: none; width: 2.35rem; height: 1.3rem;
   border: 1px solid var(--color-field); border-radius: 1rem; background: var(--color-rule); cursor: inherit;
 }
-#musicos-escenario::before {
+.stage-plot .plot-interruptor input[role="switch"]::before {
   content: ""; position: absolute; left: .16rem; top: .15rem; width: .88rem; height: .88rem;
   border-radius: 50%; background: var(--color-ink);
 }
-#musicos-escenario:checked { background: var(--color-accent); border-color: var(--color-accent); }
-#musicos-escenario:checked::before { transform: translateX(1rem); }
+.stage-plot .plot-interruptor input[role="switch"]:checked { background: var(--color-accent); border-color: var(--color-accent); }
+.stage-plot .plot-interruptor input[role="switch"]:checked::before { transform: translateX(1rem); }
 .plot-musico-instrumento { margin: .45rem 0; }
 .plot-musico-instrumento [role="group"] { display: inline-flex; }
 .plot-musico-instrumento button:first-child { border-radius: var(--radius); }
@@ -190,7 +192,7 @@ li[data-gravedad="media"] .plot-gravedad { color: var(--aviso); }
 .plot-musico-instrumento button[aria-pressed="true"] { background: var(--color-paper-2); border-color: var(--color-accent); font-weight: 700; }
 .plot-musico-instrumento button:disabled { opacity: .58; }
 .plot-musico-instrumento p { margin: .3rem 0; }
-#musicos-escenario:focus-visible, .plot-musico-instrumento button:focus-visible {
+.stage-plot .plot-interruptor input[role="switch"]:focus-visible, .plot-musico-instrumento button:focus-visible {
   position: relative; z-index: 1; outline: 2px solid var(--color-focus); outline-offset: 3px;
 }
 .plot-foto-elemento { margin: var(--pl-espacio-2) 0 var(--pl-espacio-3); }

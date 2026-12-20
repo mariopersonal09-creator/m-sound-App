@@ -292,6 +292,7 @@ export function recortarPlano(plano: Plano): Plano {
   const redondear = (valor: number) => Math.round(valor * 1e6) / 1e6;
   return {
     ...plano,
+    publico: undefined, lados: undefined, atras: undefined, adelante: undefined,
     ancho: area.ancho,
     fondo: area.fondo,
     ...(plano.cotas ? { cotas: cotasEnArea(plano.cotas, area) } : {}),
@@ -306,6 +307,15 @@ export interface AjustesRetardo {
   grupo: string;
   temperatura: number;
   margenMs: number;
+  /** Punto de escucha, en los ejes del plano. Sin él, el retardo es una estimación entre cajas. */
+  escucha?: PuntoEscucha;
+}
+
+/** X y Y como en el plano (Y negativa hacia el público); Z desde el piso de la tarima, que también puede ser negativa. */
+export interface PuntoEscucha {
+  x: number;
+  y: number;
+  z: number;
 }
 
 export interface Plano {
@@ -316,6 +326,14 @@ export interface Plano {
   ancho: number;
   fondo: number;
   alturaEscenario: number;
+  /** Metros de zona de público delante de la tarima. Ahí Y es negativa. Sin este campo, el plano termina en el borde frontal. */
+  publico?: number;
+  /** Metros libres a cada lado de la tarima. A la izquierda X es negativa; a la derecha pasa del ancho. */
+  lados?: number;
+  /** Metros libres detrás de la tarima, donde Y pasa del fondo. */
+  atras?: number;
+  /** Metros libres entre la tarima y el público: subs, front fills o vallas. Comparte piso con la zona de público; el plano llega hasta la mayor de las dos. */
+  adelante?: number;
   rejilla: boolean;
   notas: string;
   rider?: RiderBackline;
@@ -337,6 +355,42 @@ export const MAX_CANAL = 999;
 export const PASO_REJILLA = 0.25;
 export const CLAVE_PLANO = "msound:stage-plot:v1";
 export const MAX_Z = 40;
+export const MAX_PUBLICO = 100;
+/** Tope de los metros libres a los lados, atrás y adelante de la tarima. */
+export const MAX_ALREDEDOR = 50;
+/** La altura de la tarima llega a 3 m: la escucha puede quedar hasta ese punto por debajo de su piso. */
+export const MIN_Z_ESCUCHA = -3;
+
+export type Zonas = Pick<Plano, "publico" | "lados" | "atras" | "adelante">;
+
+/** Metros que el plano se extiende delante de la tarima. */
+export const largoAlFrente = ({ publico = 0, adelante = 0 }: Zonas) => Math.max(publico, adelante);
+
+type Contorno = Zonas & Pick<Plano, "ancho" | "fondo">;
+
+/** Extremos del plano: la tarima más las zonas que la rodean. Sin zonas coinciden con la tarima. */
+export function limitesPlano({ ancho, fondo, publico, adelante, lados = 0, atras = 0 }: Contorno) {
+  // La misma precisión con que se guardan las posiciones: 6,1 + 0,1 no debe dejar el borde en 6,199999999999999.
+  const suma = (a: number, b: number) => b ? Math.round((a + b) * 1e6) / 1e6 : a;
+  return { x0: suma(0, -lados), x1: suma(ancho, lados), y0: suma(0, -largoAlFrente({ publico, adelante })), y1: suma(fondo, atras) };
+}
+
+export function cabeEnPlano(plano: Contorno, x: number, y: number): boolean {
+  const { x0, x1, y0, y1 } = limitesPlano(plano);
+  return x >= x0 && x <= x1 && y >= y0 && y <= y1;
+}
+
+export const tieneZonas = ({ publico, lados, atras, adelante }: Zonas) => Boolean(publico || lados || atras || adelante);
+
+/** Un punto del borde cuenta como parte de la tarima. */
+export function enEscenario({ ancho, fondo }: Pick<Plano, "ancho" | "fondo">, x: number, y: number): boolean {
+  return x >= 0 && x <= ancho && y >= 0 && y <= fondo;
+}
+
+/** Z del piso en ese punto: 0 sobre la tarima; alrededor, el piso del recinto, que queda por debajo. */
+export function pisoEn(plano: Pick<Plano, "ancho" | "fondo" | "alturaEscenario">, x: number, y: number): number {
+  return enEscenario(plano, x, y) ? 0 : 0 - plano.alturaEscenario;
+}
 export const MAX_FOTO = 22000;
 
 export function esFotoLocal(foto: unknown): foto is string {
@@ -419,10 +473,11 @@ export function planoDemostracion3d(): Plano {
   return plano;
 }
 
-export function coordenada(valor: number, maximo: number, ajustar: boolean): number {
+export function coordenada(valor: number, maximo: number, ajustar: boolean, minimo = 0): number {
   const paso = ajustar ? PASO_REJILLA : 0.01;
   const redondeado = Math.round(Math.round(valor / paso) * paso * 100) / 100;
-  return Math.max(0, Math.min(maximo, redondeado));
+  // Sumar cero evita el −0 al redondear junto al borde frontal.
+  return Math.max(minimo, Math.min(maximo, redondeado)) + 0;
 }
 
 export function nombreReferencia(elemento: Elemento) {
@@ -472,7 +527,7 @@ export function girarGrupo(plano: Plano, elemento: Elemento, grados: number): bo
     const dx = miembro.x - cx, dy = miembro.y - cy;
     return [redondear(cx + dx * Math.cos(angulo) - dy * Math.sin(angulo)), redondear(cy + dx * Math.sin(angulo) + dy * Math.cos(angulo))] as const;
   });
-  if (nuevos.some(([x, y]) => x < 0 || x > plano.ancho || y < 0 || y > plano.fondo)) return false;
+  if (nuevos.some(([x, y]) => !cabeEnPlano(plano, x, y))) return false;
   miembros.forEach((miembro, i) => {
     [miembro.x, miembro.y] = nuevos[i];
     miembro.giro = miembro === elemento ? grados : ((miembro.giro + delta) % 360 + 360) % 360;
@@ -480,21 +535,30 @@ export function girarGrupo(plano: Plano, elemento: Elemento, grados: number): bo
   return true;
 }
 
+export const cimaDe = (tarima: Elemento) => Math.round((tarima.z + tarima.alto) * 1e6) / 1e6 + 0;
+
+/** Z con la que `elemento` queda apoyado donde está: la cima de la tarima auxiliar más alta bajo él o el piso. Una tarima siempre va al piso. */
+export function zDeApoyo(plano: Plano, elemento: Elemento): number {
+  let z = pisoEn(plano, elemento.x, elemento.y);
+  if (elemento.tipo === "tarima") return z;
+  for (const tarima of plano.elementos) {
+    if (tarima.tipo !== "tarima" || tarima.id === elemento.id) continue;
+    const cima = cimaDe(tarima);
+    if (cima <= MAX_Z && sobreTablero(tarima, elemento.x, elemento.y)) z = Math.max(z, cima);
+  }
+  return z;
+}
+
 /**
- * Z que le corresponde a `elemento` según las tarimas auxiliares bajo él: la cima de la más alta que lo contiene, o 0 si ya no está sobre ninguna.
- * Devuelve undefined si no hay nada que cambiar, o si la Z se puso a mano (ni 0 ni la cima de una tarima), para no pisarla.
+ * Z nueva de `elemento` según lo que tiene debajo: una tarima auxiliar, el piso del escenario o el piso que lo rodea.
+ * Devuelve undefined si no hay nada que cambiar, o si la Z se puso a mano (no es la de ningún piso ni la cima de una tarima), para no pisarla.
  */
 export function zSobreTarima(plano: Plano, elemento: Elemento): number | undefined {
-  if (elemento.tipo === "tarima") return undefined;
-  const tarimas = plano.elementos.filter(otro => otro.tipo === "tarima" && otro !== elemento);
-  if (!tarimas.length) return undefined;
-  const redondear = (valor: number) => Math.round(valor * 1e6) / 1e6;
-  const cimas = tarimas.map(tarima => redondear(tarima.z + tarima.alto));
-  if (elemento.z !== 0 && !cimas.some(cima => Math.abs(cima - elemento.z) < 1e-6)) return undefined;
-  let nueva = 0;
-  tarimas.forEach((tarima, i) => {
-    if (cimas[i] <= MAX_Z && sobreTablero(tarima, elemento.x, elemento.y)) nueva = Math.max(nueva, cimas[i]);
-  });
+  const niveles = [0, 0 - plano.alturaEscenario];
+  if (elemento.tipo !== "tarima") for (const otro of plano.elementos) if (otro.tipo === "tarima" && otro !== elemento) niveles.push(cimaDe(otro));
+  const bajoElPiso = elemento.z < pisoEn(plano, elemento.x, elemento.y);
+  if (!bajoElPiso && !niveles.some(nivel => Math.abs(nivel - elemento.z) < 1e-6)) return undefined;
+  const nueva = zDeApoyo(plano, elemento);
   return Math.abs(nueva - elemento.z) < 1e-6 ? undefined : nueva;
 }
 
@@ -616,6 +680,12 @@ export function leerPlano(contenido: string): Plano {
     throw new Error("La opción Músicos del plano debe estar activada o desactivada.");
   const ancho = numero(base.ancho, "El ancho", 1, 100);
   const fondo = numero(base.fondo, "El fondo", 1, 100);
+  const publico = base.publico === undefined ? 0 : numero(base.publico, "La zona de público", 0, MAX_PUBLICO);
+  const lados = base.lados === undefined ? 0 : numero(base.lados, "El espacio a los lados", 0, MAX_ALREDEDOR);
+  const atras = base.atras === undefined ? 0 : numero(base.atras, "El espacio de atrás", 0, MAX_ALREDEDOR);
+  const adelante = base.adelante === undefined ? 0 : numero(base.adelante, "El espacio de adelante", 0, MAX_ALREDEDOR);
+  const alturaEscenario = anterior ? 0.65 : numero(base.alturaEscenario, "La altura de la tarima", 0, 3);
+  const { x0, x1, y0, y1 } = limitesPlano({ ancho, fondo, publico, lados, atras, adelante });
   const ids = new Set<string>();
   const elementos = lista(base.elementos, "Los elementos", MAX_ELEMENTOS).map((dato, indice): Elemento => {
     const campo = `Elemento ${indice + 1}`;
@@ -646,8 +716,9 @@ export function leerPlano(contenido: string): Plano {
       throw new Error(`${campo}: selecciona saxo alto o tenor para el saxofonista.`);
     if (item.modeloComercial !== undefined && fichaComercial(item.modeloComercial)?.tipo !== tipo)
       throw new Error(`${campo}: modelo comercial incompatible con el tipo de equipo.`);
+    const x = numero(item.x, `${campo}: X`, x0, x1), y = numero(item.y, `${campo}: Y`, y0, y1);
     const medidas = anterior ? medidasIniciales(tipo) : {
-      z: numero(item.z, `${campo}: Z`, 0, MAX_Z),
+      z: numero(item.z, `${campo}: Z`, pisoEn({ ancho, fondo, alturaEscenario }, x, y), MAX_Z),
       giro: numero(item.giro, `${campo}: el giro`, -360, 360),
       ancho: numero(item.ancho, `${campo}: el ancho`, 0.03, 100),
       fondo: numero(item.fondo, `${campo}: el fondo`, 0.03, 100),
@@ -673,8 +744,7 @@ export function leerPlano(contenido: string): Plano {
       ...(typeof item.circuito === "string" && item.circuito.trim() ? { circuito: texto(item.circuito.trim(), `${campo}: el circuito`, 20) } : {}),
       ...(typeof item.grupo === "string" && item.grupo.trim() ? { grupo: texto(item.grupo.trim(), `${campo}: el grupo`, 40) } : {}),
       ...(item.alturaSoporte === undefined ? {} : { alturaSoporte: numero(item.alturaSoporte, `${campo}: la altura del soporte`, 0.05, 3) }),
-      x: numero(item.x, `${campo}: X`, 0, ancho),
-      y: numero(item.y, `${campo}: Y`, 0, fondo),
+      x, y,
       notas: texto(item.notas, `${campo}: las notas`, 240),
       entradas: lista(item.entradas, `${campo}: las entradas`, MAX_ENTRADAS).map((dato, indiceEntrada) => {
         const entrada = registro(dato, `${campo}: entrada ${indiceEntrada + 1}`);
@@ -707,7 +777,7 @@ export function leerPlano(contenido: string): Plano {
     const dato = registro(valor, campo);
     const punto = (valor: unknown, nombre: string) => {
       const coordenadas = lista(valor, nombre, 2);
-      return [numero(coordenadas[0], nombre + " X", 0, ancho), numero(coordenadas[1], nombre + " Y", 0, fondo)] as const;
+      return [numero(coordenadas[0], nombre + " X", x0, x1), numero(coordenadas[1], nombre + " Y", y0, y1)] as const;
     };
     const cota = { a: punto(dato.a, campo + " A"), b: punto(dato.b, campo + " B") };
     if (longitudCota(cota) < MIN_COTA - 1e-8) throw new Error(`${campo}: los puntos deben estar separados al menos 1 cm.`);
@@ -735,13 +805,18 @@ export function leerPlano(contenido: string): Plano {
   let retardos: AjustesRetardo | undefined;
   if (base.retardos !== undefined) {
     const r = registro(base.retardos, "Los retardos");
-    if (Object.keys(r).some(k => !["referencia","grupo","temperatura","margenMs"].includes(k))) throw new Error("Propiedad de retardos desconocida.");
+    if (Object.keys(r).some(k => !["referencia","grupo","temperatura","margenMs","escucha"].includes(k))) throw new Error("Propiedad de retardos desconocida.");
     const referencia = texto(r.referencia, "El PA de referencia", 80);
     const grupo = texto(r.grupo, "El grupo de retardos", 40);
     const temperatura = numero(r.temperatura, "La temperatura", -273.15, Number.MAX_VALUE);
     const margenMs = numero(r.margenMs, "El margen", 0, Number.MAX_VALUE);
     if (referencia && !elementos.some(e => e.id === referencia && ["pa","sub","monitor"].includes(e.tipo))) throw new Error("Referencia de retardo inválida.");
-    retardos = { referencia, grupo, temperatura, margenMs };
+    let escucha: PuntoEscucha | undefined;
+    if (r.escucha !== undefined) {
+      const punto = registro(r.escucha, "La escucha");
+      escucha = { x: numero(punto.x, "La escucha: X", x0, x1), y: numero(punto.y, "La escucha: Y", y0, y1), z: numero(punto.z, "La escucha: Z", MIN_Z_ESCUCHA, MAX_Z) };
+    }
+    retardos = { referencia, grupo, temperatura, margenMs, ...(escucha ? { escucha } : {}) };
   }
   let energia: AjustesEnergia | undefined;
   if (base.energia !== undefined) {
@@ -762,8 +837,8 @@ export function leerPlano(contenido: string): Plano {
   return {
     formato: base.formato, version: 2, nombre: texto(base.nombre, "El nombre", 120),
     ...(base.hoja === undefined ? {} : { hoja: leerHoja(base.hoja) }),
-    alturaEscenario: anterior ? 0.65 : numero(base.alturaEscenario, "La altura de la tarima", 0, 3),
-    ancho, fondo, rejilla: base.rejilla, notas: texto(base.notas, "Las notas", 2500), elementos: conPatchVigente,
+    alturaEscenario,
+    ancho, fondo, ...(publico ? { publico } : {}), ...(lados ? { lados } : {}), ...(atras ? { atras } : {}), ...(adelante ? { adelante } : {}), rejilla: base.rejilla, notas: texto(base.notas, "Las notas", 2500), elementos: conPatchVigente,
     ...(esRiderBackline(base.rider) ? { rider: base.rider } : {}),
     ...(capas === undefined ? {} : { capas: [...new Set(capas)] }),
     ...(salidas.length ? { salidas } : {}),

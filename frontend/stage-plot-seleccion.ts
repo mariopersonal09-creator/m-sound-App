@@ -1,8 +1,8 @@
 import type { Punto2d } from "./stage-plot-camara-2d.ts";
 import { limitesMontaje } from "./stage-plot-equipo.ts";
 import { nombreDeGrupoLibre } from "./stage-plot-colocacion.ts";
-import { MAX_ELEMENTOS, MAX_Z, zSobreTarima, type Elemento, type Plano } from "./stage-plot-modelo.ts";
-import { cargaDeTarima, type Postura } from "./stage-plot-movimiento.ts";
+import { cimaDe, limitesPlano, MAX_ELEMENTOS, MAX_Z, zDeApoyo, zSobreTarima, type Elemento, type Plano } from "./stage-plot-modelo.ts";
+import { cargaDeTarima, nivelDeTarima, type Postura } from "./stage-plot-movimiento.ts";
 
 export type Alineacion = "izquierda" | "centro" | "derecha" | "frente" | "fondo";
 export type Eje = "x" | "y";
@@ -50,12 +50,13 @@ export function limitesDeHuella(e: Elemento, eje: Eje, mostrarMusicos = true): [
 }
 
 function recorrido(plano: Plano, equipos: Elemento[], eje: Eje): [number, number] {
-  const borde = eje === "x" ? plano.ancho : plano.fondo;
+  const { x0, x1, y0, y1 } = limitesPlano(plano);
+  const [inicial, borde] = eje === "x" ? [x0, x1] : [y0, y1];
   let desde = -Infinity, hasta = Infinity;
   for (const equipo of equipos) {
 const [inicio, fin] = limitesDeHuella(equipo, eje, plano.mostrarMusicos);
     // Un plano antiguo puede tener la huella fuera. Se permite corregirla sin agrandar el desborde.
-    desde = Math.max(desde, Math.min(0, -inicio));
+    desde = Math.max(desde, Math.min(0, inicial - inicio));
     hasta = Math.min(hasta, Math.max(0, borde - fin));
   }
   return [desde, hasta];
@@ -65,22 +66,48 @@ const acotar = (valor: number, [desde, hasta]: [number, number]) => Math.max(des
 const precision = 1e-6;
 const desplazar = (valor: number, delta: number) => delta === 0 ? valor : valor + delta;
 
+/**
+ * Z de los equipos tras moverlos: las tarimas van al piso del lugar, su carga sube o baja con ellas y el resto se apoya en lo que tenga debajo.
+ * `cargas` relaciona cada tarima con los equipos que lleva.
+ */
+function alturasTrasMover(destino: Plano, movidos: Elemento[], cargas: ReadonlyMap<string, string[]>): Map<string, number> {
+  const cimas = new Map<string, number>(), cargados = new Set<string>(), alturas = new Map<string, number>();
+  const tarimas = new Map<string, Elemento>();
+  for (const tarima of movidos) {
+    if (tarima.tipo !== "tarima") continue;
+    const ids = cargas.get(tarima.id) ?? [];
+    const z = nivelDeTarima(destino, tarima, movidos.filter(e => ids.includes(e.id)), zSobreTarima(destino, tarima) ?? tarima.z);
+    for (const id of ids) {
+      cargados.add(id);
+      if (z !== tarima.z) cimas.set(id, Math.max(cimas.get(id) ?? -Infinity, cimaDe({ ...tarima, z })));
+    }
+    alturas.set(tarima.id, z);
+    tarimas.set(tarima.id, { ...tarima, z });
+  }
+  const asentado = { ...destino, elementos: destino.elementos.map(e => tarimas.get(e.id) ?? e) };
+  for (const equipo of movidos) {
+    if (equipo.tipo === "tarima") continue;
+    const cima = cimas.get(equipo.id);
+    const z = !cargados.has(equipo.id) ? zSobreTarima(asentado, equipo) : cima === undefined ? undefined : Math.max(cima, zDeApoyo(asentado, equipo));
+    alturas.set(equipo.id, z !== undefined && z <= MAX_Z ? z : equipo.z);
+  }
+  return alturas;
+}
+
 function posturasTrasMover(plano: Plano, cambios: { equipos: Elemento[]; delta: Punto2d }[]): Postura[] {
   const movidos = new Map<string, Elemento>();
-  const carga = new Set<string>();
+  const carga = new Map<string, string[]>();
   for (const { equipos, delta: [dx, dy] } of cambios) {
     if (dx === 0 && dy === 0) continue;
     const ids = new Set(equipos.map(e => e.id));
     for (const equipo of equipos) {
       movidos.set(equipo.id, { ...equipo, x: desplazar(equipo.x, dx), y: desplazar(equipo.y, dy) });
-      for (const apoyado of cargaDeTarima(plano, equipo)) if (ids.has(apoyado.id)) carga.add(apoyado.id);
+      carga.set(equipo.id, cargaDeTarima(plano, equipo).map(e => e.id).filter(id => ids.has(id)));
     }
   }
   const destino = { ...plano, elementos: plano.elementos.map(e => movidos.get(e.id) ?? e) };
-  return [...movidos.values()].map(({ id, x, y, z, giro }) => {
-    const apoyo = carga.has(id) ? undefined : zSobreTarima(destino, movidos.get(id)!);
-    return { id, x, y, z: apoyo !== undefined && apoyo <= MAX_Z ? apoyo : z, giro };
-  });
+  const alturas = alturasTrasMover(destino, [...movidos.values()], carga);
+  return [...movidos.values()].map(({ id, x, y, giro }) => ({ id, x, y, z: alturas.get(id)!, giro }));
 }
 
 export function moverSeleccion(plano: Plano, ids: ReadonlySet<string>, [dx, dy]: Punto2d): Postura[] {
@@ -143,11 +170,11 @@ export function duplicarSeleccion(plano: Plano, equipos: Elemento[], ids: string
   const copia = equipos.map((equipo, i) => ({ ...equipo, id: ids[i], x: desplazar(equipo.x, dx), y: desplazar(equipo.y, dy),
     ...(equipo.grupo ? { grupo: grupos.get(equipo.grupo) } : {}), entradas: [] }));
   const destino = { ...plano, elementos: [...plano.elementos, ...copia] };
-  const cargas = new Set(equipos.flatMap(e => cargaDeTarima(plano, e).map(apoyado => apoyado.id)));
-  return copia.map((equipo, i) => {
-    const apoyo = cargas.has(equipos[i].id) ? undefined : zSobreTarima(destino, equipo);
-    return apoyo !== undefined && apoyo <= MAX_Z ? { ...equipo, z: apoyo } : equipo;
-  });
+  const idDeCopia = new Map(equipos.map((equipo, i) => [equipo.id, ids[i]]));
+  const cargas = new Map(equipos.map(tarima =>
+    [idDeCopia.get(tarima.id)!, cargaDeTarima(plano, tarima).flatMap(e => idDeCopia.get(e.id) ?? [])]));
+  const alturas = alturasTrasMover(destino, copia, cargas);
+  return copia.map(equipo => ({ ...equipo, z: alturas.get(equipo.id)! }));
 }
 
 export function eliminarSeleccion(plano: Plano, ids: ReadonlySet<string>): Elemento[] {
@@ -156,7 +183,7 @@ export function eliminarSeleccion(plano: Plano, ids: ReadonlySet<string>): Eleme
   const destino = { ...plano, elementos: restantes };
   return restantes.map(equipo => {
     if (!cargas.has(equipo)) return equipo;
-    const z = zSobreTarima(destino, { ...equipo, z: 0 }) ?? 0;
+    const z = zDeApoyo(destino, equipo);
     return { ...equipo, z: z <= MAX_Z ? z : equipo.z };
   });
 }

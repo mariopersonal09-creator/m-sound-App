@@ -10,11 +10,12 @@ import { pintarPanel } from "./stage-plot-gabinetes.ts";
 import { holgura, prepararTendidos, type Tendido } from "./stage-plot-tendidos.ts";
 import { acabadoInstrumento, tramaAltavoz, detallePanel } from "./stage-plot-materiales.ts";
 import { caja, equipo, limitesMontaje, montajeMusico, type Pieza } from "./stage-plot-equipo.ts";
-import { contiene, crearCamara, cruz, escalar, giroZ, producto, restar, sumar, unidad, type Camara, type Pantalla, type Vector, type Vista3d } from "./stage-plot-espacio.ts";
+import { limitesPiezas } from "./stage-plot-poses.ts";
+import { contiene, crearCamara, cruz, detrasDeTarima, escalar, giroZ, producto, restar, sumar, unidad, type Camara, type Pantalla, type Vector, type Vista3d } from "./stage-plot-espacio.ts";
 import { apoyoEnPiso, fotoEnRotulo, iluminarCara, rotuloVisible, ubicarRotulo, type Apoyo, type CajaRotulo } from "./stage-plot-acabado-3d.ts";
-import { musicoVisible, etiquetaElemento, tipos, type Elemento, type Plano } from "./stage-plot-modelo.ts";
+import { musicoVisible, etiquetaElemento, limitesPlano, pisoEn, tieneZonas, tipos, type Elemento, type Plano } from "./stage-plot-modelo.ts";
 import { doc, etiquetaDocumento, texto } from "./stage-plot-idioma.ts";
-import { colorDeGrupo, conUnidad, dimensionesDelPlano, letraDibujo } from "./stage-plot-lienzo.ts";
+import { colorDeGrupo, conUnidad, dibujarEscucha, dimensionesDelPlano, letraDibujo } from "./stage-plot-lienzo.ts";
 import { fotoEnVista } from "./stage-plot-simbolos.ts";
 import { subdividirPerfil, refinarContorno, relieveDorso, relieveTenar, unirNudillo, unirMangas } from "./stage-plot-humano.ts";
 
@@ -82,7 +83,7 @@ export function focosDelPlano(plano: Plano): Foco[] {
     const lateral = giroZ([1, 0, 0], equipo.giro);
     const avance = Math.max(1.2, origen[2] * .88);
     const suelo = sumar([origen[0], origen[1], .007], escalar(frente, avance));
-    if (suelo[0] < 0 || suelo[0] > plano.ancho || suelo[1] < 0 || suelo[1] > plano.fondo) suelo[2] -= plano.alturaEscenario;
+    if (tieneZonas(plano)) suelo[2] += pisoEn(plano, suelo[0], suelo[1]);
     const radio = avance * apertura;
     const canales = [1,3,5].map(i => parseInt(color.slice(i,i+2),16)/255);
     focos.push({origen,suelo,lateral,frente,radio,color,canales});
@@ -111,10 +112,14 @@ export function aporteEspecular(focos: Foco[], punto: Vector, reflejo: Vector, e
 
 interface CapaLuz {
   profundidad: number;
+  /** La tarima principal la tapa: va antes que ella. */
+  tapada?: boolean;
   pintar: () => void;
 }
 
-function representarHaces(ctx: CanvasRenderingContext2D, camara: Camara, focos: Foco[]): CapaLuz[] {
+/** Los charcos van aparte: el de la tarima se pinta sobre ella y el del recinto, antes, para que ella lo tape. */
+function representarHaces(ctx: CanvasRenderingContext2D, camara: Camara, focos: Foco[]) {
+  const charcos: { fuera: boolean; pintar: () => void }[] = [];
   const luces: CapaLuz[] = [];
   for (const {origen,suelo,lateral,frente,radio,color} of focos) {
     const emisor = camara.proyectar(origen), centro = camara.proyectar(suelo);
@@ -131,10 +136,12 @@ function representarHaces(ctx: CanvasRenderingContext2D, camara: Camara, focos: 
       ctx.fillStyle = luz;
       ctx.fillRect(x - r, y - r, 2 * r, 2 * r);
     };
-    ctx.save();
-    ctx.transform(ejeX[0] - centro[0], ejeX[1] - centro[1], ejeY[0] - centro[0], ejeY[1] - centro[1], centro[0], centro[1]);
-    halo(0, 0, 1, "8a");
-    ctx.restore();
+    charcos.push({ fuera: suelo[2] < 0, pintar() {
+      ctx.save();
+      ctx.transform(ejeX[0] - centro[0], ejeX[1] - centro[1], ejeY[0] - centro[0], ejeY[1] - centro[1], centro[0], centro[1]);
+      halo(0, 0, 1, "8a");
+      ctx.restore();
+    } });
     // Intercalar la luz con las caras opacas conserva la pantalla detrás y los músicos delante.
     const ancho = Math.max(2, Math.hypot(ejeX[0] - centro[0], ejeX[1] - centro[1]) / 1.65);
     const lente = Math.max(1, ancho * .22);
@@ -158,7 +165,7 @@ function representarHaces(ctx: CanvasRenderingContext2D, camara: Camara, focos: 
     }
     luces.push({ profundidad: emisor[2] - .06, pintar: () => halo(emisor[0], emisor[1], Math.max(8, lente * 5), "ad") });
   }
-  return luces.sort((a, b) => b.profundidad - a.profundidad);
+  return { luces: luces.sort((a, b) => b.profundidad - a.profundidad), charcos };
 }
 
 function trazado(ctx: CanvasRenderingContext2D, contorno: Vector[]) {
@@ -860,10 +867,10 @@ function pintarCaras(ctx: CanvasRenderingContext2D, caras: Cara[], seleccionado?
   while (siguiente < luces.length) luces[siguiente++].pintar();
 }
 
-function pintarApoyo(ctx: CanvasRenderingContext2D, camara: Camara, { x, y, radioX, radioY }: Apoyo) {
-  const centro = camara.proyectar([x, y, 0]);
-  const ejeX = camara.proyectar([x + radioX * 1.47, y, 0]);
-  const ejeY = camara.proyectar([x, y + radioY * 1.47, 0]);
+function pintarApoyo(ctx: CanvasRenderingContext2D, camara: Camara, { x, y, radioX, radioY }: Apoyo, z = 0) {
+  const centro = camara.proyectar([x, y, z]);
+  const ejeX = camara.proyectar([x + radioX * 1.47, y, z]);
+  const ejeY = camara.proyectar([x, y + radioY * 1.47, z]);
   if (!centro || !ejeX || !ejeY) return;
   ctx.save();
   ctx.transform(ejeX[0] - centro[0], ejeX[1] - centro[1], ejeY[0] - centro[0], ejeY[1] - centro[1], centro[0], centro[1]);
@@ -876,18 +883,33 @@ function pintarApoyo(ctx: CanvasRenderingContext2D, camara: Camara, { x, y, radi
   ctx.restore();
 }
 
-function piso(ctx: CanvasRenderingContext2D, camara: Camara, plano: Plano, visible: boolean, apoyos: readonly Apoyo[],
+/** Piso del recinto, con el contorno de las zonas y las sombras de lo que se apoya en él. */
+function pisoDelRecinto(ctx: CanvasRenderingContext2D, camara: Camara, plano: Plano, visible: boolean, apoyos: readonly Apoyo[],
   tonos: (typeof TONOS)[keyof typeof TONOS]) {
   const { ancho, fondo, alturaEscenario } = plano;
   const z = -alturaEscenario - 0.002;
   const alcance = Math.max(ancho, fondo) * 0.46;
   const paso = ancho > 25 || fondo > 25 ? 5 : 1;
-  for (let x = -Math.ceil(alcance / paso) * paso; x <= ancho + alcance; x += paso) {
-    if (visible) linea(ctx, camara, [x, -alcance, z], [x, fondo + alcance, z], x % (paso * 5) === 0 ? tonos.mayor : tonos.menor, 0.8);
+  const { x0, x1, y0, y1 } = limitesPlano(plano);
+  const inicioX = Math.min(-alcance, x0), finX = Math.max(ancho + alcance, x1);
+  const inicioY = Math.min(-alcance, y0), finY = Math.max(fondo + alcance, y1);
+  for (let x = Math.floor(inicioX / paso) * paso; x <= finX; x += paso) {
+    if (visible) linea(ctx, camara, [x, inicioY, z], [x, finY, z], x % (paso * 5) === 0 ? tonos.mayor : tonos.menor, 0.8);
   }
-  for (let y = -Math.ceil(alcance / paso) * paso; y <= fondo + alcance; y += paso) {
-    if (visible) linea(ctx, camara, [-alcance, y, z], [ancho + alcance, y, z], y === 0 ? tonos.cero : tonos.menor, 0.8);
+  for (let y = Math.floor(inicioY / paso) * paso; y <= finY; y += paso) {
+    if (visible) linea(ctx, camara, [inicioX, y, z], [finX, y, z], y === 0 ? tonos.cero : tonos.menor, 0.8);
   }
+  if (tieneZonas(plano)) {
+    const zona: Vector[] = [[x0, y1, z], [x0, y0, z], [x1, y0, z], [x1, y1, z]];
+    zona.forEach((p, i) => linea(ctx, camara, p, zona[(i + 1) % 4], tonos.frente + "80", 1.2));
+  }
+  for (const apoyo of apoyos) pintarApoyo(ctx, camara, apoyo, -alturaEscenario);
+}
+
+function tarimaPrincipal(ctx: CanvasRenderingContext2D, camara: Camara, plano: Plano, visible: boolean, apoyos: readonly Apoyo[],
+  tonos: (typeof TONOS)[keyof typeof TONOS]) {
+  const { ancho, fondo, alturaEscenario } = plano;
+  const paso = ancho > 25 || fondo > 25 ? 5 : 1;
   // La losa y el canto frontal delimitan la plataforma principal.
   if (alturaEscenario > 0) {
     pintarCaras(ctx, superficie(camara, [caja(ancho / 2, fondo / 2, -alturaEscenario, ancho, fondo, alturaEscenario, tonos.losa)]));
@@ -1056,13 +1078,14 @@ export function dibujar3d(ctx: CanvasRenderingContext2D, plano: Plano, vista: Vi
     for (const p of piezas) for (const v of p.vertices) altura = Math.max(altura, v[2] - elemento.z);
     return { elemento, piezas, altura };
   });
-  const obstaculos = plano.cableado?.visible ? mapaApoyos(objetos) : new Set<number>();
+  const obstaculos = plano.cableado?.visible ? mapaApoyos(objetos,-plano.alturaEscenario) : new Set<number>();
   const tendidos = prepararTendidos(plano,objetos,obstaculos);
-  const apoyos: Apoyo[] = [];
+  const apoyos: Apoyo[] = [], apoyosFuera: Apoyo[] = [];
   for (const { elemento, piezas } of objetos) {
     if (elemento.tipo === "tarima" || elemento.tipo === "alfombra") continue;
-    const apoyo = apoyoEnPiso(piezas);
-    if (apoyo) apoyos.push(apoyo);
+    const nivel = pisoEn(plano, elemento.x, elemento.y);
+    const apoyo = apoyoEnPiso(piezas, nivel);
+    if (apoyo) (nivel < 0 ? apoyosFuera : apoyos).push(apoyo);
   }
   const enDocumento = opciones.documento ?? titulo !== undefined, tonos = TONOS[enDocumento ? "documento" : "pantalla"];
   const fondo = ctx.createRadialGradient(ancho * 0.5, alto * 0.37, 2, ancho * 0.5, alto * 0.47, Math.max(ancho, alto) * 0.71);
@@ -1071,7 +1094,26 @@ export function dibujar3d(ctx: CanvasRenderingContext2D, plano: Plano, vista: Vi
   fondo.addColorStop(1, tonos.fondo[2]);
   ctx.fillStyle = fondo;
   ctx.fillRect(0, 0, ancho, alto);
-  piso(ctx, camara, plano, opciones.guias, apoyos, tonos);
+  pisoDelRecinto(ctx, camara, plano, opciones.guias, apoyosFuera, tonos);
+  const focos = opciones.haces ? focosDelPlano(plano) : [];
+  const porObjeto = objetos.map(({ elemento, piezas }) => superficie(camara, piezas, elemento, ctx, focos));
+  // Lo que está en el piso, al otro lado de la tarima, se pinta antes que ella para que lo tape.
+  const tapados = objetos.map(({ piezas }) => {
+    if (!tieneZonas(plano) || !piezas.length) return false;
+    const { min, max } = limitesPiezas(piezas);
+    return detrasDeTarima(plano, camara, min, max);
+  });
+  const { luces, charcos } = representarHaces(ctx, camara, focos);
+  for (const charco of charcos) if (charco.fuera) charco.pintar();
+  const lucesTapadas: CapaLuz[] = [];
+  if (tendidos.length) {
+    for (const capa of cables3d(ctx, camara, plano, tendidos, obstaculos)) (capa.tapada ? lucesTapadas : luces).push(capa);
+    lucesTapadas.sort((a, b) => b.profundidad - a.profundidad);
+    luces.sort((a, b) => b.profundidad - a.profundidad);
+  }
+  const carasTapadas = porObjeto.filter((_, i) => tapados[i]).flat();
+  pintarCaras(ctx, carasTapadas, opciones.seleccionado, lucesTapadas);
+  tarimaPrincipal(ctx, camara, plano, opciones.guias, apoyos, tonos);
   const frente = camara.proyectar([plano.ancho / 2, -0.44, -plano.alturaEscenario]);
   if (frente) {
     ctx.font = `600 11px ${letraDibujo(enDocumento)}`;
@@ -1086,15 +1128,17 @@ export function dibujar3d(ctx: CanvasRenderingContext2D, plano: Plano, vista: Vi
       ctx.fillText(texto("derecha", enDocumento), derecha[0], Math.min(alto - 9, derecha[1] + 19));
     }
   }
-  const focos = opciones.haces ? focosDelPlano(plano) : [];
-  const luces = representarHaces(ctx, camara, focos);
-  if (tendidos.length) {
-    luces.push(...cables3d(ctx,camara,plano,tendidos,obstaculos));
-    luces.sort((a,b)=>b.profundidad-a.profundidad);
+  const escucha = plano.retardos?.escucha;
+  const oido = escucha && camara.proyectar([escucha.x, escucha.y, escucha.z]);
+  if (escucha && oido) {
+    linea(ctx, camara, [escucha.x, escucha.y, pisoEn(plano, escucha.x, escucha.y)], [escucha.x, escucha.y, escucha.z], "#ffd27a", 1.4);
+    dibujarEscucha(ctx, oido[0], oido[1], texto("escucha", titulo !== undefined), false, enDocumento);
   }
-  const porObjeto = objetos.map(({ elemento, piezas }) => superficie(camara, piezas, elemento, ctx, focos));
-  const caras = porObjeto.flat();
-  pintarCaras(ctx, caras, opciones.seleccionado, luces);
+  for (const charco of charcos) if (!charco.fuera) charco.pintar();
+  const carasVisibles = porObjeto.filter((_, i) => !tapados[i]).flat();
+  pintarCaras(ctx, carasVisibles, opciones.seleccionado, luces);
+  // El último en pintarse es el primero que se toca.
+  const caras = [...carasTapadas, ...carasVisibles];
   const siluetas = opciones.etiquetas || opciones.seleccionado ? porObjeto.flatMap(zonaDeObjeto) : [];
   const placas = etiquetas(ctx, camara, objetos, { ...opciones, musicos }, vista.modo === "frente", siluetas);
   if (titulo !== undefined) {
@@ -1125,7 +1169,7 @@ export function dibujar3d(ctx: CanvasRenderingContext2D, plano: Plano, vista: Vi
 function cables3d(ctx: CanvasRenderingContext2D, camara: Camara, plano: Plano, tendidos:Tendido[], apoyos:Set<number>): CapaLuz[] {
 
   const capas: CapaLuz[] = [];
-  const cruzar=indiceCruces();
+  const cruzar=indiceCruces(), conZonas=tieneZonas(plano);
   const rutas=tendidos.map(({suelo:linea,grupo,orden,mazo})=>{
     const camino:Vector[] = [linea[0]];
     for (let i=1;i<linea.length-1;i++) {
@@ -1168,7 +1212,7 @@ function cables3d(ctx: CanvasRenderingContext2D, camara: Camara, plano: Plano, t
         suave.push(sumar(p,sumar(escalar(unidad(u),r*(1-t)**2),escalar(unidad(v),r*t*t))));
       }
     });
-    return bordeTarima(sobreTarimas(suave,plano.elementos));
+    return bordeTarima(sobreTarimas(suave,plano.elementos,tieneZonas(plano) ? plano : undefined));
   });
   const organizar=organizarPiso(plano,apoyos,rutas);
   const mazos=new Map<Vector[],string>();
@@ -1181,6 +1225,7 @@ function cables3d(ctx: CanvasRenderingContext2D, camara: Camara, plano: Plano, t
     const ruta=[...origen,...piso.map((p,i)=>sumar(p,[0,0,elevacion[i]])),...destino];
     for(let i=1;i<ruta.length;i++) {
       const inicio=ruta[i-1], delta=restar(ruta[i],inicio);
+      const primeraCapa=capas.length;
       // La compensación de las baldosas incluye el inicio del arco del
       // mazo cuando el contacto está justo en el borde de una tarima.
       const j=i-origen.length;
@@ -1232,6 +1277,9 @@ function cables3d(ctx: CanvasRenderingContext2D, camara: Camara, plano: Plano, t
         trazo(0,.33,["#786995","#609f96","#c89562","#6499be"][color%4],-grosor*.09);
 
       }
+      if(conZonas && detrasDeTarima(plano,camara,
+        [Math.min(inicio[0],ruta[i][0]),Math.min(inicio[1],ruta[i][1])],[Math.max(inicio[0],ruta[i][0]),Math.max(inicio[1],ruta[i][1])]))
+        for(let k=primeraCapa;k<capas.length;k++) capas[k].tapada=true;
     }
   }
   for(const amarre of atarMazos([...mazos.keys()],mazos)) pintarAccesorio(ctx,camara,capas,amarre);
@@ -1241,8 +1289,11 @@ function cables3d(ctx: CanvasRenderingContext2D, camara: Camara, plano: Plano, t
 
 // Recortar cada tramo contra las huellas locales de las tarimas giradas.
 // Dos puntos en el mismo borde representan la caída vertical del cable.
-export function sobreTarimas(camino:Vector[], elementos:Elemento[]):Vector[] {
-  const tarimas=elementos.filter(e=>e.tipo==="tarima");
+// Con `escenario`, la tarima principal cuenta como una más y el piso es el que la rodea.
+export function sobreTarimas(camino:Vector[], elementos:Elemento[], escenario?:Pick<Plano,"ancho"|"fondo"|"alturaEscenario">):Vector[] {
+  const tarimas:Pick<Elemento,"x"|"y"|"z"|"giro"|"ancho"|"fondo"|"alto">[]=elementos.filter(e=>e.tipo==="tarima");
+  const piso=escenario ? -escenario.alturaEscenario : 0;
+  if (escenario) tarimas.push({x:escenario.ancho/2,y:escenario.fondo/2,z:piso,giro:0,ancho:escenario.ancho,fondo:escenario.fondo,alto:escenario.alturaEscenario});
   if (!tarimas.length) return camino;
   const ruta:Vector[]=[];
   for (let i=1;i<camino.length;i++) {
@@ -1269,7 +1320,7 @@ export function sobreTarimas(camino:Vector[], elementos:Elemento[]):Vector[] {
     const tramos=[...cortes].sort((a,b)=>a-b);
     for (let j=1;j<tramos.length;j++) {
       const a=tramos[j-1],b=tramos[j],t=(a+b)/2;
-      const z=Math.max(0,...intervalos.filter(p=>p.a<=t && t<=p.b).map(p=>p.z));
+      const z=Math.max(piso,...intervalos.filter(p=>p.a<=t && t<=p.b).map(p=>p.z));
       for (const k of [a,b]) {
         const punto=sumar(inicio,escalar(delta,k));
         punto[2]+=z;

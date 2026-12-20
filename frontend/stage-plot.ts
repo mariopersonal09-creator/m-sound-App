@@ -1,10 +1,10 @@
 import {
-  CLAVE_PLANO, MAX_CANAL, MAX_ELEMENTOS, MAX_ENTRADAS, MAX_FOTO, MAX_SALIDAS, MAX_Z, PASO_REJILLA, capaVisible, coordenada, elementoNuevo,
+  CLAVE_PLANO, MAX_CANAL, MAX_ELEMENTOS, MAX_ENTRADAS, MAX_FOTO, MAX_SALIDAS, MAX_Z, PASO_REJILLA, capaVisible, cabeEnPlano, coordenada, elementoNuevo, limitesPlano, pisoEn,
   esFotoLocal, esRiderBackline, etiquetaElemento, gruposEquipo, inventarioPlano, leerPlano, listaCanales, numeroDisponible, planoDemostracion3d,
   AREA_MINIMA, areaValida, girarGrupo, planoNuevo, planoVisible, recortarPlano, salidaNueva, esTipoSalida, tipos, tiposSalida, type Elemento, type Entrada, type GrupoEquipo, type Plano, type Tipo,
   estaturaInicial, posturaDeMusico, tieneMusico,
   aparienciaCompleta, aparienciaInicial, aparienciasRapidas, coloresCabello, coloresZapatos, disenosMusico, estilosCabello, expresiones, formasRostro, gorros, prendas, siluetas, tonosPiel,
-  type Apariencia,
+  type Apariencia, type PuntoEscucha,
 } from "./stage-plot-modelo.ts";
 import { coordenadasEscenario, conUnidad as medidaConUnidad, dibujarPlano, distanciaEntre, type Medicion, elementoEnPunto, elementosEnRectangulo, dimensionesDelPlano, manijaGiro, metros, usarUnidad, vistaPlano } from "./stage-plot-lienzo.ts";
 import { acercarCamara, aplicarCamara, camaraEncuadrada, centroYDistancia, factorDeRueda, limitarCamara, rectanguloEntre, zoomMaximo, zoomMinimo, type Punto2d } from "./stage-plot-camara-2d.ts";
@@ -18,7 +18,7 @@ import { doc, pantalla, idiomaActual, etiquetaDocumento, nombreEnListaDeCanales,
 import { vistaInicial, type Vista3d } from "./stage-plot-espacio.ts";
 import { CLAVE_VERSIONES, MAX_VERSIONES, compararPlanos, crearVersion, esEstadoVersion, estadosVersion, leerVersiones, type Version } from "./stage-plot-versiones.ts";
 import { calcularRetardos, esCaja, crearSerieDeAltavoces, formasDeSerie, nombreDeGrupoLibre, tiposDeSerie, type FormaDeSerie, type TipoDeSerie } from "./stage-plot-colocacion.ts";
-import { apoyarEnTarimas, arrastrarEn3d, capturarPosturas, editarTarima, girarConCarga, moverEnGrupo, restaurarPosturas, type Postura } from "./stage-plot-movimiento.ts";
+import { apoyarEnTarimas, arrastrarEn3d, capturarPosturas, editarTarima, girarConCarga, moverEnGrupo, redimensionar, restaurarPosturas, type Postura } from "./stage-plot-movimiento.ts";
 import { ajustesDeEnergia, cargasPorCircuito, vatiosTotales } from "./stage-plot-energia.ts";
 import { Historial } from "./stage-plot-historial.ts";
 import { VisorStage3d } from "./stage-plot-visor.ts";
@@ -41,6 +41,12 @@ const nombre = control<HTMLInputElement>("nombre-plano");
 const ancho = control<HTMLInputElement>("ancho-plano");
 const fondo = control<HTMLInputElement>("fondo-plano");
 const altura = control<HTMLInputElement>("altura-plano");
+const publico = control<HTMLInputElement>("publico-plano");
+const publicoActivo = control<HTMLInputElement>("publico-activo");
+const alrededorActivo = control<HTMLInputElement>("alrededor-activo");
+const lados = control<HTMLInputElement>("lados-plano");
+const atras = control<HTMLInputElement>("atras-plano");
+const adelante = control<HTMLInputElement>("adelante-plano");
 const rejilla = control<HTMLInputElement>("ajustar-rejilla");
 const notas = control<HTMLTextAreaElement>("notas-plano");
 const seleccion = control<HTMLSelectElement>("elementos-plano");
@@ -210,6 +216,9 @@ function actualizarSelector() {
 }
 
 function mostrarPosicion(elemento: Elemento) {
+  const { x0, x1, y0, y1 } = limitesPlano(plano);
+  for (const [campo, minimo, maximo] of [[x, x0, x1], [y, y0, y1]] as const) { campo.min = String(minimo); campo.max = String(maximo); }
+  z.min = String(pisoEn(plano, elemento.x, elemento.y));
   x.value = String(elemento.x);
   y.value = String(elemento.y);
   z.value = String(elemento.z);
@@ -443,8 +452,6 @@ function mostrarInspector() {
     detalle.append(ficha.uso + ". ", enlace);
   }
   notasElemento.value = elemento.notas;
-  x.max = String(plano.ancho);
-  y.max = String(plano.fondo);
   mostrarPosicion(elemento);
   for (const [campo, propiedad] of propiedades3d) campo.value = String(elemento[propiedad]);
   const montado = elemento.alturaSoporte !== undefined;
@@ -949,6 +956,7 @@ function refrescarPlano() {
   ancho.value = String(plano.ancho);
   fondo.value = String(plano.fondo);
   altura.value = String(plano.alturaEscenario);
+  sincronizarZonas();
   rejilla.checked = plano.rejilla;
   notas.value = plano.notas;
   filtroBackline.value = plano.rider ?? "";
@@ -1238,13 +1246,15 @@ for (const id of ["alinear-seleccion", "distribuir-seleccion"]) {
   });
 }
 
+const coordenadasDeEscucha = ({ x, y, z }: PuntoEscucha) => `X ${metros(x)}, Y ${metros(y)}, Z ${metros(z)} m`;
+
 function tablaRetardos(documento = false) {
   const filas = calcularRetardos(plano);
   if (!filas.length) return;
   const t = documento ? doc : pantalla;
   const n = new Intl.NumberFormat(documento && idiomaActual() === "en" ? "en" : "es-CO", {maximumFractionDigits:2});
   const tabla = document.createElement("table"), encabezado = tabla.createTHead().insertRow();
-  for (const clave of ["equipo","distancia","retardo"] as const) {
+  for (const clave of ["equipo", plano.retardos?.escucha ? "distanciaEscucha" : "distancia", "retardo"] as const) {
     const th = document.createElement("th"); th.scope = "col"; th.textContent = t(clave); encabezado.append(th);
   }
   const cuerpo = tabla.createTBody();
@@ -1253,6 +1263,13 @@ function tablaRetardos(documento = false) {
     for (const v of [documento ? etiquetaDocumento(caja) : etiquetaElemento(caja), n.format(distancia), n.format(retardo)]) fila.insertCell().textContent = v;
   }
   return tabla;
+}
+
+const camposEscucha = [["ret-x", "x"], ["ret-y", "y"], ["ret-z", "z"]] as const;
+
+/** Punto de partida: al centro y al final de la zona de público, a la altura del oído de alguien de pie en el piso. */
+function escuchaInicial(): PuntoEscucha {
+  return { x: plano.ancho / 2, y: limitesPlano(plano).y0, z: Math.round((1.6 - plano.alturaEscenario) * 100) / 100 };
 }
 
 function actualizarRetardos() {
@@ -1267,14 +1284,32 @@ function actualizarRetardos() {
   ref.value = r?.referencia ?? ""; grupos.value = r?.grupo ?? "";
   control<HTMLInputElement>("ret-temp").value = String(r?.temperatura ?? 20);
   control<HTMLInputElement>("ret-margen").value = String(r?.margenMs ?? 0);
+  const escucha = r?.escucha;
+  control<HTMLInputElement>("ret-escucha").checked = Boolean(escucha);
+  for (const campo of document.querySelectorAll<HTMLElement>(".ret-punto")) campo.hidden = !escucha;
+  for (const [id, eje] of camposEscucha) {
+    const campo = control<HTMLInputElement>(id);
+    campo.disabled = !escucha;
+    if (escucha) campo.value = String(escucha[eje]);
+  }
+  const { x0, x1, y0, y1 } = limitesPlano(plano);
+  for (const [id, atributo, valor] of [["ret-x", "min", x0], ["ret-x", "max", x1], ["ret-y", "min", y0], ["ret-y", "max", y1]] as const)
+    control(id).setAttribute(atributo, String(valor));
+  control("ret-aviso").textContent = pantalla(escucha ? "avisoEscucha" : "avisoRetardo");
   const tabla = tablaRetardos();
   control("ret-tabla").replaceChildren(tabla ?? "Elige una referencia y un grupo de altavoces.");
 }
-for (const id of ["ret-ref","ret-grupo","ret-temp","ret-margen"]) control(id).addEventListener("change", () => {
+for (const id of ["ret-ref","ret-grupo","ret-temp","ret-margen","ret-escucha","ret-x","ret-y","ret-z"]) control(id).addEventListener("change", () => {
   const temp = control<HTMLInputElement>("ret-temp"), margen = control<HTMLInputElement>("ret-margen");
-  if (!temp.reportValidity() || !margen.reportValidity()) { actualizarRetardos(); return; }
+  if (!temp.reportValidity() || !margen.reportValidity() ||
+    !camposEscucha.every(([campo]) => control<HTMLInputElement>(campo).reportValidity())) { actualizarRetardos(); return; }
+  const valor = (campo: string) => control<HTMLInputElement>(campo).valueAsNumber;
+  const escucha = !control<HTMLInputElement>("ret-escucha").checked ? undefined
+    : plano.retardos?.escucha ? { x: valor("ret-x"), y: valor("ret-y"), z: valor("ret-z") } : escuchaInicial();
   plano.retardos = { referencia:control<HTMLSelectElement>("ret-ref").value, grupo:control<HTMLSelectElement>("ret-grupo").value,
-    temperatura:temp.valueAsNumber, margenMs:margen.value ? margen.valueAsNumber : 0 };
+    temperatura:temp.valueAsNumber, margenMs:margen.value ? margen.valueAsNumber : 0, ...(escucha ? { escucha } : {}) };
+  actualizarRetardos();
+  repintar();
   persistir();
 });
 
@@ -1872,7 +1907,7 @@ for (const [campo, dimension] of [[ancho, "ancho"], [fondo, "fondo"], [altura, "
       avisar(`Ingresa una medida entre ${campo.min} y ${campo.max} m, con hasta dos decimales.`, true);
       return;
     }
-    plano[dimension] = campo.valueAsNumber;
+    ajustarPlano(() => { plano[dimension] = campo.valueAsNumber; });
     if (dimension !== "alturaEscenario") {
       if (poniendoCota) activarCota(false);
       if (plano.cotas) {
@@ -1885,15 +1920,109 @@ for (const [campo, dimension] of [[ancho, "ancho"], [fondo, "fondo"], [altura, "
       delete plano.areaImpresion;
       actualizarArea();
     }
-    for (const elemento of plano.elementos) {
-      elemento.x = Math.min(elemento.x, plano.ancho);
-      elemento.y = Math.min(elemento.y, plano.fondo);
-    }
     actualizarMedidas();
     mostrarInspector();
     repintar();
     persistir();
   });
+}
+
+/** Cambia medidas o zonas. Los equipos y la escucha que quedarían fuera se llevan al borde, y cada equipo conserva su apoyo. */
+function ajustarPlano(cambiar: () => void) {
+  const equipos = redimensionar(plano, cambiar);
+  const escucha = plano.retardos?.escucha;
+  const escuchaFuera = Boolean(escucha) && !cabeEnPlano(plano, escucha!.x, escucha!.y);
+  if (escucha) {
+    const { x0, x1, y0, y1 } = limitesPlano(plano);
+    escucha.x = Math.max(x0, Math.min(x1, escucha.x));
+    escucha.y = Math.max(y0, Math.min(y1, escucha.y));
+  }
+  actualizarRetardos();
+  return { equipos, escuchaFuera };
+}
+
+/** Las medidas siguen escritas al apagar una zona, para recuperarlas al encenderla de nuevo. */
+function sincronizarZonas() {
+  publicoActivo.checked = Boolean(plano.publico);
+  publicoActivo.setAttribute("aria-checked", String(publicoActivo.checked));
+  control("campo-publico").hidden = !plano.publico;
+  if (plano.publico) publico.value = String(plano.publico);
+  const alrededor = Boolean(plano.lados || plano.atras || plano.adelante);
+  alrededorActivo.checked = alrededor;
+  alrededorActivo.setAttribute("aria-checked", String(alrededor));
+  for (const campo of document.querySelectorAll<HTMLElement>(".campo-alrededor")) campo.hidden = !alrededor;
+  if (alrededor) { lados.value = String(plano.lados ?? 0); atras.value = String(plano.atras ?? 0); adelante.value = String(plano.adelante ?? 0); }
+}
+
+/** Dice si hay equipos, escucha o cotas donde `fuera` es verdadero. */
+function hayAlgoEn(fuera: (x: number, y: number) => boolean) {
+  const escucha = plano.retardos?.escucha;
+  return plano.elementos.some(e => fuera(e.x, e.y)) || Boolean(escucha && fuera(escucha.x, escucha.y)) ||
+    Boolean(plano.cotas?.some(({ a, b }) => fuera(...a) || fuera(...b)));
+}
+
+publicoActivo.addEventListener("change", () => {
+  if (publicoActivo.checked) { cambiarZonas({ publico: publico.valueAsNumber }, "Zona de público"); return; }
+  if (hayAlgoEn((_, y) => y < -(plano.adelante ?? 0)) && !window.confirm("¿Quitar la zona de público? Los equipos y el punto de escucha que están en ella pasarán al borde más cercano, y sus cotas se borrarán.")) {
+    sincronizarZonas();
+    return;
+  }
+  cambiarZonas({ publico: 0 }, "Zona de público");
+});
+
+publico.addEventListener("change", () => {
+  if (!publico.validity.valid) {
+    publico.value = String(plano.publico ?? 20);
+    avisar(`Ingresa una medida entre ${publico.min} y ${publico.max} m, con hasta dos decimales.`, true);
+    return;
+  }
+  cambiarZonas({ publico: publico.valueAsNumber }, "Zona de público");
+});
+
+alrededorActivo.addEventListener("change", () => {
+  if (alrededorActivo.checked) {
+    // Con todas las medidas en cero el interruptor no tendría efecto.
+    if (![lados, atras, adelante].some(campo => campo.valueAsNumber)) lados.value = atras.value = adelante.value = "3";
+    cambiarZonas({ lados: lados.valueAsNumber, atras: atras.valueAsNumber, adelante: adelante.valueAsNumber }, "Zona alrededor de la tarima");
+    return;
+  }
+  if (hayAlgoEn((x, y) => x < 0 || x > plano.ancho || y > plano.fondo || y < -(plano.publico ?? 0)) &&
+    !window.confirm("¿Quitar el espacio alrededor de la tarima? Los equipos y el punto de escucha que queden fuera pasarán al borde más cercano, y sus cotas se borrarán.")) {
+    sincronizarZonas();
+    return;
+  }
+  cambiarZonas({ lados: 0, atras: 0, adelante: 0 }, "Zona alrededor de la tarima");
+});
+
+for (const [campo, zona] of [[lados, "lados"], [atras, "atras"], [adelante, "adelante"]] as const) campo.addEventListener("change", () => {
+  if (!campo.validity.valid) {
+    campo.value = String(plano[zona] ?? 0);
+    avisar(`Ingresa una medida entre ${campo.min} y ${campo.max} m, con hasta dos decimales.`, true);
+    return;
+  }
+  cambiarZonas({ [zona]: campo.valueAsNumber }, "Zona alrededor de la tarima");
+});
+
+function cambiarZonas(medidas: Partial<Record<"publico" | "lados" | "atras" | "adelante", number>>, nombreZona: string) {
+  const { equipos, escuchaFuera } = ajustarPlano(() => {
+    for (const zona of ["publico", "lados", "atras", "adelante"] as const) {
+      const metros = medidas[zona];
+      if (metros) plano[zona] = metros;
+      else if (metros === 0) delete plano[zona];
+    }
+  });
+  sincronizarZonas();
+  if (poniendoCota) activarCota(false);
+  if (plano.cotas) {
+    plano.cotas = plano.cotas.filter(cota => cotaValida(cota, plano));
+    if (!plano.cotas.length) delete plano.cotas;
+    actualizarCotas();
+  }
+  actualizarMedidas();
+  mostrarInspector();
+  repintar();
+  const movidos = [equipos ? `${equipos} equipo(s)` : "", escuchaFuera ? "el punto de escucha" : ""].filter(Boolean).join(" y ");
+  persistir(movidos ? `${nombreZona} ${Object.values(medidas).some(Boolean) ? "reducida" : "quitada"}. Se movió a su borde: ${movidos}. Revisa los retardos; puedes deshacerlo.` : undefined);
 }
 
 function aplicarMedidasDelModelo(elemento: Elemento) {
@@ -2156,7 +2285,8 @@ control("duplicar-elemento").addEventListener("click", () => {
   const elemento = elementoActual();
   if (!elemento) return;
   const posicion = posicionInicial();
-  const copia: Elemento = { ...elemento, ...posicion, id: crypto.randomUUID(), entradas: [] };
+  // La copia aparece sobre el escenario aunque el original esté en el piso de alrededor.
+  const copia: Elemento = { ...elemento, ...posicion, z: Math.max(pisoEn(plano, posicion.x, posicion.y), elemento.z), id: crypto.randomUUID(), entradas: [] };
   insertar(copia);
   if (copia.foto || copia.fotoPlanta) void refrescarFotos();
 });
@@ -2296,8 +2426,10 @@ function puntoDeLienzo(evento: MouseEvent, rect: DOMRect): Punto2d {
 
 function puntoDeEscenario(punto: Punto2d, ajustar = false): Punto2d {
   const { x, y } = coordenadasEscenario(marcoPlanta().vista, ...punto);
-  if (ajustar) return [coordenada(x, plano.ancho, plano.rejilla), coordenada(y, plano.fondo, plano.rejilla)];
-  return [Math.max(0, Math.min(plano.ancho, x)), Math.max(0, Math.min(plano.fondo, y))];
+  // El área de impresión solo cubre la tarima.
+  const { x0, x1, y0, y1 } = limitesPlano(definiendoArea ? { ancho: plano.ancho, fondo: plano.fondo } : plano);
+  if (ajustar) return [coordenada(x, x1, plano.rejilla, x0), coordenada(y, y1, plano.rejilla, y0)];
+  return [Math.max(x0, Math.min(x1, x)), Math.max(y0, Math.min(y1, y))];
 }
 
 function rectanguloDeArea() {
@@ -2437,9 +2569,10 @@ function cambiarPosicionSeleccion(gesto: Extract<GestoPlanta, { tipo: "equipo" }
   restaurarPosturas(plano, gesto.antes);
   const { equipo, ancla } = gesto;
   const dx = destino.x - ancla.x, dy = destino.y - ancla.y;
+  const { x0, x1, y0, y1 } = limitesPlano(plano);
   const delta: Punto2d = [
-    Math.abs(dx) < 1e-9 ? 0 : coordenada(equipo.x + dx, plano.ancho, plano.rejilla) - equipo.x,
-    Math.abs(dy) < 1e-9 ? 0 : coordenada(equipo.y + dy, plano.fondo, plano.rejilla) - equipo.y,
+    Math.abs(dx) < 1e-9 ? 0 : coordenada(equipo.x + dx, x1, plano.rejilla, x0) - equipo.x,
+    Math.abs(dy) < 1e-9 ? 0 : coordenada(equipo.y + dy, y1, plano.rejilla, y0) - equipo.y,
   ];
   restaurarPosturas(plano, moverSeleccion(plano, gesto.ids, delta));
   const elemento = elementoActual();
@@ -2912,10 +3045,11 @@ function hojaCompletaPng() {
   }
   const retardos = calcularRetardos(plano);
   if (retardos.length) {
-    bloques.push({ texto: doc("retardos"), titulo: true }, { texto: "", columnas: ["#", doc("equipo"), doc("distancia"), doc("retardo")], encabezado: true });
+    bloques.push({ texto: doc("retardos"), titulo: true }, { texto: "", columnas: ["#", doc("equipo"), doc(plano.retardos?.escucha ? "distanciaEscucha" : "distancia"), doc("retardo")], encabezado: true });
     const dos = new Intl.NumberFormat(idiomaActual() === "en" ? "en" : "es-CO", { maximumFractionDigits: 2 });
     retardos.forEach(({ caja, distancia, retardo }, i) => bloques.push({ texto: "", columnas: [String(i + 1), etiquetaDocumento(caja), dos.format(distancia), dos.format(retardo)] }));
-    bloques.push({ texto: doc("avisoRetardo") });
+    const escucha = plano.retardos?.escucha;
+    bloques.push({ texto: escucha ? `${doc("escucha")} · ${coordenadasDeEscucha(escucha)}. ${doc("avisoEscucha")}` : doc("avisoRetardo") });
   }
   const cargas = cargasPorCircuito(plano);
   if (cargas.length) {
@@ -3146,7 +3280,7 @@ function prepararImpresion() {
     titulo.textContent = doc("retardos");
     const r = plano.retardos;
     const ref = plano.elementos.find(e => e.id === r.referencia)!;
-    resumen.textContent = `${doc("referencia")} · ${etiquetaDocumento(ref)} · ${doc("grupo")} · ${r.grupo} · ${r.temperatura} °C · ${doc("margen")} ${r.margenMs} ms. ${doc("avisoRetardo")}`;
+    resumen.textContent = `${doc("referencia")} · ${etiquetaDocumento(ref)} · ${doc("grupo")} · ${r.grupo} · ${r.temperatura} °C · ${doc("margen")} ${r.margenMs} ms. ${r.escucha ? `${doc("escucha")} · ${coordenadasDeEscucha(r.escucha)}. ${doc("avisoEscucha")}` : doc("avisoRetardo")}`;
     impresion.append(titulo,resumen,retardosImpresos);
   }
   const energiaImpresa = tablaEnergia(true);

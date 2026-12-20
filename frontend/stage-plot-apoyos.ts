@@ -1,6 +1,6 @@
 import type { Vector } from "./stage-plot-espacio.ts";
 import type { Pieza } from "./stage-plot-equipo.ts";
-import type { Elemento } from "./stage-plot-modelo.ts";
+import { enEscenario, pisoEn, sobreTablero, tieneZonas, type Elemento, type Plano } from "./stage-plot-modelo.ts";
 
 // Mapa disperso compartido por todos los canales del fotograma.
 const paso=.035;
@@ -11,9 +11,16 @@ const punto=(k:number,z:number):Vector=>{
   return [x*paso,(k-x*100000)*paso,z];
 };
 
-export function mapaApoyos(objetos:{elemento:Elemento;piezas:Pieza[]}[]){
+/** Altura de lo que hay bajo un punto: una tarima auxiliar, la tarima principal o, si el plano tiene zonas, el piso que la rodea. */
+export function nivelDelPiso(plano:Plano,x:number,y:number):number{
+  let nivel=!tieneZonas(plano) || enEscenario(plano,x,y) ? 0 : pisoEn(plano,x,y);
+  for(const t of plano.elementos) if(t.tipo==="tarima" && sobreTablero(t,x,y,0)) nivel=Math.max(nivel,t.z+t.alto);
+  return nivel;
+}
+
+export function mapaApoyos(objetos:{elemento:Elemento;piezas:Pieza[]}[],pisoExterior=0){
   const ocupadas=new Set<number>();
-  const niveles=[0,...objetos.filter(o=>o.elemento.tipo==="tarima").map(o=>o.elemento.z+o.elemento.alto)];
+  const niveles=[0,pisoExterior,...objetos.filter(o=>o.elemento.tipo==="tarima").map(o=>o.elemento.z+o.elemento.alto)];
   for(const {elemento:e,piezas} of objetos){
     if(e.tipo==="tarima" || e.tipo==="alfombra" || !niveles.some(z=>Math.abs(z-e.z)<.04)) continue;
     for(const {vertices,caras} of piezas){

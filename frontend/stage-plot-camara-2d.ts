@@ -1,5 +1,6 @@
 export type Punto2d = readonly [number, number];
-export type VistaPlanta = { izquierda: number; arriba: number; ancho: number; alto: number; escala: number };
+/** Rectángulo de la tarima en pantalla. `publico` (todo lo que hay delante), `lados` y `atras` son los píxeles de las zonas que la rodean. */
+export type VistaPlanta = { izquierda: number; arriba: number; ancho: number; alto: number; escala: number; publico?: number; lados?: number; atras?: number };
 export type CamaraPlanta = { zoom: number; dx: number; dy: number };
 export type RectanguloPantalla = { x: number; y: number; ancho: number; alto: number };
 
@@ -14,13 +15,13 @@ export function rectanguloEntre(a: Punto2d, b: Punto2d): RectanguloPantalla {
 }
 
 export function limitarCamara(base: VistaPlanta, ancho: number, alto: number, camara: CamaraPlanta): CamaraPlanta {
-  const limite = (inicio: number, tamano: number, ventana: number, delta: number) => {
+  const limite = (inicio: number, tamano: number, ventana: number, delta: number, antes = 0, despues = 0) => {
     const mitad = tamano * camara.zoom / 2;
     const centro = inicio + tamano / 2;
     const visible = Math.min(64, mitad, ventana / 2);
-    return limitar(delta, visible - centro - mitad, ventana - visible - centro + mitad);
+    return limitar(delta, visible - centro - mitad - despues * camara.zoom, ventana - visible - centro + mitad + antes * camara.zoom);
   };
-  return { ...camara, dx: limite(base.izquierda, base.ancho, ancho, camara.dx), dy: limite(base.arriba, base.alto, alto, camara.dy) };
+  return { ...camara, dx: limite(base.izquierda, base.ancho, ancho, camara.dx, base.lados, base.lados), dy: limite(base.arriba, base.alto, alto, camara.dy, base.atras, base.publico) };
 }
 
 export function aplicarCamara(base: VistaPlanta, ancho: number, alto: number, camara: CamaraPlanta): VistaPlanta {
@@ -29,6 +30,9 @@ export function aplicarCamara(base: VistaPlanta, ancho: number, alto: number, ca
     izquierda: base.izquierda + base.ancho * (1 - zoom) / 2 + dx,
     arriba: base.arriba + base.alto * (1 - zoom) / 2 + dy,
     ancho: base.ancho * zoom, alto: base.alto * zoom, escala: base.escala * zoom,
+    ...(base.publico ? { publico: base.publico * zoom } : {}),
+    ...(base.lados ? { lados: base.lados * zoom } : {}),
+    ...(base.atras ? { atras: base.atras * zoom } : {}),
   };
 }
 

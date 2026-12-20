@@ -7,7 +7,7 @@ import { limitesPiezas } from "./stage-plot-poses.ts";
 import { cargaVertical, cargaInstrumento, equilibrio, type Traccion } from "./stage-plot-equilibrio.ts";
 import { contiene, giroZ, escalar, producto, restar as resta, sumar, type Vector } from "./stage-plot-espacio.ts";
 import { centroide, encoger, seCruzan } from "./stage-plot-cruces.ts";
-import { sobreTablero, tipos, type Elemento, type Plano } from "./stage-plot-modelo.ts";
+import { limitesPlano, pisoEn, sobreTablero, tieneZonas, tipos, type Elemento, type Plano } from "./stage-plot-modelo.ts";
 
 /** Holgura de cruce: un roce de menos de 3 mm no cuenta como que una pieza atraviesa a otra. */
 export const TOLERANCIA_CRUCE = 0.003;
@@ -125,7 +125,7 @@ function contactosDeYemas(m: Montaje, e: Elemento, nombre: string): Contacto[] {
   });
 }
 
-export interface Aviso { elemento: string; nombre: string; texto: string; lugar: Vector; apoyoParcial?: boolean; exceso?: number }
+export interface Aviso { elemento: string; nombre: string; texto: string; lugar: Vector; apoyoParcial?: boolean; exceso?: number; borde?: string; choque?: number }
 
 export interface FichaElemento {
   equilibrio?:{
@@ -151,6 +151,9 @@ export interface Informe {
   contactos: Contacto[];
   avisos: Aviso[];
 }
+
+/** Desde esta altura sobre la tarima, un equipo que asoma fuera de ella se considera colgado (truss, pantalla, luces). Valor provisional. */
+const ALTURA_COLGADO = 2;
 
 export const nombreDe = (e: Elemento) => e.etiqueta || tipos[e.tipo]?.nombre || e.tipo;
 
@@ -204,11 +207,22 @@ export function analizarPlano(plano: Plano, musicos = plano.mostrarMusicos ?? tr
     // Piso y bordes de la tarima: solo para lo que está sobre ella.
     const total = cajaDe(piezas.flatMap(p => [p.caja.min, p.caja.max]));
     limites.set(e.id,total);
-    if (e.z >= 0 && piezas.length) {
-      if (total.min[2] < -0.005) informe.avisos.push({ elemento: e.id, nombre, texto: `atraviesa el piso ${Math.round(-total.min[2] * 1000)} mm`, lugar: [e.x, e.y, 0] });
-      const fuera = Math.max(-total.min[0], -total.min[1], total.max[0] - plano.ancho, total.max[1] - plano.fondo);
-      if (fuera > 0.01) informe.avisos.push({ elemento: e.id, nombre, exceso: fuera, texto: `sale de la tarima ${Math.round(fuera * 100)} cm`, lugar: [e.x, e.y, 0] });
-      if (e.z > 0 && e.tipo !== "tarima" && e.tipo !== "alfombra") {
+    const piso = pisoEn(plano, e.x, e.y);
+    if (e.z >= piso && piezas.length) {
+      if (total.min[2] < piso - 0.005) informe.avisos.push({ elemento: e.id, nombre, texto: `atraviesa el piso ${Math.round((piso - total.min[2]) * 1000)} mm`, lugar: [e.x, e.y, piso] });
+      // Con zonas alrededor, lo que está entero fuera de la tarima o cuelga por encima de las cabezas se compara con los bordes del plano.
+      const conZonas = tieneZonas(plano);
+      const entra = Math.min(total.max[0], plano.ancho - total.min[0], total.max[1], plano.fondo - total.min[1]);
+      const alrededor = conZonas && entra <= 1e-6;
+      const ampliado = alrededor || (conZonas && (Math.max(e.z, total.min[2]) >= ALTURA_COLGADO || plano.alturaEscenario === 0));
+      const { x0, x1, y0, y1 } = ampliado ? limitesPlano(plano) : { x0: 0, x1: plano.ancho, y0: 0, y1: plano.fondo };
+      const fuera = Math.max(x0 - total.min[0], y0 - total.min[1], total.max[0] - x1, total.max[1] - y1);
+      const borde = !ampliado ? "tarima" : plano.publico && total.max[1] <= 1e-6 ? "zona de público" : "zona que rodea la tarima";
+      if (!ampliado && piso < 0 && total.min[2] < -0.01) {
+        // Apoyado en el piso de afuera, pero con parte del cuerpo dentro del bloque de la tarima.
+        if (entra > 0.01) informe.avisos.push({ elemento: e.id, nombre, choque: entra, texto: `se mete ${Math.round(entra * 100)} cm en la tarima`, lugar: [e.x, e.y, 0] });
+      } else if (fuera > 0.01) informe.avisos.push({ elemento: e.id, nombre, exceso: fuera, borde, texto: `sale de la ${borde} ${Math.round(fuera * 100)} cm`, lugar: [e.x, e.y, 0] });
+      if (e.z > piso && e.tipo !== "tarima" && e.tipo !== "alfombra") {
         const nivel = tarimas.filter(t => Math.abs(t.z + t.alto - e.z) < 1e-6);
         if (nivel.some(t => sobreTablero(t, e.x, e.y))) {
           // Comprobar solo la base, admitiendo apoyos repartidos entre módulos contiguos.

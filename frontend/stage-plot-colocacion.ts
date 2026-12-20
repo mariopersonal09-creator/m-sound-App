@@ -1,4 +1,5 @@
-import { elementoNuevo, type Elemento, type Plano, type Tipo } from "./stage-plot-modelo.ts";
+import { alinearEnReceptor } from "../compartido/core/retardo.ts";
+import { cabeEnPlano, elementoNuevo, type Elemento, type Plano, type Tipo } from "./stage-plot-modelo.ts";
 
 /** Altavoces que se pueden colocar en serie. */
 export const tiposDeSerie = ["pa", "sub", "monitor"] as const satisfies readonly Tipo[];
@@ -79,7 +80,7 @@ export function crearSerieDeAltavoces(plano: Plano, pedido: PedidoDeSerie): Elem
       : puntosDelPerimetro(2 * radio, 2 * radio * 0.66, cantidad);
     for (const [dx, dy] of puntos) posiciones.push({ x: cx + dx, y: cy + dy, giro: giroHacia(-dx, -dy) });
   }
-  const fuera = posiciones.findIndex(({ x, y }) => x < 0 || x > plano.ancho || y < 0 || y > plano.fondo);
+  const fuera = posiciones.findIndex(({ x, y }) => !cabeEnPlano(plano, x, y));
   if (fuera >= 0) throw new Error("La serie no cabe en el escenario: reduce la medida o mueve el centro.");
   const prefijo = pedido.prefijo.trim().slice(0, 10) || "G";
   const grupo = pedido.grupo.trim().slice(0, 40) || "Serie";
@@ -95,6 +96,12 @@ export function esCaja(e: Elemento) {
   return tiposDeSerie.some(tipo => tipo === e.tipo);
 }
 
+/**
+ * Retardo de cada caja del grupo, en ms.
+ * Con punto de escucha usa el motor de M-Sound: iguala ahí las llegadas de la referencia y del grupo, y la
+ * referencia también aparece porque puede ser ella la que deba esperar. Sin él, estima con la distancia entre cajas.
+ * El margen se suma a todas menos a la referencia.
+ */
 export function calcularRetardos(plano: Plano) {
   const ajustes = plano.retardos;
   if (!ajustes || !ajustes.grupo) return [];
@@ -104,7 +111,17 @@ export function calcularRetardos(plano: Plano) {
   if (!Number.isFinite(temperatura) || temperatura < -273.15 || !Number.isFinite(margenMs) || margenMs < 0)
     throw new Error("Temperatura o margen inválidos.");
   const velocidad = 331.3 + 0.606 * temperatura;
-  return plano.elementos.filter(e => esCaja(e) && e.grupo === ajustes.grupo).map(caja => {
+  const grupo = plano.elementos.filter(e => esCaja(e) && e.grupo === ajustes.grupo);
+  if (ajustes.escucha && grupo.length) {
+    const cajas = [referencia, ...grupo.filter(caja => caja !== referencia)];
+    const { llegadas, ajustes: anadidos } = alinearEnReceptor(
+      cajas.map(({ id, x, y, z }) => ({ nombre: id, posicion: { x, y, z } })),
+      { nombre: "Escucha", posicion: ajustes.escucha }, velocidad);
+    return cajas.map((caja, i) => ({
+      caja, distancia: llegadas[i].distancia, retardo: anadidos[i].ajuste * 1000 + (caja === referencia ? 0 : margenMs),
+    }));
+  }
+  return grupo.map(caja => {
     const distancia = Math.hypot(caja.x - referencia.x, caja.y - referencia.y, caja.z - referencia.z);
     const retardo = caja.id === referencia.id ? 0 : 1000 * distancia / velocidad + margenMs;
     return { caja, distancia, retardo };

@@ -28,6 +28,12 @@
       <label>Ancho (m)<input id="ancho-plano" type="number" min="1" max="100" step="0.01" required></label>
       <label>Fondo (m)<input id="fondo-plano" type="number" min="1" max="100" step="0.01" required></label>
       <label>Altura tarima (m)<input id="altura-plano" type="number" min="0" max="3" step="0.01" required></label>
+      <label class="casilla plot-interruptor" title="Espacio delante de la tarima para refuerzos y punto de escucha. Ahí Y es negativa."><input id="publico-activo" type="checkbox" role="switch" aria-checked="false"> Zona de público</label>
+      <label id="campo-publico" hidden>Largo de la zona (m)<input id="publico-plano" type="number" min="0.01" max="100" step="0.01" value="20" required></label>
+      <label class="casilla plot-interruptor" title="Espacio alrededor de la tarima para torres, PA, subs, vallas, estructuras o generador. Se apoyan en el piso del recinto."><input id="alrededor-activo" type="checkbox" role="switch" aria-checked="false"> Alrededor de la tarima</label>
+      <label class="campo-alrededor" hidden>Espacio a cada lado (m)<input id="lados-plano" type="number" min="0" max="50" step="0.01" value="3" required></label>
+      <label class="campo-alrededor" hidden>Espacio atrás (m)<input id="atras-plano" type="number" min="0" max="50" step="0.01" value="3" required></label>
+      <label class="campo-alrededor" hidden>Espacio adelante (m)<input id="adelante-plano" type="number" min="0" max="50" step="0.01" value="3" required></label>
       <label class="casilla"><input id="ajustar-rejilla" type="checkbox"> Ajustar a 0,25 m</label>
       <div class="plot-acciones plot-reemplazar">
         <button id="nuevo-plano" type="button">Nuevo plano</button>
@@ -128,7 +134,7 @@
           <div class="plot-vista-pie">
             <p id="ayuda-3d" class="sub">Arrastra un espacio libre para orbitar o un equipo para moverlo.</p>
             <p id="ayuda-plano" class="sub" hidden>Rueda o pellizca para acercar. Arrastra el fondo para desplazar la vista. Usa Mayús + clic, Mayús + arrastre o el botón Seleccionar varios.</p>
-            <label class="casilla plot-switch-musicos">
+            <label class="casilla plot-interruptor">
               <input id="musicos-escenario" type="checkbox" role="switch" aria-checked="true" aria-label="Músicos" aria-keyshortcuts="M" title="Mostrar u ocultar los músicos del plano. La tecla M los pone o quita en todos los instrumentos." checked>
               <span id="estado-musicos">Con músicos</span>
             </label>
@@ -287,7 +293,7 @@
             <output id="giro-lectura" for="giro-deslizador">—</output>
             <button type="button" id="giro-mas" title="Sumar 15° (R en el escenario)" aria-label="Sumar 15 grados">+15°</button>
           </fieldset>
-          <p class="sub plot-origen">Origen en la esquina frontal izquierda vista desde el público. Z se mide desde el piso de la tarima.</p>
+          <p class="sub plot-origen">Origen en la esquina frontal izquierda vista desde el público. X es negativa a la izquierda de la tarima; Y, adelante de ella. Z se mide desde el piso de la tarima: fuera de ella, el piso queda en negativo.</p>
           <details class="plot-dimensiones">
             <summary>Dimensiones del modelo</summary>
             <div class="plot-coordenadas">
@@ -385,7 +391,13 @@
         <label>Temperatura (°C)<input type="number" id="ret-temp" value="20" min="-273.15" step="any" required></label>
         <label>Margen (ms)<input type="number" id="ret-margen" value="0" min="0" step="any"></label>
       </div>
-      <p class="sub">Estimación geométrica entre cajas. Verifica el ajuste con medición acústica en el sitio.</p>
+      <div class="plot-ajustes">
+        <label class="casilla"><input type="checkbox" id="ret-escucha"> Calcular para un punto de escucha</label>
+        <label class="ret-punto">Escucha X (m)<input type="number" id="ret-x" min="0" step="any" required></label>
+        <label class="ret-punto">Escucha Y (m)<input type="number" id="ret-y" step="any" required></label>
+        <label class="ret-punto">Escucha Z (m)<input type="number" id="ret-z" min="-3" max="40" step="any" required></label>
+      </div>
+      <p class="sub" id="ret-aviso">Estimación geométrica entre cajas. Verifica el ajuste con medición acústica en el sitio.</p>
       <div id="ret-tabla"></div>
     </details>
     <section class="tarjeta plot-panel plot-entrega" aria-label="Revisar, guardar y entregar el plano">

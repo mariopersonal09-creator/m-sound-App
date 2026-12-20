@@ -178,9 +178,41 @@ Ya existe `deshacer` en `stage-plot.ts` y el plano se guarda en `localStorage`. 
 - [x] Los avisos de canales llevan a «Ir a los canales»; los demás conservan «Ir al equipo». «Continuar» lleva a guardar y no bloquea si quedan avisos.
 - [x] En celular las medidas del montaje van antes del escenario, igual que en el computador.
 
+## P. Zona de público y punto de escucha (2026-12-20)
+Decisión de formato. Responsable: Mario (director). Motivo: el caso A (dúo en auditorio) no cabía en el Stage Plot porque solo admitía equipos sobre la tarima y medía el retardo entre cajas, sin un punto de escucha.
+
+- [x] `publico` (opcional, 0 a 100 m; se activa con un interruptor y parte en 20 m): zona delante de la tarima, del mismo ancho, donde Y es negativa. Los ejes y el origen no cambian. Sin ese campo el plano termina en el borde frontal, como antes; por eso los planos existentes abren igual y la versión del formato sigue en 2.
+- [x] `retardos.escucha` (opcional, X, Y y Z en metros): con ella el retardo sale de `alinearEnReceptor`, el mismo motor de las calculadoras. La tabla incluye la caja de referencia, que puede ser la que deba esperar. Sin ella se conserva la estimación entre cajas.
+- [x] La zona y la escucha se ven en planta, 3D y hoja impresa. Las cotas y la medición llegan a la zona. El área de impresión sigue siendo solo de la tarima.
+- [x] Al reducir la zona, los equipos y la escucha que quedan fuera pasan a su borde; se puede deshacer.
+- Una versión anterior de la app no abre un plano con equipos en Y negativa o con escucha: lo rechaza con un mensaje.
+- [x] Z se mide desde el piso de la tarima. Fuera de ella el piso es Z = −altura de la tarima (ver R).
+- [ ] Retardo previo por caja (24,15 ms del caso A) y velocidad del sonido fija: solo en Calculadoras y Escenario guardado. En el Stage Plot la velocidad sale de la temperatura (343 m/s son 19,307 °C).
+- [x] Los cables bajan al piso en el borde de la tarima y su longitud suma la diferencia de Z entre los equipos.
+- El retardo usa la Z de la base de cada caja, no su centro acústico.
+- La revisión automática compara la simetría del PA solo con las cajas que están hasta 3 m delante de la tarima (`adelantoPA`, valor provisional); las más lejanas cuentan como refuerzos. El riesgo de realimentación se busca en todas.
+- Pruebas en `stage-plot-publico.test.ts`.
+
 ## Q. Diseño nuevo en pantalla (2026-12-20)
 - [x] La página y las ventanas usan `tokens.css` y `sistema.css`. El orden y las funciones no cambian.
 - [x] El dibujo 3D, de frente y en planta usa en pantalla los tonos y la letra de la app (`TONOS` y `letraDibujo`).
 - [x] El documento conserva su paleta y su letra: los tres PDF de prueba salen iguales a los de antes.
 - [x] Banco 3D, ficha del músico y muestra de símbolos también usan el diseño nuevo. La ficha lleva dentro sus letras y colores, porque se descarga suelta.
 - [x] La muestra de símbolos se imprime sobre blanco, sin márgenes negros.
+
+## R. Zona alrededor de la tarima (2026-12-20)
+Decisión de formato. Responsable: Mario (director). Motivo: torres, PA, estructuras y generador suelen ir alrededor de la tarima, y el plano solo admitía la zona del frente.
+
+- [x] `lados` (a cada lado) y `atras`, opcionales, de 0 a 50 m, con un interruptor aparte del de la zona de público. El origen y los ejes no cambian. La versión del formato sigue en 2.
+- [x] `adelante` (0 a 50 m), en el mismo interruptor: subs, front fills o vallas sin encender la zona de público. Si están las dos, el plano llega hasta la mayor y la planta marca dónde termina el espacio de adelante. Pedido de Mario (2026-12-20).
+- [x] Fuera de la tarima el piso es Z = −altura de la tarima. Al salir, un equipo apoyado baja; al entrar, sube. Una tarima auxiliar lleva su carga. Una Z puesta a mano se respeta si no queda bajo el piso.
+- [x] Los planos guardados con cajas en la zona de público a Z 0 abren iguales; esas cajas bajan al piso cuando se mueven.
+- [x] Al cambiar medidas, altura o zonas, lo que queda fuera pasa al borde y lo apoyado sigue apoyado (`redimensionar`).
+- [x] Revisión: avisa si algo sale de la zona o si un equipo del piso se mete en la tarima. Lo que cuelga a 2 m o más sobre la tarima puede cruzar su borde (`ALTURA_COLGADO`, valor provisional).
+- Una versión anterior de la app rechaza los planos con equipos en estas zonas.
+- [x] Si una tarima pisa el borde y su carga quedaría bajo el piso del escenario, la tarima se apoya sobre el escenario y la carga sigue con ella (`nivelDeTarima`).
+- [x] Revisión independiente: halló planos que no se podían volver a abrir (carga o grupo cruzando el borde, duplicar una tarima de afuera, decimales del borde) y la luz del piso tapada en 3D. Corregido; su prueba aleatoria se repitió sin planos inválidos y, sin zonas, sin diferencias con la versión anterior.
+- [x] En pantalla: planta, 3D, frente, hoja, cable que baja al piso y ancho de celular.
+- [x] Al cambiar la altura de la tarima, la escucha que está fuera de ella conserva su altura sobre el piso. Decisión de Mario (2026-12-20).
+- [ ] Al reducir una zona, una tarima girada que toca el borde puede separarse de su carga. Ya ocurría al reducir la tarima.
+- Pruebas en `stage-plot-alrededor.test.ts`.

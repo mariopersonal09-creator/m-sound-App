@@ -1,7 +1,10 @@
-import type { Elemento, Entrada, Plano } from "./stage-plot-modelo.ts";
+import { largoAlFrente, type Elemento, type Entrada, type Plano } from "./stage-plot-modelo.ts";
 
 type Orientacion = "vertical" | "horizontal";
-type PlanoDeHoja = Pick<Plano, "ancho" | "fondo" | "elementos" | "hoja">;
+type PlanoDeHoja = Pick<Plano, "ancho" | "fondo" | "publico" | "lados" | "atras" | "adelante" | "elementos" | "hoja">;
+
+const largoTotal = (plano: PlanoDeHoja) => plano.fondo + largoAlFrente(plano) + (plano.atras ?? 0);
+const anchoTotal = (plano: PlanoDeHoja) => plano.ancho + 2 * (plano.lados ?? 0);
 
 export interface AjustesHoja {
   fecha?: string;
@@ -49,14 +52,14 @@ function maquetarHoja(plano: PlanoDeHoja, orientacion: Orientacion) {
   const cantidad = plano.elementos.length;
 
   function grafico(anchoGrafico: number, altoGrafico: number) {
-    const maxima = Math.min((anchoGrafico - margenAncho) / plano.ancho, (altoGrafico - margenAlto) / plano.fondo);
+    const maxima = Math.min((anchoGrafico - margenAncho) / anchoTotal(plano), (altoGrafico - margenAlto) / largoTotal(plano));
     const mmPorMetro = fija ?? maxima;
     return { anchoGrafico, altoGrafico, mmPorMetro, cabe: mmPorMetro <= maxima + 1e-8 };
   }
 
   const altoUtil = altoCuerpo - margenAlto;
   const filasDeseadas = Math.min(4, Math.ceil(cantidad / columnas));
-  const reserva = fija ? altoUtil - plano.fondo * fija : altoUtil * 0.38;
+  const reserva = fija ? altoUtil - largoTotal(plano) * fija : altoUtil * 0.38;
   const filas = Math.max(0, Math.min(filasDeseadas, Math.floor((reserva - tituloLeyenda) / fila)));
   const altoGrafico = altoCuerpo - (filas ? tituloLeyenda + filas * fila : 0);
   let dibujo = grafico(ancho, altoGrafico);
@@ -82,7 +85,7 @@ function maquetarHoja(plano: PlanoDeHoja, orientacion: Orientacion) {
 /** Milímetros útiles, descontados los márgenes de impresión de 10 mm por lado. */
 export function distribuirHoja(plano: PlanoDeHoja) {
   const explicita = plano.hoja?.orientacion;
-  const orientacion = explicita ?? (plano.ancho > plano.fondo ? "horizontal" : "vertical");
+  const orientacion = explicita ?? (anchoTotal(plano) > largoTotal(plano) ? "horizontal" : "vertical");
   const preferida = maquetarHoja(plano, orientacion);
   if (preferida.cabe || explicita) return preferida;
   const alternativa = maquetarHoja(plano, orientacion === "horizontal" ? "vertical" : "horizontal");

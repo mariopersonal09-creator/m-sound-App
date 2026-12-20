@@ -27,10 +27,10 @@ export interface Apoyo {
 }
 
 /** La sombra sigue las piezas próximas al suelo, no la anchura de la caja completa. */
-export function apoyoEnPiso(piezas: readonly Pieza[]): Apoyo | undefined {
+export function apoyoEnPiso(piezas: readonly Pieza[], nivel = 0): Apoyo | undefined {
   let izquierda = Infinity, frente = Infinity, derecha = -Infinity, fondo = -Infinity;
   for (const p of piezas) for (const [x, y, z] of p.vertices) {
-    if (z < -0.01 || z > 0.085) continue;
+    if (z < nivel - 0.01 || z > nivel + 0.085) continue;
     izquierda = Math.min(izquierda, x);
     frente = Math.min(frente, y);
     derecha = Math.max(derecha, x);
