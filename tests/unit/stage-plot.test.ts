@@ -130,7 +130,7 @@ describe("archivos editables de Stage Plot Designer", () => {
   });
 
   it("rechaza versiones futuras y formatos de otras herramientas", () => {
-    expect(() => leerPlano(JSON.stringify({ ...planoNuevo(), version: 3 }))).toThrow("versión 1 o 2");
+    expect(() => leerPlano(JSON.stringify({ ...planoNuevo(), version: 4 }))).toThrow("versiones 1 a 3");
     expect(() => leerPlano(JSON.stringify({ ...planoNuevo(), formato: "msound-escenario" }))).toThrow("no es un plano");
   });
 
@@ -146,7 +146,7 @@ describe("archivos editables de Stage Plot Designer", () => {
     const anterior = { formato: "msound-stage-plot", version: 1, nombre: "Prueba", ancho: 9, fondo: 5, rejilla: true, notas: "",
       elementos: [{ id: "voz-a", tipo: "voz", etiqueta: "Voz", x: 3, y: 1.3, notas: "Base alta", entradas: [{ canal: 9, senal: "Voz" }] }] };
     const plano = leerPlano(JSON.stringify(anterior));
-    expect(plano.version).toBe(2);
+    expect(plano.version).toBe(3);
     expect(plano.elementos[0]).toMatchObject({ ...anterior.elementos[0], z: 0, giro: 0, alto: 1.7 });
   });
 

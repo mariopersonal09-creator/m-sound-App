@@ -366,7 +366,7 @@ def id_de_plano(datos):
 
 def validar_plano(datos):
     plano = datos.get("contenido")
-    if not isinstance(plano, dict) or plano.get("formato") != "msound-stage-plot" or plano.get("version") not in (1, 2):
+    if not isinstance(plano, dict) or plano.get("formato") != "msound-stage-plot" or plano.get("version") not in (1, 2, 3):
         raise HTTPException(422, "Formato de plano inválido.")
     nombre = datos.get("nombre") or plano.get("nombre") or "Sin nombre"
     if not isinstance(nombre, str):

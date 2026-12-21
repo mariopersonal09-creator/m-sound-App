@@ -1,4 +1,4 @@
-import { alturaMontada, limitesPlano, tieneZonas, type Plano } from "./stage-plot-modelo.ts";
+import { alturaMontada, limitesEncuadre, tieneZonas, type Plano } from "./stage-plot-modelo.ts";
 
 export type Vector = [number, number, number];
 export type Pantalla = [number, number];
@@ -49,26 +49,30 @@ export function detrasDeTarima(plano: Plano, camara: Pick<Camara, "posicion" | "
     (posicion ? posicion[eje] - borde : haciaCamara?.[eje] ?? signo) * signo <= 0);
 }
 
-function extremosEscena(plano: Plano) {
+/**
+ * Puntos que la cámara debe abarcar. En planta se quedan dentro del encuadre (tarima, espacio alrededor, una franja del público
+ * y los equipos): un público de 20 m o una escucha lejana no achican la tarima. La altura de cada cosa sí cuenta entera.
+ */
+function extremosEscena(plano: Plano, volumenes: Vector[] = []) {
   const extremos: Vector[] = [];
   for (const x of [0, plano.ancho]) for (const y of [0, plano.fondo]) for (const z of [-plano.alturaEscenario, 0]) extremos.push([x, y, z]);
-  if (tieneZonas(plano)) {
-    const { x0, x1, y0, y1 } = limitesPlano(plano);
-    for (const x of [x0, x1]) for (const y of [y0, y1]) extremos.push([x, y, -plano.alturaEscenario]);
-  }
+  const cuadro = limitesEncuadre(plano);
+  if (tieneZonas(plano)) for (const x of [cuadro.x0, cuadro.x1]) for (const y of [cuadro.y0, cuadro.y1]) extremos.push([x, y, -plano.alturaEscenario]);
   const escucha = plano.retardos?.escucha;
   if (escucha) extremos.push([escucha.x, escucha.y, escucha.z]);
+  extremos.push(...volumenes);
   for (const item of plano.elementos) {
     for (const x of [-item.ancho / 2, item.ancho / 2]) for (const y of [-item.fondo / 2, item.fondo / 2]) for (const z of [0, alturaMontada(item)]) {
       extremos.push(sumar(giroZ([x, y, z], item.giro), [item.x, item.y, item.z]));
     }
   }
-  return extremos;
+  const dentro = (n: number, a: number, b: number) => Math.max(a, Math.min(b, n));
+  return extremos.map(([x, y, z]): Vector => [dentro(x, cuadro.x0, cuadro.x1), dentro(y, cuadro.y0, cuadro.y1), z]);
 }
 
 export function crearCamara(plano: Plano, vista: Vista3d, ancho: number, alto: number, volumenes: Vector[] = []): Camara {
   const perspectiva = vista.modo === "perspectiva";
-  const extremos = [...extremosEscena(plano), ...volumenes];
+  const extremos = extremosEscena(plano, volumenes);
   const centro: Vector = [0, 1, 2].map(i => {
     const valores = extremos.map(p => p[i]);
     return (Math.min(...valores) + Math.max(...valores)) / 2;

@@ -1,10 +1,11 @@
-import { largoAlFrente, type Elemento, type Entrada, type Plano } from "./stage-plot-modelo.ts";
+import { limitesEncuadre, type Elemento, type Entrada, type Plano, type Zonas } from "./stage-plot-modelo.ts";
 
 type Orientacion = "vertical" | "horizontal";
-type PlanoDeHoja = Pick<Plano, "ancho" | "fondo" | "publico" | "lados" | "atras" | "adelante" | "elementos" | "hoja">;
+type PlanoDeHoja = Pick<Plano, "ancho" | "fondo" | "elementos" | "hoja"> & Zonas;
 
-const largoTotal = (plano: PlanoDeHoja) => plano.fondo + largoAlFrente(plano) + (plano.atras ?? 0);
-const anchoTotal = (plano: PlanoDeHoja) => plano.ancho + 2 * (plano.lados ?? 0);
+// La lámina se escala al encuadre: la tarima y lo que la rodea mandan; el resto del público puede quedar recortado.
+const largoTotal = (plano: PlanoDeHoja) => { const { y0, y1 } = limitesEncuadre(plano, true); return y1 - y0; };
+const anchoTotal = (plano: PlanoDeHoja) => { const { x0, x1 } = limitesEncuadre(plano, true); return x1 - x0; };
 
 export interface AjustesHoja {
   fecha?: string;

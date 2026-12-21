@@ -1,6 +1,6 @@
 import { distribuirHoja, referenciasHoja } from "./stage-plot-hoja.ts";
-import { largoAlFrente, planoVisible, recortarPlano, tipos, gruposEquipo, type Plano } from "./stage-plot-modelo.ts";
-import { conUnidad, dibujarPlano, dimensionesDelPlano, haySimbolosSeparados } from "./stage-plot-lienzo.ts";
+import { planoVisible, recortarPlano, tipos, gruposEquipo, type Plano } from "./stage-plot-modelo.ts";
+import { conUnidad, dibujarPlano, dimensionesDelPlano, haySimbolosSeparados, vistaEncuadrada } from "./stage-plot-lienzo.ts";
 import { dibujarSimbolo, tamanoDeSimbolo } from "./stage-plot-planta.ts";
 import { colorDePlano } from "./stage-plot-simbolos.ts";
 import { doc, etiquetaDocumento, traducirNombre } from "./stage-plot-idioma.ts";
@@ -75,9 +75,8 @@ export function laminasPlanta(completo: Plano, conFotos = true, encimados: reado
       ctx.rect(0, 0, anchoGrafico, altoGrafico);
       ctx.clip();
       const factor = d.mmPorMetro * 4;
-      const ancho = plano.ancho * factor, alto = plano.fondo * factor;
-      const publico = largoAlFrente(plano) * factor, lados = (plano.lados ?? 0) * factor, atras = (plano.atras ?? 0) * factor;
-      const vista = { izquierda: (anchoGrafico - ancho) / 2, arriba: (altoGrafico - alto - publico + atras) / 2 - 8, ancho, alto, escala: factor, publico, lados, atras };
+      // Centrada en el encuadre: tarima, espacio alrededor y una franja del público; lo demás queda recortado por el clip.
+      const vista = vistaEncuadrada(plano, 0, -8, anchoGrafico, altoGrafico, factor);
       dibujarPlano(ctx, plano, anchoGrafico, altoGrafico, undefined, true, conFotos, undefined, undefined, undefined, { vista, referencias: porEquipo }, encimados);
       separados = haySimbolosSeparados(plano, vista, true);
       ctx.restore();

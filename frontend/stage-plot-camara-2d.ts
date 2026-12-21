@@ -1,6 +1,9 @@
 export type Punto2d = readonly [number, number];
-/** Rectángulo de la tarima en pantalla. `publico` (todo lo que hay delante), `lados` y `atras` son los píxeles de las zonas que la rodean. */
-export type VistaPlanta = { izquierda: number; arriba: number; ancho: number; alto: number; escala: number; publico?: number; lados?: number; atras?: number };
+/**
+ * Rectángulo de la tarima en pantalla. `publico` (todo lo que hay delante), `ladoIzq`, `ladoDer` y `atras` son los píxeles que el plano
+ * se extiende más allá de cada borde de la tarima, aunque parte quede fuera del cuadro: sirven para poder desplazarse hasta allá.
+ */
+export type VistaPlanta = { izquierda: number; arriba: number; ancho: number; alto: number; escala: number; publico?: number; ladoIzq?: number; ladoDer?: number; atras?: number };
 export type CamaraPlanta = { zoom: number; dx: number; dy: number };
 export type RectanguloPantalla = { x: number; y: number; ancho: number; alto: number };
 
@@ -21,7 +24,7 @@ export function limitarCamara(base: VistaPlanta, ancho: number, alto: number, ca
     const visible = Math.min(64, mitad, ventana / 2);
     return limitar(delta, visible - centro - mitad - despues * camara.zoom, ventana - visible - centro + mitad + antes * camara.zoom);
   };
-  return { ...camara, dx: limite(base.izquierda, base.ancho, ancho, camara.dx, base.lados, base.lados), dy: limite(base.arriba, base.alto, alto, camara.dy, base.atras, base.publico) };
+  return { ...camara, dx: limite(base.izquierda, base.ancho, ancho, camara.dx, base.ladoIzq, base.ladoDer), dy: limite(base.arriba, base.alto, alto, camara.dy, base.atras, base.publico) };
 }
 
 export function aplicarCamara(base: VistaPlanta, ancho: number, alto: number, camara: CamaraPlanta): VistaPlanta {
@@ -31,7 +34,8 @@ export function aplicarCamara(base: VistaPlanta, ancho: number, alto: number, ca
     arriba: base.arriba + base.alto * (1 - zoom) / 2 + dy,
     ancho: base.ancho * zoom, alto: base.alto * zoom, escala: base.escala * zoom,
     ...(base.publico ? { publico: base.publico * zoom } : {}),
-    ...(base.lados ? { lados: base.lados * zoom } : {}),
+    ...(base.ladoIzq ? { ladoIzq: base.ladoIzq * zoom } : {}),
+    ...(base.ladoDer ? { ladoDer: base.ladoDer * zoom } : {}),
     ...(base.atras ? { atras: base.atras * zoom } : {}),
   };
 }

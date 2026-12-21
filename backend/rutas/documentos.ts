@@ -21,7 +21,7 @@ interface Tipo {
  */
 function validarPlano(c: Record<string, unknown>): void {
   if (c.formato !== "msound-stage-plot") throw new ErrorHttp(422, "El contenido no es un plano de escenario de M-Sound.");
-  if (c.version !== 1 && c.version !== 2) throw new ErrorHttp(422, "Se admiten planos de la versión 1 o 2.");
+  if (c.version !== 1 && c.version !== 2 && c.version !== 3) throw new ErrorHttp(422, "Se admiten planos de las versiones 1 a 3.");
 }
 
 function validarEscenario(c: Record<string, unknown>): void {

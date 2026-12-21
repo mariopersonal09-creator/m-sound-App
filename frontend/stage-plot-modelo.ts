@@ -301,7 +301,8 @@ export function recortarPlano(plano: Plano): Plano {
   const redondear = (valor: number) => Math.round(valor * 1e6) / 1e6;
   return {
     ...plano,
-    publico: undefined, lados: undefined, atras: undefined, adelante: undefined,
+    publico: undefined, formaPublico: undefined, ladoPublico: undefined, anchoPublico: undefined,
+    ladoIzquierdo: undefined, ladoDerecho: undefined, atras: undefined, adelante: undefined,
     ancho: area.ancho,
     fondo: area.fondo,
     ...(plano.cotas ? { cotas: cotasEnArea(plano.cotas, area) } : {}),
@@ -330,15 +331,26 @@ export interface PuntoEscucha {
 export interface Plano {
   hoja?: AjustesHoja;
   formato: "msound-stage-plot";
-  version: 2;
+  version: 3;
   nombre: string;
   ancho: number;
   fondo: number;
   alturaEscenario: number;
-  /** Metros de zona de público delante de la tarima. Ahí Y es negativa. Sin este campo, el plano termina en el borde frontal. */
+  /**
+   * Hasta dónde llega el público, en metros desde el borde de la tarima. Sin este campo no hay zona de público.
+   * En la forma frontal queda delante (Y negativa); en la lateral, a un costado; alrededor, por los cuatro lados.
+   */
   publico?: number;
-  /** Metros libres a cada lado de la tarima. A la izquierda X es negativa; a la derecha pasa del ancho. */
-  lados?: number;
+  /** Sin este campo el público es frontal. "lateral" es una escena de costado; "alrededor", una escena central (360°). */
+  formaPublico?: "lateral" | "alrededor";
+  /** Costado del público lateral, visto desde el público de frente. Sin este campo, la derecha. */
+  ladoPublico?: Lado;
+  /** Ancho del bloque de público frontal o lateral, centrado en la tarima. Sin este campo ocupa todo el plano. */
+  anchoPublico?: number;
+  /** Metros libres a la izquierda de la tarima, donde X es negativa. Los planos de la versión 2 traían un solo `lados` para ambos. */
+  ladoIzquierdo?: number;
+  /** Metros libres a la derecha de la tarima, donde X pasa del ancho. */
+  ladoDerecho?: number;
   /** Metros libres detrás de la tarima, donde Y pasa del fondo. */
   atras?: number;
   /** Metros libres entre la tarima y el público: subs, front fills o vallas. Comparte piso con la zona de público; el plano llega hasta la mayor de las dos. */
@@ -370,18 +382,83 @@ export const MAX_ALREDEDOR = 50;
 /** La altura de la tarima llega a 3 m: la escucha puede quedar hasta ese punto por debajo de su piso. */
 export const MIN_Z_ESCUCHA = -3;
 
-export type Zonas = Pick<Plano, "publico" | "lados" | "atras" | "adelante">;
+export const MAX_ANCHO_PUBLICO = 200;
+export type Lado = "izquierda" | "derecha";
+export type FormaPublico = "frontal" | "lateral" | "alrededor";
+export const formasPublico: readonly FormaPublico[] = ["frontal", "lateral", "alrededor"];
+export const formaDePublico = (plano: Pick<Plano, "formaPublico">): FormaPublico => plano.formaPublico ?? "frontal";
 
-/** Metros que el plano se extiende delante de la tarima. */
-export const largoAlFrente = ({ publico = 0, adelante = 0 }: Zonas) => Math.max(publico, adelante);
-
+export type Zonas = Pick<Plano, "publico" | "formaPublico" | "ladoPublico" | "anchoPublico" | "ladoIzquierdo" | "ladoDerecho" | "atras" | "adelante">;
 type Contorno = Zonas & Pick<Plano, "ancho" | "fondo">;
+/** Rectángulo en los ejes del plano: X de izquierda a derecha, Y desde el frente (negativa hacia el público) hacia el fondo. */
+export type Rectangulo = { x0: number; x1: number; y0: number; y1: number };
+
+// La misma precisión con que se guardan las posiciones: 6,1 + 0,1 no debe dejar el borde en 6,199999999999999.
+const redondeo = (n: number) => Math.round(n * 1e6) / 1e6 + 0; // + 0 deja un 0 donde quedaría −0.
+const rectangulo = (x0: number, x1: number, y0: number, y1: number): Rectangulo =>
+  ({ x0: redondeo(x0), x1: redondeo(x1), y0: redondeo(y0), y1: redondeo(y1) });
+const envolvente = (rects: Rectangulo[]): Rectangulo => rectangulo(Math.min(...rects.map(r => r.x0)), Math.max(...rects.map(r => r.x1)),
+  Math.min(...rects.map(r => r.y0)), Math.max(...rects.map(r => r.y1)));
+const tieneArea = (r: Rectangulo) => r.x1 - r.x0 > 1e-6 && r.y1 - r.y0 > 1e-6;
+
+/** La tarima más el espacio libre que la rodea (atrás, adelante y cada lado). Sin espacio coincide con la tarima. */
+export function rectanguloAlrededor({ ancho, fondo, ladoIzquierdo = 0, ladoDerecho = 0, atras = 0, adelante = 0 }: Contorno): Rectangulo {
+  return rectangulo(-ladoIzquierdo, ancho + ladoDerecho, -adelante, fondo + atras);
+}
+
+/**
+ * Bloques de la zona de público. El público empieza donde termina el espacio alrededor y llega hasta `publico` metros del borde de la tarima.
+ * Frontal: delante, del ancho del plano o de `anchoPublico` centrado. Lateral: a un costado, del fondo del plano o de `anchoPublico` centrado.
+ * Alrededor: un anillo por los cuatro lados, en cuatro bloques que no se pisan.
+ */
+export function rectangulosPublico(plano: Contorno): Rectangulo[] {
+  const alcance = plano.publico ?? 0;
+  if (!alcance) return [];
+  const base = rectanguloAlrededor(plano);
+  const { ancho, fondo, anchoPublico } = plano;
+  const forma = formaDePublico(plano);
+  let bloques: Rectangulo[];
+  if (forma === "alrededor") {
+    const x0 = Math.min(base.x0, -alcance), x1 = Math.max(base.x1, ancho + alcance);
+    const y0 = Math.min(base.y0, -alcance), y1 = Math.max(base.y1, fondo + alcance);
+    bloques = [rectangulo(x0, x1, y0, base.y0), rectangulo(x0, x1, base.y1, y1), rectangulo(x0, base.x0, base.y0, base.y1), rectangulo(base.x1, x1, base.y0, base.y1)];
+  } else if (forma === "lateral") {
+    const [y0, y1] = anchoPublico ? [fondo / 2 - anchoPublico / 2, fondo / 2 + anchoPublico / 2] : [base.y0, base.y1];
+    bloques = [plano.ladoPublico === "izquierda" ? rectangulo(Math.min(base.x0, -alcance), base.x0, y0, y1) : rectangulo(base.x1, Math.max(base.x1, ancho + alcance), y0, y1)];
+  } else {
+    const [x0, x1] = anchoPublico ? [ancho / 2 - anchoPublico / 2, ancho / 2 + anchoPublico / 2] : [base.x0, base.x1];
+    bloques = [rectangulo(x0, x1, Math.min(base.y0, -alcance), base.y0)];
+  }
+  return bloques.filter(tieneArea);
+}
 
 /** Extremos del plano: la tarima más las zonas que la rodean. Sin zonas coinciden con la tarima. */
-export function limitesPlano({ ancho, fondo, publico, adelante, lados = 0, atras = 0 }: Contorno) {
-  // La misma precisión con que se guardan las posiciones: 6,1 + 0,1 no debe dejar el borde en 6,199999999999999.
-  const suma = (a: number, b: number) => b ? Math.round((a + b) * 1e6) / 1e6 : a;
-  return { x0: suma(0, -lados), x1: suma(ancho, lados), y0: suma(0, -largoAlFrente({ publico, adelante })), y1: suma(fondo, atras) };
+export function limitesPlano(plano: Contorno): Rectangulo {
+  return envolvente([rectanguloAlrededor(plano), ...rectangulosPublico(plano)]);
+}
+
+/** Metros que el plano se extiende delante de la tarima. */
+export const largoAlFrente = (plano: Contorno) => -limitesPlano(plano).y0;
+
+/** Franja de público que entra en el encuadre: lo bastante para leer que ahí empieza, sin achicar la tarima. */
+export const franjaPublico = (base: Rectangulo) => Math.min(4, Math.max(1, 0.15 * Math.max(base.x1 - base.x0, base.y1 - base.y0)));
+
+/**
+ * Lo que debe verse al encuadrar: la tarima, el espacio alrededor y una franja del público; el resto del público puede quedar fuera del cuadro.
+ * En pantalla se llega a él desplazando la vista. En los documentos (`conEquipos`) también entran los equipos que estén en el público,
+ * como una torre de delay o la mesa de FOH, para que el papel no los pierda.
+ */
+export function limitesEncuadre(plano: Contorno & Partial<Pick<Plano, "elementos">>, conEquipos = false): Rectangulo {
+  const base = rectanguloAlrededor(plano), franja = franjaPublico(base);
+  // Basta la franja del bloque principal (el de delante en el anillo): las demás repetirían lo mismo y achicarían la tarima.
+  const recortes = rectangulosPublico(plano).slice(0, 1).map(r => rectangulo(Math.max(r.x0, base.x0 - franja), Math.min(r.x1, base.x1 + franja),
+    Math.max(r.y0, base.y0 - franja), Math.min(r.y1, base.y1 + franja))).filter(tieneArea);
+  const limites = limitesPlano(plano);
+  const equipos = (conEquipos ? plano.elementos ?? [] : []).map(e => {
+    const radio = Math.max(e.ancho, e.fondo) / 2;
+    return rectangulo(Math.max(limites.x0, e.x - radio), Math.min(limites.x1, e.x + radio), Math.max(limites.y0, e.y - radio), Math.min(limites.y1, e.y + radio));
+  });
+  return envolvente([base, ...recortes, ...equipos]);
 }
 
 export function cabeEnPlano(plano: Contorno, x: number, y: number): boolean {
@@ -389,7 +466,10 @@ export function cabeEnPlano(plano: Contorno, x: number, y: number): boolean {
   return x >= x0 && x <= x1 && y >= y0 && y <= y1;
 }
 
-export const tieneZonas = ({ publico, lados, atras, adelante }: Zonas) => Boolean(publico || lados || atras || adelante);
+export const tieneZonas = ({ publico, ladoIzquierdo, ladoDerecho, atras, adelante }: Zonas) => Boolean(publico || ladoIzquierdo || ladoDerecho || atras || adelante);
+
+/** Dice si el punto cae en la zona de público (no en la tarima ni en el espacio que la rodea). */
+export const enPublico = (plano: Contorno, x: number, y: number) => rectangulosPublico(plano).some(r => x >= r.x0 && x <= r.x1 && y >= r.y0 && y <= r.y1);
 
 /** Un punto del borde cuenta como parte de la tarima. */
 export function enEscenario({ ancho, fondo }: Pick<Plano, "ancho" | "fondo">, x: number, y: number): boolean {
@@ -412,7 +492,7 @@ export function medidasIniciales(tipo: Tipo): MedidasElemento {
 }
 
 export function planoNuevo(): Plano {
-  return { formato: "msound-stage-plot", version: 2, nombre: "", ancho: 10, fondo: 6, alturaEscenario: 0.65, rejilla: true, notas: "", elementos: [] };
+  return { formato: "msound-stage-plot", version: 3, nombre: "", ancho: 10, fondo: 6, alturaEscenario: 0.65, rejilla: true, notas: "", elementos: [] };
 }
 
 export function elementoNuevo(tipo: Tipo, x: number, y: number): Elemento {
@@ -688,7 +768,7 @@ export function leerPlano(contenido: string): Plano {
 
   const base = registro(datos, "El plano");
   if (base.formato !== "msound-stage-plot") throw new Error("El archivo no es un plano de escenario de M-Sound.");
-  if (base.version !== 1 && base.version !== 2) throw new Error("Esta edición de M-Sound admite planos de la versión 1 o 2.");
+  if (base.version !== 1 && base.version !== 2 && base.version !== 3) throw new Error("Esta edición de M-Sound admite planos de las versiones 1 a 3.");
   const anterior = base.version === 1;
   if (typeof base.rejilla !== "boolean") throw new Error("El ajuste a la rejilla debe estar activado o desactivado.");
   if (base.mostrarMusicos !== undefined && typeof base.mostrarMusicos !== "boolean")
@@ -696,11 +776,24 @@ export function leerPlano(contenido: string): Plano {
   const ancho = numero(base.ancho, "El ancho", 1, 100);
   const fondo = numero(base.fondo, "El fondo", 1, 100);
   const publico = base.publico === undefined ? 0 : numero(base.publico, "La zona de público", 0, MAX_PUBLICO);
+  // Hasta la versión 2 el espacio a los lados era uno solo para ambos; si llega también por lado, manda el de cada lado.
   const lados = base.lados === undefined ? 0 : numero(base.lados, "El espacio a los lados", 0, MAX_ALREDEDOR);
+  const ladoIzquierdo = base.ladoIzquierdo === undefined ? lados : numero(base.ladoIzquierdo, "El espacio a la izquierda", 0, MAX_ALREDEDOR);
+  const ladoDerecho = base.ladoDerecho === undefined ? lados : numero(base.ladoDerecho, "El espacio a la derecha", 0, MAX_ALREDEDOR);
+  if (base.formaPublico !== undefined && base.formaPublico !== "frontal" && base.formaPublico !== "lateral" && base.formaPublico !== "alrededor")
+    throw new Error("La forma de la zona de público debe ser frontal, lateral o alrededor.");
+  const formaPublico = base.formaPublico === "lateral" || base.formaPublico === "alrededor" ? base.formaPublico : undefined;
+  if (base.ladoPublico !== undefined && base.ladoPublico !== "izquierda" && base.ladoPublico !== "derecha")
+    throw new Error("El lado del público lateral debe ser izquierda o derecha.");
+  const ladoPublico = formaPublico === "lateral" && base.ladoPublico === "izquierda" ? "izquierda" as const : undefined;
+  const anchoPublico = base.anchoPublico === undefined || formaPublico === "alrededor" ? 0 : numero(base.anchoPublico, "El ancho del público", 1, MAX_ANCHO_PUBLICO);
   const atras = base.atras === undefined ? 0 : numero(base.atras, "El espacio de atrás", 0, MAX_ALREDEDOR);
   const adelante = base.adelante === undefined ? 0 : numero(base.adelante, "El espacio de adelante", 0, MAX_ALREDEDOR);
   const alturaEscenario = anterior ? 0.65 : numero(base.alturaEscenario, "La altura de la tarima", 0, 3);
-  const { x0, x1, y0, y1 } = limitesPlano({ ancho, fondo, publico, lados, atras, adelante });
+  const zonas: Zonas = { ...(publico ? { publico } : {}), ...(publico && formaPublico ? { formaPublico } : {}), ...(publico && ladoPublico ? { ladoPublico } : {}),
+    ...(publico && anchoPublico ? { anchoPublico } : {}), ...(ladoIzquierdo ? { ladoIzquierdo } : {}), ...(ladoDerecho ? { ladoDerecho } : {}),
+    ...(atras ? { atras } : {}), ...(adelante ? { adelante } : {}) };
+  const { x0, x1, y0, y1 } = limitesPlano({ ancho, fondo, ...zonas });
   const ids = new Set<string>();
   const elementos = lista(base.elementos, "Los elementos", MAX_ELEMENTOS).map((dato, indice): Elemento => {
     const campo = `Elemento ${indice + 1}`;
@@ -857,10 +950,10 @@ export function leerPlano(contenido: string): Plano {
     return { id, tipo: item.tipo, ...vinculo, nombre: texto(item.nombre, `${campo}: el nombre`, 70), destino: texto(item.destino ?? "", `${campo}: el destino`, 70), notas: texto(item.notas ?? "", `${campo}: las notas`, 240) };
   });
   return {
-    formato: base.formato, version: 2, nombre: texto(base.nombre, "El nombre", 120),
+    formato: base.formato, version: 3, nombre: texto(base.nombre, "El nombre", 120),
     ...(base.hoja === undefined ? {} : { hoja: leerHoja(base.hoja) }),
     alturaEscenario,
-    ancho, fondo, ...(publico ? { publico } : {}), ...(lados ? { lados } : {}), ...(atras ? { atras } : {}), ...(adelante ? { adelante } : {}), rejilla: base.rejilla, notas: texto(base.notas, "Las notas", 2500), elementos: conPatchVigente,
+    ancho, fondo, ...zonas, rejilla: base.rejilla, notas: texto(base.notas, "Las notas", 2500), elementos: conPatchVigente,
     ...(esRiderBackline(base.rider) ? { rider: base.rider } : {}),
     ...(capas === undefined ? {} : { capas: [...new Set(capas)] }),
     ...(salidas.length ? { salidas } : {}),

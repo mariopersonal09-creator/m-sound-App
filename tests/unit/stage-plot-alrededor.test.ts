@@ -14,7 +14,7 @@ import { compararPlanos } from "../../frontend/stage-plot-versiones.ts";
 
 const pieza = (tipo: Tipo, id: string, x: number, y: number, cambios: Partial<Elemento> = {}): Elemento => ({ ...elementoNuevo(tipo, x, y), id, ...cambios });
 /** Tarima de 8 × 5 m a 0,65 m del piso, con 3 m a cada lado, 2 m atrás y 10 m de público. */
-const montaje = (...elementos: Elemento[]): Plano => ({ ...planoNuevo(), ancho: 8, fondo: 5, publico: 10, lados: 3, atras: 2, elementos });
+const montaje = (...elementos: Elemento[]): Plano => ({ ...planoNuevo(), ancho: 8, fondo: 5, publico: 10, ladoIzquierdo: 3, ladoDerecho: 3, atras: 2, elementos });
 const reabrir = (plano: unknown) => leerPlano(JSON.stringify(plano));
 const mover = (plano: Plano, id: string, d: [number, number]) => {
   for (const { id: cual, ...postura } of moverSeleccion(plano, new Set([id]), d)) Object.assign(plano.elementos.find(e => e.id === cual)!, postura);
@@ -152,7 +152,7 @@ describe("apoyo en el piso real", () => {
 describe("cambiar medidas con equipos alrededor", () => {
   it("quitar las zonas lleva todo al borde de la tarima y a su nivel", () => {
     const plano = montaje(pieza("pa", "a", -2, 2, { z: -0.65 }), pieza("tarima", "t", 4, 6.5, { z: -0.65, alto: 0.3 }), pieza("sub", "s", 4, 6.5, { z: -0.35 }), pieza("truss", "v", 10, 2, { z: 3 }));
-    expect(redimensionar(plano, () => { delete plano.lados; delete plano.atras; })).toBe(4);
+    expect(redimensionar(plano, () => { delete plano.ladoIzquierdo; delete plano.ladoDerecho; delete plano.atras; })).toBe(4);
     expect(plano.elementos.map(e => [e.x, e.y, e.z])).toEqual([[0, 2, 0], [4, 5, 0], [4, 5, 0.3], [8, 2, 3]]);
     expect(reabrir(plano)).toEqual(plano);
   });
@@ -175,7 +175,7 @@ describe("cambiar medidas con equipos alrededor", () => {
     expect(reabrir(abajo)).toEqual(abajo);
     redimensionar(abajo, () => { abajo.alturaEscenario = 0.65; });
     expect(abajo.retardos!.escucha!.z).toBe(0.95);
-    redimensionar(abajo, () => { abajo.lados = 5; });
+    redimensionar(abajo, () => { abajo.ladoIzquierdo = abajo.ladoDerecho = 5; });
     expect(abajo.retardos!.escucha!.z).toBe(0.95);
   });
 
@@ -197,25 +197,31 @@ describe("cambiar medidas con equipos alrededor", () => {
 describe("planta, hoja y 3D", () => {
   const plano = montaje();
 
-  it("la planta muestra las cuatro zonas y sus coordenadas vuelven exactas", () => {
+  it("la planta encuadra las zonas alrededor y deja el público al alcance del desplazamiento", () => {
     const vista = vistaPlano(plano, 900, 700);
-    const esquinas = [[vista.izquierda - vista.lados!, vista.arriba - vista.atras!], [vista.izquierda + vista.ancho + vista.lados!, vista.arriba + vista.alto + vista.publico!]];
-    for (const [x, y] of esquinas) { expect(x).toBeGreaterThanOrEqual(0); expect(x).toBeLessThanOrEqual(900); expect(y).toBeGreaterThanOrEqual(0); expect(y).toBeLessThanOrEqual(700); }
+    const esquinas = [[vista.izquierda - vista.ladoIzq!, vista.arriba - vista.atras!], [vista.izquierda + vista.ancho + vista.ladoDer!, vista.arriba + vista.alto + vista.publico!]];
+    // Los lados y el fondo entran en el cuadro; el público de 10 m sigue más abajo.
+    expect(esquinas[0][0]).toBeGreaterThanOrEqual(0);
+    expect(esquinas[0][1]).toBeGreaterThanOrEqual(0);
+    expect(esquinas[1][0]).toBeLessThanOrEqual(900);
+    expect(esquinas[1][1]).toBeGreaterThan(700);
     const [a, b] = esquinas.map(([x, y]) => coordenadasEscenario(vista, x, y));
     expect([a.x, a.y, b.x, b.y].map(v => Math.round(v * 1e9) / 1e9)).toEqual([-3, 7, 11, -10]);
+    const hasta = limitarCamara(vista, 900, 700, { zoom: 1, dx: 0, dy: -1e6 });
+    expect(esquinas[1][1] + hasta.dy).toBeLessThanOrEqual(700);
     const { dx, dy } = limitarCamara(vista, 900, 700, { zoom: 4, dx: 1e6, dy: 1e6 });
     const cerca = aplicarCamara(vista, 900, 700, { zoom: 4, dx, dy });
-    expect(cerca.izquierda - cerca.lados!).toBeGreaterThan(0);
+    expect(cerca.izquierda - cerca.ladoIzq!).toBeGreaterThan(0);
     expect(cerca.arriba - cerca.atras!).toBeGreaterThan(0);
   });
 
   it("la hoja reserva el espacio de las zonas", () => {
-    expect(distribuirHoja(plano).mmPorMetro).toBeLessThan(distribuirHoja({ ...plano, lados: undefined, atras: undefined }).mmPorMetro);
+    expect(distribuirHoja(plano).mmPorMetro).toBeLessThan(distribuirHoja({ ...plano, ladoIzquierdo: undefined, ladoDerecho: undefined, atras: undefined }).mmPorMetro);
   });
 
   it("el recorte de impresión sigue siendo de la tarima", () => {
     const recorte = recortarPlano({ ...montaje(pieza("pa", "p", -2, 2)), areaImpresion: { x: 0, y: 0, ancho: 8, fondo: 5 } });
-    expect([recorte.lados, recorte.atras, recorte.elementos.length]).toEqual([undefined, undefined, 0]);
+    expect([recorte.ladoIzquierdo, recorte.atras, recorte.elementos.length]).toEqual([undefined, undefined, 0]);
   });
 
   it("las guías miden al borde de la tarima y al final de la zona", () => {
@@ -259,7 +265,7 @@ describe("revisión", () => {
   });
 
   it("la comparación de versiones nombra los cambios", () => {
-    expect(compararPlanos({ ...montaje(), lados: undefined }, { ...montaje(), atras: 4 })).toEqual(["Espacio a los lados: 0 m → 3 m.", "Espacio de atrás: 2 m → 4 m."]);
+    expect(compararPlanos({ ...montaje(), ladoIzquierdo: undefined, ladoDerecho: undefined }, { ...montaje(), atras: 4 })).toEqual(["Espacio a la izquierda: 0 m → 3 m.", "Espacio a la derecha: 0 m → 3 m.", "Espacio de atrás: 2 m → 4 m."]);
   });
 });
 
@@ -313,7 +319,7 @@ describe("tarimas y grupos que cruzan el borde", () => {
   });
 
   it("el borde calculado no pierde decimales", () => {
-    const plano: Plano = { ...planoNuevo(), ancho: 6.1, lados: 0.1, rejilla: false, elementos: [pieza("pa", "a", 5.7, 2, { grupo: "G" }), pieza("pa", "b", 5.1, 2, { grupo: "G" })] };
+    const plano: Plano = { ...planoNuevo(), ancho: 6.1, ladoIzquierdo: 0.1, ladoDerecho: 0.1, rejilla: false, elementos: [pieza("pa", "a", 5.7, 2, { grupo: "G" }), pieza("pa", "b", 5.1, 2, { grupo: "G" })] };
     moverEnGrupo(plano, plano.elementos[0], 4.1, 2);
     apoyarEnTarimas(plano, plano.elementos[0]);
     expect(plano.elementos[1].x).toBe(6.2);
@@ -327,7 +333,7 @@ describe("tarimas y grupos que cruzan el borde", () => {
     const uno = <T,>(lista: readonly T[]) => lista[Math.floor(azar() * lista.length)];
     for (let i = 0; i < 250; i++) {
       const plano: Plano = { ...planoNuevo(), ancho: entre(3, 12), fondo: entre(3, 8), alturaEscenario: uno([0, 0.3, 0.65, 1.2]), rejilla: azar() < 0.5,
-        publico: entre(1, 20), lados: entre(0.1, 8), atras: entre(0.1, 6), adelante: entre(0.1, 6), elementos: [] };
+        publico: entre(1, 20), ladoIzquierdo: entre(0.1, 8), ladoDerecho: entre(0.1, 8), atras: entre(0.1, 6), adelante: entre(0.1, 6), elementos: [] };
       const punto = (): [number, number] => { const l = limitesPlano(plano); return [entre(l.x0, l.x1), entre(l.y0, l.y1)]; };
       for (let j = 0; j < 7; j++) {
         const e = pieza(j < 2 ? "tarima" : uno(["pa", "sub", "truss"] as const), `e${j}`, ...punto(), { giro: uno([0, 30, 90]), ...(azar() < 0.4 ? { grupo: "G" } : {}) });
@@ -351,7 +357,7 @@ describe("tarimas y grupos que cruzan el borde", () => {
         if (accion === "campo") { const [a, b] = [e.x, e.y]; e.x = x; moverEnGrupo(plano, e, a, b); apoyarEnTarimas(plano, e); }
         if (accion === "3d") { const z = e.z; arrastrarEn3d(plano, e, [x, y, z], z); arrastrarEn3d(plano, e, [...punto(), z + uno([0, 1, -1])], z); }
         if (accion === "tarima" && e.tipo === "tarima") editarTarima(plano, e, uno(["ancho", "fondo", "alto"] as const), entre(0.3, 2));
-        if (accion === "medidas") redimensionar(plano, () => { plano.ancho = entre(2, 12); plano.alturaEscenario = entre(0, 2); plano.lados = entre(0.1, 5); });
+        if (accion === "medidas") redimensionar(plano, () => { plano.ancho = entre(2, 12); plano.alturaEscenario = entre(0, 2); plano.ladoIzquierdo = entre(0.1, 5); plano.ladoDerecho = entre(0.1, 5); });
         expect(() => reabrir(plano), `${i}.${paso} ${accion}`).not.toThrow();
       }
     }

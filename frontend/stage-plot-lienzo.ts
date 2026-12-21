@@ -1,4 +1,4 @@
-import { largoAlFrente, limitesPlano, musicoVisible, tieneZonas, tipos, type AreaImpresion, type Elemento, type Plano } from "./stage-plot-modelo.ts";
+import { formaDePublico, limitesEncuadre, limitesPlano, musicoVisible, rectangulosPublico, rectanguloAlrededor, tieneZonas, tipos, type AreaImpresion, type Elemento, type Plano } from "./stage-plot-modelo.ts";
 import { contiene, giroZ, type Vector } from "./stage-plot-espacio.ts";
 import { colorDePlano, fotoDeEquipo, fotoEnVista, orientables } from "./stage-plot-simbolos.ts";
 import { dibujarSimbolo, esEstructura, marcoDeMusico, minimoVisualPlanta, tamanoDeSimbolo } from "./stage-plot-planta.ts";
@@ -38,7 +38,17 @@ export const conUnidad = (valor: number) => (unidadVista === "ft" ? piesPulgadas
 /** Ancho × fondo · tarima, para encabezados. */
 export const dimensionesDelPlano = (plano: Plano, enDocumento = false) => (unidadVista === "ft"
   ? `${piesPulgadas(plano.ancho)} × ${piesPulgadas(plano.fondo)} · ${texto("tarima", enDocumento)} ${piesPulgadas(plano.alturaEscenario)}`
-  : `${metros(plano.ancho)} × ${metros(plano.fondo)} m · ${texto("tarima", enDocumento)} ${metros(plano.alturaEscenario)} m`) + (["publico", "lados", "atras", "adelante"] as const).map(zona => plano[zona] ? ` · ${texto(zona, enDocumento)} ${conUnidad(plano[zona])}` : "").join("");
+  : `${metros(plano.ancho)} × ${metros(plano.fondo)} m · ${texto("tarima", enDocumento)} ${metros(plano.alturaEscenario)} m`) + (["publico", "ladoIzquierdo", "ladoDerecho", "atras", "adelante"] as const).map(zona => plano[zona]
+    ? ` · ${texto(zona, enDocumento)}${zona === "publico" ? " " + descripcionPublico(plano, enDocumento) : ""} ${conUnidad(plano[zona])}` : "").join("");
+
+/** «frontal», «lateral derecha» o «alrededor (360°)», con el ancho del bloque si se dio. */
+export function descripcionPublico(plano: Plano, enDocumento = false) {
+  const forma = formaDePublico(plano);
+  const nombre = texto(forma === "lateral" ? "publicoLateral" : forma === "alrededor" ? "publicoAlrededor" : "publicoFrontal", enDocumento);
+  const lado = forma === "lateral" ? " " + texto(plano.ladoPublico === "izquierda" ? "ladoIzquierdo" : "ladoDerecho", enDocumento) : "";
+  const ancho = plano.anchoPublico && forma !== "alrededor" ? ` ${conUnidad(plano.anchoPublico)} ×` : "";
+  return `${nombre}${lado}${ancho} ${texto("hasta", enDocumento)}`;
+}
 
 type Caja = RectanguloPantalla;
 type Punto = [number, number];
@@ -62,20 +72,29 @@ export function vistaPlano(plano: Plano, ancho: number, alto: number, exportado 
   const inicio = exportado ? 100 : 29;
   const altoDisponible = Math.max(1, alto - inicio - 46);
   const anchoDisponible = Math.max(1, ancho - margenHorizontal * 2);
-  const { lados = 0, atras = 0 } = plano, publico = largoAlFrente(plano);
-  const total = plano.fondo + publico + atras;
-  const escala = Math.min(anchoDisponible / (plano.ancho + 2 * lados), altoDisponible / total);
-  const anchoEscenario = plano.ancho * escala;
-  const altoEscenario = plano.fondo * escala;
+  return vistaEncuadrada(plano, margenHorizontal, inicio, anchoDisponible, altoDisponible, undefined, exportado);
+}
+
+/**
+ * Sitúa la tarima para que el encuadre (tarima, espacio alrededor y una franja del público) llene el recuadro dado, centrado.
+ * Con `mmPorMetro` la escala queda fija, como en la lámina a 1:50 o 1:100.
+ */
+export function vistaEncuadrada(plano: Plano, izquierda: number, arriba: number, anchoDisponible: number, altoDisponible: number,
+  escalaFija?: number, documento = escalaFija !== undefined): Vista {
+  const cuadro = limitesEncuadre(plano, documento), total = limitesPlano(plano);
+  const escala = escalaFija ?? Math.min(anchoDisponible / (cuadro.x1 - cuadro.x0), altoDisponible / (cuadro.y1 - cuadro.y0));
+  const centroX = (cuadro.x0 + cuadro.x1) / 2, centroY = (cuadro.y0 + cuadro.y1) / 2;
+  const publico = -total.y0 * escala, ladoIzq = -total.x0 * escala, ladoDer = (total.x1 - plano.ancho) * escala, atras = (total.y1 - plano.fondo) * escala;
   return {
-    izquierda: (ancho - anchoEscenario) / 2,
-    arriba: inicio + (altoDisponible - total * escala) / 2 + atras * escala,
-    ancho: anchoEscenario,
-    alto: altoEscenario,
+    izquierda: izquierda + anchoDisponible / 2 - centroX * escala,
+    arriba: arriba + altoDisponible / 2 - (plano.fondo - centroY) * escala,
+    ancho: plano.ancho * escala,
+    alto: plano.fondo * escala,
     escala,
-    ...(publico ? { publico: publico * escala } : {}),
-    ...(lados ? { lados: lados * escala } : {}),
-    ...(atras ? { atras: atras * escala } : {}),
+    ...(publico > 1e-6 ? { publico } : {}),
+    ...(ladoIzq > 1e-6 ? { ladoIzq } : {}),
+    ...(ladoDer > 1e-6 ? { ladoDer } : {}),
+    ...(atras > 1e-6 ? { atras } : {}),
   };
 }
 
@@ -199,25 +218,40 @@ export const letraDibujo = (documento: boolean) => documento ? "Inter, 'Segoe UI
 const fuenteOrientacion = (documento: boolean) => `600 11px ${letraDibujo(documento)}`;
 const distanciaRotuloPublico = 34;
 
-/** Piso que rodea la tarima: público, lados y atrás. La tarima se pinta encima. Las medidas siguen los ejes del plano. */
+/** Piso que rodea la tarima: el espacio alrededor y la zona de público. La tarima se pinta encima. Las medidas siguen los ejes del plano. */
 function zonasDelPlano(ctx: CanvasRenderingContext2D, vista: Vista, plano: Plano, paso: number, exportado: boolean, conLineas: boolean) {
   const { izquierda, arriba, ancho, escala } = vista;
   const { x0, x1, y0, y1 } = limitesPlano(plano);
   const frente = arriba + vista.alto, derecha = izquierda + ancho;
   const px = (x: number) => izquierda + x * escala, py = (y: number) => frente - y * escala;
+  const base = rectanguloAlrededor(plano), bloques = rectangulosPublico(plano);
   const inicio = px(x0), fin = px(x1), final = py(y0), techo = py(y1);
   const tinta = exportado ? "#415974" : "#aaa69d";
   const medida = (valor: number) => (valor < 0 ? "−" : "") + cota(Math.abs(valor));
+  const trazar = (r: { x0: number; x1: number; y0: number; y1: number }) => ctx.rect(px(r.x0), py(r.y1), (r.x1 - r.x0) * escala, (r.y1 - r.y0) * escala);
   ctx.save();
   ctx.fillStyle = exportado ? "#fafcfe" : "#161513";
-  ctx.fillRect(inicio, techo, fin - inicio, final - techo);
+  ctx.beginPath();
+  trazar(base);
+  ctx.fill();
+  // El público lleva un tono propio para leerse aparte del espacio de trabajo.
+  ctx.fillStyle = exportado ? "#fbf5ea" : "#1d1913";
+  ctx.beginPath();
+  bloques.forEach(trazar);
+  ctx.fill();
+  ctx.save();
+  ctx.beginPath();
+  [base, ...bloques].forEach(trazar);
+  ctx.clip();
   ctx.strokeStyle = exportado ? "#e4eaf0" : "#24221f";
+  for (let i = Math.ceil(y0 / paso); conLineas && i * paso < y1; i++) if (i * paso !== y0) linea(ctx, inicio, py(i * paso), fin, py(i * paso));
+  for (let i = Math.ceil(x0 / paso); conLineas && i * paso < x1; i++) if (i * paso !== x0) linea(ctx, px(i * paso), techo, px(i * paso), final);
+  ctx.restore();
   ctx.fillStyle = tinta;
   ctx.textAlign = "right";
   for (let i = Math.ceil(y0 / paso); conLineas && i * paso < y1; i++) {
     const y = i * paso, fila = py(y);
     if (y === y0) continue;
-    linea(ctx, inicio, fila, fin, fila);
     if (y < 0 && fila - frente > 16 && final - fila > 18 || y > plano.fondo && arriba - fila > 16 && fila - techo > 24)
       ctx.fillText(medida(y), izquierda - 7, fila + 4);
   }
@@ -227,7 +261,6 @@ function zonasDelPlano(ctx: CanvasRenderingContext2D, vista: Vista, plano: Plano
   for (let i = Math.ceil(x0 / paso); conLineas && i * paso < x1; i++) {
     const x = i * paso, columna = px(x);
     if (x === x0) continue;
-    linea(ctx, columna, techo, columna, final);
     if (x < 0 && izquierda - columna > 30 && columna - inicio > 30 || x > plano.ancho && columna - derecha > 30 && fin - columna > 30)
       ctx.fillText(medida(x), columna, frente + 16);
   }
@@ -235,14 +268,86 @@ function zonasDelPlano(ctx: CanvasRenderingContext2D, vista: Vista, plano: Plano
     // Por dentro del contorno, para que la línea no las cruce.
     ctx.textAlign = "left";
     ctx.fillText(medida(x0), inicio + 5, frente + 16);
+  }
+  if (fin - derecha > 30) {
     ctx.textAlign = "right";
     ctx.fillText(medida(x1), fin - 5, frente + 16);
   }
   ctx.strokeStyle = exportado ? "#6e89a5" : "#7d776e";
   ctx.setLineDash([6, 4]);
-  ctx.strokeRect(inicio, techo, fin - inicio, final - techo);
-  // Donde termina el espacio de adelante y empieza el público.
-  if (plano.adelante && plano.adelante < (plano.publico ?? 0)) linea(ctx, inicio, py(-plano.adelante), fin, py(-plano.adelante));
+  ctx.beginPath();
+  trazar(base);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.strokeStyle = exportado ? "#b0864a" : "#8c7350";
+  ctx.beginPath();
+  bloques.forEach(trazar);
+  ctx.stroke();
+  ctx.restore();
+}
+
+/**
+ * Rótulo de la zona de público: dónde va (en la parte visible del bloque más cercano a la tarima) y qué dice.
+ * Si el público sigue fuera del cuadro, lo advierte. Devuelve nada cuando no hay sitio para leerlo.
+ */
+export function rotuloPublico(ctx: CanvasRenderingContext2D, vista: Vista, plano: Plano, anchoLienzo: number, altoLienzo: number, exportado: boolean) {
+  const bloques = rectangulosPublico(plano);
+  if (!bloques.length) return;
+  const { izquierda, escala } = vista, frente = vista.arriba + vista.alto;
+  const pantalla = bloques.map(r => ({ x: izquierda + r.x0 * escala, y: frente - r.y1 * escala, ancho: (r.x1 - r.x0) * escala, alto: (r.y1 - r.y0) * escala }));
+  // Para el anillo y el frontal, el bloque de delante; para el lateral, el único.
+  const bloque = pantalla[0];
+  const visible = { x: Math.max(4, bloque.x), y: Math.max(4, bloque.y), x1: Math.min(anchoLienzo - 4, bloque.x + bloque.ancho), y1: Math.min(altoLienzo - 4, bloque.y + bloque.alto) };
+  if (visible.x1 - visible.x < 60 || visible.y1 - visible.y < 18) return;
+  const recortado = pantalla.some(r => r.x < 0 || r.y < 0 || r.x + r.ancho > anchoLienzo || r.y + r.alto > altoLienzo);
+  const titulo = texto("publico", exportado).toLocaleUpperCase("es");
+  const largo = `${titulo} · ${descripcionPublico(plano, exportado)} ${conUnidad(plano.publico ?? 0)}`, corto = `${titulo} · ${conUnidad(plano.publico ?? 0)}`;
+  const lateral = formaDePublico(plano) === "lateral";
+  // El público lateral suele verse como una franja alta y angosta: ahí el rótulo va en vertical.
+  const vertical = lateral && visible.y1 - visible.y > visible.x1 - visible.x;
+  const disponible = (vertical ? visible.y1 - visible.y : visible.x1 - visible.x) - 8;
+  ctx.save();
+  ctx.font = `700 ${exportado ? 13 : 12}px ${letraDibujo(exportado)}`;
+  // Sin achicar la letra: si el texto completo no cabe en lo visible, va el corto; si tampoco, no se rotula.
+  const nombre = ctx.measureText(largo).width <= disponible ? largo : corto;
+  const anchoNombre = ctx.measureText(nombre).width;
+  ctx.font = `${exportado ? 12 : 11}px ${letraDibujo(exportado)}`;
+  const avisoLargo = texto("fueraDeCuadro", exportado);
+  const aviso = recortado && ctx.measureText(avisoLargo).width <= disponible ? avisoLargo : "";
+  const ancho = Math.max(anchoNombre, aviso ? ctx.measureText(aviso).width : 0) + 4;
+  ctx.restore();
+  if (anchoNombre > disponible) return;
+  const alto = aviso ? 30 : 16;
+  if ((vertical ? visible.x1 - visible.x : visible.y1 - visible.y) < alto + 4) return;
+  if (vertical) {
+    // Centrado en la franja, lejos del borde de la tarima.
+    const x = plano.ladoPublico === "izquierda" ? visible.x + 4 : visible.x1 - 4 - alto;
+    return { caja: { x, y: (visible.y + visible.y1) / 2 - ancho / 2, ancho: alto, alto: ancho }, nombre, aviso, vertical };
+  }
+  // Pegado al borde lejano de lo visible: lejos de la tarima y de sus rótulos.
+  const x = Math.max(visible.x + 4, Math.min(visible.x1 - 4 - ancho, (visible.x + visible.x1) / 2 - ancho / 2));
+  const y = lateral ? (visible.y + visible.y1) / 2 - alto / 2 : visible.y1 - alto - 6;
+  return { caja: { x, y, ancho, alto }, nombre, aviso, vertical };
+}
+
+export function dibujarRotuloPublico(ctx: CanvasRenderingContext2D, rotulo: NonNullable<ReturnType<typeof rotuloPublico>>, exportado: boolean) {
+  const { nombre, aviso, vertical } = rotulo;
+  let caja = rotulo.caja;
+  ctx.save();
+  ctx.textAlign = "center";
+  if (vertical) {
+    // Se lee de abajo arriba; lo que sigue dibuja en la caja ya girada.
+    ctx.translate(caja.x, caja.y + caja.alto);
+    ctx.rotate(-Math.PI / 2);
+    caja = { x: 0, y: 0, ancho: caja.alto, alto: caja.ancho };
+  }
+  ctx.fillStyle = exportado ? "#8a5a1a" : "#d6b27a";
+  ctx.font = `700 ${exportado ? 13 : 12}px ${letraDibujo(exportado)}`;
+  ctx.fillText(nombre, caja.x + caja.ancho / 2, caja.y + 12, caja.ancho);
+  if (aviso) {
+    ctx.font = `${exportado ? 12 : 11}px ${letraDibujo(exportado)}`;
+    ctx.fillText(aviso, caja.x + caja.ancho / 2, caja.y + 26, caja.ancho);
+  }
   ctx.restore();
 }
 
@@ -464,7 +569,7 @@ function dibujarMedicion(ctx: CanvasRenderingContext2D, vista: Vista, { a, b }: 
     const texto = `${conUnidad(distanciaEntre(a, b))}  (Δx ${cota(Math.abs(b[0] - a[0]))} · Δy ${cota(Math.abs(b[1] - a[1]))})`;
     ctx.font = `700 12px ${letraDibujo(false)}`;
     const w = ctx.measureText(texto).width + 14;
-    const x = Math.max(4, Math.min(ancho - w - 4, vista.izquierda + vista.ancho + (vista.lados ?? 0) - w, (ax + bx) / 2 - w / 2));
+    const x = Math.max(4, Math.min(ancho - w - 4, vista.izquierda + vista.ancho + (vista.ladoDer ?? 0) - w, (ax + bx) / 2 - w / 2));
     const y = Math.max(4, vista.arriba - (vista.atras ?? 0) + 2, Math.min(alto - 24, vista.arriba + vista.alto + (vista.publico ?? 0) - 24, (ay + by) / 2 - 26));
     ctx.fillStyle = "#1c1b19";
     ctx.beginPath();
@@ -688,6 +793,11 @@ export function dibujarPlano(ctx: CanvasRenderingContext2D, plano: Plano, ancho:
     }
   }
   const ocupadas = marcas.map(marca => marca.limites);
+  const publico = rotuloPublico(ctx, vista, plano, ancho, alto, exportado);
+  if (publico) {
+    dibujarRotuloPublico(ctx, publico, exportado);
+    ocupadas.push(publico.caja);
+  }
   // El rótulo FONDO queda reservado para que ninguna etiqueta lo tape.
   ocupadas.push({ x: vista.izquierda + vista.ancho / 2 - 26, y: vista.arriba - 24, ancho: 52, alto: 18 });
   if (hoja || tieneZonas(plano)) {

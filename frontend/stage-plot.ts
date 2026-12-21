@@ -4,7 +4,7 @@ import {
   AREA_MINIMA, areaValida, girarGrupo, planoNuevo, planoVisible, recortarPlano, salidaNueva, esTipoSalida, tipos, tiposSalida, type Elemento, type Entrada, type GrupoEquipo, type Plano, type Tipo,
   estaturaInicial, posturaDeMusico, tieneMusico, zDeApoyo, nombreReferencia,
   aparienciaCompleta, aparienciaInicial, aparienciasRapidas, coloresCabello, coloresZapatos, disenosMusico, estilosCabello, expresiones, formasRostro, gorros, prendas, siluetas, tonosPiel,
-  type Apariencia, type PuntoEscucha,
+  type Apariencia, type PuntoEscucha, formaDePublico, type Zonas,
 } from "./stage-plot-modelo.ts";
 import { coordenadasEscenario, conUnidad as medidaConUnidad, dibujarPlano, distanciaEntre, type Medicion, elementoEnPunto, elementosEnRectangulo, dimensionesDelPlano, manijaGiro, metros, usarUnidad, vistaPlano } from "./stage-plot-lienzo.ts";
 import { acercarCamara, aplicarCamara, camaraEncuadrada, centroYDistancia, factorDeRueda, limitarCamara, rectanguloEntre, zoomMaximo, zoomMinimo, type Punto2d } from "./stage-plot-camara-2d.ts";
@@ -45,7 +45,11 @@ const altura = control<HTMLInputElement>("altura-plano");
 const publico = control<HTMLInputElement>("publico-plano");
 const publicoActivo = control<HTMLInputElement>("publico-activo");
 const alrededorActivo = control<HTMLInputElement>("alrededor-activo");
-const lados = control<HTMLInputElement>("lados-plano");
+const ladoIzquierdo = control<HTMLInputElement>("izquierda-plano");
+const ladoDerecho = control<HTMLInputElement>("derecha-plano");
+const formaPublico = control<HTMLSelectElement>("forma-publico");
+const ladoPublico = control<HTMLSelectElement>("lado-publico");
+const anchoPublico = control<HTMLInputElement>("ancho-publico");
 const atras = control<HTMLInputElement>("atras-plano");
 const adelante = control<HTMLInputElement>("adelante-plano");
 const rejilla = control<HTMLInputElement>("ajustar-rejilla");
@@ -2004,7 +2008,7 @@ for (const [campo, dimension] of [[ancho, "ancho"], [fondo, "fondo"], [altura, "
 }
 
 /** Avisa qué quedaría fuera con las medidas nuevas. Devuelve false si la persona cancela. */
-function confirmarReduccion(medidas: Partial<Record<"ancho" | "fondo" | "alturaEscenario" | "publico" | "lados" | "atras" | "adelante", number>>) {
+function confirmarReduccion(medidas: Partial<Pick<Plano, "ancho" | "fondo" | "alturaEscenario"> & Zonas>) {
   const nuevo = { ...plano, ...medidas };
   const escucha = plano.retardos?.escucha;
   const fuera = plano.elementos.filter(e => !cabeEnPlano(nuevo, e.x, e.y)).map(e => etiquetaElemento(e));
@@ -2036,13 +2040,27 @@ function ajustarPlano(cambiar: () => void) {
 function sincronizarZonas() {
   publicoActivo.checked = Boolean(plano.publico);
   publicoActivo.setAttribute("aria-checked", String(publicoActivo.checked));
+  const forma = formaDePublico(plano);
+  for (const campo of document.querySelectorAll<HTMLElement>(".campo-publico")) campo.hidden = !plano.publico;
   control("campo-publico").hidden = !plano.publico;
-  if (plano.publico) publico.value = String(plano.publico);
-  const alrededor = Boolean(plano.lados || plano.atras || plano.adelante);
+  for (const campo of document.querySelectorAll<HTMLElement>(".campo-publico-lado")) campo.hidden = !plano.publico || forma !== "lateral";
+  for (const campo of document.querySelectorAll<HTMLElement>(".campo-publico-ancho")) campo.hidden = !plano.publico || forma === "alrededor";
+  if (plano.publico) {
+    publico.value = String(plano.publico);
+    formaPublico.value = forma;
+    ladoPublico.value = plano.ladoPublico ?? "derecha";
+    anchoPublico.value = String(plano.anchoPublico ?? 0);
+  }
+  const alrededor = Boolean(plano.ladoIzquierdo || plano.ladoDerecho || plano.atras || plano.adelante);
   alrededorActivo.checked = alrededor;
   alrededorActivo.setAttribute("aria-checked", String(alrededor));
   for (const campo of document.querySelectorAll<HTMLElement>(".campo-alrededor")) campo.hidden = !alrededor;
-  if (alrededor) { lados.value = String(plano.lados ?? 0); atras.value = String(plano.atras ?? 0); adelante.value = String(plano.adelante ?? 0); }
+  if (alrededor) {
+    ladoIzquierdo.value = String(plano.ladoIzquierdo ?? 0);
+    ladoDerecho.value = String(plano.ladoDerecho ?? 0);
+    atras.value = String(plano.atras ?? 0);
+    adelante.value = String(plano.adelante ?? 0);
+  }
 }
 
 /** Dice si hay equipos, escucha o cotas donde `fuera` es verdadero. */
@@ -2052,63 +2070,93 @@ function hayAlgoEn(fuera: (x: number, y: number) => boolean) {
     Boolean(plano.cotas?.some(({ a, b }) => fuera(...a) || fuera(...b)));
 }
 
+/** Zonas del plano tras aplicar `medidas`: 0 quita la medida. */
+const conZonas = (medidas: Partial<Zonas>) => {
+  const nuevo: Plano = { ...plano, ...medidas };
+  for (const zona of camposZona) if (!nuevo[zona]) delete nuevo[zona];
+  return nuevo;
+};
+const fueraDe = (nuevo: Plano) => (x: number, y: number) => !cabeEnPlano(nuevo, x, y);
+
 publicoActivo.addEventListener("change", () => {
-  if (publicoActivo.checked) { cambiarZonas({ publico: publico.valueAsNumber }, "Zona de público"); return; }
-  if (hayAlgoEn((_, y) => y < -(plano.adelante ?? 0)) && !window.confirm("¿Quitar la zona de público? Los equipos y el punto de escucha que están en ella pasarán al borde más cercano, y sus cotas se borrarán.")) {
+  if (publicoActivo.checked) { cambiarZonas(zonaPublicoDeCampos(), "Zona de público"); return; }
+  if (hayAlgoEn(fueraDe(conZonas({ publico: 0 }))) && !window.confirm("¿Quitar la zona de público? Los equipos y el punto de escucha que están en ella pasarán al borde más cercano, y sus cotas se borrarán.")) {
     sincronizarZonas();
     return;
   }
   cambiarZonas({ publico: 0 }, "Zona de público");
 });
 
-publico.addEventListener("change", () => {
-  if (!publico.validity.valid) {
-    publico.value = String(plano.publico ?? 20);
-    avisar(`Ingresa una medida entre ${publico.min} y ${publico.max} m, con hasta dos decimales.`, true);
+/** Medidas del público tal como están escritas en sus campos. */
+function zonaPublicoDeCampos(): Partial<Zonas> {
+  const forma = formaPublico.value;
+  return {
+    publico: publico.valueAsNumber,
+    formaPublico: forma === "lateral" || forma === "alrededor" ? forma : undefined,
+    ladoPublico: forma === "lateral" && ladoPublico.value === "izquierda" ? "izquierda" : undefined,
+    anchoPublico: forma !== "alrededor" && anchoPublico.valueAsNumber >= 1 ? anchoPublico.valueAsNumber : undefined,
+  };
+}
+
+for (const campo of [publico, anchoPublico, formaPublico, ladoPublico]) campo.addEventListener("change", () => {
+  if (campo instanceof HTMLInputElement && !campo.validity.valid) {
+    sincronizarZonas();
+    avisar(`Ingresa una medida entre ${campo.min} y ${campo.max} m, con hasta dos decimales.`, true);
     return;
   }
-  if (!confirmarReduccion({ publico: publico.valueAsNumber })) {
-    publico.value = String(plano.publico ?? 20);
+  if (campo === anchoPublico && anchoPublico.valueAsNumber > 0 && anchoPublico.valueAsNumber < 1) {
+    sincronizarZonas();
+    avisar("El ancho del público va de 1 a 200 m; con 0 ocupa todo el plano.", true);
     return;
   }
-  cambiarZonas({ publico: publico.valueAsNumber }, "Zona de público");
+  const medidas = zonaPublicoDeCampos();
+  if (!confirmarReduccion(conZonas(medidas))) {
+    sincronizarZonas();
+    return;
+  }
+  cambiarZonas(medidas, "Zona de público");
 });
 
 alrededorActivo.addEventListener("change", () => {
+  const campos = [ladoIzquierdo, ladoDerecho, atras, adelante];
   if (alrededorActivo.checked) {
     // Con todas las medidas en cero el interruptor no tendría efecto.
-    if (![lados, atras, adelante].some(campo => campo.valueAsNumber)) lados.value = atras.value = adelante.value = "3";
-    cambiarZonas({ lados: lados.valueAsNumber, atras: atras.valueAsNumber, adelante: adelante.valueAsNumber }, "Zona alrededor de la tarima");
+    if (!campos.some(campo => campo.valueAsNumber)) for (const campo of campos) campo.value = "3";
+    cambiarZonas({ ladoIzquierdo: ladoIzquierdo.valueAsNumber, ladoDerecho: ladoDerecho.valueAsNumber, atras: atras.valueAsNumber, adelante: adelante.valueAsNumber }, "Zona alrededor de la tarima");
     return;
   }
-  if (hayAlgoEn((x, y) => x < 0 || x > plano.ancho || y > plano.fondo || y < -(plano.publico ?? 0)) &&
+  if (hayAlgoEn(fueraDe(conZonas({ ladoIzquierdo: 0, ladoDerecho: 0, atras: 0, adelante: 0 }))) &&
     !window.confirm("¿Quitar el espacio alrededor de la tarima? Los equipos y el punto de escucha que queden fuera pasarán al borde más cercano, y sus cotas se borrarán.")) {
     sincronizarZonas();
     return;
   }
-  cambiarZonas({ lados: 0, atras: 0, adelante: 0 }, "Zona alrededor de la tarima");
+  cambiarZonas({ ladoIzquierdo: 0, ladoDerecho: 0, atras: 0, adelante: 0 }, "Zona alrededor de la tarima");
 });
 
-for (const [campo, zona] of [[lados, "lados"], [atras, "atras"], [adelante, "adelante"]] as const) campo.addEventListener("change", () => {
+for (const [campo, zona] of [[ladoIzquierdo, "ladoIzquierdo"], [ladoDerecho, "ladoDerecho"], [atras, "atras"], [adelante, "adelante"]] as const) campo.addEventListener("change", () => {
   if (!campo.validity.valid) {
     campo.value = String(plano[zona] ?? 0);
     avisar(`Ingresa una medida entre ${campo.min} y ${campo.max} m, con hasta dos decimales.`, true);
     return;
   }
-  if (!confirmarReduccion({ [zona]: campo.valueAsNumber })) {
+  if (!confirmarReduccion(conZonas({ [zona]: campo.valueAsNumber }))) {
     campo.value = String(plano[zona] ?? 0);
     return;
   }
   cambiarZonas({ [zona]: campo.valueAsNumber }, "Zona alrededor de la tarima");
 });
 
-function cambiarZonas(medidas: Partial<Record<"publico" | "lados" | "atras" | "adelante", number>>, nombreZona: string) {
+const camposZona = ["publico", "formaPublico", "ladoPublico", "anchoPublico", "ladoIzquierdo", "ladoDerecho", "atras", "adelante"] as const;
+
+function cambiarZonas(medidas: Partial<Zonas>, nombreZona: string) {
   const { equipos, escuchaFuera } = ajustarPlano(() => {
-    for (const zona of ["publico", "lados", "atras", "adelante"] as const) {
-      const metros = medidas[zona];
-      if (metros) plano[zona] = metros;
-      else if (metros === 0) delete plano[zona];
+    const nuevo = conZonas(medidas);
+    for (const zona of camposZona) {
+      if (nuevo[zona] !== undefined) Object.assign(plano, { [zona]: nuevo[zona] });
+      else delete plano[zona];
     }
+    // Sin público no se guardan su forma, lado ni ancho.
+    if (!plano.publico) { delete plano.formaPublico; delete plano.ladoPublico; delete plano.anchoPublico; }
   });
   sincronizarZonas();
   if (poniendoCota) activarCota(false);

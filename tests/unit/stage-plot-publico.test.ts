@@ -97,11 +97,14 @@ describe("zona de público", () => {
     expect(Object.is(coordenada(-0.05, 5, true, -20), 0)).toBe(true);
   });
 
-  it("la planta muestra la zona completa y sus coordenadas vuelven exactas", () => {
+  it("la planta encuadra la tarima, deja el público al alcance y sus coordenadas vuelven exactas", () => {
     const plano = casoA(), vista = vistaPlano(plano, 900, 700);
     const final = vista.arriba + vista.alto + vista.publico!;
     expect(vista.arriba).toBeGreaterThan(0);
-    expect(final).toBeLessThan(700);
+    // 20 m de público no achican la tarima: se ve una franja y el resto queda fuera del cuadro.
+    expect(vista.ancho).toBeGreaterThan(600);
+    expect(vista.arriba + vista.alto).toBeLessThan(700);
+    expect(final).toBeGreaterThan(700);
     const punto = coordenadasEscenario(vista, vista.izquierda + 4 * vista.escala, final);
     expect(punto.x).toBeCloseTo(4, 9);
     expect(punto.y).toBeCloseTo(-20, 9);

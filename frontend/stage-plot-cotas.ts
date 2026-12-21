@@ -1,7 +1,8 @@
 import type { Punto2d } from "./stage-plot-camara-2d.ts";
+import { cabeEnPlano, type Zonas } from "./stage-plot-modelo.ts";
 
 export interface CotaPlanta { a: Punto2d; b: Punto2d }
-type Escenario = { ancho: number; fondo: number; publico?: number; lados?: number; atras?: number; adelante?: number };
+type Escenario = { ancho: number; fondo: number } & Zonas;
 type Area = Escenario & { x: number; y: number };
 export const MAX_COTAS = 50;
 export const MIN_COTA = 0.01;
@@ -9,9 +10,9 @@ const tolerancia = 1e-8;
 
 export const longitudCota = ({ a, b }: CotaPlanta) => Math.hypot(b[0] - a[0], b[1] - a[1]);
 
-export function cotaValida(cota: CotaPlanta, { ancho, fondo, publico = 0, lados = 0, atras = 0, adelante = 0 }: Escenario) {
+export function cotaValida(cota: CotaPlanta, escenario: Escenario) {
   return longitudCota(cota) >= MIN_COTA - tolerancia && [cota.a, cota.b].every(([x, y]) =>
-    Number.isFinite(x) && Number.isFinite(y) && x >= -lados && x <= ancho + lados && y >= -Math.max(publico, adelante) && y <= fondo + atras);
+    Number.isFinite(x) && Number.isFinite(y) && cabeEnPlano(escenario, x, y));
 }
 
 export function cotasEnArea(cotas: CotaPlanta[], area: Area): CotaPlanta[] {
