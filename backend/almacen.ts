@@ -12,6 +12,7 @@
 import { randomUUID } from "node:crypto";
 import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
+import { isDeepStrictEqual } from "node:util";
 import { ErrorHttp } from "./http.ts";
 
 export interface Usuario {
@@ -160,19 +161,31 @@ export class Almacen {
     return contenido === undefined ? undefined : { documento, contenido };
   }
 
-  crear(usuarioId: string, tipo: TipoDocumento, nombre: string, contenido: unknown, maximo: number): Promise<MetaDocumento> {
+  /**
+   * Con `id`, repetir un alta ya guardada devuelve el mismo documento en vez de crear otro.
+   * Cada usuario tiene su carpeta: el mismo ID en otra cuenta ni se consulta ni se toca.
+   */
+  crear(
+    usuarioId: string, tipo: TipoDocumento, nombre: string, contenido: unknown, maximo: number, id: string = randomUUID(),
+  ): Promise<{ documento: MetaDocumento; nuevo: boolean }> {
     return this.#enCola(async () => {
       const carpeta = this.#carpetaDocumentos(usuarioId, tipo);
       const indice = await this.#indice(usuarioId, tipo);
+      const texto = JSON.stringify(contenido);
+      const previo = indice.find(d => d.id === id);
+      if (previo) {
+        const guardado = await leerJsonArchivo<unknown>(join(carpeta, `${id}.json`), undefined);
+        if (previo.nombre === nombre && isDeepStrictEqual(guardado, JSON.parse(texto))) return { documento: previo, nuevo: false };
+        throw new ErrorHttp(409, "Ese plano ya existe con otro contenido. Descarga una copia local antes de volver a abrirlo.");
+      }
       if (indice.length >= maximo) {
         throw new ErrorHttp(409, `Tienes el máximo de ${maximo} ${tipo}. Borra alguno para guardar otro.`);
       }
-      const texto = JSON.stringify(contenido);
       const ahora = new Date().toISOString();
-      const documento: MetaDocumento = { id: randomUUID(), nombre, creado: ahora, actualizado: ahora, bytes: Buffer.byteLength(texto) };
+      const documento: MetaDocumento = { id, nombre, creado: ahora, actualizado: ahora, bytes: Buffer.byteLength(texto) };
       await escribirAtomico(join(carpeta, `${documento.id}.json`), texto);
       await escribirAtomico(join(carpeta, "indice.json"), JSON.stringify([...indice, documento], null, 2));
-      return documento;
+      return { documento, nuevo: true };
     });
   }
 

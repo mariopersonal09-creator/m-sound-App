@@ -25,6 +25,18 @@ Con Node 24 o posterior, ejecuta `npm ci` y `npm run build:offline`. Entra a `po
 4. En Escenario, **Proponer B** debe indicar +10,000 ms en Caja A para R1. Calcula los mapas de ocho cajas y columna recta. Deben conservar los rangos y los 1.599 y 2.255 puntos respectivamente al cambiar de motor.
 5. Prueba el asistente con `10m-frente-a-13-43m.msound.json`, el visor con `p3-recta-frente-a-j.msound.json` y Medición en modo simulado con lazo. Los WAV permanecen en el equipo.
 
+## Decisión: reintentar un guardado sin duplicar ni dar conflicto falso
+
+Fecha: 2026-12-20. Responsable: coordinación.
+
+**Motivo.** Si se perdía la respuesta de un guardado, reintentarlo creaba otro plano o mostraba un conflicto con el propio cambio.
+
+- **Alta.** El cliente elige el UUID del plano y lo envía como `id` opcional en `POST /api/planos`. Si ya existe en esa cuenta con el mismo nombre y contenido, el servidor responde 200 con el documento existente. Con otros datos responde 409. El mismo ID en otra cuenta es un plano distinto. Sin `id` todo sigue como antes.
+- **Cambio.** En FastAPI, si la revisión guardada es justo la siguiente a la enviada y el nombre y el contenido coinciden, el servidor la confirma con 200 sin subirla. En otro caso responde 409. `PUT /api/v1/proyectos` sigue la misma regla, y repetir `POST /api/escenarios` con el mismo contenido devuelve el escenario existente. El servidor Node no lleva revisiones: repetir un cambio guarda lo mismo.
+- **Seguir editando antes de reintentar.** El Stage Plot anota cada envío junto al vínculo del borrador, solo con su huella SHA-256. En el siguiente guardado consulta si llegó. Si otra persona cambió el plano, avisa del conflicto y no escribe.
+- **Dos pestañas del mismo navegador** (2026-12-20, coordinación). Comparten el vínculo y guardan de una en una con Web Locks. Una pestaña no da por propio el envío pendiente de otra, porque no ha visto esa versión: si el servidor ya la tiene, responde «El plano cambió», salvo que esté guardando exactamente lo mismo. El primer guardado simultáneo crea un solo plano. Sin Web Locks las pestañas no esperan su turno, aunque el pendiente compartido conserva el mismo ID. Una pestaña duplicada hereda la identidad de la original.
+- **Límites.** En Escenario, editar entre el fallo y el reintento todavía muestra un conflicto. Al abrir la app por http desde otro equipo, el navegador no calcula huellas y se guarda como antes. No hubo cambios de tablas ni migración.
+
 ## Límites que conviene revisar juntos
 
 - La sincronización es manual. Al volver la conexión, regresa a la pestaña de Escenario para detectar el servicio y pulsa Guardar. Ante un conflicto descarga tu trabajo y compara las dos versiones. Un archivo exportado no conserva la revisión del servidor.

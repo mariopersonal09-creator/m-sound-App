@@ -109,8 +109,9 @@ export const listar = async (tipo: TipoDocumento) =>
 export const leer = (tipo: TipoDocumento, id: string) =>
   pedir<{ documento: MetaDocumento; contenido: unknown }>("GET", `/api/${tipo}/${encodeURIComponent(id)}`);
 
-export const crear = async (tipo: TipoDocumento, contenido: unknown, nombre?: string) =>
-  (await pedir<{ documento: MetaDocumento }>("POST", `/api/${tipo}`, { contenido, ...(nombre ? { nombre } : {}) })).documento;
+/** Con `id` (UUID), repetir el alta de un plano no crea otro. */
+export const crear = async (tipo: TipoDocumento, contenido: unknown, nombre?: string, id?: string) =>
+  (await pedir<{ documento: MetaDocumento }>("POST", `/api/${tipo}`, { contenido, ...(nombre ? { nombre } : {}), ...(id ? { id } : {}) })).documento;
 
 export const actualizar = async (tipo: TipoDocumento, id: string, cambios: { revision?: number; nombre?: string; contenido?: unknown }) =>
   (await pedir<{ documento: MetaDocumento }>("PUT", `/api/${tipo}/${encodeURIComponent(id)}`, cambios)).documento;

@@ -176,6 +176,13 @@ def guardar(revision: int, acceso=Depends(sesion), datos=Depends(entrada)):
             (Jsonb(escenario), propietario, escenario["id"], revision),
         ).fetchone()
     if not fila:
+        # Reenvío de un guardado cuya respuesta se perdió: ya está aplicado y se confirma igual.
+        fila = db.execute(
+            """SELECT revision FROM msound_proyectos WHERE propietario=%s AND escenario_id=%s
+               AND revision=%s AND contenido=%s""",
+            (propietario, escenario["id"], revision + 1, Jsonb(escenario)),
+        ).fetchone()
+    if not fila:
         raise HTTPException(409, "La revisión cambió. Conserva la copia local y consulta la última versión.")
     db.commit()
     return {"revision": fila[0], "id": escenario["id"], "respaldo": respaldar()}

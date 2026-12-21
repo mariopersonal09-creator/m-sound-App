@@ -80,7 +80,7 @@ Cada usuario solo ve los suyos.
 | Método y ruta | Cuerpo | Respuesta |
 |---|---|---|
 | `GET /api/<tipo>` | — | `{ documentos: [{ id, nombre, creado, actualizado, bytes }] }` |
-| `POST /api/<tipo>` | `{ contenido, nombre? }` | `201 { documento }`. `422` si el contenido no es válido. |
+| `POST /api/<tipo>` | `{ contenido, nombre?, id? }` | `201 { documento }`. `422` si el contenido no es válido. En planos, `id` es un UUID elegido por el cliente: repetir el alta con el mismo nombre y contenido responde `200` con el mismo documento; con otros datos, `409`. |
 | `GET /api/<tipo>/:id` | — | `{ documento, contenido }` |
 | `PUT /api/<tipo>/:id` | `{ nombre?, contenido? }` | `{ documento }` |
 | `DELETE /api/<tipo>/:id` | — | `204` |

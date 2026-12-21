@@ -280,25 +280,43 @@ def instalar(api, sesion, leer_json, respaldar):
     def leer(tipo: Tipo, id: str, acceso=Depends(sesion)):
         return consulta(tipo, acceso, id)
 
+    def repetido(tipo, acceso, id, nombre, contenido, revision=None):
+        """¿Ya está guardado esto mismo? Pasa al reenviar un guardado cuya respuesta se perdió.
+
+        Bloquea la fila: la revisión que se responda después es la de este contenido, no la de otro cambio.
+        """
+        db, propietario, _ = acceso
+        tabla, campo, columna = columnas(tipo)
+        return db.execute(f"""SELECT 1 FROM {tabla} WHERE propietario=%s AND {campo}::text=%s AND {columna}=%s
+            AND contenido=%s AND revision=coalesce(%s,revision) FOR UPDATE""",
+            (propietario, id, nombre, Jsonb(contenido), revision)).fetchone()
+
     @api.post("/api/{tipo}", status_code=201)
-    def crear(tipo: Tipo, datos=Depends(cuerpo), acceso=Depends(sesion)):
+    def crear(tipo: Tipo, response: Response, datos=Depends(cuerpo), acceso=Depends(sesion)):
         db, propietario, editor = acceso
         if not editor:
             raise HTTPException(403, "Solo lectura.")
         contenido = datos.get("contenido")
         if tipo == "planos":
             nombre = validar_plano(datos)
-            id = str(uuid4())
-            db.execute("""INSERT INTO msound_planos (propietario,plano_id,nombre,contenido,revision)
-                VALUES (%s,%s,%s,%s,1)""", (propietario, id, nombre, Jsonb(contenido)))
+            id = id_de_plano(datos)
+            # La clave incluye al propietario: el mismo ID en otra cuenta ni se consulta ni se toca.
+            nuevo = db.execute("""INSERT INTO msound_planos (propietario,plano_id,nombre,contenido,revision)
+                VALUES (%s,%s,%s,%s,1) ON CONFLICT DO NOTHING""", (propietario, id, nombre, Jsonb(contenido))).rowcount
+            aviso = "Ese plano ya existe con otro contenido. Descarga una copia local antes de volver a abrirlo."
         else:
             escenario = leer_escenario(contenido)
             id = escenario["id"]
             if len(id) > 200:
                 raise HTTPException(422, "ID demasiado largo.")
-            if not db.execute("""INSERT INTO msound_proyectos (propietario,escenario_id,contenido,revision)
-                VALUES (%s,%s,%s,1) ON CONFLICT DO NOTHING""", (propietario, id, Jsonb(escenario))).rowcount:
-                raise HTTPException(409, "Ese escenario ya existe. Ábrelo desde Sincronizar proyectos.")
+            nombre, contenido = escenario["nombre"], escenario
+            nuevo = db.execute("""INSERT INTO msound_proyectos (propietario,escenario_id,contenido,revision)
+                VALUES (%s,%s,%s,1) ON CONFLICT DO NOTHING""", (propietario, id, Jsonb(escenario))).rowcount
+            aviso = "Ese escenario ya existe. Ábrelo desde Sincronizar proyectos."
+        if not nuevo:
+            if not repetido(tipo, acceso, id, nombre, contenido):
+                raise HTTPException(409, aviso)
+            response.status_code = 200
         resultado = consulta(tipo, acceso, id)["documento"]
         db.commit()
         return {"documento": resultado, "respaldo": respaldar()}
@@ -313,7 +331,8 @@ def instalar(api, sesion, leer_json, respaldar):
             raise HTTPException(409, "Abre el plano para consultar su revisión.")
         if not db.execute("""UPDATE msound_planos SET nombre=%s, contenido=%s, revision=revision+1,
             actualizado=now() WHERE propietario=%s AND plano_id::text=%s AND revision=%s""",
-            (nombre, Jsonb(datos["contenido"]), propietario, id, datos["revision"])).rowcount:
+            (nombre, Jsonb(datos["contenido"]), propietario, id, datos["revision"])).rowcount and not repetido(
+                "planos", acceso, id, nombre, datos["contenido"], datos["revision"] + 1):
             raise HTTPException(409, "El plano cambió. Descarga una copia local antes de volver a abrirlo.")
         resultado = consulta("planos", acceso, id)["documento"]
         db.commit()
@@ -330,6 +349,16 @@ def instalar(api, sesion, leer_json, respaldar):
             raise HTTPException(409, "Recarga la lista antes de borrar.")
         db.commit()
         return {"respaldo": respaldar()}
+
+
+def id_de_plano(datos):
+    """El cliente puede elegir el ID para reenviar un alta sin duplicarla. Sin ID lo pone el servidor."""
+    id = datos.get("id")
+    if id is None:
+        return str(uuid4())
+    if not isinstance(id, str) or not re.fullmatch(r"[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}", id.lower()):
+        raise HTTPException(422, "El ID del plano debe ser un UUID.")
+    return id.lower()
 
 
 def validar_plano(datos):

@@ -160,16 +160,20 @@ class Pruebas(unittest.TestCase):
 
             editor, lector, vencido = acceso(True, 1), acceso(False, 1), acceso(True, -1)
 
-            def guardar(cabecera, revision):
-                return self.cliente.put(ruta, params={"revision": revision}, headers=cabecera, json=datos)
+            def guardar(cabecera, revision, **cambios):
+                return self.cliente.put(ruta, params={"revision": revision}, headers=cabecera, json=datos | cambios)
 
             self.assertEqual(guardar({}, 0).status_code, 401)
             self.assertEqual(guardar(lector, 0).status_code, 403)
             self.assertEqual(guardar(vencido, 0).status_code, 403)
             self.assertEqual(guardar(editor, 0).json()["revision"], 1)
-            self.assertEqual(guardar(editor, 0).status_code, 409)
+            self.assertEqual(guardar(editor, 0).json()["revision"], 1)  # reenvío: se confirma sin escribir
+            self.assertEqual(guardar(editor, 0, nombre="Otro").status_code, 409)
             self.assertEqual(guardar(editor, 1).json()["revision"], 2)
-            self.assertEqual(guardar(editor, 1).status_code, 409)
+            self.assertEqual(guardar(editor, 1).json()["revision"], 2)
+            self.assertEqual(guardar(editor, 1, nombre="Otro").status_code, 409)
+            self.assertEqual(guardar(editor, 0).status_code, 409)  # dos revisiones atrás no es un reenvío
+            self.assertEqual(guardar(lector, 1).status_code, 403)
             self.assertEqual(self.cliente.get(ruta, headers=lector).json(), {"proyectos": []})
             self.assertEqual(self.cliente.get(ruta, headers=editor).json()["proyectos"], [
                 {"id": datos["id"], "nombre": datos["nombre"], "revision": 2}
@@ -192,7 +196,7 @@ class Pruebas(unittest.TestCase):
             self.assertEqual(guardar(lector, 2).status_code, 403)
             with TemporaryDirectory() as carpeta, patch.dict(os.environ, MSOUND_BACKUP_DIR=carpeta):
                 self.assertTrue(guardar(colaborador, 2).json()["respaldo"])
-                self.assertEqual(guardar(editor, 2).status_code, 409)
+                self.assertEqual(guardar(editor, 2, nombre="Otro").status_code, 409)
                 archivo, = Path(carpeta).glob("auto-*.zip")
                 comprobar(archivo)
                 with self.assertRaises(ValueError):
@@ -228,9 +232,13 @@ class Pruebas(unittest.TestCase):
             ruta = "/api/planos/" + alta["documento"]["id"]
             plano["revision"] = 1
             self.assertEqual(c.put(ruta, json=plano).json()["documento"]["revision"], 2)
-            self.assertEqual(c.put(ruta, json=plano).status_code, 409)
+            self.assertEqual(c.put(ruta, json=plano).json()["documento"]["revision"], 2)  # reenvío
+            self.assertEqual(c.put(ruta, json=plano | {"nombre": "Otro"}).status_code, 409)
+            self.assertEqual(c.put(ruta, json=plano | {"revision": 0}).status_code, 409)
             e = ejemplo("10m-frente-a-13-43m")
             self.assertEqual(c.post("/api/escenarios", json={"contenido": e}).status_code, 201)
+            self.assertEqual(c.post("/api/escenarios", json={"contenido": e}).json()["documento"]["revision"], 1)
+            self.assertEqual(c.post("/api/escenarios", json={"contenido": e | {"nombre": "Otro"}}).status_code, 409)
             self.assertEqual(c.get("/api/v1/proyectos").json()["proyectos"][0]["id"],e["id"])
             self.assertEqual(c.get("/api/escenarios/"+e["id"]+"/ab").json()["tipo"],"retardo")
             self.assertEqual(c.post("/api/auth/salir",json={}).status_code,200)
@@ -239,6 +247,63 @@ class Pruebas(unittest.TestCase):
             self.assertEqual(c.get(ruta).json()["contenido"],plano["contenido"])
             self.assertEqual(c.delete(ruta+"?revision=1").status_code,409)
             self.assertEqual(c.delete(ruta+"?revision=2").status_code,200)
+
+    @unittest.skipUnless(os.getenv("MSOUND_TEST_DATABASE_URL"), "Requiere PostgreSQL de prueba")
+    def test_alta_repetida(self):
+        from concurrent.futures import ThreadPoolExecutor
+        from unittest.mock import patch
+        dsn = os.environ["MSOUND_TEST_DATABASE_URL"]
+        with psycopg.connect(dsn) as db, patch.dict(os.environ, MSOUND_DATABASE_URL=dsn):
+            db.execute((RAIZ / "backend/esquema.sql").read_text("utf8"))
+
+            def acceso(editor, titular=None):
+                clave, uid = secrets.token_urlsafe(32), uuid4()
+                db.execute("INSERT INTO msound_usuarios VALUES (%s,%s,%s,'infinity')", (uid, sha256(clave.encode()).digest(), editor))
+                if titular:
+                    db.execute("INSERT INTO msound_equipos VALUES (%s,%s)", (uid, titular))
+                db.commit()
+                return uid, {"Authorization": "Bearer " + clave}
+
+            titular, duena = acceso(True)
+            lector, ajeno = acceso(False, titular)[1], acceso(True)[1]
+            crear = lambda quien, **campos: self.cliente.post("/api/planos", headers=quien, json=campos)
+            id = str(uuid4())
+            contenido = {"formato": "msound-stage-plot", "version": 2, "ancho": 8.0, "z": -0.65, "b": {"y": 1, "x": [1, 2.5]}}
+            alta = dict(id=id.upper(), nombre="Ensayo", contenido=contenido)
+            primera, segunda = crear(duena, **alta), crear(duena, **alta)
+            self.assertEqual((primera.status_code, segunda.status_code), (201, 200))
+            self.assertEqual(primera.json()["documento"], segunda.json()["documento"])
+            self.assertEqual((segunda.json()["documento"]["id"], segunda.json()["documento"]["revision"]), (id, 1))
+            # Mismo contenido con las claves en otro orden y 8 en vez de 8.0
+            orden = {"b": {"x": [1, 2.5], "y": 1}, "z": -0.65, "ancho": 8, "version": 2, "formato": "msound-stage-plot"}
+            self.assertEqual(crear(duena, **alta | {"contenido": orden}).status_code, 200)
+            self.assertEqual(crear(duena, **alta | {"nombre": "Otro"}).status_code, 409)
+            self.assertEqual(crear(duena, **alta | {"contenido": contenido | {"ancho": 9}}).status_code, 409)
+            for malo in ["x", "", 7, id + "\n", "{" + id + "}"]:
+                self.assertEqual(crear(duena, **alta | {"id": malo}).status_code, 422)
+            self.assertEqual(crear(lector, **alta).status_code, 403)
+            self.assertEqual(self.cliente.put("/api/planos/" + id, headers=lector, json=alta | {"revision": 0}).status_code, 403)
+
+            # Otra cuenta con el mismo ID recibe lo mismo que con uno libre y tiene su propio plano.
+            self.assertEqual(self.cliente.put("/api/planos/" + id, headers=ajeno, json=alta | {"revision": 0}).status_code, 409)
+            self.assertEqual(crear(ajeno, **alta | {"nombre": "De otra cuenta"}).status_code, 201)
+            leer = lambda quien: self.cliente.get("/api/planos/" + id, headers=quien).json()
+            self.assertEqual((leer(duena)["documento"]["nombre"], leer(ajeno)["documento"]["nombre"]), ("Ensayo", "De otra cuenta"))
+            self.assertEqual(len(self.cliente.get("/api/planos", headers=duena).json()["documentos"]), 1)
+
+            # Sin ID, como los clientes anteriores: cada alta es un plano.
+            sueltos = {crear(duena, contenido=contenido).json()["documento"]["id"] for _ in range(2)}
+            self.assertEqual(len(sueltos), 2)
+
+            nuevo = str(uuid4())
+            with ThreadPoolExecutor(6) as hilos:
+                iguales = list(hilos.map(lambda _: crear(duena, **alta | {"id": nuevo}), range(6)))
+            self.assertEqual(sorted(r.status_code for r in iguales), [200] * 5 + [201])
+            self.assertEqual({r.json()["documento"]["revision"] for r in iguales}, {1})
+            nuevo = str(uuid4())
+            with ThreadPoolExecutor(6) as hilos:
+                distintas = list(hilos.map(lambda i: crear(duena, **alta | {"id": nuevo, "nombre": f"N{i}"}), range(6)))
+            self.assertEqual(sorted(r.status_code for r in distintas), [201] + [409] * 5)
 
     @unittest.skipUnless(os.getenv("MSOUND_TEST_DATABASE_URL"), "Requiere PostgreSQL de prueba")
     def test_intentos_y_recuperacion(self):

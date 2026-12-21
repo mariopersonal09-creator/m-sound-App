@@ -2,7 +2,7 @@
 // Cada usuario solo ve, cambia y borra los suyos.
 
 import { leerEscenario } from "../../compartido/core/escenario.ts";
-import type { TipoDocumento } from "../almacen.ts";
+import { esIdValido, type TipoDocumento } from "../almacen.ts";
 import { cuerpo, exigirUsuario, type Contexto } from "../contexto.ts";
 import type { Enrutador } from "../http.ts";
 import { enviarJson, ErrorHttp, exigirObjeto } from "../http.ts";
@@ -45,6 +45,14 @@ function leerNombre(valor: unknown, contenido: Record<string, unknown> | undefin
   return valor.trim();
 }
 
+/** El cliente puede elegir el ID de un plano para reenviar el alta sin duplicarla. Sin ID lo pone el servidor. */
+function leerId(valor: unknown): string | undefined {
+  if (valor === undefined || valor === null) return undefined;
+  const id = typeof valor === "string" ? valor.toLowerCase() : "";
+  if (!esIdValido(id)) throw new ErrorHttp(422, "El ID del plano debe ser un UUID.", { campo: "id" });
+  return id;
+}
+
 export function rutasDocumentos(api: Enrutador<Contexto>): void {
   for (const tipo of TIPOS) {
     const base = `/api/${tipo.ruta}`;
@@ -61,8 +69,9 @@ export function rutasDocumentos(api: Enrutador<Contexto>): void {
       const contenido = exigirObjeto(datos.contenido, "El contenido");
       tipo.validar(contenido);
       const nombre = leerNombre(datos.nombre, contenido, true)!;
-      const documento = await ctx.almacen.crear(usuario.id, tipo.ruta, nombre, contenido, ctx.config.maxDocumentos);
-      enviarJson(ctx.res, 201, { documento });
+      const id = tipo.ruta === "planos" ? leerId(datos.id) : undefined;
+      const { documento, nuevo } = await ctx.almacen.crear(usuario.id, tipo.ruta, nombre, contenido, ctx.config.maxDocumentos, id);
+      enviarJson(ctx.res, nuevo ? 201 : 200, { documento });
     });
 
     api.agregar("GET", `${base}/:id`, async (ctx, { id }) => {

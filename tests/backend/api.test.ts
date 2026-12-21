@@ -174,6 +174,31 @@ describe("planos y escenarios", () => {
     expect((await ana("GET", `/api/planos/${id}`)).estado).toBe(404);
   });
 
+  it("repetir un alta con el mismo ID no duplica el plano ni toca el de otra cuenta", async () => {
+    const ana = cliente();
+    const luis = cliente();
+    await ana("POST", "/api/auth/entrar", { usuario: "ana", contrasena: "clave-de-ana-1" });
+    await luis("POST", "/api/auth/entrar", { usuario: "luis", contrasena: "clave-de-luis-1" });
+    const id = crypto.randomUUID();
+    const alta = { id, nombre: "Ensayo", contenido: PLANO };
+    const simultaneas = await Promise.all([1, 2, 3, 4].map(() => ana("POST", "/api/planos", alta)));
+    expect(simultaneas.map(r => r.estado).sort()).toEqual([200, 200, 200, 201]);
+    for (const r of simultaneas) expect(r.datos).toEqual(simultaneas[0].datos);
+    const orden = Object.fromEntries(Object.entries(PLANO).reverse());
+    expect((await ana("POST", "/api/planos", { ...alta, id: id.toUpperCase(), contenido: orden })).estado).toBe(200);
+    expect((await ana("POST", "/api/planos", { ...alta, nombre: "Otro" })).estado).toBe(409);
+    expect((await ana("POST", "/api/planos", { ...alta, contenido: { ...PLANO, ancho: 9 } })).estado).toBe(409);
+    for (const malo of ["x", "", 7, "../../usuarios"]) expect((await ana("POST", "/api/planos", { ...alta, id: malo })).estado).toBe(422);
+
+    expect((await luis("POST", "/api/planos", { ...alta, nombre: "De Luis" })).estado).toBe(201);
+    expect((await ana("GET", `/api/planos/${id}`)).datos.documento.nombre).toBe("Ensayo");
+    expect((await ana("GET", "/api/planos")).datos.documentos).toHaveLength(1);
+    const sueltos = [await ana("POST", "/api/planos", { contenido: PLANO }), await ana("POST", "/api/planos", { contenido: PLANO })];
+    expect(new Set(sueltos.map(r => r.datos.documento.id)).size).toBe(2);
+    for (const r of [...sueltos, { datos: { documento: { id } } }]) await ana("DELETE", `/api/planos/${r.datos.documento.id}`);
+    await luis("DELETE", `/api/planos/${id}`);
+  });
+
   it("rechaza contenidos que no son planos ni escenarios válidos", async () => {
     const api = cliente();
     await api("POST", "/api/auth/entrar", { usuario: "ana", contrasena: "clave-de-ana-1" });
