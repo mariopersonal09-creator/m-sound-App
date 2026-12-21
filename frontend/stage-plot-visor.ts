@@ -18,6 +18,10 @@ interface Gesto {
   arrastre?: { elemento: Elemento; origen: Vector; ancla: Vector; camara: Camara; eje: 1 | 2 };
 }
 
+/** Un cuadro más lento que esto ya se nota al escribir: se agrupan las ediciones seguidas. */
+const LENTO = 60;
+const AGRUPAR_MS = 120;
+
 const limitar = (n: number, minimo: number, maximo: number) => Math.max(minimo, Math.min(maximo, n));
 const teclas = new Map<string, Pantalla>([["ArrowLeft", [-1, 0]], ["ArrowRight", [1, 0]], ["ArrowDown", [0, -1]], ["ArrowUp", [0, 1]]]);
 
@@ -31,9 +35,17 @@ export class VisorStage3d {
   private gesto?: Gesto;
   private escena?: ReturnType<typeof dibujar3d>;
   private frame = 0;
+  /** Tamaño en CSS del último cuadro dibujado, para no repetirlo cuando el lienzo no cambió. */
+  private tamano = "";
+  /** Duración del último cuadro y espera pendiente para escenas lentas. */
+  private duracion = 0;
+  private espera?: ReturnType<typeof setTimeout>;
 
   constructor(private lienzo: HTMLCanvasElement, private acciones: Acciones) {
-    new ResizeObserver(() => this.renderizar()).observe(lienzo);
+    new ResizeObserver(() => {
+      const { width, height } = lienzo.getBoundingClientRect();
+      if (`${width}×${height}` !== this.tamano) this.renderizar();
+    }).observe(lienzo);
     lienzo.addEventListener("pointerdown", evento => this.iniciar(evento));
     lienzo.addEventListener("pointermove", evento => this.mover(evento));
     lienzo.addEventListener("pointerup", evento => this.terminar(evento));
@@ -54,20 +66,39 @@ export class VisorStage3d {
   zoom(factor: number) {
     if (this.gesto) return;
     this.vista.zoom = limitar(this.vista.zoom * factor, 0.56, 2.75);
-    this.renderizar();
+    this.pedirCuadro();
   }
 
   encuadrar() {
     this.vista = { ...vistaInicial, modo: this.vista.modo };
-    this.renderizar();
+    this.pedirCuadro();
   }
 
+  /**
+   * Pide un cuadro. Si el último tardó más de LENTO ms y no hay un gesto en curso
+   * (escribir una medida, pulsar varias veces), se espera a que lleguen las demás
+   * ediciones y se dibuja una sola vez. Orbitar y arrastrar siguen cuadro a cuadro.
+   */
   renderizar() {
+    if (this.frame || this.lienzo.hidden) return;
+    if (!this.gesto && this.duracion > LENTO) {
+      clearTimeout(this.espera);
+      this.espera = setTimeout(() => this.pedirCuadro(), AGRUPAR_MS);
+      return;
+    }
+    this.pedirCuadro();
+  }
+
+  private pedirCuadro() {
+    clearTimeout(this.espera);
+    this.espera = undefined;
     if (this.frame || this.lienzo.hidden) return;
     this.frame = requestAnimationFrame(() => {
       this.frame = 0;
       const { width: ancho, height: alto } = this.lienzo.getBoundingClientRect();
       if (ancho <= 0 || alto <= 0) return;
+      const inicio = performance.now();
+      this.tamano = `${ancho}×${alto}`;
       const densidad = Math.min(window.devicePixelRatio || 1, 2);
       const w = Math.round(ancho * densidad), h = Math.round(alto * densidad);
       if (this.lienzo.width !== w) this.lienzo.width = w;
@@ -79,6 +110,7 @@ export class VisorStage3d {
         ancho, alto, etiquetas: this.etiquetas, guias: this.guias, haces: this.haces, fotos: this.fotos, musicos: this.musicos, seleccionado: this.acciones.seleccionado(),
         camaraFija: this.gesto?.arrastre?.camara,
       });
+      this.duracion = performance.now() - inicio;
     });
   }
 
@@ -107,7 +139,7 @@ export class VisorStage3d {
   private orbitar(vista: Vista3d, dx: number, dy: number) {
     this.vista.azimut = (vista.azimut - dx * 0.007) % (2 * Math.PI);
     this.vista.elevacion = limitar(vista.elevacion + dy * 0.006, 0.13, 1.48);
-    this.renderizar();
+    this.pedirCuadro();
   }
 
   private mover(evento: PointerEvent) {
@@ -131,6 +163,6 @@ export class VisorStage3d {
     delete this.lienzo.dataset.arrastre;
     if (gesto.arrastre && gesto.movido) this.acciones.finalizar(gesto.arrastre.elemento, gesto.arrastre.origen, cancelar);
     else if (!gesto.movido && !cancelar && !gesto.arrastre) this.acciones.seleccionar();
-    this.renderizar();
+    this.pedirCuadro();
   }
 }

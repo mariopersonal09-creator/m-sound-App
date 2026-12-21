@@ -3803,7 +3803,8 @@ window.addEventListener("keydown", evento => {
   e.musico = { ...e.musico, apariencia: { ...a } };
   cambioDeMusicos(`Apariencia ${siguiente + 1} de ${n}: ${siguiente === 0 ? "la inicial" : `diseño «${disenosMusico[siguiente - 1].nombre}»`}.`);
 });
-new ResizeObserver(repintar).observe(lienzo);
+// La vista 3D tiene su propio observador: ocultar la planta no debe redibujarla otra vez.
+new ResizeObserver(() => { if (!lienzo.hidden) repintar(); }).observe(lienzo);
 refrescarPlano();
 revisarPlanoActual();
 // Conserva los enlaces guardados antes del cambio de navegación.
