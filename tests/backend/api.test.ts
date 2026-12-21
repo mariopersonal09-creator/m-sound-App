@@ -1,6 +1,7 @@
 // Pruebas de punta a punta del backend: arranca el servidor en un puerto libre con una carpeta
 // de datos temporal y lo usa con fetch, como lo haría la interfaz.
 
+import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
 import { request, type Server } from "node:http";
@@ -162,6 +163,10 @@ describe("planos y escenarios", () => {
     expect((await luis("GET", "/api/planos")).datos.documentos).toHaveLength(0);
     expect((await luis("GET", `/api/planos/${id}`)).estado).toBe(404);
     expect((await luis("DELETE", `/api/planos/${id}`)).estado).toBe(404);
+    // Cambiar el plano de otra cuenta responde igual que uno que no existe: ni se escribe ni se revela.
+    const libre = await luis("PUT", `/api/planos/${randomUUID()}`, { contenido: PLANO });
+    expect(await luis("PUT", `/api/planos/${id}`, { contenido: PLANO })).toEqual(libre);
+    expect(libre.estado).toBe(404);
 
     const leido = await ana("GET", `/api/planos/${id}`);
     expect(leido.datos.contenido).toEqual(PLANO);
@@ -172,6 +177,9 @@ describe("planos y escenarios", () => {
 
     expect((await ana("DELETE", `/api/planos/${id}`)).estado).toBe(204);
     expect((await ana("GET", `/api/planos/${id}`)).estado).toBe(404);
+    // Guardar un plano borrado no lo recrea: 404, como en FastAPI. El cliente pregunta.
+    expect((await ana("PUT", `/api/planos/${id}`, { contenido: PLANO })).estado).toBe(404);
+    expect((await ana("GET", "/api/planos")).datos.documentos).toHaveLength(0);
   });
 
   it("repetir un alta con el mismo ID no duplica el plano ni toca el de otra cuenta", async () => {

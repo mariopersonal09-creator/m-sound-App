@@ -82,7 +82,7 @@ Cada usuario solo ve los suyos.
 | `GET /api/<tipo>` | — | `{ documentos: [{ id, nombre, creado, actualizado, bytes }] }` |
 | `POST /api/<tipo>` | `{ contenido, nombre?, id? }` | `201 { documento }`. `422` si el contenido no es válido. En planos, `id` es un UUID elegido por el cliente: repetir el alta con el mismo nombre y contenido responde `200` con el mismo documento; con otros datos, `409`. |
 | `GET /api/<tipo>/:id` | — | `{ documento, contenido }` |
-| `PUT /api/<tipo>/:id` | `{ nombre?, contenido? }` | `{ documento }` |
+| `PUT /api/<tipo>/:id` | `{ nombre?, contenido? }` | `{ documento }`. `404` si el documento no está en tu cuenta: borrado o de otra cuenta dan la misma respuesta, igual que en FastAPI. Nunca lo crea. |
 | `DELETE /api/<tipo>/:id` | — | `204` |
 | `GET /api/escenarios/:id/ab` | — | Cifras A/B del escenario guardado (retardos o arreglos). |
 

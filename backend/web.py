@@ -333,6 +333,9 @@ def instalar(api, sesion, leer_json, respaldar):
             actualizado=now() WHERE propietario=%s AND plano_id::text=%s AND revision=%s""",
             (nombre, Jsonb(datos["contenido"]), propietario, id, datos["revision"])).rowcount and not repetido(
                 "planos", acceso, id, nombre, datos["contenido"], datos["revision"] + 1):
+            # Si ya no está (se borró, o es de otra cuenta: no se distingue), 404 como en GET y en Node;
+            # el cliente pregunta antes de guardarlo como plano nuevo.
+            consulta("planos", acceso, id)
             raise HTTPException(409, "El plano cambió. Descarga una copia local antes de volver a abrirlo.")
         resultado = consulta("planos", acceso, id)["documento"]
         db.commit()

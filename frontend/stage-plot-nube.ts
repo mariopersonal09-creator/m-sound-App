@@ -27,10 +27,25 @@ export interface PendienteNube {
   pestana?: string;
 }
 
-export interface VinculoNube { id: string | null; revision?: number; pendiente?: PendienteNube }
+/** El vínculo de una sola cuenta. */
+export interface VinculoCuenta { id: string | null; revision?: number; pendiente?: PendienteNube }
+
+export interface VinculoNube extends VinculoCuenta {
+  /** SHA-256 del usuario con el que se guardó o abrió. Sin él (vínculos viejos) no se sabe de quién es. */
+  cuenta?: string;
+  /** El vínculo de este mismo borrador en otras cuentas, por huella de usuario: al volver a una no se duplica su plano. */
+  otras?: Record<string, VinculoCuenta>;
+}
+
+/** Por qué un guardado tiene que crear otro plano: se pregunta antes y se dice después. */
+export type MotivoNube = "borrado" | "otraCuenta" | "desconocido";
+export type ConfirmarNube = (motivo: MotivoNube) => boolean | Promise<boolean>;
+export interface GuardadoNube extends api.MetaDocumento { comoNuevo?: MotivoNube }
 
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
+const HUELLA = /^[0-9a-f]{64}$/;
 const MAX_HUELLAS = 5;
+const MAX_CUENTAS = 5;
 
 type Almacen = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 
@@ -42,24 +57,42 @@ function leerPendiente(dato: unknown, id: string | null): PendienteNube | undefi
   return { id: suyo, huellas, ...(typeof cuenta === "string" ? { cuenta } : {}), ...(typeof pestana === "string" ? { pestana } : {}) };
 }
 
+function leerUno(datos: unknown): VinculoCuenta {
+  if (!datos || typeof datos !== "object") return { id: null };
+  const { id, revision, pendiente: dato } = datos as Record<string, unknown>;
+  const vinculado = typeof id === "string" && id ? id : null;
+  const pendiente = leerPendiente(dato, vinculado);
+  if (!vinculado) return pendiente ? { id: null, pendiente } : { id: null };
+  return { id: vinculado, revision: typeof revision === "number" && Number.isInteger(revision) ? revision : undefined, ...(pendiente ? { pendiente } : {}) };
+}
+
+const vacio = (v: VinculoCuenta) => !v.id && !v.pendiente;
+
+/** Solo las últimas cuentas, sin vacíos: el vínculo no crece sin límite. */
+function recortar(otras: Record<string, VinculoCuenta>): Record<string, VinculoCuenta> | undefined {
+  const quedan = Object.entries(otras).filter(([cuenta, v]) => HUELLA.test(cuenta) && !vacio(v)).slice(-MAX_CUENTAS);
+  return quedan.length ? Object.fromEntries(quedan) : undefined;
+}
+
 export function leerVinculo(almacen: Almacen): VinculoNube {
   try {
     const datos: unknown = JSON.parse(almacen.getItem(CLAVE_VINCULO_NUBE) ?? "null");
     if (!datos || typeof datos !== "object") return { id: null };
-    const { id, revision, pendiente: dato } = datos as Record<string, unknown>;
-    const vinculado = typeof id === "string" && id ? id : null;
-    const pendiente = leerPendiente(dato, vinculado);
-    if (!vinculado) return pendiente ? { id: null, pendiente } : { id: null };
-    return { id: vinculado, revision: typeof revision === "number" && Number.isInteger(revision) ? revision : undefined, ...(pendiente ? { pendiente } : {}) };
+    const { cuenta, otras: dato } = datos as Record<string, unknown>;
+    const otras = dato && typeof dato === "object" && !Array.isArray(dato)
+      ? recortar(Object.fromEntries(Object.entries(dato).map(([c, v]) => [c, leerUno(v)]))) : undefined;
+    return { ...leerUno(datos), ...(typeof cuenta === "string" && HUELLA.test(cuenta) ? { cuenta } : {}), ...(otras ? { otras } : {}) };
   } catch {
     return { id: null };
   }
 }
 
 /** Devuelve false si el navegador no lo guardó. */
-export function escribirVinculo(almacen: Almacen, id: string | null, revision?: number, pendiente?: PendienteNube): boolean {
+export function escribirVinculo(almacen: Almacen, vinculo: VinculoNube): boolean {
   try {
-    if (id || pendiente) almacen.setItem(CLAVE_VINCULO_NUBE, JSON.stringify({ id, revision, pendiente }));
+    const { id, revision, pendiente, cuenta } = vinculo;
+    const otras = recortar(vinculo.otras ?? {});
+    if (!vacio(vinculo) || otras) almacen.setItem(CLAVE_VINCULO_NUBE, JSON.stringify({ id, revision, pendiente, cuenta, otras }));
     else almacen.removeItem(CLAVE_VINCULO_NUBE);
     return true;
   } catch {
@@ -97,43 +130,78 @@ function enTurno<T>(tarea: () => Promise<T>): Promise<T> {
  *
  * `vinculo` puede ser una función: se llama cuando le toca el turno a esta pestaña, para leer lo
  * último que dejó otra. `pestana` identifica a esta pestaña en los envíos pendientes.
+ *
+ * Nunca crea otro plano sin preguntar: si el vinculado se borró, es de otra cuenta o no se sabe de
+ * quién es, llama a `confirmar` con el motivo. Si dice que no, no escribe nada y el vínculo no cambia.
+ * Si dice que sí, crea un plano nuevo (con otro ID) y lo devuelve con `comoNuevo`.
  */
 export async function guardarEnNube(
   vinculo: VinculoNube | (() => VinculoNube), nombre: string, plano: unknown, recordar: (v: VinculoNube) => void, pestana = "",
-): Promise<api.MetaDocumento> {
+  confirmar: ConfirmarNube = () => false,
+): Promise<GuardadoNube> {
   // El plano puede seguir cambiando mientras se espera al servidor: se trabaja con una copia.
   const contenido: unknown = JSON.parse(JSON.stringify(plano));
-  return enTurno(() => guardarAhora(typeof vinculo === "function" ? vinculo() : vinculo, nombre, contenido, recordar, pestana));
+  return enTurno(() => guardarAhora(typeof vinculo === "function" ? vinculo() : vinculo, nombre, contenido, recordar, pestana, confirmar));
 }
+
+const noGuardado = () => new api.ErrorApi(409,
+  "No se guardó en tu cuenta. El borrador sigue en este navegador; puedes descargarlo con «Guardar plano».");
+
+async function preguntar(confirmar: ConfirmarNube, motivo: MotivoNube): Promise<void> {
+  if (!await confirmar(motivo)) throw noGuardado();
+}
+
+const deUnaCuenta = ({ id, revision, pendiente }: VinculoCuenta): VinculoCuenta =>
+  ({ id, ...(id ? { revision } : {}), ...(pendiente ? { pendiente } : {}) });
 
 async function guardarAhora(
   vinculo: VinculoNube, nombre: string, contenido: unknown, recordar: (v: VinculoNube) => void, pestana: string,
-): Promise<api.MetaDocumento> {
+  confirmar: ConfirmarNube,
+): Promise<GuardadoNube> {
   if (!crypto.subtle) {
-    // Por http desde otro equipo el navegador no calcula huellas: se guarda sin reconocer reenvíos.
+    // Por http desde otro equipo el navegador no calcula huellas: se guarda sin reconocer reenvíos
+    // ni distinguir cuentas. Aun así, si el plano vinculado no está, se pregunta antes de crear otro.
+    let comoNuevo: MotivoNube | undefined;
     const documento = await (vinculo.id
-      ? api.actualizar("planos", vinculo.id, { nombre, contenido, revision: vinculo.revision }).catch((error: unknown) => {
+      ? api.actualizar("planos", vinculo.id, { nombre, contenido, revision: vinculo.revision }).catch(async (error: unknown) => {
         if (estado(error) !== 404) throw error;
+        await preguntar(confirmar, comoNuevo = "desconocido");
         return api.crear("planos", contenido, nombre);
       })
       : api.crear("planos", contenido, nombre));
-    recordar({ id: documento.id, revision: documento.revision });
-    return documento;
+    recordar({ id: documento.id, revision: documento.revision, ...(vinculo.otras ? { otras: vinculo.otras } : {}) });
+    return comoNuevo ? { ...documento, comoNuevo } : documento;
   }
   const huella = await huellaPlano(nombre, contenido);
+  const usuario = await api.yo();
+  if (!usuario) throw new api.ErrorApi(401, "Inicia sesión.");
+  const cuenta = await sha256(usuario.usuario);
   // Si el servidor rechaza este envío, el vínculo vuelve a como estaba: también el pendiente de otra pestaña.
-  let confirmado = vinculo;
-  let previo = vinculo;
+  const confirmado = vinculo;
+  const otras: Record<string, VinculoCuenta> = { ...vinculo.otras };
+  let previo = deUnaCuenta(vinculo);
+  // Se sabe que el vínculo es de esta cuenta: si su plano falta, es que se borró.
+  let propio = vinculo.cuenta === cuenta;
+  let comoNuevo: MotivoNube | undefined;
+  const dueno = vinculo.cuenta ?? (vinculo.id ? undefined : vinculo.pendiente?.cuenta);
+  if (dueno && dueno !== cuenta) {
+    // El vínculo es de otra cuenta: se aparta para ella y se usa el de esta, si este borrador ya tenía uno.
+    otras[dueno] = previo;
+    const suyo = otras[cuenta];
+    delete otras[cuenta];
+    if (suyo) {
+      previo = suyo;
+      propio = true;
+    } else {
+      await preguntar(confirmar, comoNuevo = "otraCuenta");
+      previo = { id: null };
+    }
+  }
+  const base = { cuenta, ...(recortar(otras) ? { otras: recortar(otras) } : {}) };
   const ajeno = previo.pendiente && previo.pendiente.pestana !== pestana;
   // Un envío de otra pestaña no se da por propio. En un alta se conserva su ID para no duplicar el plano.
   if (ajeno) previo = previo.id ? { id: previo.id, revision: previo.revision } : { id: null, pendiente: { ...previo.pendiente!, huellas: [] } };
-  let cuenta: string | undefined;
-  if (!previo.id) {
-    const usuario = await api.yo();
-    if (!usuario) throw new api.ErrorApi(401, "Inicia sesión.");
-    cuenta = await sha256(usuario.usuario);
-    if (previo.pendiente?.cuenta !== cuenta) previo = { id: null };
-  }
+  if (!previo.id && previo.pendiente?.cuenta !== cuenta) previo = { id: null };
   if (previo.pendiente) {
     const { id, huellas } = previo.pendiente;
     const remoto = await api.leer("planos", id).catch((error: unknown) => {
@@ -141,6 +209,7 @@ async function guardarAhora(
       throw error;
     });
     // Sin plano, o en la misma revisión de partida, el envío no llegó: se guarda como siempre.
+    // (Si era un cambio y el plano ya no está, el envío lo dirá con un 404.)
     if (remoto && (!previo.id || remoto.documento.revision !== previo.revision)) {
       const { documento } = remoto;
       const guardada = await huellaPlano(documento.nombre, remoto.contenido);
@@ -149,27 +218,34 @@ async function guardarAhora(
       if (!siguiente || !(huellas.includes(guardada) || guardada === huella)) {
         throw new api.ErrorApi(409, "El plano cambió. Descarga una copia local antes de volver a abrirlo.");
       }
-      previo = confirmado = { id, revision: documento.revision };
-      recordar(previo);
-      if (guardada === huella) return documento;
+      previo = { id, revision: documento.revision };
+      recordar({ ...previo, ...base });
+      if (guardada === huella) return comoNuevo ? { ...documento, comoNuevo } : documento;
     }
   }
 
   const id = previo.id ?? previo.pendiente?.id ?? crypto.randomUUID();
   const anteriores = (previo.pendiente?.huellas ?? []).filter(h => h !== huella);
-  recordar({ ...previo, pendiente: { id, huellas: [...anteriores, huella].slice(-MAX_HUELLAS), cuenta, pestana } });
+  recordar({ ...previo, pendiente: { id, huellas: [...anteriores, huella].slice(-MAX_HUELLAS), cuenta, pestana }, ...base });
   let documento: api.MetaDocumento;
   try {
     documento = previo.id
       ? await api.actualizar("planos", id, { nombre, contenido, revision: previo.revision })
       : await api.crear("planos", contenido, nombre, id);
   } catch (error) {
-    if (previo.id && estado(error) === 404) return guardarAhora({ id: null }, nombre, contenido, recordar, pestana);
     if (rechazado(error)) recordar(confirmado);
+    if (previo.id && estado(error) === 404) {
+      // El servidor no distingue «se borró» de «es de otra cuenta»: tampoco lo revela.
+      const motivo = propio ? "borrado" : "desconocido";
+      await preguntar(confirmar, motivo);
+      // Un plano nuevo con otro ID: el borrado no se resucita ni se toca el de otra cuenta.
+      const nuevo = await guardarAhora({ id: null, ...base }, nombre, contenido, recordar, pestana, confirmar);
+      return { ...nuevo, comoNuevo: motivo };
+    }
     throw error;
   }
-  recordar({ id: documento.id, revision: documento.revision });
-  return documento;
+  recordar({ id: documento.id, revision: documento.revision, ...base });
+  return comoNuevo ? { ...documento, comoNuevo } : documento;
 }
 
 /** Dura lo que la pestaña, también al recargar. Una pestaña duplicada hereda el mismo. */
@@ -184,6 +260,18 @@ function idPestana(): string {
     return nuevo();
   }
 }
+
+const SIN_GUARDAR = "\n\nSi cancelas, no se guarda nada en la cuenta y el borrador sigue en este navegador.";
+const PREGUNTAS: Record<MotivoNube, string> = {
+  borrado: "El plano vinculado a este borrador se borró de tu cuenta.\n¿Guardarlo como plano nuevo en tu cuenta?" + SIN_GUARDAR,
+  otraCuenta: "Este borrador está vinculado a un plano de otra cuenta, que no se va a tocar.\n¿Guardarlo como plano nuevo en tu cuenta?" + SIN_GUARDAR,
+  desconocido: "El plano vinculado a este borrador ya no está en tu cuenta: se borró o es de otra cuenta.\n¿Guardarlo como plano nuevo en tu cuenta?" + SIN_GUARDAR,
+};
+const AVISOS: Record<MotivoNube, string> = {
+  borrado: "El anterior se había borrado.",
+  otraCuenta: "El de la otra cuenta no cambió.",
+  desconocido: "El anterior ya no estaba en tu cuenta.",
+};
 
 function mensajeError(error: unknown): string {
   if (error instanceof api.ErrorApi && error.estado === 401) return "Inicia sesión en Mi cuenta para usar los planos del servidor.";
@@ -205,13 +293,18 @@ export function conectarNube(o: OpcionesNube): { olvidar: () => void; releer: ()
   let compartido = true;
   const recordar = (nuevo: VinculoNube) => {
     vinculo = nuevo;
-    compartido = escribirVinculo(localStorage, nuevo.id, nuevo.revision, nuevo.pendiente);
+    compartido = escribirVinculo(localStorage, nuevo);
   };
   const pestana = idPestana();
 
   async function abrirDocumento(id: string) {
     const { documento, contenido } = await api.leer("planos", id);
-    if (o.abrir(JSON.stringify(contenido), `Plano «${documento.nombre}» abierto desde tu cuenta.`)) recordar({ id: documento.id, revision: documento.revision });
+    // Se anota de qué cuenta es: si luego guarda otra en este navegador, no lo toca sin preguntar.
+    const usuario = crypto.subtle ? await api.yo().catch(() => null) : null;
+    const cuenta = usuario ? await sha256(usuario.usuario) : undefined;
+    if (o.abrir(JSON.stringify(contenido), `Plano «${documento.nombre}» abierto desde tu cuenta.`)) {
+      recordar({ id: documento.id, revision: documento.revision, ...(cuenta ? { cuenta } : {}) });
+    }
   }
 
   guardar.addEventListener("click", async () => {
@@ -222,8 +315,10 @@ export function conectarNube(o: OpcionesNube): { olvidar: () => void; releer: ()
       const leer = () => propio = vinculo = compartido ? leerVinculo(localStorage) : vinculo;
       const documento = await guardarEnNube(leer, o.nombre(), o.contenido(), nuevo => {
         if (vinculo === propio) recordar(propio = nuevo);
-      }, pestana);
-      o.avisar(`Plano «${documento.nombre}» guardado en tu cuenta.`);
+      }, pestana, motivo => confirm(PREGUNTAS[motivo]));
+      o.avisar(documento.comoNuevo
+        ? `Se guardó como plano nuevo en tu cuenta: «${documento.nombre}». ${AVISOS[documento.comoNuevo]}`
+        : `Plano «${documento.nombre}» guardado en tu cuenta.`);
     } catch (error) {
       o.avisar(mensajeError(error), true);
     } finally {

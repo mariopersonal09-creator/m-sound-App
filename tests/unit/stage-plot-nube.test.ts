@@ -1,5 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CLAVE_VINCULO_NUBE, escribirVinculo, guardarEnNube, huellaPlano, leerVinculo } from "../../frontend/stage-plot-nube.ts";
+import type { ConfirmarNube, VinculoNube } from "../../frontend/stage-plot-nube.ts";
+
+const HUELLA = expect.stringMatching(/^[0-9a-f]{64}$/);
 
 function almacenFalso(inicial: Record<string, string> = {}) {
   const datos = new Map(Object.entries(inicial));
@@ -14,14 +17,14 @@ function almacenFalso(inicial: Record<string, string> = {}) {
 describe("vínculo del borrador con un plano de la cuenta", () => {
   it("sobrevive a una recarga: lo escrito se vuelve a leer igual", () => {
     const almacen = almacenFalso();
-    escribirVinculo(almacen, "abc-123", 4);
+    escribirVinculo(almacen, { id: "abc-123", revision: 4 });
     expect(leerVinculo(almacen)).toEqual({ id: "abc-123", revision: 4 });
   });
 
   it("olvidar el vínculo borra la clave", () => {
     const almacen = almacenFalso();
-    escribirVinculo(almacen, "abc-123", 4);
-    escribirVinculo(almacen, null);
+    escribirVinculo(almacen, { id: "abc-123", revision: 4 });
+    escribirVinculo(almacen, { id: null });
     expect(almacen.datos.has(CLAVE_VINCULO_NUBE)).toBe(false);
     expect(leerVinculo(almacen)).toEqual({ id: null });
   });
@@ -39,9 +42,9 @@ describe("vínculo del borrador con un plano de la cuenta", () => {
   it("el envío pendiente sobrevive a una recarga; si está dañado se descarta", () => {
     const almacen = almacenFalso();
     const id = crypto.randomUUID();
-    escribirVinculo(almacen, null, undefined, { id, huellas: ["h"], cuenta: "c" });
+    escribirVinculo(almacen, { id: null, pendiente: { id, huellas: ["h"], cuenta: "c" } });
     expect(leerVinculo(almacen)).toEqual({ id: null, pendiente: { id, huellas: ["h"], cuenta: "c" } });
-    escribirVinculo(almacen, "abc", 2, { id: "abc", huellas: ["h"] });
+    escribirVinculo(almacen, { id: "abc", revision: 2, pendiente: { id: "abc", huellas: ["h"] } });
     expect(leerVinculo(almacen)).toEqual({ id: "abc", revision: 2, pendiente: { id: "abc", huellas: ["h"] } });
     for (const pendiente of [7, {}, { id: "otro", huellas: ["h"] }, { id: "abc", huellas: [] }, { id: "abc", huellas: [3] }])
       expect(leerVinculo(almacenFalso({ [CLAVE_VINCULO_NUBE]: JSON.stringify({ id: "abc", revision: 2, pendiente }) }))).toEqual({ id: "abc", revision: 2 });
@@ -51,7 +54,7 @@ describe("vínculo del borrador con un plano de la cuenta", () => {
 
   it("si el navegador rechaza guardar, no se cae", () => {
     const almacen = { ...almacenFalso(), setItem: () => { throw new Error("cuota llena"); } };
-    expect(() => escribirVinculo(almacen, "abc", 1)).not.toThrow();
+    expect(() => escribirVinculo(almacen, { id: "abc", revision: 1 })).not.toThrow();
   });
 });
 
@@ -60,6 +63,8 @@ describe("guardar cuando se pierde la respuesta", () => {
   /** Servidor de mentira con las reglas de FastAPI. `conRevision: false` imita al de Node. */
   let filas: Map<string, Fila>;
   let cuenta: string | null;
+  /** Miembro → titular del equipo: el miembro guarda en los planos del titular. */
+  let equipo: Record<string, string>;
   let conRevision: boolean;
   /** Qué hacer con cada escritura, en orden: «antes» no llega, «después» llega y se pierde la respuesta, número = estado sin guardar. */
   let cortes: ("antes" | "despues" | "ok" | number)[];
@@ -69,11 +74,11 @@ describe("guardar cuando se pierde la respuesta", () => {
   // Como Jsonb: devuelve las claves en otro orden.
   const alReves = (v: any): any => Array.isArray(v) ? v.map(alReves)
     : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).reverse().map(([k, x]) => [k, alReves(x)])) : v;
-  const deMas = (id: string) => `${cuenta}/${id}`;
+  const deMas = (id: string) => `${equipo[cuenta!] ?? cuenta}/${id}`;
   const ultimo = () => [...filas.values()].at(-1)!;
 
   beforeEach(() => {
-    filas = new Map(); cuenta = "ana"; conRevision = true; cortes = []; escrituras = []; almacen = almacenFalso();
+    filas = new Map(); cuenta = "ana"; equipo = {}; conRevision = true; cortes = []; escrituras = []; almacen = almacenFalso();
     vi.stubGlobal("fetch", async (ruta: string, { method, body }: { method: string; body?: string }) => {
       const responder = (estado: number, datos: unknown) => new Response(JSON.stringify(datos), { status: estado });
       if (!cuenta) return responder(401, { error: "Inicia sesión." });
@@ -90,11 +95,12 @@ describe("guardar cuando se pierde la respuesta", () => {
       if (typeof corte === "number") return responder(corte, { error: "no" });
       let respuesta: Response;
       const igual = fila && await huellaPlano(fila.nombre, fila.contenido) === await huellaPlano(datos.nombre, datos.contenido);
-      if (method === "POST" ? fila : conRevision && fila?.revision !== datos.revision) {
+      // Como FastAPI y Node: cambiar un plano que no está (borrado, o de otra cuenta) da 404.
+      if (method === "PUT" && !fila) respuesta = responder(404, { error: "Documento desconocido." });
+      else if (method === "POST" ? fila : conRevision && fila?.revision !== datos.revision) {
         const repetido = igual && (method === "POST" || fila!.revision === datos.revision + 1);
         respuesta = repetido ? responder(200, { documento: meta(fila!) }) : responder(409, { error: "conflicto" });
-      } else if (method === "PUT" && !fila) respuesta = responder(404, {});
-      else {
+      } else {
         const nueva: Fila = { nombre: datos.nombre, contenido: datos.contenido, ...(conRevision ? { revision: (fila?.revision ?? 0) + 1 } : {}) };
         filas.set(clave, nueva);
         respuesta = responder(200, { documento: meta(nueva) });
@@ -107,10 +113,10 @@ describe("guardar cuando se pierde la respuesta", () => {
 
   /** Cada guardado relee el vínculo, como si la página se hubiera recargado. */
   const plano = (notas: string) => ({ version: 2, notas, b: { y: 1, x: -0.65 } });
-  const anotar = (v: { id: string | null; revision?: number; pendiente?: any }) => escribirVinculo(almacen, v.id, v.revision, v.pendiente);
+  const anotar = (v: VinculoNube) => escribirVinculo(almacen, v);
   /** Cada guardado relee el vínculo compartido. `pestana` distingue pestañas del mismo navegador. */
-  const guardar = (notas: string, nombre = "Ensayo", pestana = "p1") =>
-    guardarEnNube(() => leerVinculo(almacen), nombre, plano(notas), anotar, pestana);
+  const guardar = (notas: string, nombre = "Ensayo", pestana = "p1", confirmar?: ConfirmarNube) =>
+    guardarEnNube(() => leerVinculo(almacen), nombre, plano(notas), anotar, pestana, confirmar);
   /** Una pestaña que leyó el vínculo antes (evento «storage») y guarda ahora. */
   const enOtraPestana = (notas: string, nombre = "Ensayo") => guardarEnNube(leerVinculo(almacen), nombre, plano(notas), anotar, "p2");
   const ajena = (notas: string) => { const f = ultimo(); f.contenido = { ...f.contenido, notas }; f.revision! += 1; };
@@ -129,7 +135,7 @@ describe("guardar cuando se pierde la respuesta", () => {
     await expect(guardar("a")).rejects.toThrow();
     await guardar("a");
     expect([...filas.values()]).toMatchObject([{ revision: 1, contenido: { notas: "a" } }]);
-    expect(leerVinculo(almacen)).toEqual({ id: expect.any(String), revision: 1 });
+    expect(leerVinculo(almacen)).toEqual({ id: expect.any(String), revision: 1, cuenta: HUELLA });
   });
 
   it.each([["antes", 1], ["despues", 2]] as const)("alta cortada %s de llegar y editada: un plano en la revisión %d", async (corte, revision) => {
@@ -179,7 +185,7 @@ describe("guardar cuando se pierde la respuesta", () => {
       for (const notas of ["mio " + corte, "mio editado"]) await expect(guardar(notas)).rejects.toMatchObject({ estado: 409 });
       expect(escrituras).toEqual([]);
       expect(ultimo().contenido.notas).toBe("ajeno");
-      escribirVinculo(almacen, actual.id, ultimo().revision); // abre la versión del servidor
+      escribirVinculo(almacen, { ...actual, revision: ultimo().revision, pendiente: undefined }); // abre la versión del servidor
     }
   });
 
@@ -200,18 +206,127 @@ describe("guardar cuando se pierde la respuesta", () => {
     expect(leerVinculo(almacen).pendiente).toBeDefined();
   });
 
-  it("otra cuenta no hereda el ID del alta pendiente ni toca el plano de la primera", async () => {
-    cortes = ["despues"];
-    await expect(guardar("de ana")).rejects.toThrow();
-    const suya = [...filas.keys()][0];
-    cuenta = null;
-    await expect(guardar("x")).rejects.toMatchObject({ estado: 401 });
-    cuenta = "luis";
-    const { id } = await guardar("de luis");
-    expect(suya).not.toContain(id);
-    cuenta = "ana";
-    await expect(guardar("de luis, editado")).rejects.toMatchObject({ estado: 409 });
-    expect(filas.get(suya)).toMatchObject({ revision: 1, contenido: { notas: "de ana" } });
+  /** Anota cada pregunta y contesta siempre lo mismo. */
+  const responder = (si: boolean) => {
+    const preguntas: string[] = [];
+    return Object.assign((motivo: string) => (preguntas.push(motivo), si), { preguntas });
+  };
+  const deCuenta = (quien: string) => [...filas.entries()].filter(([clave]) => clave.startsWith(quien + "/")).map(([, f]) => f);
+
+  describe("el plano vinculado ya no está", () => {
+    it("borrado desde Mi cuenta: pregunta; si no, no escribe ni cambia el vínculo", async () => {
+      await guardar("a");
+      const antes = leerVinculo(almacen);
+      filas.clear(); // «Borrar» en Mi cuenta
+      escrituras = [];
+      const no = responder(false);
+      await expect(guardar("b", "Ensayo", "p1", no)).rejects.toThrow(/No se guardó en tu cuenta/);
+      await expect(guardar("b")).rejects.toThrow(/No se guardó en tu cuenta/); // sin quien conteste, tampoco
+      expect([no.preguntas, escrituras, filas.size]).toEqual([["borrado"], ["PUT", "PUT"], 0]);
+      expect(leerVinculo(almacen)).toEqual(antes);
+    });
+
+    it("borrado desde Mi cuenta: si acepta, se guarda como plano nuevo con otro ID", async () => {
+      const { id: viejo } = await guardar("a");
+      filas.clear();
+      const si = responder(true);
+      const nuevo = await guardar("b", "Ensayo", "p1", si);
+      expect([si.preguntas, nuevo.comoNuevo, nuevo.revision]).toEqual([["borrado"], "borrado", 1]);
+      expect(nuevo.id).not.toBe(viejo);
+      expect([...filas.values()]).toMatchObject([{ revision: 1, contenido: { notas: "b" } }]);
+      expect(leerVinculo(almacen)).toEqual({ id: nuevo.id, revision: 1, cuenta: HUELLA });
+      // El siguiente guardado ya es normal.
+      expect(await guardar("c", "Ensayo", "p1", si)).not.toHaveProperty("comoNuevo");
+      expect(si.preguntas).toHaveLength(1);
+    });
+
+    it("un cambio sin respuesta cuyo plano se borró después también pregunta", async () => {
+      await guardar("a");
+      cortes = ["antes"];
+      await expect(guardar("b")).rejects.toThrow();
+      filas.clear();
+      const si = responder(true);
+      expect((await guardar("c", "Ensayo", "p1", si)).comoNuevo).toBe("borrado");
+      expect([...filas.values()]).toMatchObject([{ revision: 1, contenido: { notas: "c" } }]);
+    });
+
+    it("en un equipo, si la titular lo borra, quien edita recibe la pregunta y no lo recrea solo", async () => {
+      equipo = { luis: "ana" };
+      cuenta = "luis";
+      await guardar("del equipo");
+      expect(deCuenta("ana")).toHaveLength(1);
+      filas.clear(); // la titular lo borra
+      await expect(guardar("editado")).rejects.toThrow(/No se guardó/);
+      expect(filas.size).toBe(0);
+      const si = responder(true);
+      expect((await guardar("editado", "Ensayo", "p1", si)).comoNuevo).toBe("borrado");
+      expect(deCuenta("ana")).toMatchObject([{ revision: 1, contenido: { notas: "editado" } }]);
+    });
+
+    it("un vínculo viejo sin cuenta: si es de esta cuenta guarda y lo marca; si no, pregunta", async () => {
+      const { id } = await guardar("a");
+      escribirVinculo(almacen, { id, revision: 1 }); // como lo dejaba la versión anterior
+      await guardar("b");
+      expect(leerVinculo(almacen)).toEqual({ id, revision: 2, cuenta: HUELLA });
+      escribirVinculo(almacen, { id, revision: 2 });
+      cuenta = "luis";
+      const no = responder(false);
+      await expect(guardar("de luis", "Ensayo", "p1", no)).rejects.toThrow(/No se guardó/);
+      expect(no.preguntas).toEqual(["desconocido"]);
+      expect(deCuenta("ana")).toMatchObject([{ revision: 2, contenido: { notas: "b" } }]);
+      expect(deCuenta("luis")).toEqual([]);
+    });
+  });
+
+  describe("otra cuenta en el mismo navegador", () => {
+    it("no copia el plano de la primera sin preguntar ni la toca", async () => {
+      const { id } = await guardar("de ana");
+      cuenta = null;
+      await expect(guardar("x")).rejects.toMatchObject({ estado: 401 });
+      cuenta = "luis";
+      escrituras = [];
+      const no = responder(false);
+      await expect(guardar("de luis", "Ensayo", "p1", no)).rejects.toThrow(/No se guardó/);
+      expect([no.preguntas, escrituras]).toEqual([["otraCuenta"], []]);
+      expect(leerVinculo(almacen)).toMatchObject({ id, revision: 1 });
+      const si = responder(true);
+      const suyo = await guardar("de luis", "Ensayo", "p1", si);
+      expect([si.preguntas, suyo.comoNuevo]).toEqual([["otraCuenta"], "otraCuenta"]);
+      expect(suyo.id).not.toBe(id);
+      expect(deCuenta("ana")).toMatchObject([{ revision: 1, contenido: { notas: "de ana" } }]);
+      expect(deCuenta("luis")).toMatchObject([{ revision: 1, contenido: { notas: "de luis" } }]);
+      expect(almacen.datos.get(CLAVE_VINCULO_NUBE)).not.toMatch(/"(ana|luis)"/);
+    });
+
+    it("ida y vuelta: cada cuenta sigue con su plano, sin duplicados ni más preguntas", async () => {
+      const { id: deAna } = await guardar("a");
+      cuenta = "luis";
+      const si = responder(true);
+      const { id: deLuis } = await guardar("b", "Ensayo", "p1", si);
+      cuenta = "ana";
+      expect(await guardar("c", "Ensayo", "p1", si)).toMatchObject({ id: deAna, revision: 2 });
+      cuenta = "luis";
+      expect(await guardar("d", "Ensayo", "p1", si)).toMatchObject({ id: deLuis, revision: 2 });
+      expect(si.preguntas).toEqual(["otraCuenta"]);
+      expect([deCuenta("ana").length, deCuenta("luis").length]).toEqual([1, 1]);
+      expect(Object.values(leerVinculo(almacen).otras!)).toEqual([{ id: deAna, revision: 2 }]);
+    });
+
+    it("un alta de la primera sin respuesta no pasa a la segunda; al volver, la primera la reconoce", async () => {
+      cortes = ["despues"];
+      await expect(guardar("de ana")).rejects.toThrow();
+      const suya = [...filas.keys()][0];
+      cuenta = "luis";
+      await expect(guardar("de luis")).rejects.toThrow(/No se guardó/);
+      const { id } = await guardar("de luis", "Ensayo", "p1", responder(true));
+      expect(suya).not.toContain(id);
+      cuenta = "ana";
+      const no = responder(false);
+      await guardar("de ana", "Ensayo", "p1", no);
+      expect(no.preguntas).toEqual([]);
+      expect(deCuenta("ana")).toMatchObject([{ revision: 1, contenido: { notas: "de ana" } }]);
+      expect(filas.size).toBe(2);
+    });
   });
 
   describe("dos pestañas del mismo navegador", () => {
@@ -232,7 +347,7 @@ describe("guardar cuando se pierde la respuesta", () => {
       await expect(guardar("b")).rejects.toThrow();
       await enOtraPestana("b");
       expect([...filas.values()]).toMatchObject([{ revision: 2, contenido: { notas: "b" } }]);
-      expect(leerVinculo(almacen)).toEqual({ id: expect.any(String), revision: 2 });
+      expect(leerVinculo(almacen)).toEqual({ id: expect.any(String), revision: 2, cuenta: HUELLA });
     });
 
     it("la segunda no adopta un alta perdida de la primera con otro contenido", async () => {
@@ -279,7 +394,19 @@ describe("guardar cuando se pierde la respuesta", () => {
 
   it("sin cálculo de huellas (http en la red local) guarda como antes", async () => {
     vi.stubGlobal("crypto", { randomUUID: () => "x" });
-    const documento = await guardarEnNube({ id: null }, "Ensayo", { notas: "a" }, v => escribirVinculo(almacen, v.id, v.revision, v.pendiente));
+    const documento = await guardarEnNube({ id: null }, "Ensayo", { notas: "a" }, v => escribirVinculo(almacen, v));
     expect(leerVinculo(almacen)).toMatchObject({ id: documento.id, revision: 1 });
+  });
+
+  it("sin cálculo de huellas tampoco recrea sin preguntar un plano que ya no está", async () => {
+    vi.stubGlobal("crypto", { randomUUID: () => "x" });
+    const documento = await guardarEnNube({ id: null }, "Ensayo", { notas: "a" }, anotar);
+    filas.clear();
+    await expect(guardarEnNube(leerVinculo(almacen), "Ensayo", { notas: "b" }, anotar)).rejects.toThrow(/No se guardó/);
+    expect(filas.size).toBe(0);
+    expect(leerVinculo(almacen).id).toBe(documento.id);
+    const si = responder(true);
+    const nuevo = await guardarEnNube(leerVinculo(almacen), "Ensayo", { notas: "b" }, anotar, "", si);
+    expect([si.preguntas, nuevo.comoNuevo, filas.size]).toEqual([["desconocido"], "desconocido", 1]);
   });
 });

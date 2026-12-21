@@ -285,7 +285,10 @@ class Pruebas(unittest.TestCase):
             self.assertEqual(self.cliente.put("/api/planos/" + id, headers=lector, json=alta | {"revision": 0}).status_code, 403)
 
             # Otra cuenta con el mismo ID recibe lo mismo que con uno libre y tiene su propio plano.
-            self.assertEqual(self.cliente.put("/api/planos/" + id, headers=ajeno, json=alta | {"revision": 0}).status_code, 409)
+            poner = lambda quien, plano: self.cliente.put("/api/planos/" + plano, headers=quien, json=alta | {"revision": 0})
+            foraneo, libre = poner(ajeno, id), poner(ajeno, str(uuid4()))
+            self.assertEqual((foraneo.status_code, foraneo.json()), (404, libre.json()))
+            self.assertEqual(libre.status_code, 404)
             self.assertEqual(crear(ajeno, **alta | {"nombre": "De otra cuenta"}).status_code, 201)
             leer = lambda quien: self.cliente.get("/api/planos/" + id, headers=quien).json()
             self.assertEqual((leer(duena)["documento"]["nombre"], leer(ajeno)["documento"]["nombre"]), ("Ensayo", "De otra cuenta"))
@@ -304,6 +307,39 @@ class Pruebas(unittest.TestCase):
             with ThreadPoolExecutor(6) as hilos:
                 distintas = list(hilos.map(lambda i: crear(duena, **alta | {"id": nuevo, "nombre": f"N{i}"}), range(6)))
             self.assertEqual(sorted(r.status_code for r in distintas), [201] + [409] * 5)
+
+    @unittest.skipUnless(os.getenv("MSOUND_TEST_DATABASE_URL"), "Requiere PostgreSQL de prueba")
+    def test_plano_borrado(self):
+        from unittest.mock import patch
+        dsn = os.environ["MSOUND_TEST_DATABASE_URL"]
+        with psycopg.connect(dsn) as db, patch.dict(os.environ, MSOUND_DATABASE_URL=dsn):
+            db.execute((RAIZ / "backend/esquema.sql").read_text("utf8"))
+
+            def acceso(editor, titular=None):
+                clave, uid = secrets.token_urlsafe(32), uuid4()
+                db.execute("INSERT INTO msound_usuarios VALUES (%s,%s,%s,'infinity')", (uid, sha256(clave.encode()).digest(), editor))
+                if titular:
+                    db.execute("INSERT INTO msound_equipos VALUES (%s,%s)", (uid, titular))
+                db.commit()
+                return uid, {"Authorization": "Bearer " + clave}
+
+            titular, duena = acceso(True)
+            editora, lectora = acceso(True, titular)[1], acceso(False, titular)[1]
+            plano = {"nombre": "Ensayo", "contenido": {"formato": "msound-stage-plot", "version": 2, "ancho": 8}}
+            id = self.cliente.post("/api/planos", headers=duena, json=plano).json()["documento"]["id"]
+            ruta = "/api/planos/" + id
+            # Mientras exista, una revisión vieja sigue siendo un conflicto, también para el equipo.
+            self.assertEqual(self.cliente.put(ruta, headers=editora, json=plano | {"revision": 1}).status_code, 200)
+            self.assertEqual(self.cliente.put(ruta, headers=duena, json=plano | {"nombre": "Otro", "revision": 1}).status_code, 409)
+            self.assertEqual(self.cliente.delete(ruta + "?revision=2", headers=duena).status_code, 200)
+            # Borrado: 404, igual que un ID que nunca existió; nadie lo recrea al guardar.
+            libre = self.cliente.put("/api/planos/" + str(uuid4()), headers=duena, json=plano | {"revision": 2})
+            for quien in (duena, editora):
+                for revision in (1, 2, 3):
+                    r = self.cliente.put(ruta, headers=quien, json=plano | {"revision": revision})
+                    self.assertEqual((r.status_code, r.json()), (404, libre.json()))
+            self.assertEqual(self.cliente.put(ruta, headers=lectora, json=plano | {"revision": 2}).status_code, 403)
+            self.assertEqual(self.cliente.get("/api/planos", headers=duena).json()["documentos"], [])
 
     @unittest.skipUnless(os.getenv("MSOUND_TEST_DATABASE_URL"), "Requiere PostgreSQL de prueba")
     def test_intentos_y_recuperacion(self):
