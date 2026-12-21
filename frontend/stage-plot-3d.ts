@@ -13,7 +13,8 @@ import { caja, equipo, limitesMontaje, montajeMusico, type Pieza } from "./stage
 import { limitesPiezas } from "./stage-plot-poses.ts";
 import { contiene, crearCamara, cruz, detrasDeTarima, escalar, giroZ, producto, restar, sumar, unidad, type Camara, type Pantalla, type Vector, type Vista3d } from "./stage-plot-espacio.ts";
 import { apoyoEnPiso, fotoEnRotulo, iluminarCara, rotuloVisible, ubicarRotulo, type Apoyo, type CajaRotulo } from "./stage-plot-acabado-3d.ts";
-import { musicoVisible, etiquetaElemento, limitesPlano, pisoEn, tieneZonas, tipos, type Elemento, type Plano } from "./stage-plot-modelo.ts";
+import { musicoVisible, etiquetaElemento, limitesEncuadre, pisoEn, tieneZonas, tipos, type Elemento, type Plano } from "./stage-plot-modelo.ts";
+import { dibujarZonas3d } from "./stage-plot-zonas-3d.ts";
 import { doc, etiquetaDocumento, texto } from "./stage-plot-idioma.ts";
 import { colorDeGrupo, conUnidad, dibujarEscucha, dimensionesDelPlano, letraDibujo } from "./stage-plot-lienzo.ts";
 import { fotoEnVista } from "./stage-plot-simbolos.ts";
@@ -890,7 +891,8 @@ function pisoDelRecinto(ctx: CanvasRenderingContext2D, camara: Camara, plano: Pl
   const z = -alturaEscenario - 0.002;
   const alcance = Math.max(ancho, fondo) * 0.46;
   const paso = ancho > 25 || fondo > 25 ? 5 : 1;
-  const { x0, x1, y0, y1 } = limitesPlano(plano);
+  // La rejilla del piso cubre el encuadre; el público que sigue más allá se ve en su propio tono.
+  const { x0, x1, y0, y1 } = limitesEncuadre(plano);
   const inicioX = Math.min(-alcance, x0), finX = Math.max(ancho + alcance, x1);
   const inicioY = Math.min(-alcance, y0), finY = Math.max(fondo + alcance, y1);
   for (let x = Math.floor(inicioX / paso) * paso; x <= finX; x += paso) {
@@ -899,11 +901,9 @@ function pisoDelRecinto(ctx: CanvasRenderingContext2D, camara: Camara, plano: Pl
   for (let y = Math.floor(inicioY / paso) * paso; y <= finY; y += paso) {
     if (visible) linea(ctx, camara, [inicioX, y, z], [finX, y, z], y === 0 ? tonos.cero : tonos.menor, 0.8);
   }
-  if (tieneZonas(plano)) {
-    const zona: Vector[] = [[x0, y1, z], [x0, y0, z], [x1, y0, z], [x1, y1, z]];
-    zona.forEach((p, i) => linea(ctx, camara, p, zona[(i + 1) % 4], tonos.frente + "80", 1.2));
-  }
+  const rotulo = tieneZonas(plano) ? dibujarZonas3d(ctx, camara, plano, z, tonos.frente, tonos === TONOS.documento) : undefined;
   for (const apoyo of apoyos) pintarApoyo(ctx, camara, apoyo, -alturaEscenario);
+  return rotulo;
 }
 
 function tarimaPrincipal(ctx: CanvasRenderingContext2D, camara: Camara, plano: Plano, visible: boolean, apoyos: readonly Apoyo[],
@@ -1098,7 +1098,7 @@ export function dibujar3d(ctx: CanvasRenderingContext2D, plano: Plano, vista: Vi
   fondo.addColorStop(1, tonos.fondo[2]);
   ctx.fillStyle = fondo;
   ctx.fillRect(0, 0, ancho, alto);
-  pisoDelRecinto(ctx, camara, plano, opciones.guias, apoyosFuera, tonos);
+  const rotuloZonas = pisoDelRecinto(ctx, camara, plano, opciones.guias, apoyosFuera, tonos);
   const focos = opciones.haces ? focosDelPlano(plano) : [];
   const porObjeto = objetos.map(({ elemento, piezas }) => superficie(camara, piezas, elemento, ctx, focos));
   // Lo que está en el piso, al otro lado de la tarima, se pinta antes que ella para que lo tape.
@@ -1147,7 +1147,7 @@ export function dibujar3d(ctx: CanvasRenderingContext2D, plano: Plano, vista: Vi
   // El último en pintarse es el primero que se toca.
   const caras = [...carasTapadas, ...carasVisibles];
   const siluetas = opciones.etiquetas || opciones.seleccionado ? porObjeto.flatMap(zonaDeObjeto) : [];
-  const placas = etiquetas(ctx, camara, objetos, { ...opciones, musicos }, vista.modo === "frente", [...siluetas, ...(enDocumento ? [] : reservadas)]);
+  const placas = etiquetas(ctx, camara, objetos, { ...opciones, musicos }, vista.modo === "frente", [...siluetas, ...(enDocumento ? [] : reservadas), ...(rotuloZonas ? [rotuloZonas] : [])]);
   if (titulo !== undefined) {
     ctx.textAlign = "left";
     ctx.font = `700 26px ${letraDibujo(enDocumento)}`;
