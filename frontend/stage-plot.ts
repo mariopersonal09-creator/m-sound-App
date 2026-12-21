@@ -28,7 +28,7 @@ import { nombreRiderEnIngles, elementoBackline, inventarioRider, listasBackline,
 import { alturaParalInicial, catalogoComercial, conParal, esDBR12, fichaComercial, medidasDBR12, nombreComercial } from "./stage-plot-marcas.ts";
 import { LIMITE_FICHA, leerFicha, proponerFicha, type FichaMusico } from "./stage-plot-ficha.ts";
 import { EquipoSinCatalogo, prepararAdiciones } from "./stage-plot-asistente.ts";
-import { esHallazgoDeCanales, paresEncimados, resumenRevision, revisarPlano, type Gravedad, type Hallazgo, type ParEncimado } from "./stage-plot-revision.ts";
+import { encajeDeMezcla, esHallazgoDeCanales, paresEncimados, resumenRevision, revisarPlano, type Gravedad, type Hallazgo, type ParEncimado } from "./stage-plot-revision.ts";
 import { CLAVE_VINCULO_NUBE, conectarNube } from "./stage-plot-nube.ts";
 
 function control<T extends HTMLElement>(id: string): T {
@@ -725,13 +725,32 @@ function actualizarSalidas() {
     selector.setAttribute("aria-label", `Tipo de la mezcla ${indice + 1}`);
     for (const [clave, nombre] of Object.entries(tiposSalida)) selector.add(new Option(nombre, clave));
     selector.value = salida.tipo;
-    selector.addEventListener("change", () => { if (esTipoSalida(selector.value)) salida.tipo = selector.value; persistir(); });
+    selector.addEventListener("change", () => {
+      if (esTipoSalida(selector.value)) salida.tipo = selector.value;
+      actualizarSalidas();
+      persistir();
+    });
     tipo.append(selector);
     const equipo = document.createElement("td");
     const selectorEquipo = document.createElement("select");
     selectorEquipo.setAttribute("aria-label", `Equipo de la mezcla ${indice + 1}`);
+    selectorEquipo.title = "El aparato que reproduce la mezcla, o el instrumento o la voz del músico que la recibe.";
     selectorEquipo.add(new Option("Sin equipo", ""));
-    for (const elemento of plano.elementos) selectorEquipo.add(new Option(etiquetaElemento(elemento), elemento.id));
+    // Solo se ofrecen equipos que encajan con el tipo de mezcla. Un vínculo anterior que no encaja se conserva a la vista para poder cambiarlo.
+    const grupos = [
+      { titulo: tiposSalida[salida.tipo], encaje: "altavoz" },
+      { titulo: "Músico que la recibe", encaje: "musico" },
+      { titulo: "No encaja con esta mezcla", encaje: undefined },
+    ] as const;
+    for (const { titulo, encaje } of grupos) {
+      const opciones = plano.elementos.filter(elemento => encajeDeMezcla(salida.tipo, elemento) === encaje
+        && (encaje !== undefined || elemento.id === salida.elementoId));
+      if (!opciones.length) continue;
+      const grupo = document.createElement("optgroup");
+      grupo.label = titulo;
+      for (const elemento of opciones) grupo.append(new Option(etiquetaElemento(elemento), elemento.id));
+      selectorEquipo.append(grupo);
+    }
     selectorEquipo.value = salida.elementoId ?? "";
     selectorEquipo.addEventListener("change", () => {
       if (selectorEquipo.value) salida.elementoId = selectorEquipo.value;

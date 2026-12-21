@@ -9,7 +9,7 @@ import { filasDePatch } from "./stage-plot-cableado.ts";
 import { cargasPorCircuito } from "./stage-plot-energia.ts";
 import { montajeMusico } from "./stage-plot-equipo.ts";
 import { giroZ, type Vector } from "./stage-plot-espacio.ts";
-import { MAX_CANAL, pisoEn, posturaDeMusico, sobreTablero, type Elemento, type Plano, type Tipo } from "./stage-plot-modelo.ts";
+import { MAX_CANAL, pisoEn, posturaDeMusico, sobreTablero, tipos, tiposSalida, type Elemento, type Plano, type Salida, type Tipo, type TipoSalida } from "./stage-plot-modelo.ts";
 
 export type Gravedad = "alta" | "media" | "baja";
 
@@ -102,6 +102,43 @@ function sidefills(plano: Plano) {
 
 const nombre = (e: Elemento) => `«${nombreDe(e)}»`;
 
+/** Altavoces que puede alimentar cada tipo de mezcla. «Otro» admite cualquier equipo de audio. */
+const altavocesDeMezcla: Record<TipoSalida, ReadonlySet<Tipo> | undefined> = {
+  cuna: new Set<Tipo>(["monitor"]), inear: new Set<Tipo>(["inEar"]), sidefill: new Set<Tipo>(["monitor", "pa", "sub"]), otro: undefined,
+};
+const queEsperaLaMezcla: Record<TipoSalida, string> = {
+  cuna: "un monitor de piso", inear: "un sistema in-ear", sidefill: "un monitor o una caja PA", otro: "un equipo de audio",
+};
+
+/**
+ * Cómo encaja un equipo como destino de una mezcla: «altavoz» si es el aparato que la reproduce,
+ * «musico» si es el instrumento o la voz de quien la recibe. Cualquier otro equipo no encaja.
+ */
+export function encajeDeMezcla(tipo: TipoSalida, e: Elemento): "altavoz" | "musico" | undefined {
+  const permitidos = altavocesDeMezcla[tipo];
+  if (permitidos ? permitidos.has(e.tipo) : tipos[e.tipo].grupo === "audio") return "altavoz";
+  if (personaDe(e)) return "musico";
+  return undefined;
+}
+
+/** Mezclas vinculadas a un equipo que no puede reproducirlas ni es de un músico. */
+function revisarMezclas(plano: Plano): Hallazgo[] {
+  return (plano.salidas ?? []).flatMap((salida: Salida, indice): Hallazgo[] => {
+    const e = salida.elementoId ? plano.elementos.find(x => x.id === salida.elementoId) : undefined;
+    if (!e || encajeDeMezcla(salida.tipo, e)) return [];
+    const mezcla = `«${salida.nombre.trim() || `Mezcla ${indice + 1}`}» (${tiposSalida[salida.tipo]})`;
+    return [{
+      control: "mezcla-equipo-incompatible", gravedad: "media",
+      mensaje: `La mezcla ${mezcla} va a ${nombre(e)}, que no es ${queEsperaLaMezcla[salida.tipo]} ni el instrumento o la voz de un músico.`,
+      elementos: [e.id],
+      correccion: {
+        texto: "Quitar el equipo de la mezcla",
+        aplicar: p => { const s = p.salidas?.find(x => x.id === salida.id); if (s) delete s.elementoId; },
+      },
+    }];
+  });
+}
+
 function revisarCanales(plano: Plano): Hallazgo[] {
   const hallazgos: Hallazgo[] = [];
   const porCanal = new Map<number, Elemento[]>();
@@ -155,7 +192,8 @@ function revisarMonitores(plano: Plano): Hallazgo[] {
   if (!monitores.length && !inEars.length) {
     return [{ control: "sin-monitores", gravedad: "media", mensaje: `El plano tiene ${gente.length} músico(s) y ningún monitor ni in-ear.`, elementos: [gente[0].elemento.id] }];
   }
-  const vinculados = new Set((plano.salidas ?? []).flatMap(s => s.elementoId ? [s.elementoId] : []));
+  // Un in-ear vinculado al músico lo cubre aunque el plano no dibuje la petaca. Una cuña o un sidefill tienen que estar en el escenario.
+  const vinculados = new Set((plano.salidas ?? []).flatMap(s => s.tipo === "inear" && s.elementoId ? [s.elementoId] : []));
   const cubre = (m: Elemento, p: Persona) => distancia([m.x, m.y], p.punto) <= LIMITES.alcanceMonitor
     && angulo([m.x, m.y], m.giro, p.punto) <= LIMITES.conoMonitor;
 
@@ -267,7 +305,7 @@ export const paresEncimados = (hallazgos: readonly Hallazgo[]): ParEncimado[] =>
 
 /** Revisa el plano completo. No lo modifica. */
 export function revisarPlano(plano: Plano): Hallazgo[] {
-  return [...revisarCanales(plano), ...revisarEspacio(plano), ...revisarMonitores(plano), ...revisarPA(plano), ...revisarCableYEnergia(plano)]
+  return [...revisarCanales(plano), ...revisarEspacio(plano), ...revisarMonitores(plano), ...revisarMezclas(plano), ...revisarPA(plano), ...revisarCableYEnergia(plano)]
     .sort((a, b) => orden[a.gravedad] - orden[b.gravedad]);
 }
 
