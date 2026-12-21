@@ -31,6 +31,9 @@ function modelo(marca: string, nombre: string, tipo: Tipo, uso: string, ficha: s
 
 export const catalogoComercial = [
   modelo("Yamaha", "DBR12", "pa", "Caja PA activa de 12″ · 376 × 601 × 348 mm (ancho × alto × fondo) · 15,8 kg · vaso de 35 mm", "https://data.yamaha.com/files/download/other_assets/4/332514/VHN5580_DBR15_TS_En_B0_views.pdf"),
+  modelo("RCF", "HDL 20-A", "lineArray", "Caja de line array activa de 2 × 10″ · 705 × 294 × 445 mm (ancho × alto × fondo) · 30,2 kg · ángulos entre cajas no verificados: tómalos del manual", "https://www.rcf.it/en/products/product-detail/hdl-20-a/"),
+  modelo("NEXO", "GEO M10", "lineArray", "Caja de line array de 10″ · 531 × 288 × 355 mm (ancho × alto × fondo) · 21 kg · ángulos entre cajas no verificados: tómalos del manual", "https://www.nexo-sa.com/wp-content/uploads/GeoM10_datasheet_v1.7.pdf"),
+  modelo("RCF", "SUB 8006-AS", "sub", "Subgrave activo de 2 × 18″ · 1109 × 709 × 700 mm (ancho × alto × fondo) · 96,4 kg", "https://www.rcf.it/en/products/product-detail/sub-8006-as/"),
   modelo("Shure", "SM58", "voz", "Voz principal y coros · dinámico cardioide", "https://www.shure.com/en-US/products/microphones/sm58"),
   modelo("Sennheiser", "e 935", "voz", "Voz principal y coros · dinámico cardioide", "https://www.sennheiser.com/en-us/catalog/products/microphones/e-935/e-935-009421"),
   modelo("Shure", "BETA 98H/C", "micPinza", "Trompeta, trombón y saxofón · condensador cardioide de pinza", "https://www.shure.com/en-US/products/microphones/beta_98h_c"),
@@ -47,6 +50,16 @@ export const catalogoComercial = [
   modelo("Yamaha", "TRBX304", "bajo", "Bajo eléctrico de cuatro cuerdas", "https://usa.yamaha.com/musical-instruments/guitars-basses-amps/products/electric-basses/trbx/specs.html"),
   modelo("Yamaha", "Pacifica PAC112V", "guitarra", "Guitarra eléctrica", "https://usa.yamaha.com/products/musical_instruments/guitars_basses/el_guitars/pacifica/pac_100.html"),
 ];
+
+/**
+ * Medidas de fabricante (metros) de los modelos de PA, tomadas de la ficha enlazada en el catálogo.
+ * En un line array son las de una caja. Los ángulos de colgado no se pudieron verificar y quedan genéricos.
+ */
+export const medidasDeFabricante: Record<string, { ancho: number; alto: number; fondo: number }> = {
+  "RCF HDL 20-A": { ancho: 0.705, alto: 0.294, fondo: 0.445 },
+  "NEXO GEO M10": { ancho: 0.531, alto: 0.288, fondo: 0.355 },
+  "RCF SUB 8006-AS": { ancho: 1.109, alto: 0.709, fondo: 0.700 },
+};
 
 export const nombreComercial = (ficha: ModeloComercial) => ficha.marca + " " + ficha.modelo;
 export const fichaComercial = (nombre: unknown) => catalogoComercial.find(ficha => nombreComercial(ficha) === nombre);

@@ -3,6 +3,7 @@ import { leerHoja, type AjustesHoja } from "./stage-plot-hoja.ts";
 import { MAX_VATIOS, type AjustesEnergia } from "./stage-plot-energia.ts";
 import { MAX_MARGEN_CABLE, MAX_PUERTO, soltarPatchSinCaja, type AjustesCableado, type AsignacionPatch } from "./stage-plot-cableado.ts";
 import { MAX_COTAS, MIN_COTA, cotasEnArea, longitudCota, type CotaPlanta } from "./stage-plot-cotas.ts";
+import { ALTURA_COLGADO_INICIAL, aplicarArreglo, arregloInicial, esRolPA, leerArreglo, rolesDe, type ArregloLineal, type RolPA } from "./stage-plot-line-array.ts";
 
 export const tipos = {
   voz: { nombre: "Micrófono de voz con base", grupo: "microfonia", sigla: "MIC", color: "#72dce2" },
@@ -28,6 +29,7 @@ export const tipos = {
   saxofonista: { nombre: "Saxofonista", grupo: "backline", sigla: "MUS", color: "#f7c46b" },
   monitor: { nombre: "Monitor", grupo: "audio", sigla: "MON", color: "#64d1ff" },
   pa: { nombre: "Caja PA", grupo: "audio", sigla: "PA", color: "#64d1ff" },
+  lineArray: { nombre: "Line array", grupo: "audio", sigla: "LA", color: "#64d1ff" },
   di: { nombre: "Caja DI", grupo: "audio", sigla: "DI", color: "#64d1ff" },
   caja: { nombre: "Caja de escenario", grupo: "audio", sigla: "I/O", color: "#64d1ff" },
   inEar: { nombre: "Sistema in-ear", grupo: "audio", sigla: "IEM", color: "#64d1ff" },
@@ -87,7 +89,7 @@ export const gruposEquipo: Record<GrupoEquipo, string> = {
 
 const dimensiones: Record<Tipo, readonly [number, number, number]> = {
   voz: [0.53, 0.55, 1.7], bateria: [2, 1.6, 1.65], guitarra: [0.85, 0.65, 1.15], bajo: [0.88, 0.68, 1.28],
-  teclado: [1.45, 0.58, 1.05], percusion: [0.96, 0.54, 1.15], monitor: [0.59, 0.47, 0.31], pa: [0.55, 0.50, 1.32],
+  teclado: [1.45, 0.58, 1.05], percusion: [0.96, 0.54, 1.15], monitor: [0.59, 0.47, 0.31], pa: [0.55, 0.50, 1.32], lineArray: [0.70, 0.45, 1.80],
   di: [0.23, 0.30, 0.09], caja: [0.46, 0.37, 0.21], energia: [0.46, 0.25, 0.13], otro: [0.74, 0.68, 0.65],
   sub: [0.78, 0.65, 0.48], tarima: [2.5, 1.8, 0.30], led: [4.25, 0.18, 1.60], truss: [4.65, 0.33, 0.33], luz: [0.32, 0.32, 0.34],
   bateriaCompacta: [1.45, 1.25, 1.27], bateriaMalla: [1.95, 1.55, 1.55], pad: [0.69, 0.52, 1.11],
@@ -226,6 +228,10 @@ export interface Elemento extends MedidasElemento {
   vatios?: number;
   /** Nombre del circuito eléctrico al que se conecta. */
   circuito?: string;
+  /** Papel del equipo en el sistema: PA principal, front fill, delay, cuña… */
+  rol?: RolPA;
+  /** Cajas y ángulos de un line array. Su huella y su alto salen de aquí. */
+  arreglo?: ArregloLineal;
   x: number;
   y: number;
   notas: string;
@@ -239,7 +245,10 @@ export function esRiderBackline(valor: unknown): valor is RiderBackline {
   return ridersBackline.some(rider => rider === valor);
 }
 
-export const tiposSalida = { cuna: "Cuña", inear: "In-ear", sidefill: "Sidefill", otro: "Otro" } as const;
+export const tiposSalida = {
+  cuna: "Cuña", inear: "In-ear", sidefill: "Sidefill", drumfill: "Drum fill",
+  principal: "PA principal", subs: "Subgraves", frontfill: "Front fill", outfill: "Out fill", delay: "Delay", otro: "Otro",
+} as const;
 export type TipoSalida = keyof typeof tiposSalida;
 
 /** Una mezcla de monitoreo o una salida de la consola. Su número es su posición en la lista. */
@@ -407,7 +416,12 @@ export function planoNuevo(): Plano {
 }
 
 export function elementoNuevo(tipo: Tipo, x: number, y: number): Elemento {
-  return { id: crypto.randomUUID(), tipo, etiqueta: tipos[tipo].nombre, x, y, ...medidasIniciales(tipo), notas: "", entradas: [] };
+  const elemento: Elemento = { id: crypto.randomUUID(), tipo, etiqueta: tipos[tipo].nombre, x, y, ...medidasIniciales(tipo), notas: "", entradas: [] };
+  if (tipo === "lineArray") {
+    aplicarArreglo(Object.assign(elemento, { arreglo: arregloInicial() }));
+    elemento.z = Math.round((ALTURA_COLGADO_INICIAL - elemento.alto) * 1e6) / 1e6;
+  }
+  return elemento;
 }
 
 export function planoEjemplo(): Plano {
@@ -576,14 +590,15 @@ export function listaCanales(plano: Plano) {
 export function inventarioPlano(plano: Plano) {
   const porTipo = new Map<string, Elemento[]>();
   for (const elemento of plano.elementos) {
-    const clave = [elemento.tipo, elemento.modeloComercial || elemento.referencia || "", esDBR12(elemento) ? elemento.alturaSoporte : ""].join("|");
+    const clave = [elemento.tipo, elemento.modeloComercial || elemento.referencia || "", esDBR12(elemento) ? elemento.alturaSoporte : "", elemento.arreglo?.cajas ?? ""].join("|");
     const lista = porTipo.get(clave);
     if (lista) lista.push(elemento);
     else porTipo.set(clave, [elemento]);
   }
   const modelos = [...porTipo.values()].map(elementos => {
     const { tipo } = elementos[0];
-    const nombre = nombreReferencia(elementos[0]) || tipos[tipo].nombre;
+    const cajas = elementos[0].arreglo?.cajas;
+    const nombre = (nombreReferencia(elementos[0]) || tipos[tipo].nombre) + (cajas ? ` · ${cajas} caja${cajas === 1 ? "" : "s"}` : "");
     return { tipo, ...tipos[tipo], nombre, elementos };
   });
   modelos.sort((a, b) => a.nombre.localeCompare(b.nombre, "es-CO"));
@@ -727,6 +742,12 @@ export function leerPlano(contenido: string): Plano {
     if (tipo === "trompeta" && medidas.ancho === 0.24 && medidas.fondo === 0.63 && medidas.alto === 0.31) {
       [medidas.ancho, medidas.fondo, medidas.alto] = dimensiones.trompeta;
     }
+    if (item.rol !== undefined && (!esRolPA(item.rol) || !rolesDe(tipo).includes(item.rol)))
+      throw new Error(`${campo}: el rol no corresponde a este equipo.`);
+    // El line array siempre trae su configuración; la huella y el alto se recalculan con ella.
+    const arreglo = tipo === "lineArray" ? leerArreglo(item.arreglo, campo) : undefined;
+    if (item.arreglo !== undefined && !arreglo) throw new Error(`${campo}: solo un line array lleva cajas y ángulos.`);
+    if (arreglo) aplicarArreglo(Object.assign(medidas, { arreglo }));
     if (item.foto !== undefined && !esFotoLocal(item.foto)) throw new Error(`${campo}: la foto debe ser un JPEG local de hasta ${MAX_FOTO} caracteres.`);
     if (item.fotoPlanta !== undefined && !esFotoLocal(item.fotoPlanta)) throw new Error(`${campo}: la foto de planta debe ser un JPEG local de hasta ${MAX_FOTO} caracteres.`);
     return {
@@ -736,6 +757,7 @@ export function leerPlano(contenido: string): Plano {
       etiqueta: texto(item.etiqueta, `${campo}: la etiqueta`, 70),
       ...(typeof item.modeloComercial === "string" ? { modeloComercial: item.modeloComercial } : {}),
       ...(item.saxo === "alto" || item.saxo === "tenor" ? { saxo: item.saxo } : {}),
+      ...(esRolPA(item.rol) ? { rol: item.rol } : {}),
       ...(musico ? { musico } : {}),
       ...(esFotoLocal(item.foto) ? { foto: item.foto } : {}),
       ...(esFotoLocal(item.fotoPlanta) ? { fotoPlanta: item.fotoPlanta } : {}),
@@ -810,7 +832,7 @@ export function leerPlano(contenido: string): Plano {
     const grupo = texto(r.grupo, "El grupo de retardos", 40);
     const temperatura = numero(r.temperatura, "La temperatura", -273.15, Number.MAX_VALUE);
     const margenMs = numero(r.margenMs, "El margen", 0, Number.MAX_VALUE);
-    if (referencia && !elementos.some(e => e.id === referencia && ["pa","sub","monitor"].includes(e.tipo))) throw new Error("Referencia de retardo inválida.");
+    if (referencia && !elementos.some(e => e.id === referencia && ["pa","sub","monitor","lineArray"].includes(e.tipo))) throw new Error("Referencia de retardo inválida.");
     let escucha: PuntoEscucha | undefined;
     if (r.escucha !== undefined) {
       const punto = registro(r.escucha, "La escucha");

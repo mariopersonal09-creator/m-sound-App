@@ -11,6 +11,7 @@ import { alFrenteDelTubo, figuraSaxofonista, giroDelPabellon } from "./stage-plo
 import { esDBR12, piesParal } from "./stage-plot-marcas.ts";
 import { cruz, escalar, giroZ, restar, sumar, unidad, type Vector } from "./stage-plot-espacio.ts";
 import { cascosBateria, referenciaDeEquipo } from "./stage-plot-backline.ts";
+import { piezasLineArray } from "./stage-plot-line-array-3d.ts";
 
 export interface Pieza {
   piernaFlexionada?: boolean;
@@ -1692,6 +1693,7 @@ function saxofonEnParal(tenor: boolean): Pieza[] {
 function modeloMedido(elemento: Elemento): Pieza[] | undefined {
   if (elemento.tipo === "saxofonista") return saxofonEnParal(elemento.saxo === "tenor");
   if (esDBR12(elemento)) return yamahaDBR12(elemento);
+  if (elemento.tipo === "lineArray" && elemento.arreglo) return piezasLineArray(elemento.arreglo);
   const referencia = referenciaDeEquipo(elemento);
   const modelo = referencia?.modelo;
   if (modelo === "yamaha" || modelo === "dw") return kitMedido(modelo, elemento);
@@ -1735,7 +1737,7 @@ function modeloLocal(elemento: Elemento, mostrarMusicos = true, detalle = false)
   const cache = detalle ? cacheCurvas : cacheBase;
   const { ancho, fondo, alto, alturaSoporte, referencia } = elemento;
   const visible = musicoVisible(elemento, mostrarMusicos);
-  const clave = [ancho, fondo, alto, alturaSoporte, elemento.tipo, referencia, elemento.modeloComercial, elemento.saxo, JSON.stringify(elemento.musico), visible].join("|");
+  const clave = [ancho, fondo, alto, alturaSoporte, elemento.tipo, referencia, elemento.modeloComercial, elemento.saxo, JSON.stringify(elemento.musico), JSON.stringify(elemento.arreglo), visible].join("|");
   let registro = cache.get(elemento);
   if (!registro || clave !== registro.clave) {
     const { tipo, musico } = elemento;

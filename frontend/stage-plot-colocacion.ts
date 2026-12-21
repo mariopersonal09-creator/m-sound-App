@@ -92,8 +92,9 @@ export function crearSerieDeAltavoces(plano: Plano, pedido: PedidoDeSerie): Elem
   }));
 }
 
+/** Altavoces que pueden servir de referencia o entrar en un grupo de retardos: los de serie y el line array. */
 export function esCaja(e: Elemento) {
-  return tiposDeSerie.some(tipo => tipo === e.tipo);
+  return e.tipo === "lineArray" || tiposDeSerie.some(tipo => tipo === e.tipo);
 }
 
 /**

@@ -3,6 +3,7 @@ import { limitesMontaje } from "./stage-plot-equipo.ts";
 import { nombreDeGrupoLibre } from "./stage-plot-colocacion.ts";
 import { cimaDe, limitesPlano, MAX_ELEMENTOS, MAX_Z, zDeApoyo, zSobreTarima, type Elemento, type Plano } from "./stage-plot-modelo.ts";
 import { cargaDeTarima, nivelDeTarima, type Postura } from "./stage-plot-movimiento.ts";
+import { clonarArreglo } from "./stage-plot-line-array.ts";
 
 export type Alineacion = "izquierda" | "centro" | "derecha" | "frente" | "fondo";
 export type Eje = "x" | "y";
@@ -168,7 +169,7 @@ export function duplicarSeleccion(plano: Plano, equipos: Elemento[], ids: string
     grupos.set(grupo, nombreDeGrupoLibre({ ...plano, elementos: ocupados }, `${grupo.slice(0, 26)} · copia`));
   }
   const copia = equipos.map((equipo, i) => ({ ...equipo, id: ids[i], x: desplazar(equipo.x, dx), y: desplazar(equipo.y, dy),
-    ...(equipo.grupo ? { grupo: grupos.get(equipo.grupo) } : {}), entradas: [] }));
+    ...(equipo.grupo ? { grupo: grupos.get(equipo.grupo) } : {}), ...(equipo.arreglo ? { arreglo: clonarArreglo(equipo.arreglo) } : {}), entradas: [] }));
   const destino = { ...plano, elementos: [...plano.elementos, ...copia] };
   const idDeCopia = new Map(equipos.map((equipo, i) => [equipo.id, ids[i]]));
   const cargas = new Map(equipos.map(tarima =>

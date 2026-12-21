@@ -104,10 +104,14 @@ const nombre = (e: Elemento) => `«${nombreDe(e)}»`;
 
 /** Altavoces que puede alimentar cada tipo de mezcla. «Otro» admite cualquier equipo de audio. */
 const altavocesDeMezcla: Record<TipoSalida, ReadonlySet<Tipo> | undefined> = {
-  cuna: new Set<Tipo>(["monitor"]), inear: new Set<Tipo>(["inEar"]), sidefill: new Set<Tipo>(["monitor", "pa", "sub"]), otro: undefined,
+  cuna: new Set<Tipo>(["monitor"]), inear: new Set<Tipo>(["inEar"]), sidefill: new Set<Tipo>(["monitor", "pa", "sub", "lineArray"]),
+  drumfill: new Set<Tipo>(["monitor", "pa", "sub"]), principal: new Set<Tipo>(["pa", "lineArray"]), subs: new Set<Tipo>(["sub"]),
+  frontfill: new Set<Tipo>(["pa", "monitor"]), outfill: new Set<Tipo>(["pa", "lineArray"]), delay: new Set<Tipo>(["pa", "lineArray"]), otro: undefined,
 };
 const queEsperaLaMezcla: Record<TipoSalida, string> = {
-  cuna: "un monitor de piso", inear: "un sistema in-ear", sidefill: "un monitor o una caja PA", otro: "un equipo de audio",
+  cuna: "un monitor de piso", inear: "un sistema in-ear", sidefill: "un monitor o una caja PA", drumfill: "un monitor, una caja PA o un subgrave",
+  principal: "una caja PA o un line array", subs: "un subgrave", frontfill: "una caja PA o un monitor", outfill: "una caja PA o un line array",
+  delay: "una caja PA o un line array", otro: "un equipo de audio",
 };
 
 /**
