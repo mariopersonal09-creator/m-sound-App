@@ -40,6 +40,14 @@ describe("ficha local del músico", () => {
     expect(r.entradas.map(c => c.canal)).toEqual([3,2]); expect(r.monitor).toBe("monitor"); expect(r.mezcla).toBe(1);
     expect(JSON.stringify(p)).toBe(antes);
   });
+  it("separa las señales de voz del instrumento, pero no en una ficha de voz", () => {
+    const canales = [{canal:8,senal:"Guitarra prueba"},{canal:9,senal:"Voz prueba"},{canal:10,senal:"Coros"},{canal:11,senal:"Invocación"}];
+    const p = planoNuevo();
+    const guitarra = proponerFicha(leerFicha(JSON.stringify({...ficha,instrumento:"guitarra",canales})),p);
+    expect(guitarra.entradas.map(c => c.voz)).toEqual([false,true,true,false]);
+    const voz = proponerFicha(leerFicha(JSON.stringify({...ficha,instrumento:"voz",canales})),p);
+    expect(voz.entradas.some(c => c.voz)).toBe(false);
+  });
   it("rechaza propiedades desconocidas, prototipos, tipos, números y tamaños inválidos", () => {
     for (const cambio of [{extra:1},{version:2},{instrumento:"__proto__"},{monitor:"otro"},{musico:" "},{referencia:"a".repeat(71)},
       {canales:[{canal:"1",senal:"L"}]},{canales:[{canal:1000,senal:"L"}]},{canales:[ficha.canales[0],ficha.canales[0]]},

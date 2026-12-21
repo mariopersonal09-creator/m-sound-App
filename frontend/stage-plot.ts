@@ -28,7 +28,7 @@ import { nombreRiderEnIngles, elementoBackline, inventarioRider, listasBackline,
 import { alturaParalInicial, catalogoComercial, conParal, esDBR12, fichaComercial, medidasDBR12, nombreComercial } from "./stage-plot-marcas.ts";
 import { LIMITE_FICHA, leerFicha, proponerFicha, type FichaMusico } from "./stage-plot-ficha.ts";
 import { EquipoSinCatalogo, prepararAdiciones } from "./stage-plot-asistente.ts";
-import { esHallazgoDeCanales, resumenRevision, revisarPlano, type Gravedad, type Hallazgo } from "./stage-plot-revision.ts";
+import { esHallazgoDeCanales, paresEncimados, resumenRevision, revisarPlano, type Gravedad, type Hallazgo, type ParEncimado } from "./stage-plot-revision.ts";
 import { CLAVE_VINCULO_NUBE, conectarNube } from "./stage-plot-nube.ts";
 
 function control<T extends HTMLElement>(id: string): T {
@@ -154,6 +154,8 @@ const visor = new VisorStage3d(lienzo3d, {
 
 /** Otra pestaña guardó su borrador después del último guardado de esta. */
 let cambioEnOtraPestana = false;
+/** Versión con la que se está comparando el plano en «Qué cambió». */
+let versionComparada: Version | undefined;
 
 function persistir(mensaje = "Borrador guardado en este navegador.") {
   plano.elementos = soltarPatchSinCaja(plano.elementos);
@@ -162,6 +164,7 @@ function persistir(mensaje = "Borrador guardado en este navegador.") {
   actualizarEnergia();
   if (!restaurando) anotarCambio();
   programarRevision();
+  if (versionComparada) mostrarCambios(versionComparada);
   try {
     localStorage.setItem(CLAVE_PLANO, JSON.stringify(plano));
     if (cambioEnOtraPestana) mensaje = "Borrador guardado desde esta pestaña: reemplazó los cambios de la otra.";
@@ -200,7 +203,16 @@ function repintar() {
     rectangulo: gestoPlanta?.tipo === "seleccion" && gestoPlanta.movido ? rectanguloEntre(gestoPlanta.inicio, gestoPlanta.ultimo) : undefined,
     arrastrados: arrastre, inicioCota, rotulos: visor.etiquetas, rejilla: visor.guias,
     cotaPrevia: inicioCota && cursorCota && distanciaEntre(inicioCota, cursorCota) > 0 ? { a: inicioCota, b: cursorCota } : undefined,
-  });
+  }, undefined, encimados.filter(par => par.firma === firmaDePar(par.ids)).map(par => par.ids));
+}
+
+/** Equipos encimados en la última revisión. La firma descarta el aviso apenas se mueve uno de los dos. */
+let encimados: { ids: ParEncimado; firma: string }[] = [];
+function firmaDePar(ids: ParEncimado) {
+  return JSON.stringify(ids.map(id => {
+    const e = plano.elementos.find(elemento => elemento.id === id);
+    return e && [e.x, e.y, e.z, e.giro, e.ancho, e.fondo, e.alto, e.musico];
+  }));
 }
 
 function actualizarSelector() {
@@ -215,13 +227,16 @@ function actualizarSelector() {
   actualizarVarios();
 }
 
+/** Los campos muestran centímetros; el plano conserva la posición exacta, por ejemplo tras alinear. */
+const aCentimetros = (valor: number) => String(Math.round(valor * 100) / 100 + 0);
+
 function mostrarPosicion(elemento: Elemento) {
   const { x0, x1, y0, y1 } = limitesPlano(plano);
   for (const [campo, minimo, maximo] of [[x, x0, x1], [y, y0, y1]] as const) { campo.min = String(minimo); campo.max = String(maximo); }
   z.min = String(pisoEn(plano, elemento.x, elemento.y));
-  x.value = String(elemento.x);
-  y.value = String(elemento.y);
-  z.value = String(elemento.z);
+  x.value = aCentimetros(elemento.x);
+  y.value = aCentimetros(elemento.y);
+  z.value = aCentimetros(elemento.z);
 }
 
 function campoEntrada(nombre: string, entrada: HTMLInputElement | HTMLSelectElement) {
@@ -773,6 +788,7 @@ function guardarVersiones(propuesta: Version[], mensaje?: string): boolean {
 }
 
 function mostrarCambios(version: Version) {
+  versionComparada = version;
   const cambios = compararPlanos(leerPlano(version.contenido), plano);
   control("titulo-cambios-version").textContent = `Qué cambió desde «${version.nombre}»`;
   control("detalle-cambios-version").replaceChildren(...(cambios.length ? cambios : ["Sin cambios respecto a esta versión."]).map(texto => {
@@ -818,7 +834,10 @@ function actualizarVersiones() {
       accion("Eliminar", () => {
         if (!window.confirm(`¿Eliminar la versión «${version.nombre}»? No se puede deshacer.`)) return;
         if (!guardarVersiones(versiones.filter(otra => otra !== version), `Versión «${version.nombre}» eliminada.`)) return;
-        control("cambios-version").hidden = true;
+        if (versionComparada?.id === version.id) {
+          versionComparada = undefined;
+          control("cambios-version").hidden = true;
+        }
         actualizarVersiones();
       }));
     lista.append(item);
@@ -1242,7 +1261,9 @@ for (const id of ["alinear-seleccion", "distribuir-seleccion"]) {
     restaurarPosturas(plano, cambios);
     mostrarInspector();
     repintar();
-    persistir(orden === "x" || orden === "y" ? "Selección distribuida." : "Selección alineada.");
+    persistir(orden === "x" || orden === "y" ? "Selección distribuida: queda el mismo espacio entre los bordes."
+      : orden === "centro" ? "Centros alineados, sin ajustar a la rejilla."
+      : `Bordes alineados ${{ izquierda: "a la izquierda", derecha: "a la derecha", frente: "al frente", fondo: "al fondo" }[orden]}, contando el giro y sin ajustar a la rejilla.`);
   });
 }
 
@@ -1323,7 +1344,7 @@ function descartarFicha() {
 function describirFicha(f: FichaMusico) {
   const p = proponerFicha(f, plano);
   return [f.musico, tipos[f.instrumento].nombre, f.referencia, f.microfono && "Micrófono preferido · " + f.microfono,
-    ...p.entradas.map(c => `Canal ${c.canal} · ${c.senal}${c.canal !== c.solicitado ? " (solicitado " + c.solicitado + ", ocupado)" : ""}`),
+    ...p.entradas.map(c => `Canal ${c.canal} · ${c.senal}${c.canal !== c.solicitado ? " (solicitado " + c.solicitado + ", ocupado)" : ""}${c.voz ? " → micrófono de voz aparte" : ""}`),
     p.monitor ? `${tipos[p.monitor].nombre} · mezcla ${p.mezcla}` : "Sin monitor"].filter(Boolean).join(" / ");
 }
 archivoFicha.addEventListener("change", async () => {
@@ -1352,11 +1373,20 @@ confirmarFicha.addEventListener("click", () => {
     instrumento.etiqueta = f.referencia || tipos[f.instrumento].nombre;
     instrumento.notas = [f.musico, f.microfono && "Micrófono preferido · " + f.microfono].filter(Boolean).join(" · ");
     const micro = fichaComercial(f.microfono);
-    instrumento.entradas = p.entradas.map(c => ({canal:c.canal, senal:c.senal,
+    instrumento.entradas = p.entradas.filter(c => !c.voz).map(c => ({canal:c.canal, senal:c.senal,
       ...(micro && tipos[micro.tipo].grupo === "microfonia" ? {microfono:nombreComercial(micro)} : {})}));
     const nuevos = [instrumento];
+    // La voz del músico va en su propio micrófono, delante del instrumento. El micrófono preferido es el del instrumento.
+    const voces = p.entradas.filter(c => c.voz);
+    voces.forEach((c, i) => {
+      const voz = elementoNuevo("voz", Math.max(0, Math.min(plano.ancho, pos.x + (i - (voces.length - 1) / 2) * 0.6)), Math.max(0, pos.y - 0.75));
+      voz.etiqueta = c.senal;
+      voz.notas = f.musico;
+      voz.entradas = [{ canal: c.canal, senal: c.senal }];
+      nuevos.push(voz);
+    });
     if (p.monitor && p.mezcla) {
-      const monitor = elementoNuevo(p.monitor, pos.x, Math.max(0, pos.y - 0.75));
+      const monitor = elementoNuevo(p.monitor, pos.x, Math.max(0, pos.y - (voces.length ? 1.5 : 0.75)));
       monitor.notas = f.musico; nuevos.push(monitor);
       const salida = salidaNueva(p.mezcla);
       salida.tipo = f.monitor === "inear" ? "inear" : "cuna"; salida.destino = f.musico; salida.elementoId = monitor.id;
@@ -1545,12 +1575,24 @@ function filaDeHallazgo(hallazgo: Hallazgo) {
 function revisarPlanoActual() {
   clearTimeout(revisionPendiente);
   const hallazgos = revisarPlano(plano);
+  const habia = encimados.length;
+  encimados = paresEncimados(hallazgos).map(ids => ({ ids, firma: firmaDePar(ids) }));
+  if ((habia || encimados.length) && !lienzo.hidden) repintar();
   resumenRevisionPlano.textContent = resumenRevision(hallazgos);
   resumenRevisionPlano.dataset.error = String(hallazgos.some(h => h.gravedad === "alta"));
   listaRevision.replaceChildren(...hallazgos.map(filaDeHallazgo));
   listaRevision.hidden = hallazgos.length === 0;
   // La revisión avisa, no bloquea: con avisos abiertos también se puede seguir.
   botonContinuar.textContent = hallazgos.length ? "Aceptar avisos y continuar" : "Continuar";
+  return hallazgos;
+}
+
+/** Antes de sacar el documento, recuerda los avisos altos. La persona decide si sigue. */
+function aceptarAvisosAltos() {
+  const altos = revisarPlanoActual().filter(h => h.gravedad === "alta");
+  if (!altos.length) return true;
+  const lista = altos.slice(0, 5).map(h => `• ${h.mensaje}`).join("\n");
+  return window.confirm(`El plano tiene ${altos.length === 1 ? "1 aviso alto" : `${altos.length} avisos altos`} sin resolver:\n\n${lista}${altos.length > 5 ? `\n• y ${altos.length - 5} más` : ""}\n\n¿Sacar el documento de todos modos?`);
 }
 botonContinuar.addEventListener("click", () => {
   control("titulo-guardar").scrollIntoView({ block: "center" });
@@ -1907,7 +1949,11 @@ for (const [campo, dimension] of [[ancho, "ancho"], [fondo, "fondo"], [altura, "
       avisar(`Ingresa una medida entre ${campo.min} y ${campo.max} m, con hasta dos decimales.`, true);
       return;
     }
-    ajustarPlano(() => { plano[dimension] = campo.valueAsNumber; });
+    if (!confirmarReduccion({ [dimension]: campo.valueAsNumber })) {
+      campo.value = String(plano[dimension]);
+      return;
+    }
+    const { equipos, escuchaFuera } = ajustarPlano(() => { plano[dimension] = campo.valueAsNumber; });
     if (dimension !== "alturaEscenario") {
       if (poniendoCota) activarCota(false);
       if (plano.cotas) {
@@ -1923,8 +1969,24 @@ for (const [campo, dimension] of [[ancho, "ancho"], [fondo, "fondo"], [altura, "
     actualizarMedidas();
     mostrarInspector();
     repintar();
-    persistir();
+    const movidos = [equipos ? `${equipos} equipo(s)` : "", escuchaFuera ? "el punto de escucha" : ""].filter(Boolean).join(" y ");
+    persistir(movidos ? `Se movió al borde: ${movidos}. Volver a la medida anterior no los devuelve; usa Deshacer.` : undefined);
   });
+}
+
+/** Avisa qué quedaría fuera con las medidas nuevas. Devuelve false si la persona cancela. */
+function confirmarReduccion(medidas: Partial<Record<"ancho" | "fondo" | "alturaEscenario" | "publico" | "lados" | "atras" | "adelante", number>>) {
+  const nuevo = { ...plano, ...medidas };
+  const escucha = plano.retardos?.escucha;
+  const fuera = plano.elementos.filter(e => !cabeEnPlano(nuevo, e.x, e.y)).map(e => etiquetaElemento(e));
+  if (escucha && !cabeEnPlano(nuevo, escucha.x, escucha.y)) fuera.push("el punto de escucha");
+  const cotas = plano.cotas?.filter(cota => !cotaValida(cota, nuevo)).length ?? 0;
+  const pierdeArea = Boolean(plano.areaImpresion && !areaValida(plano.areaImpresion, nuevo));
+  const partes: string[] = [];
+  if (fuera.length) partes.push(`Pasan al borde más cercano: ${fuera.slice(0, 4).join(", ")}${fuera.length > 4 ? ` y ${fuera.length - 4} más` : ""}.`);
+  if (cotas) partes.push(`Se ${cotas === 1 ? "borra 1 cota" : `borran ${cotas} cotas`}.`);
+  if (pierdeArea) partes.push("Se quita el área de impresión.");
+  return !partes.length || window.confirm(`Con esa medida hay cosas que quedan fuera del plano.\n\n${partes.join("\n")}\n\n¿Cambiar la medida?`);
 }
 
 /** Cambia medidas o zonas. Los equipos y la escucha que quedarían fuera se llevan al borde, y cada equipo conserva su apoyo. */
@@ -1976,6 +2038,10 @@ publico.addEventListener("change", () => {
     avisar(`Ingresa una medida entre ${publico.min} y ${publico.max} m, con hasta dos decimales.`, true);
     return;
   }
+  if (!confirmarReduccion({ publico: publico.valueAsNumber })) {
+    publico.value = String(plano.publico ?? 20);
+    return;
+  }
   cambiarZonas({ publico: publico.valueAsNumber }, "Zona de público");
 });
 
@@ -1998,6 +2064,10 @@ for (const [campo, zona] of [[lados, "lados"], [atras, "atras"], [adelante, "ade
   if (!campo.validity.valid) {
     campo.value = String(plano[zona] ?? 0);
     avisar(`Ingresa una medida entre ${campo.min} y ${campo.max} m, con hasta dos decimales.`, true);
+    return;
+  }
+  if (!confirmarReduccion({ [zona]: campo.valueAsNumber })) {
+    campo.value = String(plano[zona] ?? 0);
     return;
   }
   cambiarZonas({ [zona]: campo.valueAsNumber }, "Zona alrededor de la tarima");
@@ -2228,7 +2298,7 @@ for (const [campo, eje] of [[x, "x"], [y, "y"], ...propiedades3d] as const) {
     const elemento = elementoActual();
     if (!elemento) return;
     if (!campo.validity.valid) {
-      campo.value = String(elemento[eje]);
+      campo.value = aCentimetros(elemento[eje]);
       avisar(`Ingresa un valor entre ${metros(Number(campo.min))} y ${metros(Number(campo.max))} m.`, true);
       return;
     }
@@ -2481,7 +2551,7 @@ function activarSeleccionMultiple(activa: boolean) {
   }
   control("ayuda-plano").textContent = activa
     ? "Toca equipos o arrastra un rectángulo para marcarlos. Arrastra un equipo marcado para mover la selección."
-    : "Rueda o pellizca para acercar. Arrastra el fondo para desplazar la vista. Usa Mayús + clic, Mayús + arrastre o el botón Seleccionar varios.";
+    : "Rueda o pellizca para acercar. Arrastra el fondo para desplazar la vista. Usa Mayús + clic, Mayús + arrastre o el botón Seleccionar varios. Un punto unido a un símbolo marca su posición real.";
   actualizarAccionesSeleccion();
   repintar();
 }
@@ -2840,7 +2910,7 @@ function lienzoExportado(montaje3d = false, incluirCreditos = false, vista3d: Vi
   const ancho = imagen.width / 2, alto = 720;
   if (montaje3d) dibujar3d(ctx, visible, vista3d, { ancho, alto, etiquetas: visor.etiquetas, guias: visor.guias, haces: visor.haces,
     fotos: visor.fotos, titulo: plano.nombre.trim() || doc("tituloPlano") });
-  else dibujarPlano(ctx, recortarPlano(visible), ancho, alto, undefined, true, visor.fotos);
+  else dibujarPlano(ctx, recortarPlano(visible), ancho, alto, undefined, true, visor.fotos, undefined, undefined, undefined, undefined, paresEncimados(revisarPlano(plano)));
   if (altoCapas || altoCreditos) {
     ctx.fillStyle = "#ffffff";
     ctx.fillRect(0, alto, ancho, imagen.height / 2 - alto);
@@ -2944,7 +3014,7 @@ function sincronizarHoja() {
 function actualizarPrevia() {
   const aviso = control("aviso-hoja"), paginas = control("paginas-hoja");
   try {
-    paginas.replaceChildren(...laminasPlanta(plano, visor.fotos));
+    paginas.replaceChildren(...laminasPlanta(plano, visor.fotos, paresEncimados(revisarPlano(plano))));
     aviso.textContent = "";
     control<HTMLButtonElement>("imprimir-hoja").disabled = false;
   } catch (error) {
@@ -2997,7 +3067,7 @@ function partirTexto(ctx: CanvasRenderingContext2D, texto: string, ancho: number
 
 /** Hoja única: planta, vista de frente, inventario, lista de canales, salidas y notas. */
 function hojaCompletaPng() {
-  const laminas = laminasPlanta(plano, visor.fotos);
+  const laminas = laminasPlanta(plano, visor.fotos, paresEncimados(revisarPlano(plano)));
   const frente = lienzoExportado(true, true, vistaFrente);
   const margen = 76, ancho = frente.width;
   const altoLamina = Math.round(laminas[0].height * ancho / laminas[0].width);
@@ -3109,6 +3179,7 @@ function hojaCompletaPng() {
 }
 
 control("exportar-png").addEventListener("click", async () => {
+  if (!aceptarAvisosAltos()) return;
   if (modoExportar.value === "hoja") {
     try {
       await refrescarFotos();
@@ -3163,7 +3234,7 @@ function prepararImpresion() {
     if (!d.cabe) { impresion.textContent = avisoEscala; return; }
     impresion.style.setProperty("--ancho-hoja", d.ancho + "mm");
     impresion.style.setProperty("--alto-hoja", d.alto + "mm");
-    for (const lamina of laminasPlanta(plano, visor.fotos)) {
+    for (const lamina of laminasPlanta(plano, visor.fotos, paresEncimados(revisarPlano(plano)))) {
       lamina.className = "lamina-planta";
       const pagina = document.createElement("section");
       pagina.className = "pagina-planta";
@@ -3325,6 +3396,7 @@ async function imprimirDocumento(desdeHoja: boolean) {
     abrirHoja();
     return;
   }
+  if (!aceptarAvisosAltos()) return;
   if (dialogoHoja.open) dialogoHoja.close();
   await refrescarFotos();
   imprimirDesdeHoja = desdeHoja;

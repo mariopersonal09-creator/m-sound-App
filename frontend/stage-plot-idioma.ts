@@ -56,6 +56,8 @@ const es = {
   inventarioCompleto: "Inventario del montaje completo",
   canalesCompleto: "Canales del montaje completo",
   capasOcultas: "Todas las capas de equipos están ocultas",
+  choque: "CHOQUE",
+  posicionReal: "● Posición real del equipo, cuando su símbolo se separa para verlo",
 } as const;
 
 const en: Record<keyof typeof es, string> = {
@@ -107,6 +109,8 @@ const en: Record<keyof typeof es, string> = {
   inventarioCompleto: "Inventory of the whole setup",
   canalesCompleto: "Input list of the whole setup",
   capasOcultas: "All equipment layers are hidden",
+  choque: "OVERLAP",
+  posicionReal: "● Actual position, where a symbol is set apart to keep it visible",
 };
 
 export type ClaveTexto = keyof typeof es;

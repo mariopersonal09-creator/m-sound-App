@@ -259,6 +259,12 @@ function revisarCableYEnergia(plano: Plano): Hallazgo[] {
   return hallazgos;
 }
 
+export type ParEncimado = readonly [string, string];
+
+/** Pares de equipos que ocupan el mismo espacio, para marcarlos en la planta. */
+export const paresEncimados = (hallazgos: readonly Hallazgo[]): ParEncimado[] =>
+  hallazgos.filter(h => h.control === "equipos-encimados").map(({ elementos: [a, b] }) => [a, b]);
+
 /** Revisa el plano completo. No lo modifica. */
 export function revisarPlano(plano: Plano): Hallazgo[] {
   return [...revisarCanales(plano), ...revisarEspacio(plano), ...revisarMonitores(plano), ...revisarPA(plano), ...revisarCableYEnergia(plano)]

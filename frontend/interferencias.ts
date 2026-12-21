@@ -17,6 +17,13 @@ const sel = (id: string) => $<HTMLSelectElement>(id).value;
 const fmt = (n: number, d: number) =>
   (Number(n.toFixed(d)) === 0 ? 0 : n).toLocaleString("es-CO", { minimumFractionDigits: d, maximumFractionDigits: d });
 const fmtDb = (n: number, d = 1) => (Number.isFinite(n) ? `${fmt(n, d)} dB` : "nulo total");
+/**
+ * Nivel de una suma coherente. Más de 120 dB por debajo de la suma de energías solo queda el redondeo
+ * del computador: es una cancelación total del modelo ideal, no una profundidad medible.
+ */
+const NULO_NUMERICO_DB = 120;
+const esNulo = (nivel: number, referencia: number) => !Number.isFinite(nivel) || referencia - nivel > NULO_NUMERICO_DB;
+const fmtSuma = (nivel: number, referencia: number) => (esNulo(nivel, referencia) ? "nulo total" : fmtDb(nivel));
 const fmtHz = (f: number) => (f >= 1000 ? `${fmt(f / 1000, f >= 10000 ? 0 : 1)} kHz` : `${fmt(f, 0)} Hz`);
 
 function el(tag: string, texto?: string, clase?: string): HTMLElement {
@@ -37,13 +44,22 @@ function bloqueProcedencia(p: Procedencia): HTMLElement {
 
 const turno = ultimaPeticion();
 
-async function pintar(id: string, calcular: () => Promise<HTMLElement[]>): Promise<void> {
+/** La gráfica y su leyenda se ocultan mientras los datos no son válidos, para no mostrar un resultado viejo. */
+function mostrarGrafica(idLienzo: string, visible: boolean): void {
+  const caja = $(idLienzo).closest<HTMLElement>(".lienzo-caja")!;
+  caja.hidden = !visible;
+  const leyenda = caja.previousElementSibling;
+  if (leyenda instanceof HTMLElement && leyenda.classList.contains("leyenda")) leyenda.hidden = !visible;
+}
+
+async function pintar(id: string, calcular: () => Promise<HTMLElement[]>, alFallar?: () => void): Promise<void> {
   const r = await turno(id, calcular);
   if (!r.vigente) return;
   if (r.valor) {
     $(id).replaceChildren(...r.valor);
     return;
   }
+  alFallar?.();
   const p = el("p", mensajeDeError(r.error), "error");
   p.setAttribute("role", "alert");
   $(id).replaceChildren(p);
@@ -103,7 +119,8 @@ function leerEscena(): EscenaInterferencias {
 const F_MIN = 20, F_MAX = 20000, RANGO_DB = 60;
 let curvas: { fs: Float64Array; coh: Float64Array; inc: Float64Array } | undefined;
 
-function dibujarCurva(): void {
+/** Devuelve el nivel más bajo de la escala cuando la curva se sale por debajo. */
+function dibujarCurva(): number | undefined {
   const canvas = $<HTMLCanvasElement>("i-curva");
   if (!curvas) return;
   const alto = 320, ancho = canvas.clientWidth;
@@ -155,13 +172,15 @@ function dibujarCurva(): void {
   ctx.fillStyle = color("--texto"); ctx.textAlign = "left"; ctx.textBaseline = "middle";
   ctx.fillText("Coherente", ancho - m.der + 8, yCoh);
   ctx.fillText("Incoherente", ancho - m.der + 8, yInc);
+  return curvas.coh.some(db => !(db >= yMin)) ? yMin : undefined;
 }
 
 function calcularReceptor(): void {
   void pintar("i-receptor-salida", async () => {
     const r = await servicio.interferencias.receptor(leerEscena());
     curvas = { fs: r.curvas.fs, coh: r.curvas.coherente, inc: r.curvas.incoherente };
-    dibujarCurva();
+    mostrarGrafica("i-curva", true);
+    const piso = dibujarCurva();
 
     const { a, b, nulos } = r;
     const textoNulos = nulos.enTodas
@@ -182,14 +201,19 @@ function calcularReceptor(): void {
         : []),
     ]));
 
+    const notas: HTMLElement[] = [];
+    if (piso !== undefined) notas.push(el("p", `La gráfica llega hasta ${fmt(piso, 0)} dB. Lo que baja de ahí se dibuja sobre ese borde.`, "sub"));
+    if (nulos.enTodas || r.bandas.some(banda => esNulo(banda.coherente, banda.incoherente))) {
+      notas.push(el("p", "«Nulo total» es la cancelación perfecta del modelo ideal. En una sala, las reflexiones y las diferencias entre cajas dejan siempre algo de nivel.", "sub"));
+    }
     const filas = r.bandas.map(banda => [
-      fmtHz(banda.centro), fmtDb(banda.coherente), fmtDb(banda.incoherente),
-      Number.isFinite(banda.coherente) ? `${fmt(banda.coherente - banda.incoherente, 1)} dB` : "—",
+      fmtHz(banda.centro), fmtSuma(banda.coherente, banda.incoherente), fmtDb(banda.incoherente),
+      !esNulo(banda.coherente, banda.incoherente) ? `${fmt(banda.coherente - banda.incoherente, 1)} dB` : "—",
     ]);
     const tituloBandas = el("h3", "Por tercio de octava");
     const tablaBandas = tabla(["Centro (exacto)", "Coherente", "Incoherente", "Coherente − incoherente"], filas);
-    return [resumen, tituloBandas, tablaBandas, bloqueProcedencia(r.procedencia)];
-  });
+    return [...notas, resumen, tituloBandas, tablaBandas, bloqueProcedencia(r.procedencia)];
+  }, () => { curvas = undefined; mostrarGrafica("i-curva", false); });
 }
 
 // dato emergente de la curva: cruz vertical + valores de las dos series
@@ -210,7 +234,7 @@ function iniciarEmergenteCurva(): void {
     const x = izq + (Math.log10(curvas.fs[i] / F_MIN) / Math.log10(F_MAX / F_MIN)) * (rect.width - izq - der);
     ctx.strokeStyle = color("--tenue"); ctx.lineWidth = 1;
     ctx.beginPath(); ctx.moveTo(x, 10); ctx.lineTo(x, rect.height - 28); ctx.stroke();
-    emergente.textContent = `${fmtHz(curvas.fs[i])} · coherente ${fmtDb(curvas.coh[i])} · incoherente ${fmtDb(curvas.inc[i])}`;
+    emergente.textContent = `${fmtHz(curvas.fs[i])} · coherente ${fmtSuma(curvas.coh[i], curvas.inc[i])} · incoherente ${fmtDb(curvas.inc[i])}`;
     emergente.hidden = false;
     emergente.style.left = `${Math.max(0, Math.min(evento.clientX - rect.left + 12, rect.width - 330))}px`;
     emergente.style.top = `${evento.clientY - rect.top + 12}px`;
@@ -305,21 +329,23 @@ function calcularMapa(): void {
     });
     const { mapa, cobertura, banda } = r;
     ultimoMapa = r;
+    mostrarGrafica("i-mapa", true);
     dibujarMapa();
+    const nuloEnMapa = esNulo(mapa.minimo, mapa.maximo);
     $("i-mapa").setAttribute("aria-label",
-      `Mapa de nivel de dos cajas, suma ${modo}. Máximo ${fmt(mapa.maximo, 1)} dB, mínimo ${fmt(mapa.minimo, 1)} dB. ` +
+      `Mapa de nivel de dos cajas, suma ${modo}. Máximo ${fmt(mapa.maximo, 1)} dB, mínimo ${fmtSuma(mapa.minimo, mapa.maximo)}. ` +
       `${fmt(cobertura.porcentaje, 1)} % del público dentro de ${fmt(tolerancia, 1)} dB del punto más fuerte.`);
     const resumen = el("div", undefined, "resultado");
     resumen.append(el("p", `${fmt(cobertura.porcentaje, 1)} % del público está a ${fmt(tolerancia, 1)} dB o menos del punto más fuerte`, "grande"));
     resumen.append(tabla(["Dato", "Valor"], [
       ["Suma", modo === "coherente" ? "Coherente (misma señal)" : "Incoherente (señales independientes)"],
       ["Espectro", !banda ? fmtHz(f) : `Tercio centrado en ${fmtHz(f)} (${fmtHz(banda.inferior)}–${fmtHz(banda.superior)})`],
-      ["Nivel máximo / mínimo", `${fmtDb(mapa.maximo)} / ${fmtDb(mapa.minimo)}`],
-      ["Diferencia máximo − mínimo", `${fmt(mapa.maximo - mapa.minimo, 1)} dB`],
+      ["Nivel máximo / mínimo", `${fmtDb(mapa.maximo)} / ${fmtSuma(mapa.minimo, mapa.maximo)}`],
+      ["Diferencia máximo − mínimo", nuloEnMapa ? "—" : `${fmt(mapa.maximo - mapa.minimo, 1)} dB`],
       ["Puntos de la malla", `${cobertura.validos} (${mapa.xs.length} × ${mapa.ys.length})`],
     ]));
     return [leyendaMapa(mapa.maximo), resumen, bloqueProcedencia(mapa.procedencia)];
-  });
+  }, () => { ultimoMapa = undefined; mostrarGrafica("i-mapa", false); });
 }
 
 function iniciarEmergenteMapa(): void {
@@ -334,7 +360,7 @@ function iniciarEmergenteMapa(): void {
     const i = Math.floor((x - (xs[0] - paso / 2)) / paso), j = Math.floor((y - (ys[0] - paso / 2)) / paso);
     if (i < 0 || j < 0 || i >= xs.length || j >= ys.length) { emergente.hidden = true; return; }
     const n = niveles[j * xs.length + i];
-    emergente.textContent = `x ${fmt(xs[i], 2)} m · y ${fmt(ys[j], 2)} m · ${Number.isNaN(n) ? "sin dato" : fmtDb(n)}`;
+    emergente.textContent = `x ${fmt(xs[i], 2)} m · y ${fmt(ys[j], 2)} m · ${Number.isNaN(n) ? "sin dato" : fmtSuma(n, ultimoMapa.mapa.maximo)}`;
     emergente.hidden = false;
     emergente.style.left = `${Math.max(0, Math.min(evento.clientX - rect.left + 12, rect.width - 220))}px`;
     emergente.style.top = `${evento.clientY - rect.top + 12}px`;

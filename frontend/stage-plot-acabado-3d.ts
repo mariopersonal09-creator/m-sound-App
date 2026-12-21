@@ -56,7 +56,7 @@ function cruza(a: CajaRotulo, b: CajaRotulo) {
 }
 
 export function ubicarRotulo(ancla: readonly [number, number], medida: { ancho: number; alto: number },
-  lienzo: { ancho: number; alto: number; arriba: number }, ocupadas: readonly CajaRotulo[]): CajaRotulo | undefined {
+  lienzo: { ancho: number; alto: number; arriba: number }, ocupadas: readonly CajaRotulo[], guiaMaxima = Infinity): CajaRotulo | undefined {
   const [x, y] = ancla;
   const { ancho, alto } = medida;
   if (ancho <= 0 || ancho > lienzo.ancho - 10) return;
@@ -76,6 +76,7 @@ export function ubicarRotulo(ancla: readonly [number, number], medida: { ancho: 
       const dx = Math.max(izq - x, x - izq - ancho, 0);
       const dy = Math.max(cima - y, y - cima - alto, 0);
       if (dx === 0 && dy === 0) continue;
+      if (Math.hypot(dx, dy) > guiaMaxima) continue;
       const costo = Math.hypot(dx, dy) + Math.abs(izq + ancho / 2 - x) * 0.21 + (i === 1 ? 13 : 0);
       if (costo < costoMinimo) {
         costoMinimo = costo;

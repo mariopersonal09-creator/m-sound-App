@@ -131,9 +131,15 @@ export function iniciarMapa(c: Contexto): void {
       frecuencia: c.valor("m-f"), aperturaHGrados: c.valor("m-ah"), aperturaVGrados: c.valor("m-av"),
       xMin: c.valor("m-xmin"), xMax: c.valor("m-xmax"), yMin: c.valor("m-ymin"), yMax: c.valor("m-ymax"),
       paso: c.valor("m-paso"), alturaOido: c.valor("m-oido"), tolerancia,
+    }).catch(error => {
+      // Un dato no válido oculta el mapa anterior, para que no parezca el resultado actual.
+      ultimo = undefined;
+      canvas.parentElement!.hidden = true;
+      throw error;
     });
     const { mapa, cobertura } = r;
     ultimo = r;
+    canvas.parentElement!.hidden = false;
     dibujar(canvas);
     canvas.setAttribute("aria-label",
       `Mapa de nivel relativo de una caja en planta. Máximo ${c.fmt(mapa.maximo, 1)} dB, mínimo ${c.fmt(mapa.minimo, 1)} dB. ` +

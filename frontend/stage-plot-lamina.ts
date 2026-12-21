@@ -1,6 +1,6 @@
 import { distribuirHoja, referenciasHoja } from "./stage-plot-hoja.ts";
 import { largoAlFrente, planoVisible, recortarPlano, tipos, gruposEquipo, type Plano } from "./stage-plot-modelo.ts";
-import { conUnidad, dibujarPlano, dimensionesDelPlano } from "./stage-plot-lienzo.ts";
+import { conUnidad, dibujarPlano, dimensionesDelPlano, haySimbolosSeparados } from "./stage-plot-lienzo.ts";
 import { dibujarSimbolo, tamanoDeSimbolo } from "./stage-plot-planta.ts";
 import { colorDePlano } from "./stage-plot-simbolos.ts";
 import { doc, etiquetaDocumento, traducirNombre } from "./stage-plot-idioma.ts";
@@ -9,13 +9,14 @@ export const avisoEscala = "La planta no cabe a esta escala. Elige Ajustada, cam
 const densidad = 2 * 96 / 25.4;
 const tinta = "#152f40", gris = "#486273", regla = "#a6b7bb";
 
-export function laminasPlanta(completo: Plano, conFotos = true) {
+export function laminasPlanta(completo: Plano, conFotos = true, encimados: readonly (readonly [string, string])[] = []) {
   const plano = recortarPlano(planoVisible(completo));
   const d = distribuirHoja(plano);
   if (!d.cabe) throw new Error(avisoEscala);
   const referencias = referenciasHoja(completo, plano);
   const porEquipo = new Map(referencias.map(referencia => [referencia.equipo.id, referencia]));
   const hojas: HTMLCanvasElement[] = [];
+  let separados = false;
   const ajustes = plano.hoja ?? {};
   const escala = ajustes.escala && ajustes.escala !== "ajustada" ? "1:" + ajustes.escala : doc("ajustada");
   for (let pagina = 0; pagina < d.paginas; pagina++) {
@@ -76,7 +77,8 @@ export function laminasPlanta(completo: Plano, conFotos = true) {
       const ancho = plano.ancho * factor, alto = plano.fondo * factor;
       const publico = largoAlFrente(plano) * factor, lados = (plano.lados ?? 0) * factor, atras = (plano.atras ?? 0) * factor;
       const vista = { izquierda: (anchoGrafico - ancho) / 2, arriba: (altoGrafico - alto - publico + atras) / 2 - 8, ancho, alto, escala: factor, publico, lados, atras };
-      dibujarPlano(ctx, plano, anchoGrafico, altoGrafico, undefined, true, conFotos, undefined, undefined, undefined, { vista, referencias: porEquipo });
+      dibujarPlano(ctx, plano, anchoGrafico, altoGrafico, undefined, true, conFotos, undefined, undefined, undefined, { vista, referencias: porEquipo }, encimados);
+      separados = haySimbolosSeparados(plano, vista, true);
       ctx.restore();
     }
     const inicio = pagina ? d.primera + (pagina - 1) * d.porAnexo : 0;
@@ -107,6 +109,7 @@ export function laminasPlanta(completo: Plano, conFotos = true) {
     linea(d.alto - d.pie);
     const notas = [dimensionesDelPlano(plano, true)];
     if (plano.areaImpresion) notas.push(`${doc("areaDesde")} (${conUnidad(plano.areaImpresion.x)}, ${conUnidad(plano.areaImpresion.y)})`);
+    if (separados && !pagina) notas.push(doc("posicionReal"));
     texto(notas.join(" · "), 0, d.alto - 5.1, 2.8, d.ancho - 60);
     if (plano.capas) texto(doc("capasVisibles") + " · " + (plano.capas.map(c => traducirNombre(gruposEquipo[c])).join(" · ") || doc("ninguna")), 0, d.alto - 1, 2.7, d.ancho - 55);
     // Barra de comprobación de hasta 40 mm, en unidades reales del montaje.

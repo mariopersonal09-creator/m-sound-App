@@ -152,6 +152,25 @@ function marcasDelPlano(plano: Plano, vista: Vista, impreso: boolean, conFotos: 
   });
 }
 
+/** La separación de los símbolos es solo gráfica: dice si la planta mueve alguno de su posición. */
+export const haySimbolosSeparados = (plano: Plano, vista: Vista, impreso: boolean) => marcasDelPlano(plano, vista, impreso, false).some(separada);
+const separada = ({ ancla, centro }: Marca) => Math.hypot(centro[0] - ancla[0], centro[1] - ancla[1]) > 0.5;
+
+/** Punto en la posición real de cada equipo cuyo símbolo se separó de los vecinos. */
+function dibujarPosicionesReales(ctx: CanvasRenderingContext2D, marcas: Marca[], exportado: boolean) {
+  ctx.save();
+  ctx.lineWidth = 1.5;
+  ctx.strokeStyle = exportado ? "#ffffff" : "#121212";
+  ctx.fillStyle = exportado ? "#14273a" : "#f8f7f4";
+  for (const { ancla } of marcas.filter(separada)) {
+    ctx.beginPath();
+    ctx.arc(...ancla, 3.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
 export function elementoEnPunto(plano: Plano, vista: Vista, x: number, y: number, seleccionado?: string, conFotos = true): Elemento | undefined {
   const marcas = marcasDelPlano(plano, vista, false, conFotos, seleccionado);
   const area = (marca: Marca) => marca.dimension[0] * marca.dimension[1];
@@ -635,7 +654,7 @@ function dibujarReferenciaHoja(ctx: CanvasRenderingContext2D, marca: Marca, letr
 
 export function dibujarPlano(ctx: CanvasRenderingContext2D, plano: Plano, ancho: number, alto: number, seleccionado?: string,
   exportado = false, conFotos = true, medicion?: Medicion, area?: AreaImpresion, edicion?: EdicionPlanta,
-  hoja?: { vista: Vista; referencias: ReadonlyMap<string, ReferenciaHoja> }) {
+  hoja?: { vista: Vista; referencias: ReadonlyMap<string, ReferenciaHoja> }, encimados: readonly (readonly [string, string])[] = []) {
   const base = hoja?.vista ?? vistaPlano(plano, ancho, alto, exportado);
   const vista = !exportado && edicion ? aplicarCamara(base, ancho, alto, edicion.camara) : base;
   ctx.fillStyle = exportado ? "#ffffff" : "#121212";
@@ -727,6 +746,28 @@ export function dibujarPlano(ctx: CanvasRenderingContext2D, plano: Plano, ancho:
     }
     ctx.restore();
   };
+  dibujarPosicionesReales(ctx, marcas, exportado);
+  const anclas = new Map(marcas.map(({ elemento, ancla }) => [elemento.id, ancla]));
+  const choques: Punto[] = [];
+  for (const [a, b] of encimados) {
+    const pa = anclas.get(a), pb = anclas.get(b);
+    if (!pa || !pb) continue;
+    const medio: Punto = [(pa[0] + pb[0]) / 2, (pa[1] + pb[1]) / 2];
+    // Varios pares en el mismo sitio llevan una sola marca.
+    if (!choques.some(otro => distanciaEntre(otro, medio) < 18)) choques.push(medio);
+  }
+  const rojo = exportado ? "#b3261e" : "#ff8a7a";
+  for (const medio of choques) {
+    ctx.save();
+    ctx.strokeStyle = rojo;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(...medio, 9, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+    ocupadas.push({ x: medio[0] - 10, y: medio[1] - 10, ancho: 20, alto: 20 });
+  }
+  for (const medio of choques) etiqueta(medio, texto("choque", exportado), rojo, exportado ? "#ffffff" : "#121212", true);
   for (const { puntos, canales, color } of pistas) {
     const tramos = puntos.slice(1).map((b, i) => ({ a: puntos[i], b, largo: distanciaEntre(puntos[i], b) }));
     const { a, b } = tramos.reduce((mejor, tramo) => tramo.largo > mejor.largo ? tramo : mejor);

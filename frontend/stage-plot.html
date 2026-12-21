@@ -116,13 +116,13 @@
             <button id="agrupar-seleccion" type="button">Agrupar</button>
             <button id="duplicar-seleccion" type="button">Duplicar</button>
             <button id="eliminar-seleccion" type="button">Eliminar</button>
-            <select id="alinear-seleccion" aria-label="Alinear la selección">
+            <select id="alinear-seleccion" aria-label="Alinear la selección" title="Alinea los bordes de los equipos, contando su giro. No los ajusta a la rejilla.">
               <option value="">Alinear…</option>
-              <option value="izquierda">A la izquierda</option>
-              <option value="centro">Al centro (X)</option>
-              <option value="derecha">A la derecha</option>
-              <option value="frente">Al frente</option>
-              <option value="fondo">Al fondo</option>
+              <option value="izquierda">Bordes a la izquierda</option>
+              <option value="centro">Centros (X)</option>
+              <option value="derecha">Bordes a la derecha</option>
+              <option value="frente">Bordes al frente</option>
+              <option value="fondo">Bordes al fondo</option>
             </select>
             <select id="distribuir-seleccion" aria-label="Distribuir la selección">
               <option value="">Distribuir…</option>
@@ -132,8 +132,8 @@
             <button id="limpiar-seleccion" type="button">Limpiar selección</button>
           </div>
           <div class="plot-vista-pie">
-            <p id="ayuda-3d" class="sub">Arrastra un espacio libre para orbitar o un equipo para moverlo.</p>
-            <p id="ayuda-plano" class="sub" hidden>Rueda o pellizca para acercar. Arrastra el fondo para desplazar la vista. Usa Mayús + clic, Mayús + arrastre o el botón Seleccionar varios.</p>
+            <p id="ayuda-3d" class="sub">Arrastra un espacio libre para orbitar o un equipo para moverlo. Acerca la vista para leer los rótulos que no caben.</p>
+            <p id="ayuda-plano" class="sub" hidden>Rueda o pellizca para acercar. Arrastra el fondo para desplazar la vista. Usa Mayús + clic, Mayús + arrastre o el botón Seleccionar varios. Un punto unido a un símbolo marca su posición real.</p>
             <label class="casilla plot-interruptor">
               <input id="musicos-escenario" type="checkbox" role="switch" aria-checked="true" aria-label="Músicos" aria-keyshortcuts="M" title="Mostrar u ocultar los músicos del plano. La tecla M los pone o quita en todos los instrumentos." checked>
               <span id="estado-musicos">Con músicos</span>
@@ -459,6 +459,7 @@
           <button id="imprimir-plano" class="plot-primario" type="button">Imprimir / PDF</button>
           <button id="exportar-png" type="button">Exportar PNG</button>
         </div>
+        <p class="sub">Para el PDF elige «Guardar como PDF» en el diálogo de impresión. Microsoft Print to PDF puede girar la hoja si su orientación no coincide con la del plano.</p>
       </section>
     </section>
   </main>

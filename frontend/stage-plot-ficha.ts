@@ -38,18 +38,25 @@ export function leerFicha(texto: string): FichaMusico {
   });
   return { formato:"msound-ficha-musico", version:1, musico:cadena(f.musico,true), instrumento, referencia:cadena(f.referencia), microfono:cadena(f.microfono), monitor:f.monitor, canales };
 }
+/** Señales cantadas o habladas: van a un micrófono de voz, no al instrumento del músico. */
+const senalDeVoz = /(?<![\p{L}\p{N}])(voz|voces|vocal(es)?|coros?|cantante|canto|vox|vocals?|vocalista|backing)(?![\p{L}])/iu;
+export const esSenalDeVoz = (senal: string) => senalDeVoz.test(senal);
+
 export function proponerFicha(f: FichaMusico, plano: Plano) {
   const monitor = f.monitor === "cuna" ? "monitor" : f.monitor === "inear" ? "inEar" : undefined;
-  if (plano.elementos.length + (monitor ? 2 : 1) > MAX_ELEMENTOS || (monitor && (plano.salidas?.length ?? 0) >= MAX_SALIDAS))
+  // Cada voz lleva su propio micrófono, salvo que la ficha ya sea de voz.
+  const aparte = (senal: string) => f.instrumento !== "voz" && esSenalDeVoz(senal);
+  const voces = f.canales.filter(c => aparte(c.senal)).length;
+  if (plano.elementos.length + voces + (monitor ? 2 : 1) > MAX_ELEMENTOS || (monitor && (plano.salidas?.length ?? 0) >= MAX_SALIDAS))
     throw new Error("La ficha supera la capacidad de equipos o mezclas del plano.");
   const ocupados = new Set(listaCanales(plano).map(c => c.entrada.canal));
   const reservados = new Set([...ocupados,...f.canales.map(c => c.canal)]);
   let libre = 1;
   const entradas = f.canales.map(c => {
-    if (!ocupados.has(c.canal)) return { ...c, solicitado:c.canal };
+    if (!ocupados.has(c.canal)) return { ...c, solicitado:c.canal, voz:aparte(c.senal) };
     while (reservados.has(libre)) libre++;
     if (libre > MAX_CANAL) throw new Error("No quedan canales libres.");
-    return {canal:libre++, senal:c.senal, solicitado:c.canal};
+    return {canal:libre++, senal:c.senal, solicitado:c.canal, voz:aparte(c.senal)};
   });
   return { monitor, entradas, mezcla:monitor ? (plano.salidas?.length ?? 0) + 1 : undefined } as const;
 }

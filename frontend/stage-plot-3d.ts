@@ -941,6 +941,9 @@ function tarimaPrincipal(ctx: CanvasRenderingContext2D, camara: Camara, plano: P
   esquinas.forEach((p, i) => linea(ctx, camara, p, esquinas[(i + 1) % 4], i === 0 ? tonos.frente : tonos.borde, i === 0 ? 2.2 : 0.85));
 }
 
+/** Largo máximo, en píxeles, de la guía de un rótulo en pantalla. Con la tarima lejos, los que no caben cerca se omiten hasta acercar la vista. */
+const GUIA_ROTULO = 62;
+
 function etiquetas(ctx: CanvasRenderingContext2D, camara: Camara, objetos: {elemento: Elemento; altura: number}[], opciones: Opciones,
   frente: boolean, siluetas: readonly CajaRotulo[]): Etiqueta[] {
   const elementos = objetos.map(o => o.elemento);
@@ -980,7 +983,8 @@ function etiquetas(ctx: CanvasRenderingContext2D, camara: Camara, objetos: {elem
     const cota = frente ? `${conUnidad(elemento.z + altura)} ${texto("sobreTarima", titulo !== undefined)}` : "";
     const altoEtiqueta = frente ? 36 : foto ? 33 : 21;
     const w = Math.min(ancho - 10, compacto ? 188 : 320, Math.max(ctx.measureText(nombre).width, ctx.measureText(cota).width) + inicioTexto + 9);
-    const caja = ubicarRotulo([marca[0], marca[1]], { ancho: w, alto: altoEtiqueta }, { ancho, alto, arriba: titulo === undefined ? 5 : 67 }, ocupadas);
+    const caja = ubicarRotulo([marca[0], marca[1]], { ancho: w, alto: altoEtiqueta }, { ancho, alto, arriba: titulo === undefined ? 5 : 67 }, ocupadas,
+      compacto ? GUIA_ROTULO : Infinity);
     if (caja) {
       const { x, y } = caja;
       const acento = activo ? tonos.activo : tipos[elemento.tipo].color;
@@ -1115,11 +1119,14 @@ export function dibujar3d(ctx: CanvasRenderingContext2D, plano: Plano, vista: Vi
   pintarCaras(ctx, carasTapadas, opciones.seleccionado, lucesTapadas);
   tarimaPrincipal(ctx, camara, plano, opciones.guias, apoyos, tonos);
   const frente = camara.proyectar([plano.ancho / 2, -0.44, -plano.alturaEscenario]);
+  const reservadas: CajaRotulo[] = [];
   if (frente) {
     ctx.font = `600 11px ${letraDibujo(enDocumento)}`;
     ctx.textAlign = "center";
     ctx.fillStyle = tonos.rotulo;
     ctx.fillText(texto("frente", enDocumento), frente[0], Math.min(alto - 9, frente[1] + 19));
+    const anchoFrente = ctx.measureText(texto("frente", enDocumento)).width;
+    reservadas.push({ x: frente[0] - anchoFrente / 2, y: Math.min(alto - 9, frente[1] + 19) - 11, ancho: anchoFrente, alto: 14 });
     // Izquierda y derecha se leen desde el público.
     const izquierda = camara.proyectar([0, -0.44, -plano.alturaEscenario]);
     const derecha = camara.proyectar([plano.ancho, -0.44, -plano.alturaEscenario]);
@@ -1140,7 +1147,7 @@ export function dibujar3d(ctx: CanvasRenderingContext2D, plano: Plano, vista: Vi
   // El último en pintarse es el primero que se toca.
   const caras = [...carasTapadas, ...carasVisibles];
   const siluetas = opciones.etiquetas || opciones.seleccionado ? porObjeto.flatMap(zonaDeObjeto) : [];
-  const placas = etiquetas(ctx, camara, objetos, { ...opciones, musicos }, vista.modo === "frente", siluetas);
+  const placas = etiquetas(ctx, camara, objetos, { ...opciones, musicos }, vista.modo === "frente", [...siluetas, ...(enDocumento ? [] : reservadas)]);
   if (titulo !== undefined) {
     ctx.textAlign = "left";
     ctx.font = `700 26px ${letraDibujo(enDocumento)}`;
