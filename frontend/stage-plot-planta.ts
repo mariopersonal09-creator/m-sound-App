@@ -2,10 +2,11 @@ import { musicoVisible, tipos, type Elemento, type Tipo } from "./stage-plot-mod
 import { limitesMontaje, proyeccionesDelMontaje, usaProyeccionMusico } from "./stage-plot-equipo.ts";
 import { dibujarIlustracion } from "./stage-plot-ilustraciones.ts";
 import { esDBR12, huellaDBR12, piesParal } from "./stage-plot-marcas.ts";
+import { geometriaArreglo } from "./stage-plot-line-array.ts";
 
 /** Símbolos técnicos vistos desde arriba para la Planta 2D. A 0° el frente queda hacia abajo, hacia el público. */
 export type Familia =
-  | "bateria" | "tambor" | "tambores" | "platillo" | "cajon" | "guitarra" | "teclado" | "altavoz" | "sub" | "monitor"
+  | "bateria" | "tambor" | "tambores" | "platillo" | "cajon" | "guitarra" | "teclado" | "altavoz" | "lineArray" | "sub" | "monitor"
   | "musico" | "microfono" | "amplificador" | "luz" | "barraLuz" | "tarima" | "pantalla" | "truss" | "energia" | "acordeon"
   | "viento" | "percusionMenor" | "soporte" | "conexion" | "caja";
 
@@ -16,7 +17,7 @@ const familias: Partial<Record<Tipo, Familia>> = {
   congas: "tambores", congasTres: "tambores", timbales: "tambores", bongo: "tambores",
   platillo: "platillo", hiHat: "platillo", cajon: "cajon",
   guitarra: "guitarra", bajo: "guitarra", teclado: "teclado",
-  pa: "altavoz", sub: "sub", monitor: "monitor",
+  pa: "altavoz", lineArray: "lineArray", sub: "sub", monitor: "monitor",
   voz: "microfono", micInstrumento: "microfono", micJirafaCorta: "microfono", micAereo: "microfono", micPinza: "microfono", micInalambrico: "microfono",
   ampliGuitarra: "amplificador", gabineteBajo: "amplificador", cabezoteBajo: "amplificador",
   luz: "luz", parLed: "luz", beam: "luz", wash: "luz", blinder: "barraLuz", barraLed: "barraLuz",
@@ -484,6 +485,24 @@ export function dibujarSimbolo(ctx: CanvasRenderingContext2D, elemento: Elemento
         bloque(-0.44, -0.21, 0.88, 0.37, "#9eb0a8"); disco(0.38, 0.43, 0.13, color);
         ctx.beginPath(); ctx.arc(w * 0.53, -h * 0.48, r * 0.25, -Math.PI / 2, 0); ctx.stroke();
       }
+      break;
+    }
+    case "lineArray": {
+      // Vista desde arriba: la huella de todo el arreglo y una raya por el frente de cada caja, que deja ver la curva.
+      caja(-w, -h, ancho, alto, 2, fondo);
+      const arreglo = elemento.arreglo;
+      if (arreglo) {
+        const g = geometriaArreglo(arreglo);
+        const aCanvas = (yLocal: number) => -yLocal / Math.max(1e-6, g.fondo / 2) * h;
+        ctx.strokeStyle = impreso ? "#6c757b" : "#6f7b80";
+        for (const c of g.cajas) for (const p of [c.frenteArriba, c.frenteAbajo]) raya(-w * 0.92, aCanvas(p[0]), w * 0.92, aCanvas(p[0]));
+        ctx.strokeStyle = color;
+      }
+      // El frente del arreglo (hacia el público) con trazo grueso.
+      ctx.lineWidth = impreso ? 3 : 2.6;
+      raya(-w, h, w, h);
+      ctx.lineWidth = impreso ? 1.6 : 1.4;
+      sigla(`LA×${arreglo?.cajas ?? "?"}`, Math.max(8, Math.min(12, Math.min(w, h) * 0.9)));
       break;
     }
     default: base(); caja(-w, -h, ancho, alto, 4); sigla(tipos[elemento.tipo].sigla);

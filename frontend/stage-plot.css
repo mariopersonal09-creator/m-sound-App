@@ -467,3 +467,8 @@ li[data-gravedad="media"] .plot-gravedad { color: var(--aviso); }
 .stage-plot :is(.plot-capas, .plot-filtros-mas, .plot-versiones)[open] > summary::before { content: "▾"; }
 
 .stage-plot :target { scroll-margin-top: 48px; outline: 2px solid var(--color-focus); outline-offset: 2px; }
+
+/* Sistema de PA: rol, mezcla y line array. */
+.stage-plot .plot-enlace { display: inline; min-height: 0; padding: 0; border: 0; background: none; color: var(--color-accent); font: inherit; text-decoration: underline; cursor: pointer; }
+.plot-sistema-pa { display: grid; gap: var(--pl-espacio-2); }
+.plot-aviso-esquema { border-left: 3px solid var(--color-accent); padding-left: var(--pl-espacio-2); }

@@ -2,7 +2,7 @@ import {
   CLAVE_PLANO, MAX_CANAL, MAX_ELEMENTOS, MAX_ENTRADAS, MAX_FOTO, MAX_SALIDAS, MAX_Z, PASO_REJILLA, capaVisible, cabeEnPlano, coordenada, elementoNuevo, limitesPlano, pisoEn,
   esFotoLocal, esRiderBackline, etiquetaElemento, gruposEquipo, inventarioPlano, leerPlano, listaCanales, numeroDisponible, planoDemostracion3d,
   AREA_MINIMA, areaValida, girarGrupo, planoNuevo, planoVisible, recortarPlano, salidaNueva, esTipoSalida, tipos, tiposSalida, type Elemento, type Entrada, type GrupoEquipo, type Plano, type Tipo,
-  estaturaInicial, posturaDeMusico, tieneMusico,
+  estaturaInicial, posturaDeMusico, tieneMusico, zDeApoyo, nombreReferencia,
   aparienciaCompleta, aparienciaInicial, aparienciasRapidas, coloresCabello, coloresZapatos, disenosMusico, estilosCabello, expresiones, formasRostro, gorros, prendas, siluetas, tonosPiel,
   type Apariencia, type PuntoEscucha,
 } from "./stage-plot-modelo.ts";
@@ -25,11 +25,12 @@ import { VisorStage3d } from "./stage-plot-visor.ts";
 import { cargarFotos, cargarFotosPropias, creditosDeFotos, fotoDeEquipo, type CreditoFoto } from "./stage-plot-simbolos.ts";
 import { conjuntos, crearConjunto, escenarios, planoDeEscenario } from "./stage-plot-conjuntos.ts";
 import { nombreRiderEnIngles, elementoBackline, inventarioRider, listasBackline, referenciaDeEquipo } from "./stage-plot-backline.ts";
-import { alturaParalInicial, catalogoComercial, conParal, esDBR12, fichaComercial, medidasDBR12, nombreComercial } from "./stage-plot-marcas.ts";
+import { alturaParalInicial, catalogoComercial, conParal, esDBR12, fichaComercial, medidasDBR12, medidasDeFabricante, nombreComercial } from "./stage-plot-marcas.ts";
 import { LIMITE_FICHA, leerFicha, proponerFicha, type FichaMusico } from "./stage-plot-ficha.ts";
 import { EquipoSinCatalogo, prepararAdiciones } from "./stage-plot-asistente.ts";
 import { encajeDeMezcla, esHallazgoDeCanales, paresEncimados, resumenRevision, revisarPlano, type Gravedad, type Hallazgo, type ParEncimado } from "./stage-plot-revision.ts";
 import { CLAVE_VINCULO_NUBE, conectarNube } from "./stage-plot-nube.ts";
+import { detalleArreglo, esSistemaPA, rolesPAEnIngles, ALTURA_COLGADO_INICIAL, AVISO_ESQUEMA_PA, MAX_CAJAS_ARREGLO, aplicarArreglo, arregloInicial, clonarArreglo, conCajas, esRolPA, etiquetaConRol, geometriaArreglo, leerAngulos, palabrasDeBusqueda, rolesDe, rolesPA, textoAngulos, tieneRoles } from "./stage-plot-line-array.ts";
 
 function control<T extends HTMLElement>(id: string): T {
   const nodo = document.getElementById(id);
@@ -480,6 +481,7 @@ function mostrarInspector() {
   const nota = control("nota-dimensiones");
   nota.textContent = referencia?.notaMedidas ?? (referencia?.casco ? "Cotas de catálogo o del rider. Puedes ajustar el modelo." : "");
   nota.hidden = !nota.textContent;
+  mostrarSistemaPA(elemento);
   actualizarEntradas(elemento);
 }
 
@@ -755,6 +757,8 @@ function actualizarSalidas() {
     selectorEquipo.addEventListener("change", () => {
       if (selectorEquipo.value) salida.elementoId = selectorEquipo.value;
       else delete salida.elementoId;
+      const seleccionado = elementoActual();
+      if (seleccionado) mostrarSistemaPA(seleccionado);
       persistir();
     });
     equipo.append(selectorEquipo);
@@ -778,6 +782,9 @@ function actualizarSalidas() {
   control("tabla-salidas").hidden = salidas.length === 0;
   control("conteo-salidas").textContent = salidas.length === 1 ? "1 mezcla" : `${salidas.length} mezclas`;
   control<HTMLButtonElement>("agregar-salida").disabled = salidas.length >= MAX_SALIDAS;
+  // El inspector muestra qué mezcla alimenta al equipo seleccionado.
+  const seleccionado = elementoActual();
+  if (seleccionado) mostrarSistemaPA(seleccionado);
 }
 
 control("agregar-salida").addEventListener("click", () => {
@@ -1715,7 +1722,7 @@ for (const [grupo, titulo] of Object.entries(gruposEquipo)) {
     boton.type = "button";
     boton.className = "plot-tipo";
     boton.dataset.tipo = tipo;
-    boton.dataset.busqueda = textoBusqueda(`${ficha.nombre} ${ficha.sigla} ${titulo} ${tipo === "saxofonista" ? "músico saxo alto tenor" : ""}`);
+    boton.dataset.busqueda = textoBusqueda(`${ficha.nombre} ${ficha.sigla} ${titulo} ${tipo === "saxofonista" ? "músico saxo alto tenor" : ""} ${palabrasDeBusqueda[tipo] ?? ""}`);
     boton.dataset.fotoTipo = tipo;
     boton.append(iconoDeTipo(tipo as Tipo), ficha.nombre);
     boton.addEventListener("click", () => {
@@ -1732,7 +1739,7 @@ for (const [grupo, titulo] of Object.entries(gruposEquipo)) {
     boton.dataset.marca = ficha.marca;
     boton.dataset.fotoTipo = ficha.tipo;
     boton.dataset.fotoModelo = nombre;
-    boton.dataset.busqueda = textoBusqueda([nombre, ficha.modelo.replace(/[^a-z0-9]/gi, ""), ficha.uso, tipos[ficha.tipo].nombre, titulo].join(" "));
+    boton.dataset.busqueda = textoBusqueda([nombre, ficha.modelo.replace(/[^a-z0-9]/gi, ""), ficha.uso, tipos[ficha.tipo].nombre, titulo, palabrasDeBusqueda[ficha.tipo] ?? ""].join(" "));
     boton.append(iconoDeTipo(ficha.tipo), nombre);
     boton.title = ficha.uso;
     boton.addEventListener("click", () => {
@@ -2119,7 +2126,158 @@ function cambiarZonas(medidas: Partial<Record<"publico" | "lados" | "atras" | "a
 
 function aplicarMedidasDelModelo(elemento: Elemento) {
   if (esDBR12(elemento)) Object.assign(elemento, medidasDBR12, { alturaSoporte: alturaParalInicial });
+  const medidas = elemento.modeloComercial ? medidasDeFabricante[elemento.modeloComercial] : undefined;
+  if (!medidas) return;
+  if (elemento.arreglo) cambiarArreglo(elemento, { ...elemento.arreglo, caja: { ...medidas } });
+  else Object.assign(elemento, medidas);
 }
+
+/** Cambia el arreglo de un line array y recalcula su huella. Un volado conserva la altura de su borde superior. */
+function cambiarArreglo(elemento: Elemento, arreglo: NonNullable<Elemento["arreglo"]>) {
+  const borde = elemento.z + elemento.alto;
+  const volado = elemento.arreglo?.montaje === "volado" && arreglo.montaje === "volado";
+  elemento.arreglo = arreglo;
+  aplicarArreglo(elemento);
+  if (volado) elemento.z = Math.max(pisoEn(plano, elemento.x, elemento.y), Math.round((borde - elemento.alto) * 1000) / 1000);
+}
+
+const nombresDeRol = Object.values(rolesPA) as string[];
+
+/** Rol, mezcla y line array del equipo seleccionado. */
+function mostrarSistemaPA(elemento: Elemento) {
+  const roles = rolesDe(elemento.tipo);
+  control("campo-sistema-pa").hidden = !roles.length;
+  const selectorRol = control<HTMLSelectElement>("rol-pa");
+  selectorRol.replaceChildren(new Option("Sin rol", ""), ...roles.map(rol => new Option(rolesPA[rol], rol)));
+  selectorRol.value = elemento.rol ?? "";
+  const selectorMezcla = control<HTMLSelectElement>("mezcla-pa");
+  const salidas = plano.salidas ?? [];
+  const propia = salidas.find(salida => salida.elementoId === elemento.id);
+  selectorMezcla.replaceChildren(new Option(salidas.length ? "Sin mezcla" : "Crea la mezcla en Salidas y monitoreo", ""),
+    ...salidas.map((salida, i) => new Option(`${i + 1}. ${salida.nombre || `Mezcla ${i + 1}`} · ${tiposSalida[salida.tipo]}${salida.elementoId && salida.elementoId !== elemento.id ? " (ya vinculada a otro equipo)" : ""}`, salida.id)));
+  selectorMezcla.value = propia?.id ?? "";
+  selectorMezcla.disabled = !salidas.length;
+  const nota = control("nota-mezcla-pa");
+  nota.textContent = propia && !encajeDeMezcla(propia.tipo, elemento) ? `Una mezcla de tipo ${tiposSalida[propia.tipo]} no suele ir a este equipo: revisa el tipo en Salidas y monitoreo.` : "";
+  nota.hidden = !nota.textContent;
+  const arreglo = elemento.arreglo;
+  control("panel-line-array").hidden = !arreglo;
+  for (const id of ["ancho-elemento", "fondo-elemento", "alto-elemento"]) {
+    const campo = control<HTMLInputElement>(id);
+    campo.readOnly = Boolean(arreglo);
+    campo.title = arreglo ? "Sale de las cajas y los ángulos del line array." : "";
+  }
+  if (!arreglo) return;
+  const g = geometriaArreglo(arreglo);
+  control<HTMLSelectElement>("montaje-arreglo").value = arreglo.montaje;
+  control<HTMLInputElement>("cajas-arreglo").value = String(arreglo.cajas);
+  control("campo-colgado-arreglo").hidden = arreglo.montaje !== "volado";
+  control<HTMLInputElement>("colgado-arreglo").value = String(Math.round((elemento.z + elemento.alto) * 1000) / 1000);
+  control<HTMLInputElement>("inclinacion-arreglo").value = String(arreglo.inclinacion);
+  control<HTMLInputElement>("ancho-caja-arreglo").value = String(arreglo.caja.ancho);
+  control<HTMLInputElement>("alto-caja-arreglo").value = String(arreglo.caja.alto);
+  control<HTMLInputElement>("fondo-caja-arreglo").value = String(arreglo.caja.fondo);
+  const angulos = control<HTMLInputElement>("angulos-arreglo");
+  angulos.value = textoAngulos(arreglo.angulos);
+  angulos.disabled = arreglo.cajas < 2;
+  angulos.placeholder = arreglo.cajas < 2 ? "Una caja no lleva ángulos" : "Ej.: 1 2 3 4";
+  const grados = (valor: number) => valor.toLocaleString("es-CO", { maximumFractionDigits: 2 });
+  control("resumen-arreglo").textContent = `${arreglo.cajas} caja${arreglo.cajas === 1 ? "" : "s"} · apertura total ${grados(g.apertura)}° · alto ${metros(g.alto)} m · fondo ${metros(g.fondo)} m${arreglo.montaje === "volado" ? ` · borde inferior a ${metros(elemento.z)} m` : ""}. La última caja apunta ${grados(Math.abs(g.cajas.at(-1)!.inclinacion))}° hacia ${g.cajas.at(-1)!.inclinacion >= 0 ? "abajo" : "arriba"}.`;
+  control("aviso-esquema-pa").textContent = AVISO_ESQUEMA_PA + (elemento.modeloComercial ? " Las medidas de la caja son del fabricante; los ángulos son los que escribas." : " Caja genérica: medidas típicas de 2 × 10″, no de un modelo.");
+}
+
+control<HTMLSelectElement>("rol-pa").addEventListener("change", evento => {
+  const elemento = elementoActual();
+  if (!elemento || !tieneRoles(elemento.tipo)) return;
+  const valor = (evento.currentTarget as HTMLSelectElement).value;
+  const rol = esRolPA(valor) && rolesDe(elemento.tipo).includes(valor) ? valor : undefined;
+  if (rol) elemento.rol = rol;
+  else delete elemento.rol;
+  elemento.etiqueta = etiquetaConRol(elemento.etiqueta, [tipos[elemento.tipo].nombre, ...nombresDeRol], rol, tipos[elemento.tipo].nombre);
+  mostrarInspector();
+  actualizarLista();
+  actualizarInventario();
+  repintar();
+  persistir();
+});
+
+control<HTMLSelectElement>("mezcla-pa").addEventListener("change", evento => {
+  const elemento = elementoActual();
+  if (!elemento) return;
+  const id = (evento.currentTarget as HTMLSelectElement).value;
+  for (const salida of plano.salidas ?? []) {
+    if (salida.elementoId === elemento.id && salida.id !== id) delete salida.elementoId;
+    if (salida.id === id) salida.elementoId = elemento.id;
+  }
+  mostrarInspector();
+  actualizarSalidas();
+  persistir();
+});
+
+function editarArreglo(cambio: (arreglo: NonNullable<Elemento["arreglo"]>) => NonNullable<Elemento["arreglo"]>) {
+  const elemento = elementoActual();
+  if (!elemento?.arreglo) return;
+  try {
+    cambiarArreglo(elemento, cambio(clonarArreglo(elemento.arreglo)));
+  } catch (error) {
+    avisar(error instanceof Error ? error.message : "Revisa los datos del line array.", true);
+  }
+  mostrarInspector();
+  actualizarInventario();
+  repintar();
+  persistir();
+}
+
+const campoDelArreglo = (id: string, aplicar: (valor: number, arreglo: NonNullable<Elemento["arreglo"]>) => NonNullable<Elemento["arreglo"]>, rango: string) => {
+  const campo = control<HTMLInputElement>(id);
+  campo.addEventListener("change", () => {
+    if (!campo.validity.valid) { avisar(`Ingresa un valor entre ${rango}.`, true); mostrarInspector(); return; }
+    editarArreglo(arreglo => aplicar(campo.valueAsNumber, arreglo));
+  });
+};
+campoDelArreglo("cajas-arreglo", (n, a) => conCajas(a, n), `1 y ${MAX_CAJAS_ARREGLO} cajas`);
+campoDelArreglo("inclinacion-arreglo", (grados, a) => ({ ...a, inclinacion: grados }), "−20° y 20°");
+campoDelArreglo("ancho-caja-arreglo", (m, a) => ({ ...a, caja: { ...a.caja, ancho: m } }), "0,1 y 3 m");
+campoDelArreglo("alto-caja-arreglo", (m, a) => ({ ...a, caja: { ...a.caja, alto: m } }), "0,05 y 2 m");
+campoDelArreglo("fondo-caja-arreglo", (m, a) => ({ ...a, caja: { ...a.caja, fondo: m } }), "0,1 y 2 m");
+control<HTMLSelectElement>("montaje-arreglo").addEventListener("change", evento => {
+  const elemento = elementoActual();
+  if (!elemento?.arreglo) return;
+  const montaje = (evento.currentTarget as HTMLSelectElement).value === "apilado" ? "apilado" : "volado";
+  // Al cambiar de montaje se reparten de nuevo los ángulos y la altura: apilado va al piso, volado cuelga con el borde a 6 m.
+  cambiarArreglo(elemento, { ...arregloInicial(montaje, elemento.arreglo.cajas, elemento.arreglo.caja) });
+  const piso = zDeApoyo(plano, elemento);
+  elemento.z = montaje === "apilado" ? piso : Math.max(piso, Math.round((ALTURA_COLGADO_INICIAL - elemento.alto) * 1000) / 1000);
+  mostrarInspector();
+  actualizarInventario();
+  repintar();
+  persistir();
+});
+control<HTMLInputElement>("colgado-arreglo").addEventListener("change", evento => {
+  const campo = evento.currentTarget as HTMLInputElement;
+  const elemento = elementoActual();
+  if (!elemento?.arreglo) return;
+  const z = Math.round((campo.valueAsNumber - elemento.alto) * 1000) / 1000;
+  if (!campo.validity.valid || z < pisoEn(plano, elemento.x, elemento.y)) {
+    avisar(`El borde superior debe quedar al menos ${metros(elemento.alto)} m sobre el piso: es el alto del arreglo.`, true);
+    mostrarInspector();
+    return;
+  }
+  elemento.z = z;
+  mostrarInspector();
+  repintar();
+  persistir();
+});
+control<HTMLInputElement>("angulos-arreglo").addEventListener("change", evento => {
+  const texto = (evento.currentTarget as HTMLInputElement).value;
+  editarArreglo(a => ({ ...a, angulos: leerAngulos(texto, a.cajas - 1) }));
+});
+control("ir-line-array").addEventListener("click", () => {
+  filtroTexto.value = "line array";
+  filtroTexto.dispatchEvent(new Event("input", { bubbles: true }));
+  filtroTexto.scrollIntoView({ block: "center" });
+  filtroTexto.focus({ preventScroll: true });
+});
 
 seleccion.addEventListener("change", () => seleccionar(seleccion.value));
 const posturaMusico = control<HTMLSelectElement>("postura-musico");
@@ -2378,7 +2536,8 @@ control("duplicar-elemento").addEventListener("click", () => {
   if (!elemento) return;
   const posicion = posicionInicial();
   // La copia aparece sobre el escenario aunque el original esté en el piso de alrededor.
-  const copia: Elemento = { ...elemento, ...posicion, z: Math.max(pisoEn(plano, posicion.x, posicion.y), elemento.z), id: crypto.randomUUID(), entradas: [] };
+  const copia: Elemento = { ...elemento, ...posicion, z: Math.max(pisoEn(plano, posicion.x, posicion.y), elemento.z), id: crypto.randomUUID(), entradas: [],
+    ...(elemento.arreglo ? { arreglo: clonarArreglo(elemento.arreglo) } : {}) };
   insertar(copia);
   if (copia.foto || copia.fotoPlanta) void refrescarFotos();
 });
@@ -3087,6 +3246,20 @@ function partirTexto(ctx: CanvasRenderingContext2D, texto: string, ancho: number
   return lineas;
 }
 
+/** Cajas de PA, line arrays y equipos con rol: rol, detalle, equipo y mezcla que los alimenta, en el idioma del documento. */
+function filasSistemaPA(): string[][] {
+  const idioma = idiomaActual();
+  return plano.elementos.filter(e => esSistemaPA(e) || e.rol).map(e => {
+    const salidas = plano.salidas ?? [];
+    const indice = salidas.findIndex(salida => salida.elementoId === e.id);
+    const mezcla = indice < 0 ? "—" : `${indice + 1} · ${salidas[indice].nombre}`;
+    const rol = e.rol ? (idioma === "en" ? rolesPAEnIngles[e.rol] : rolesPA[e.rol]) : "—";
+    const detalle = e.arreglo ? detalleArreglo(e.arreglo, e.z, e.alto, idioma) : nombreReferencia(e) || traducirNombre(tipos[e.tipo].nombre);
+    // El detalle del arreglo es el texto más largo: va en la columna ancha de la hoja.
+    return [rol, detalle, etiquetaDocumento(e), mezcla];
+  });
+}
+
 /** Hoja única: planta, vista de frente, inventario, lista de canales, salidas y notas. */
 function hojaCompletaPng() {
   const laminas = laminasPlanta(plano, visor.fotos, paresEncimados(revisarPlano(plano)));
@@ -3107,6 +3280,12 @@ function hojaCompletaPng() {
       });
       bloques.push({ texto: `${traducirNombre(grupo.nombre)}. ${equipos.join(" · ")}` });
     }
+  }
+  const sistemaPA = filasSistemaPA();
+  if (sistemaPA.length) {
+    bloques.push({ texto: doc("sistemaPA"), titulo: true }, { texto: "", columnas: [doc("rolPA"), doc("detallePA"), doc("equipo"), doc("mezcla")], encabezado: true });
+    for (const fila of sistemaPA) bloques.push({ texto: "", columnas: fila });
+    bloques.push({ texto: doc("avisoEsquemaPA") });
   }
   const canales = filasCanalesDocumento();
   if (canales.length) {
@@ -3366,6 +3545,24 @@ function prepararImpresion() {
     const formato = new Intl.NumberFormat(idiomaActual() === "en" ? "en" : "es-CO", { maximumFractionDigits: 2 });
     margen.textContent = `${doc("margenCable")} · ${formato.format(ajustesCableado(plano).margenM)} m`;
     impresion.append(titulo, margen, patch);
+  }
+  const sistemaPA = filasSistemaPA();
+  if (sistemaPA.length) {
+    const titulo = document.createElement("h2"), aviso = document.createElement("p"), tabla = document.createElement("table");
+    titulo.textContent = doc("sistemaPA");
+    aviso.textContent = doc("avisoEsquemaPA");
+    const encabezado = tabla.createTHead().insertRow();
+    for (const texto of [doc("rolPA"), doc("detallePA"), doc("equipo"), doc("mezcla")]) {
+      const celda = document.createElement("th");
+      celda.textContent = texto;
+      encabezado.append(celda);
+    }
+    const cuerpo = tabla.createTBody();
+    for (const fila of sistemaPA) {
+      const tr = cuerpo.insertRow();
+      for (const dato of fila) tr.insertCell().textContent = dato;
+    }
+    impresion.append(titulo, aviso, tabla);
   }
   const retardosImpresos = tablaRetardos(true);
   if (retardosImpresos && plano.retardos) {

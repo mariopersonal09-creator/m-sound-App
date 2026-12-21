@@ -222,6 +222,7 @@
             <button class="plot-anadir" type="submit">Colocar en el escenario</button>
           </form>
           <p class="sub">El centro es el equipo seleccionado, o el centro del escenario si no hay ninguno. Las cajas quedan agrupadas, orientadas y numeradas (G1, G2…).</p>
+          <p class="sub">¿Un arreglo vertical colgado o apilado? Agrega un <button id="ir-line-array" class="plot-enlace" type="button">Line array</button> desde el catálogo: se configura con cajas y ángulos y se mueve como un solo equipo.</p>
         </details>
       </aside>
 
@@ -279,6 +280,26 @@
             <p class="sub">Pulsa <strong>U</strong> para recorrer los diseños listos.</p>
           </details>
           <p id="detalle-modelo-comercial" class="sub plot-origen" hidden></p>
+          <div id="campo-sistema-pa" class="plot-sistema-pa" hidden>
+            <label>Rol en el sistema<select id="rol-pa"></select></label>
+            <label>Mezcla que lo alimenta<select id="mezcla-pa"></select></label>
+            <p id="nota-mezcla-pa" class="sub plot-origen" hidden></p>
+          </div>
+          <details id="panel-line-array" class="plot-dimensiones plot-line-array" open hidden>
+            <summary>Line array</summary>
+            <div class="plot-coordenadas">
+              <label>Montaje<select id="montaje-arreglo"><option value="volado">Volado (colgado)</option><option value="apilado">Apilado</option></select></label>
+              <label>Cajas<input id="cajas-arreglo" type="number" min="1" max="24" step="1" required></label>
+              <label id="campo-colgado-arreglo">Borde superior (m)<input id="colgado-arreglo" type="number" min="0.1" max="40" step="0.01" required></label>
+              <label>Inclinación de la 1.ª caja (°)<input id="inclinacion-arreglo" type="number" min="-20" max="20" step="0.5" required title="Positiva apunta hacia abajo"></label>
+              <label>Ancho de caja (m)<input id="ancho-caja-arreglo" type="number" min="0.1" max="3" step="0.001" required></label>
+              <label>Alto de caja (m)<input id="alto-caja-arreglo" type="number" min="0.05" max="2" step="0.001" required></label>
+              <label>Fondo de caja (m)<input id="fondo-caja-arreglo" type="number" min="0.1" max="2" step="0.001" required></label>
+            </div>
+            <label>Ángulos entre cajas (°), de la 1.ª hacia abajo<input id="angulos-arreglo" inputmode="decimal" autocomplete="off" aria-describedby="resumen-arreglo"></label>
+            <p id="resumen-arreglo" class="sub plot-origen" role="status"></p>
+            <p class="sub plot-origen plot-aviso-esquema" id="aviso-esquema-pa"></p>
+          </details>
           <h3>Posición y giro</h3>
           <div class="plot-coordenadas">
             <label>X (m)<input id="x-elemento" type="number" min="0" step="any" required></label>
