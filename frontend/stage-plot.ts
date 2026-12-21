@@ -1024,7 +1024,10 @@ function poderReemplazar() {
 
 /** Devuelve false si la persona canceló y el plano actual sigue igual. */
 function reemplazar(nuevo: Plano, mensaje: string, desdeArchivo = false): boolean {
+  // Sin cambios desde el último archivo no se pregunta: se dice por qué, para que no parezca un reemplazo accidental.
+  const yaGuardado = respaldo === JSON.stringify(plano) && plano.elementos.length > 0;
   if (!poderReemplazar()) return false;
+  if (yaGuardado) mensaje += " El anterior no tenía cambios sin guardar en archivo; Deshacer lo recupera.";
   cancelarGestoPlanta();
   plano = nuevo;
   respaldo = JSON.stringify(desdeArchivo ? nuevo : planoNuevo());
