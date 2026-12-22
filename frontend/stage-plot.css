@@ -56,6 +56,12 @@
 .plot-ajustes .plot-nombre { flex: 1 1 200px; }
 .plot-ajustes input[type="number"] { width: 90px; }
 .plot-ajustes .casilla { align-self: flex-end; min-height: 37px; }
+.plot-publico-mas { position: relative; align-self: flex-end; min-height: 37px; }
+.plot-publico-mas > summary { padding: var(--pl-espacio-2) 0; cursor: pointer; }
+.plot-publico-mas > div { position: absolute; left: 0; top: 100%; z-index: 20; display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--pl-espacio-3); width: max-content; max-width: min(88vw, 440px); padding: var(--pl-espacio-3);
+  background: var(--color-paper-2); border: 1px solid var(--pl-borde-activo); border-radius: var(--radius); }
+.plot-aforo { align-self: flex-end; max-width: 270px; padding-bottom: 4px; color: var(--color-muted); font-size: var(--pl-texto-pequeno); }
+.plot-subtitulo-tarjetas { margin: var(--pl-espacio-4) 0 var(--pl-espacio-2); }
 .plot-reemplazar { margin-left: auto; padding-left: var(--pl-espacio-4); border-left: 1px solid var(--pl-borde); }
 .plot-estado { position: fixed; left: 50%; bottom: 16px; z-index: 30; max-width: min(92vw, 560px); margin: 0; padding: var(--pl-espacio-2) var(--pl-espacio-4); transform: translateX(-50%); overflow-wrap: anywhere;
   background: var(--color-paper-2); border: 1px solid var(--pl-borde-activo); border-radius: var(--radius); color: var(--color-ink); }
@@ -300,6 +306,7 @@ li[data-gravedad="media"] .plot-gravedad { color: var(--aviso); }
   .plot-editor { grid-template-columns: minmax(0, 1fr); grid-template-areas: "lienzo" "biblioteca" "inspector"; }
   .plot-ajustes .plot-nombre { flex-basis: 100%; }
   .plot-ajustes input[type="number"] { width: 76px; }
+  .plot-publico-mas > div { position: static; width: auto; }
   #biblioteca-plano { grid-template-columns: 1fr 1fr; align-items: start; max-height: 330px; }
   .plot-tarjetas { grid-template-columns: 1fr 1fr; align-items: start; max-height: 420px; }
   .plot-filtros { grid-template-columns: 1fr 1fr; }

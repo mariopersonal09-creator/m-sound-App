@@ -282,8 +282,8 @@ function revisarPA(plano: Plano): Hallazgo[] {
   const hacia = (e: Elemento) => !lateral ? -e.y : plano.ladoPublico === "izquierda" ? -e.x : e.x - plano.ancho;
   // Solo el PA principal debe ser simétrico: los refuerzos con rol y los que están dentro del público no cuentan, pero sí en el riesgo de realimentación.
   const principal = pa.filter(e => [undefined, "principal"].includes(papelDe(plano, e)) && hacia(e) <= LIMITES.adelantoPA);
-  // En una escena central no hay un eje único que deba quedar en espejo.
-  if (principal.length >= 2 && forma !== "alrededor") {
+  // En una escena central, en esquina o con público a ambos costados no hay un eje único que deba quedar en espejo.
+  if (principal.length >= 2 && !["alrededor", "esquina", "dosCostados"].includes(forma)) {
     const [ladoA, ladoB] = lateral ? ["hacia el frente", "hacia el fondo"] : ["a la izquierda", "a la derecha"];
     const orden = (a: Elemento, b: Elemento) => hacia(b) - hacia(a);
     const primeros = principal.filter(e => ancho(e) < largo / 2).sort(orden), segundos = principal.filter(e => ancho(e) > largo / 2).sort(orden);
@@ -318,7 +318,7 @@ function revisarPublico(plano: Plano): Hallazgo[] {
   const hasta = Math.min(MAX_PUBLICO, ocupado + 10);
   return [{
     control: "publico-sin-sitio", gravedad: "media", elementos: [],
-    mensaje: `El público llega a ${plano.publico!.toLocaleString("es-CO")} m de la tarima, pero el espacio alrededor ya ocupa ${ocupado.toLocaleString("es-CO")} m${formaDePublico(plano) === "alrededor" ? " en algún lado" : ""}: ahí no queda público.`,
+    mensaje: `El público llega a ${plano.publico!.toLocaleString("es-CO")} m de la tarima, pero el espacio alrededor ya ocupa ${ocupado.toLocaleString("es-CO")} m${!["frontal", "lateral"].includes(formaDePublico(plano)) ? " en algún lado" : ""}: ahí no queda público.`,
     correccion: { texto: `Llevar el público hasta ${hasta.toLocaleString("es-CO")} m`, aplicar: p => { p.publico = hasta; } },
   }];
 }

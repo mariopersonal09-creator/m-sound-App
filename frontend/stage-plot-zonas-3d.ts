@@ -1,4 +1,4 @@
-import { formaDePublico, limitesEncuadre, rectanguloAlrededor, rectangulosPublico, type Plano, type Rectangulo } from "./stage-plot-modelo.ts";
+import { bloquesDeGente, bloquesPreferenciales, limitesEncuadre, publicoALosLados, rectanguloAlrededor, rectangulosPublico, type Plano, type Rectangulo } from "./stage-plot-modelo.ts";
 import { producto, restar, sumar, escalar, type Camara, type Vector } from "./stage-plot-espacio.ts";
 import { conUnidad, descripcionPublico, letraDibujo, rotuloFrente } from "./stage-plot-lienzo.ts";
 import { texto } from "./stage-plot-idioma.ts";
@@ -74,7 +74,7 @@ export function dibujarZonas3d(ctx: CanvasRenderingContext2D, camara: Camara, pl
   if (bloques.length) {
     ctx.beginPath();
     let alguno = false;
-    for (const bloque of bloques) alguno = trazar(ctx, camara, contorno(bloque, z)) || alguno;
+    for (const bloque of bloquesDeGente(plano)) alguno = trazar(ctx, camara, contorno(bloque, z)) || alguno;
     if (alguno) {
       ctx.fillStyle = documento ? "#d6b27a2e" : "#d6b27a1f";
       ctx.fill();
@@ -82,6 +82,14 @@ export function dibujarZonas3d(ctx: CanvasRenderingContext2D, camara: Camara, pl
       ctx.lineWidth = 1.2;
       ctx.stroke();
     }
+  }
+  ctx.beginPath();
+  if (bloquesPreferenciales(plano).map(bloque => trazar(ctx, camara, contorno(bloque, z))).some(Boolean)) {
+    ctx.fillStyle = documento ? "#d6b27a40" : "#d6b27a2b";
+    ctx.fill();
+    ctx.strokeStyle = "#d6b27a99";
+    ctx.lineWidth = 1;
+    ctx.stroke();
   }
   if (base.x0 < 0 || base.y0 < 0 || base.x1 > plano.ancho || base.y1 > plano.fondo) {
     ctx.beginPath();
@@ -102,8 +110,8 @@ export function dibujarZonas3d(ctx: CanvasRenderingContext2D, camara: Camara, pl
  * y todavía dentro del cuadro aunque el público siga más allá.
  */
 function rotulo3d(ctx: CanvasRenderingContext2D, camara: Camara, plano: Plano, bloque: Rectangulo, z: number, documento: boolean): CajaPantalla | undefined {
-  const lateral = formaDePublico(plano) === "lateral", cuadro = limitesEncuadre(plano);
-  const izquierda = plano.ladoPublico === "izquierda";
+  const lateral = publicoALosLados(plano), cuadro = limitesEncuadre(plano);
+  const izquierda = bloque.x1 <= 0;
   const x0 = Math.max(bloque.x0, cuadro.x0), x1 = Math.min(bloque.x1, cuadro.x1), y0 = Math.max(bloque.y0, cuadro.y0), y1 = Math.min(bloque.y1, cuadro.y1);
   // En orden de preferencia. En el frontal, primero a un cuarto del ancho visible: el centro lo ocupa el rótulo FRENTE.
   const anclas: Vector[] = lateral

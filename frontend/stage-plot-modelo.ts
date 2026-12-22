@@ -302,6 +302,7 @@ export function recortarPlano(plano: Plano): Plano {
   return {
     ...plano,
     publico: undefined, formaPublico: undefined, ladoPublico: undefined, anchoPublico: undefined,
+    tipoPublico: undefined, densidadPublico: undefined, pasilloPublico: undefined, preferencial: undefined,
     ladoIzquierdo: undefined, ladoDerecho: undefined, atras: undefined, adelante: undefined,
     ancho: area.ancho,
     fondo: area.fondo,
@@ -341,12 +342,23 @@ export interface Plano {
    * En la forma frontal queda delante (Y negativa); en la lateral, a un costado; alrededor, por los cuatro lados.
    */
   publico?: number;
-  /** Sin este campo el público es frontal. "lateral" es una escena de costado; "alrededor", una escena central (360°). */
-  formaPublico?: "lateral" | "alrededor";
-  /** Costado del público lateral, visto desde el público de frente. Sin este campo, la derecha. */
+  /**
+   * Sin este campo el público es frontal. "lateral" es una escena de costado; "alrededor", una escena central (360°);
+   * "tresLados", una tarima que entra en el público; "esquina", público de frente y a un costado; "dosCostados", a ambos lados.
+   */
+  formaPublico?: Exclude<FormaPublico, "frontal">;
+  /** Costado del público lateral o en esquina, visto desde el público de frente. Sin este campo, la derecha. */
   ladoPublico?: Lado;
-  /** Ancho del bloque de público frontal o lateral, centrado en la tarima. Sin este campo ocupa todo el plano. */
+  /** Ancho del bloque de público frontal, lateral o a dos costados, centrado en la tarima. Sin este campo ocupa todo el plano. */
   anchoPublico?: number;
+  /** Cómo está el público. Sin este campo no se estima el aforo. */
+  tipoPublico?: TipoPublico;
+  /** Personas por metro cuadrado. Sin este campo vale la de referencia del tipo. */
+  densidadPublico?: number;
+  /** Ancho del pasillo que sale del centro de la tarima y parte en dos cada bloque de público. */
+  pasilloPublico?: number;
+  /** Metros de zona preferencial, desde donde empieza el público. */
+  preferencial?: number;
   /** Metros libres a la izquierda de la tarima, donde X es negativa. Los planos de la versión 2 traían un solo `lados` para ambos. */
   ladoIzquierdo?: number;
   /** Metros libres a la derecha de la tarima, donde X pasa del ancho. */
@@ -384,11 +396,20 @@ export const MIN_Z_ESCUCHA = -3;
 
 export const MAX_ANCHO_PUBLICO = 200;
 export type Lado = "izquierda" | "derecha";
-export type FormaPublico = "frontal" | "lateral" | "alrededor";
-export const formasPublico: readonly FormaPublico[] = ["frontal", "lateral", "alrededor"];
+export type FormaPublico = "frontal" | "lateral" | "alrededor" | "tresLados" | "esquina" | "dosCostados";
+export const formasPublico: readonly FormaPublico[] = ["frontal", "lateral", "esquina", "tresLados", "dosCostados", "alrededor"];
+/** Formas en las que se elige el costado y formas cuyo bloque puede ser más angosto que el plano. */
+export const formasConLado: readonly FormaPublico[] = ["lateral", "esquina"];
+export const formasConAncho: readonly FormaPublico[] = ["frontal", "lateral", "dosCostados"];
+
+/** Personas por metro cuadrado de referencia para planear. No es un aforo autorizado: ese lo fija la autoridad del sitio. */
+export const densidades = { dePie: 2, sentado: 1, mesas: 0.6 } as const;
+export type TipoPublico = keyof typeof densidades;
+export const esTipoPublico = (valor: unknown): valor is TipoPublico => typeof valor === "string" && Object.hasOwn(densidades, valor);
+export const MIN_DENSIDAD = 0.1, MAX_DENSIDAD = 6, MAX_PASILLO = 20;
 export const formaDePublico = (plano: Pick<Plano, "formaPublico">): FormaPublico => plano.formaPublico ?? "frontal";
 
-export type Zonas = Pick<Plano, "publico" | "formaPublico" | "ladoPublico" | "anchoPublico" | "ladoIzquierdo" | "ladoDerecho" | "atras" | "adelante">;
+export type Zonas = Pick<Plano, "publico" | "formaPublico" | "ladoPublico" | "anchoPublico" | "tipoPublico" | "densidadPublico" | "pasilloPublico" | "preferencial" | "ladoIzquierdo" | "ladoDerecho" | "atras" | "adelante">;
 type Contorno = Zonas & Pick<Plano, "ancho" | "fondo">;
 /** Rectángulo en los ejes del plano: X de izquierda a derecha, Y desde el frente (negativa hacia el público) hacia el fondo. */
 export type Rectangulo = { x0: number; x1: number; y0: number; y1: number };
@@ -409,39 +430,85 @@ export function rectanguloAlrededor({ ancho, fondo, ladoIzquierdo = 0, ladoDerec
 /**
  * Bloques de la zona de público. El público empieza donde termina el espacio alrededor y llega hasta `publico` metros del borde de la tarima.
  * Frontal: delante, del ancho del plano o de `anchoPublico` centrado. Lateral: a un costado, del fondo del plano o de `anchoPublico` centrado.
- * Alrededor: un anillo por los cuatro lados, en cuatro bloques que no se pisan.
+ * A dos costados: los dos laterales. En las demás formas, un anillo sin los lados que no tienen público. Los bloques no se pisan
+ * y el primero es el principal: el de delante o, si no hay, el primero de los costados.
  */
 export function rectangulosPublico(plano: Contorno): Rectangulo[] {
   const alcance = plano.publico ?? 0;
   if (!alcance) return [];
   const base = rectanguloAlrededor(plano);
-  const { ancho, fondo, anchoPublico } = plano;
-  const forma = formaDePublico(plano);
-  let bloques: Rectangulo[];
-  if (forma === "alrededor") {
-    const x0 = Math.min(base.x0, -alcance), x1 = Math.max(base.x1, ancho + alcance);
-    const y0 = Math.min(base.y0, -alcance), y1 = Math.max(base.y1, fondo + alcance);
-    bloques = [rectangulo(x0, x1, y0, base.y0), rectangulo(x0, x1, base.y1, y1), rectangulo(x0, base.x0, base.y0, base.y1), rectangulo(base.x1, x1, base.y0, base.y1)];
-  } else if (forma === "lateral") {
-    const [y0, y1] = anchoPublico ? [fondo / 2 - anchoPublico / 2, fondo / 2 + anchoPublico / 2] : [base.y0, base.y1];
-    bloques = [plano.ladoPublico === "izquierda" ? rectangulo(Math.min(base.x0, -alcance), base.x0, y0, y1) : rectangulo(base.x1, Math.max(base.x1, ancho + alcance), y0, y1)];
-  } else {
-    const [x0, x1] = anchoPublico ? [ancho / 2 - anchoPublico / 2, ancho / 2 + anchoPublico / 2] : [base.x0, base.x1];
-    bloques = [rectangulo(x0, x1, Math.min(base.y0, -alcance), base.y0)];
-  }
-  return bloques.filter(tieneArea);
+  return bloquesHasta(plano, rectangulo(Math.min(base.x0, -alcance), Math.max(base.x1, plano.ancho + alcance),
+    Math.min(base.y0, -alcance), Math.max(base.y1, plano.fondo + alcance)));
+}
+
+/** Lados de la tarima que tienen público. */
+export function ladosConPublico(plano: Pick<Plano, "formaPublico" | "ladoPublico">) {
+  const forma = formaDePublico(plano), unLado = forma === "lateral" || forma === "esquina", ambos = ["alrededor", "tresLados", "dosCostados"].includes(forma);
+  return {
+    delante: forma !== "lateral" && forma !== "dosCostados",
+    izquierda: ambos || unLado && plano.ladoPublico === "izquierda",
+    derecha: ambos || unLado && plano.ladoPublico !== "izquierda",
+    detras: forma === "alrededor",
+  };
+}
+/** El público queda solo a los costados: el frente de la tarima no le da la cara. */
+export const publicoALosLados = (plano: Pick<Plano, "formaPublico" | "ladoPublico">) => !ladosConPublico(plano).delante;
+
+function bloquesHasta(plano: Contorno, borde: Rectangulo): Rectangulo[] {
+  const base = rectanguloAlrededor(plano), lados = ladosConPublico(plano);
+  const { ancho, fondo } = plano;
+  const anchoPublico = formasConAncho.includes(formaDePublico(plano)) ? plano.anchoPublico : undefined;
+  const [bx0, bx1] = lados.delante && anchoPublico ? [ancho / 2 - anchoPublico / 2, ancho / 2 + anchoPublico / 2] : [base.x0, base.x1];
+  const [by0, by1] = !lados.delante && anchoPublico ? [fondo / 2 - anchoPublico / 2, fondo / 2 + anchoPublico / 2] : [base.y0, base.y1];
+  const x0 = lados.izquierda ? borde.x0 : bx0, x1 = lados.derecha ? borde.x1 : bx1;
+  return [
+    ...(lados.delante ? [rectangulo(x0, x1, borde.y0, base.y0)] : []),
+    ...(lados.detras ? [rectangulo(x0, x1, base.y1, borde.y1)] : []),
+    ...(lados.izquierda ? [rectangulo(borde.x0, base.x0, by0, by1)] : []),
+    ...(lados.derecha ? [rectangulo(base.x1, borde.x1, by0, by1)] : []),
+  ].filter(tieneArea);
+}
+
+/** Parte los bloques con el pasillo que sale del centro de la tarima. */
+function sinPasillo(plano: Contorno, bloques: Rectangulo[]): Rectangulo[] {
+  const medio = (plano.pasilloPublico ?? 0) / 2;
+  if (!medio) return bloques;
+  const base = rectanguloAlrededor(plano), cx = plano.ancho / 2, cy = plano.fondo / 2;
+  return bloques.flatMap(b => b.y1 <= base.y0 || b.y0 >= base.y1
+    ? [rectangulo(b.x0, Math.min(b.x1, cx - medio), b.y0, b.y1), rectangulo(Math.max(b.x0, cx + medio), b.x1, b.y0, b.y1)]
+    : [rectangulo(b.x0, b.x1, b.y0, Math.min(b.y1, cy - medio)), rectangulo(b.x0, b.x1, Math.max(b.y0, cy + medio), b.y1)]).filter(tieneArea);
+}
+
+/** Donde de verdad se ubica la gente: la zona de público sin el pasillo. */
+export const bloquesDeGente = (plano: Contorno) => sinPasillo(plano, rectangulosPublico(plano));
+
+/** Franja preferencial, pegada al comienzo del público y sin el pasillo. */
+export function bloquesPreferenciales(plano: Contorno): Rectangulo[] {
+  const largo = plano.preferencial ?? 0;
+  if (!largo || !rectangulosPublico(plano).length) return [];
+  const base = rectanguloAlrededor(plano), alcance = plano.publico ?? 0;
+  const borde = rectangulo(Math.max(base.x0 - largo, Math.min(base.x0, -alcance)), Math.min(base.x1 + largo, Math.max(base.x1, plano.ancho + alcance)),
+    Math.max(base.y0 - largo, Math.min(base.y0, -alcance)), Math.min(base.y1 + largo, Math.max(base.y1, plano.fondo + alcance)));
+  return sinPasillo(plano, bloquesHasta(plano, borde));
+}
+
+export const densidadDePublico = (plano: Zonas) => plano.tipoPublico ? plano.densidadPublico ?? densidades[plano.tipoPublico] : 0;
+
+/** Personas que caben en la zona según su área y su densidad. No descuenta consola, torres ni otros equipos. */
+export function aforoEstimado(plano: Contorno): number {
+  const area = bloquesDeGente(plano).reduce((suma, r) => suma + (r.x1 - r.x0) * (r.y1 - r.y0), 0);
+  return Math.floor(area * densidadDePublico(plano) + 1e-6);
 }
 
 /**
- * Metros que ocupa el espacio alrededor cuando no deja sitio al público (o, en el anillo, a alguno de sus lados).
+ * Metros que ocupa el espacio alrededor cuando no deja sitio al público (o a alguno de los lados que lo tienen).
  * El público se mide desde la tarima, así que debe llegar más allá de esa medida. Sin problema devuelve 0.
  */
 export function espacioQueTapaPublico(plano: Contorno): number {
   if (!plano.publico) return 0;
   const { ladoIzquierdo = 0, ladoDerecho = 0, atras = 0, adelante = 0 } = plano;
-  const forma = formaDePublico(plano);
-  const ocupado = forma === "alrededor" ? Math.max(ladoIzquierdo, ladoDerecho, atras, adelante)
-    : forma === "lateral" ? (plano.ladoPublico === "izquierda" ? ladoIzquierdo : ladoDerecho) : adelante;
+  const lados = ladosConPublico(plano);
+  const ocupado = Math.max(lados.izquierda ? ladoIzquierdo : 0, lados.derecha ? ladoDerecho : 0, lados.detras ? atras : 0, lados.delante ? adelante : 0);
   return plano.publico <= ocupado ? ocupado : 0;
 }
 
@@ -464,7 +531,8 @@ export const franjaPublico = (base: Rectangulo) => Math.min(4, Math.max(1, 0.15 
 export function limitesEncuadre(plano: Contorno & Partial<Pick<Plano, "elementos">>, conEquipos = false): Rectangulo {
   const base = rectanguloAlrededor(plano), franja = franjaPublico(base);
   // Basta la franja del bloque principal (el de delante en el anillo): las demás repetirían lo mismo y achicarían la tarima.
-  const recortes = rectangulosPublico(plano).slice(0, 1).map(r => rectangulo(Math.max(r.x0, base.x0 - franja), Math.min(r.x1, base.x1 + franja),
+  // Con público a dos costados se ven los dos: con uno solo parecería lateral.
+  const recortes = rectangulosPublico(plano).slice(0, formaDePublico(plano) === "dosCostados" ? 2 : 1).map(r => rectangulo(Math.max(r.x0, base.x0 - franja), Math.min(r.x1, base.x1 + franja),
     Math.max(r.y0, base.y0 - franja), Math.min(r.y1, base.y1 + franja))).filter(tieneArea);
   const limites = limitesPlano(plano);
   const equipos = (conEquipos ? plano.elementos ?? [] : []).map(e => {
@@ -802,18 +870,24 @@ export function leerPlano(contenido: string): Plano {
   const lados = base.lados === undefined ? 0 : numero(base.lados, "El espacio a los lados", 0, MAX_ALREDEDOR);
   const ladoIzquierdo = base.ladoIzquierdo === undefined ? lados : numero(base.ladoIzquierdo, "El espacio a la izquierda", 0, MAX_ALREDEDOR);
   const ladoDerecho = base.ladoDerecho === undefined ? lados : numero(base.ladoDerecho, "El espacio a la derecha", 0, MAX_ALREDEDOR);
-  if (base.formaPublico !== undefined && base.formaPublico !== "frontal" && base.formaPublico !== "lateral" && base.formaPublico !== "alrededor")
-    throw new Error("La forma de la zona de público debe ser frontal, lateral o alrededor.");
-  const formaPublico = base.formaPublico === "lateral" || base.formaPublico === "alrededor" ? base.formaPublico : undefined;
+  const forma = base.formaPublico === undefined ? "frontal" : formasPublico.find(f => f === base.formaPublico);
+  if (!forma) throw new Error("La forma de la zona de público no es válida en esta edición de M-Sound.");
+  const formaPublico = forma === "frontal" ? undefined : forma;
   if (base.ladoPublico !== undefined && base.ladoPublico !== "izquierda" && base.ladoPublico !== "derecha")
-    throw new Error("El lado del público lateral debe ser izquierda o derecha.");
-  const ladoPublico = formaPublico === "lateral" && base.ladoPublico === "izquierda" ? "izquierda" as const : undefined;
-  const anchoPublico = base.anchoPublico === undefined || formaPublico === "alrededor" ? 0 : numero(base.anchoPublico, "El ancho del público", 1, MAX_ANCHO_PUBLICO);
+    throw new Error("El lado del público debe ser izquierda o derecha.");
+  const ladoPublico = formasConLado.includes(forma) && base.ladoPublico === "izquierda" ? "izquierda" as const : undefined;
+  const anchoPublico = base.anchoPublico === undefined || !formasConAncho.includes(forma) ? 0 : numero(base.anchoPublico, "El ancho del público", 1, MAX_ANCHO_PUBLICO);
+  if (base.tipoPublico !== undefined && !esTipoPublico(base.tipoPublico)) throw new Error("El tipo de público debe ser de pie, sentado o en mesas.");
+  const tipoPublico = base.tipoPublico;
+  const densidadPublico = base.densidadPublico === undefined || !tipoPublico ? 0 : numero(base.densidadPublico, "La densidad del público", MIN_DENSIDAD, MAX_DENSIDAD);
+  const pasilloPublico = base.pasilloPublico === undefined ? 0 : numero(base.pasilloPublico, "El pasillo del público", 0, MAX_PASILLO);
+  const preferencial = base.preferencial === undefined ? 0 : numero(base.preferencial, "La zona preferencial", 0, MAX_PUBLICO);
   const atras = base.atras === undefined ? 0 : numero(base.atras, "El espacio de atrás", 0, MAX_ALREDEDOR);
   const adelante = base.adelante === undefined ? 0 : numero(base.adelante, "El espacio de adelante", 0, MAX_ALREDEDOR);
   const alturaEscenario = anterior ? 0.65 : numero(base.alturaEscenario, "La altura de la tarima", 0, 3);
   const zonas: Zonas = { ...(publico ? { publico } : {}), ...(publico && formaPublico ? { formaPublico } : {}), ...(publico && ladoPublico ? { ladoPublico } : {}),
-    ...(publico && anchoPublico ? { anchoPublico } : {}), ...(ladoIzquierdo ? { ladoIzquierdo } : {}), ...(ladoDerecho ? { ladoDerecho } : {}),
+    ...(publico && anchoPublico ? { anchoPublico } : {}), ...(publico && tipoPublico ? { tipoPublico } : {}), ...(publico && densidadPublico ? { densidadPublico } : {}),
+    ...(publico && pasilloPublico ? { pasilloPublico } : {}), ...(publico && preferencial ? { preferencial } : {}), ...(ladoIzquierdo ? { ladoIzquierdo } : {}), ...(ladoDerecho ? { ladoDerecho } : {}),
     ...(atras ? { atras } : {}), ...(adelante ? { adelante } : {}) };
   const { x0, x1, y0, y1 } = limitesPlano({ ancho, fondo, ...zonas });
   const ids = new Set<string>();

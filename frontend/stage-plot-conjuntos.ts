@@ -1,4 +1,5 @@
-import { alturaParalInicial, medidasDBR12 } from "./stage-plot-marcas.ts";
+import { alturaParalInicial, arregloDeModelo, medidasDBR12, medidasDeFabricante } from "./stage-plot-marcas.ts";
+import { aplicarArreglo, arregloInicial, type MontajeArreglo } from "./stage-plot-line-array.ts";
 import { MAX_CANAL, elementoNuevo, planoNuevo, type Elemento, type Plano, type Tipo } from "./stage-plot-modelo.ts";
 
 /** Una pieza de un conjunto, relativa a su ancla: dx a la derecha vista desde el público, dy hacia el fondo. */
@@ -173,6 +174,55 @@ function sistemaPA(plano: Plano, dbr12: boolean): Elemento[] {
     }
   }
   return piezas;
+}
+
+/** Un sistema de PA completo: lo mismo a cada lado del frente de la tarima. */
+export interface SistemaPA {
+  id: string;
+  nombre: string;
+  descripcion: string;
+  sub: string;
+  /** Subgraves apilados por lado. */
+  subs: number;
+  caja: string;
+  /** Sin este campo la caja es de punto y va sobre los subgraves. */
+  arreglo?: { montaje: MontajeArreglo; cajas: number; borde?: number };
+}
+
+export const sistemasPA: SistemaPA[] = [
+  { id: "dbr15-dxs18", nombre: "Compacto Yamaha", descripcion: "2 DBR15 sobre 2 subgraves DXS18.", sub: "Yamaha DXS18", subs: 1, caja: "Yamaha DBR15" },
+  { id: "art745-8004", nombre: "Compacto RCF", descripcion: "2 ART 745-A MK5 sobre 2 SUB 8004-AS.", sub: "RCF SUB 8004-AS", subs: 1, caja: "RCF ART 745-A MK5" },
+  { id: "vrx-apilado", nombre: "JBL VRX apilado", descripcion: "2 × 3 VRX932LAP apiladas sobre 2 VRX918SP.", sub: "JBL VRX918SP", subs: 1, caja: "JBL VRX932LAP", arreglo: { montaje: "apilado", cajas: 3 } },
+  { id: "hdl6-volado", nombre: "Line array pequeño RCF", descripcion: "2 × 6 HDL 6-A voladas y 2 SUB 8004-AS.", sub: "RCF SUB 8004-AS", subs: 1, caja: "RCF HDL 6-A", arreglo: { montaje: "volado", cajas: 6, borde: 5 } },
+  { id: "hdl20-volado", nombre: "Line array mediano RCF", descripcion: "2 × 8 HDL 20-A voladas y 4 SUB 8006-AS.", sub: "RCF SUB 8006-AS", subs: 2, caja: "RCF HDL 20-A", arreglo: { montaje: "volado", cajas: 8, borde: 7 } },
+  { id: "kara-volado", nombre: "Line array L-Acoustics Kara II", descripcion: "2 × 9 Kara II voladas y 4 KS28.", sub: "L-Acoustics KS28", subs: 2, caja: "L-Acoustics Kara II", arreglo: { montaje: "volado", cajas: 9, borde: 7 } },
+  { id: "k2-volado", nombre: "Gran formato L-Acoustics K2", descripcion: "2 × 12 K2 voladas y 6 KS28.", sub: "L-Acoustics KS28", subs: 3, caja: "L-Acoustics K2", arreglo: { montaje: "volado", cajas: 12, borde: 9 } },
+];
+
+/**
+ * Crea el sistema a los dos lados del frente, en espejo y en un solo grupo. Va en el piso, junto a la tarima, cuando el espacio
+ * de los dos lados alcanza; si no, en las esquinas del frente de la tarima.
+ */
+export function crearSistemaPA(sistema: SistemaPA, plano: Plano): Elemento[] {
+  const sub = medidasDeFabricante[sistema.sub], caja = medidasDeFabricante[sistema.caja];
+  const ancho = Math.max(sub.ancho, caja.ancho), separacion = 0.3;
+  const afuera = Math.min(plano.ladoIzquierdo ?? 0, plano.ladoDerecho ?? 0) >= ancho + separacion;
+  const y = Math.min(plano.fondo / 2, sub.fondo / 2 + 0.1), piso = afuera ? 0 - plano.alturaEscenario : 0;
+  const grupo = nombreDeGrupoLibre(plano, sistema.nombre), tres = (n: number) => Math.round(n * 1000) / 1000;
+  const x = tres(afuera ? -(separacion + ancho / 2) : Math.min(plano.ancho / 2, ancho / 2 + 0.1));
+  return ([["izq.", x], ["der.", plano.ancho - x]] as const).flatMap(([lado, px]) => {
+    const comun = { grupo };
+    const subs = Array.from({ length: sistema.subs }, (_, i): Elemento => ({ ...elementoNuevo("sub", tres(px), tres(y)), ...sub, ...comun,
+      z: tres(piso + i * sub.alto), modeloComercial: sistema.sub, rol: "subs", etiqueta: `Sub ${lado}${sistema.subs > 1 ? " " + (i + 1) : ""}` }));
+    const cima = tres(piso + sistema.subs * sub.alto);
+    const principal: Elemento = { ...elementoNuevo(sistema.arreglo ? "lineArray" : "pa", tres(px), tres(y)), ...comun, modeloComercial: sistema.caja, rol: "principal", etiqueta: `PA ${lado}` };
+    if (sistema.arreglo) {
+      principal.arreglo = arregloDeModelo(arregloInicial(sistema.arreglo.montaje, sistema.arreglo.cajas), sistema.caja);
+      aplicarArreglo(principal);
+      principal.z = sistema.arreglo.borde ? Math.max(cima, tres(sistema.arreglo.borde - principal.alto)) : cima;
+    } else Object.assign(principal, caja, { z: cima });
+    return [...subs, principal];
+  });
 }
 
 export interface Escenario {

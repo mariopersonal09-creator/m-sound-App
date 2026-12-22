@@ -4,9 +4,9 @@ import {
   AREA_MINIMA, areaValida, girarGrupo, planoNuevo, planoVisible, recortarPlano, salidaNueva, esTipoSalida, tipos, tiposSalida, type Elemento, type Entrada, type GrupoEquipo, type Plano, type Tipo,
   estaturaInicial, posturaDeMusico, tieneMusico, zDeApoyo, nombreReferencia,
   aparienciaCompleta, aparienciaInicial, aparienciasRapidas, coloresCabello, coloresZapatos, disenosMusico, estilosCabello, expresiones, formasRostro, gorros, prendas, siluetas, tonosPiel,
-  type Apariencia, type PuntoEscucha, espacioQueTapaPublico, formaDePublico, type Zonas, recortarTexto,
+  type Apariencia, type PuntoEscucha, enEscenario, densidadDePublico, densidades, espacioQueTapaPublico, esTipoPublico, formaDePublico, formasConAncho, formasConLado, formasPublico, type Zonas, recortarTexto,
 } from "./stage-plot-modelo.ts";
-import { coordenadasEscenario, conUnidad as medidaConUnidad, dibujarPlano, distanciaEntre, type Medicion, elementoEnPunto, elementosEnRectangulo, dimensionesDelPlano, manijaGiro, metros, usarUnidad, vistaPlano } from "./stage-plot-lienzo.ts";
+import { coordenadasEscenario, conUnidad as medidaConUnidad, dibujarPlano, distanciaEntre, type Medicion, elementoEnPunto, elementosEnRectangulo, dimensionesDelPlano, manijaGiro, textoAforo, metros, usarUnidad, vistaPlano } from "./stage-plot-lienzo.ts";
 import { acercarCamara, aplicarCamara, camaraEncuadrada, centroYDistancia, factorDeRueda, limitarCamara, rectanguloEntre, zoomMaximo, zoomMinimo, type Punto2d } from "./stage-plot-camara-2d.ts";
 import { agruparSeleccion, bloqueDeSeleccion, duplicarSeleccion, eliminarSeleccion, moverSeleccion, ordenarSeleccion, unidadesDeSeleccion, type Alineacion, type Eje } from "./stage-plot-seleccion.ts";
 import { ajustesCableado, filasDePatch, MAX_PUERTO, puertoDisponible, soltarPatchSinCaja } from "./stage-plot-cableado.ts";
@@ -23,9 +23,9 @@ import { ajustesDeEnergia, cargasPorCircuito, vatiosTotales } from "./stage-plot
 import { Historial } from "./stage-plot-historial.ts";
 import { VisorStage3d } from "./stage-plot-visor.ts";
 import { cargarFotos, cargarFotosPropias, creditosDeFotos, fotoDeEquipo, type CreditoFoto } from "./stage-plot-simbolos.ts";
-import { conjuntos, crearConjunto, escenarios, planoDeEscenario } from "./stage-plot-conjuntos.ts";
+import { conjuntos, crearConjunto, crearSistemaPA, escenarios, planoDeEscenario, sistemasPA } from "./stage-plot-conjuntos.ts";
 import { nombreRiderEnIngles, elementoBackline, inventarioRider, listasBackline, referenciaDeEquipo } from "./stage-plot-backline.ts";
-import { alturaParalInicial, catalogoComercial, conParal, esDBR12, fichaComercial, medidasDBR12, medidasDeFabricante, nombreComercial } from "./stage-plot-marcas.ts";
+import { alturaParalInicial, arregloDeModelo, catalogoComercial, conParal, esDBR12, fichaComercial, medidasDBR12, medidasDeFabricante, nombreComercial } from "./stage-plot-marcas.ts";
 import { LIMITE_FICHA, leerFicha, proponerFicha, type FichaMusico } from "./stage-plot-ficha.ts";
 import { EquipoSinCatalogo, prepararAdiciones } from "./stage-plot-asistente.ts";
 import { encajeDeMezcla, esHallazgoDeCanales, paresEncimados, resumenRevision, revisarPlano, type Gravedad, type Hallazgo, type ParEncimado } from "./stage-plot-revision.ts";
@@ -50,6 +50,10 @@ const ladoDerecho = control<HTMLInputElement>("derecha-plano");
 const formaPublico = control<HTMLSelectElement>("forma-publico");
 const ladoPublico = control<HTMLSelectElement>("lado-publico");
 const anchoPublico = control<HTMLInputElement>("ancho-publico");
+const tipoPublico = control<HTMLSelectElement>("tipo-publico");
+const densidadPublico = control<HTMLInputElement>("densidad-publico");
+const pasilloPublico = control<HTMLInputElement>("pasillo-publico");
+const preferencialPublico = control<HTMLInputElement>("preferencial-publico");
 const atras = control<HTMLInputElement>("atras-plano");
 const adelante = control<HTMLInputElement>("adelante-plano");
 const rejilla = control<HTMLInputElement>("ajustar-rejilla");
@@ -1027,6 +1031,7 @@ function refrescarPlano() {
 
 function actualizarMedidas() {
   control("medidas-plano").textContent = dimensionesDelPlano(plano);
+  mostrarAforo();
 }
 
 function poderReemplazar() {
@@ -1913,6 +1918,15 @@ for (const conjunto of conjuntos) {
   }));
 }
 
+for (const sistema of sistemasPA) {
+  const muestra = () => Object.assign(planoNuevo(), { ancho: 6, fondo: 2.5, elementos: crearSistemaPA(sistema, { ...planoNuevo(), ancho: 6, fondo: 2.5 }) });
+  control("lista-sistemas-pa").append(tarjeta(sistema.nombre, sistema.descripcion, miniatura(muestra), () => {
+    const nuevos = crearSistemaPA(sistema, plano);
+    insertarVarios(nuevos);
+    if (plano.elementos.includes(nuevos[0])) avisar(`${sistema.nombre}: ${nuevos.length} equipos en el grupo «${nuevos[0].grupo}», ${enEscenario(plano, nuevos[0].x, nuevos[0].y) ? "en las esquinas de la tarima" : "en el piso, a los lados de la tarima"}.`);
+  }));
+}
+
 for (const escenario of escenarios) {
   control("lista-escenarios").append(tarjeta(escenario.nombre, escenario.descripcion,
     miniatura(() => planoDeEscenario(escenario)), () => {
@@ -2039,6 +2053,12 @@ function ajustarPlano(cambiar: () => void) {
   return { equipos, escuchaFuera };
 }
 
+/** El aforo depende también de la tarima y del espacio alrededor. */
+function mostrarAforo() {
+  const aforo = textoAforo(plano);
+  control("aforo-publico").textContent = plano.tipoPublico ? `Aforo ${aforo || "0 personas"}. Estimado por área, sin descontar equipos; no reemplaza el aforo autorizado.` : "";
+}
+
 /** Las medidas siguen escritas al apagar una zona, para recuperarlas al encenderla de nuevo. */
 function sincronizarZonas() {
   publicoActivo.checked = Boolean(plano.publico);
@@ -2046,14 +2066,20 @@ function sincronizarZonas() {
   const forma = formaDePublico(plano);
   for (const campo of document.querySelectorAll<HTMLElement>(".campo-publico")) campo.hidden = !plano.publico;
   control("campo-publico").hidden = !plano.publico;
-  for (const campo of document.querySelectorAll<HTMLElement>(".campo-publico-lado")) campo.hidden = !plano.publico || forma !== "lateral";
-  for (const campo of document.querySelectorAll<HTMLElement>(".campo-publico-ancho")) campo.hidden = !plano.publico || forma === "alrededor";
+  for (const campo of document.querySelectorAll<HTMLElement>(".campo-publico-lado")) campo.hidden = !plano.publico || !formasConLado.includes(forma);
+  for (const campo of document.querySelectorAll<HTMLElement>(".campo-publico-ancho")) campo.hidden = !plano.publico || !formasConAncho.includes(forma);
+  for (const campo of document.querySelectorAll<HTMLElement>(".campo-publico-densidad")) campo.hidden = !plano.publico || !plano.tipoPublico;
   if (plano.publico) {
     publico.value = String(plano.publico);
     formaPublico.value = forma;
     ladoPublico.value = plano.ladoPublico ?? "derecha";
     anchoPublico.value = String(plano.anchoPublico ?? 0);
+    tipoPublico.value = plano.tipoPublico ?? "";
+    if (plano.tipoPublico) densidadPublico.value = String(densidadDePublico(plano));
+    pasilloPublico.value = String(plano.pasilloPublico ?? 0);
+    preferencialPublico.value = String(plano.preferencial ?? 0);
   }
+  mostrarAforo();
   const alrededor = Boolean(plano.ladoIzquierdo || plano.ladoDerecho || plano.atras || plano.adelante);
   alrededorActivo.checked = alrededor;
   alrededorActivo.setAttribute("aria-checked", String(alrededor));
@@ -2092,16 +2118,23 @@ publicoActivo.addEventListener("change", () => {
 
 /** Medidas del público tal como están escritas en sus campos. */
 function zonaPublicoDeCampos(): Partial<Zonas> {
-  const forma = formaPublico.value;
+  const forma = formasPublico.find(f => f === formaPublico.value) ?? "frontal";
+  const tipo = esTipoPublico(tipoPublico.value) ? tipoPublico.value : undefined;
+  const densidad = densidadPublico.valueAsNumber;
   return {
     publico: publico.valueAsNumber,
-    formaPublico: forma === "lateral" || forma === "alrededor" ? forma : undefined,
-    ladoPublico: forma === "lateral" && ladoPublico.value === "izquierda" ? "izquierda" : undefined,
-    anchoPublico: forma !== "alrededor" && anchoPublico.valueAsNumber >= 1 ? anchoPublico.valueAsNumber : undefined,
+    formaPublico: forma === "frontal" ? undefined : forma,
+    ladoPublico: formasConLado.includes(forma) && ladoPublico.value === "izquierda" ? "izquierda" : undefined,
+    anchoPublico: formasConAncho.includes(forma) && anchoPublico.valueAsNumber >= 1 ? anchoPublico.valueAsNumber : undefined,
+    tipoPublico: tipo,
+    // Solo se guarda la densidad escrita a mano; la de referencia depende del tipo.
+    densidadPublico: tipo && densidad !== densidades[tipo] ? densidad : undefined,
+    pasilloPublico: pasilloPublico.valueAsNumber,
+    preferencial: preferencialPublico.valueAsNumber,
   };
 }
 
-for (const campo of [publico, anchoPublico, formaPublico, ladoPublico]) campo.addEventListener("change", () => {
+for (const campo of [publico, anchoPublico, formaPublico, ladoPublico, tipoPublico, densidadPublico, pasilloPublico, preferencialPublico]) campo.addEventListener("change", () => {
   if (campo instanceof HTMLInputElement && !campo.validity.valid) {
     sincronizarZonas();
     avisar(`Ingresa una medida entre ${campo.min} y ${campo.max} m, con hasta dos decimales.`, true);
@@ -2112,6 +2145,8 @@ for (const campo of [publico, anchoPublico, formaPublico, ladoPublico]) campo.ad
     avisar("El ancho del público va de 1 a 200 m; con 0 ocupa todo el plano.", true);
     return;
   }
+  // Cada tipo empieza con su densidad de referencia.
+  if (campo === tipoPublico && esTipoPublico(tipoPublico.value)) densidadPublico.value = String(densidades[tipoPublico.value]);
   const medidas = zonaPublicoDeCampos();
   if (!confirmarReduccion(conZonas(medidas))) {
     sincronizarZonas();
@@ -2149,7 +2184,7 @@ for (const [campo, zona] of [[ladoIzquierdo, "ladoIzquierdo"], [ladoDerecho, "la
   cambiarZonas({ [zona]: campo.valueAsNumber }, "Zona alrededor de la tarima");
 });
 
-const camposZona = ["publico", "formaPublico", "ladoPublico", "anchoPublico", "ladoIzquierdo", "ladoDerecho", "atras", "adelante"] as const;
+const camposZona = ["publico", "formaPublico", "ladoPublico", "anchoPublico", "tipoPublico", "densidadPublico", "pasilloPublico", "preferencial", "ladoIzquierdo", "ladoDerecho", "atras", "adelante"] as const;
 
 function cambiarZonas(medidas: Partial<Zonas>, nombreZona: string) {
   const { equipos, escuchaFuera } = ajustarPlano(() => {
@@ -2158,8 +2193,8 @@ function cambiarZonas(medidas: Partial<Zonas>, nombreZona: string) {
       if (nuevo[zona] !== undefined) Object.assign(plano, { [zona]: nuevo[zona] });
       else delete plano[zona];
     }
-    // Sin público no se guardan su forma, lado ni ancho.
-    if (!plano.publico) { delete plano.formaPublico; delete plano.ladoPublico; delete plano.anchoPublico; }
+    // Sin público no se guarda nada de él.
+    if (!plano.publico) for (const zona of camposZona.slice(1, 8)) delete plano[zona];
   });
   sincronizarZonas();
   if (poniendoCota) activarCota(false);
@@ -2173,7 +2208,7 @@ function cambiarZonas(medidas: Partial<Zonas>, nombreZona: string) {
   repintar();
   const movidos = [equipos ? `${equipos} equipo(s)` : "", escuchaFuera ? "el punto de escucha" : ""].filter(Boolean).join(" y ");
   const tapado = espacioQueTapaPublico(plano);
-  const sinSitio = tapado ? ` El espacio alrededor ocupa ${metros(tapado)} m y no deja sitio al público${formaDePublico(plano) === "alrededor" ? " en todos los lados" : ""}: escribe más de ${metros(tapado)} en «Hasta».` : "";
+  const sinSitio = tapado ? ` El espacio alrededor ocupa ${metros(tapado)} m y no deja sitio al público${!["frontal", "lateral"].includes(formaDePublico(plano)) ? " en todos sus lados" : ""}: escribe más de ${metros(tapado)} en «Hasta».` : "";
   persistir(movidos || sinSitio ? `${movidos ? `${nombreZona} ${Object.values(medidas).some(Boolean) ? "cambiada" : "quitada"}. Se movió a su borde: ${movidos}. Revisa los retardos; puedes deshacerlo.` : "Borrador guardado."}${sinSitio}` : undefined);
 }
 
@@ -2181,7 +2216,7 @@ function aplicarMedidasDelModelo(elemento: Elemento) {
   if (esDBR12(elemento)) Object.assign(elemento, medidasDBR12, { alturaSoporte: alturaParalInicial });
   const medidas = elemento.modeloComercial ? medidasDeFabricante[elemento.modeloComercial] : undefined;
   if (!medidas) return;
-  if (elemento.arreglo) cambiarArreglo(elemento, { ...elemento.arreglo, caja: { ...medidas } });
+  if (elemento.arreglo) cambiarArreglo(elemento, arregloDeModelo(elemento.arreglo, elemento.modeloComercial!));
   else Object.assign(elemento, medidas);
 }
 

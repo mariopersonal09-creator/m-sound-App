@@ -1,4 +1,4 @@
-import { formaDePublico, limitesEncuadre, limitesPlano, musicoVisible, rectangulosPublico, rectanguloAlrededor, tieneZonas, tipos, type AreaImpresion, type Elemento, type Plano } from "./stage-plot-modelo.ts";
+import { aforoEstimado, bloquesDeGente, bloquesPreferenciales, densidadDePublico, formaDePublico, formasConAncho, formasConLado, publicoALosLados, limitesEncuadre, limitesPlano, musicoVisible, rectangulosPublico, rectanguloAlrededor, tieneZonas, tipos, type AreaImpresion, type Elemento, type Plano } from "./stage-plot-modelo.ts";
 import { contiene, giroZ, type Vector } from "./stage-plot-espacio.ts";
 import { colorDePlano, fotoDeEquipo, fotoEnVista, orientables } from "./stage-plot-simbolos.ts";
 import { dibujarSimbolo, esEstructura, marcoDeMusico, minimoVisualPlanta, tamanoDeSimbolo } from "./stage-plot-planta.ts";
@@ -39,18 +39,39 @@ export const conUnidad = (valor: number) => (unidadVista === "ft" ? piesPulgadas
 export const dimensionesDelPlano = (plano: Plano, enDocumento = false) => (unidadVista === "ft"
   ? `${piesPulgadas(plano.ancho)} × ${piesPulgadas(plano.fondo)} · ${texto("tarima", enDocumento)} ${piesPulgadas(plano.alturaEscenario)}`
   : `${metros(plano.ancho)} × ${metros(plano.fondo)} m · ${texto("tarima", enDocumento)} ${metros(plano.alturaEscenario)} m`) + (["publico", "ladoIzquierdo", "ladoDerecho", "atras", "adelante"] as const).map(zona => plano[zona] && (zona !== "publico" || rectangulosPublico(plano).length)
-    ? ` · ${texto(zona, enDocumento)}${zona === "publico" ? " " + descripcionPublico(plano, enDocumento) : ""} ${conUnidad(plano[zona])}` : "").join("");
+    ? ` · ${texto(zona, enDocumento)}${zona === "publico" ? " " + descripcionPublico(plano, enDocumento) : ""} ${conUnidad(plano[zona])}${zona === "publico" ? detallePublico(plano, enDocumento) : ""}` : "").join("");
 
 /** Rótulo del borde frontal. Con público lateral el frente no da al público, y no debe decirlo. */
 export const rotuloFrente = (plano: Plano, enDocumento = false) =>
-  texto(plano.publico && formaDePublico(plano) === "lateral" ? "frenteSolo" : "frente", enDocumento);
+  texto(plano.publico && publicoALosLados(plano) ? "frenteSolo" : "frente", enDocumento);
+
+const nombresDeForma = {
+  frontal: "publicoFrontal", lateral: "publicoLateral", alrededor: "publicoAlrededor",
+  esquina: "publicoEsquina", tresLados: "publicoTresLados", dosCostados: "publicoDosCostados",
+} as const;
+
+/** «≈ 480 personas». Pasa de 100 redondeado a decenas: es una estimación por área. */
+export function textoAforo(plano: Plano, enDocumento = false) {
+  const personas = aforoEstimado(plano);
+  return personas ? `≈ ${metros(personas > 100 ? Math.round(personas / 10) * 10 : personas)} ${texto("personas", enDocumento)}` : "";
+}
+
+/** Lo que se sabe del público además de su tamaño, listo para seguir a la medida: « · de pie · pasillo 2 m · ≈ 480 personas». */
+export function detallePublico(plano: Plano, enDocumento = false) {
+  return [
+    plano.tipoPublico ? texto(plano.tipoPublico, enDocumento) : "",
+    plano.pasilloPublico ? `${texto("pasillo", enDocumento)} ${conUnidad(plano.pasilloPublico)}` : "",
+    plano.preferencial ? `${texto("preferencial", enDocumento)} ${conUnidad(plano.preferencial)}` : "",
+    textoAforo(plano, enDocumento),
+  ].filter(Boolean).map(parte => " · " + parte).join("");
+}
 
 /** «frontal», «lateral derecha» o «alrededor (360°)», con el ancho del bloque si se dio. */
 export function descripcionPublico(plano: Plano, enDocumento = false) {
   const forma = formaDePublico(plano);
-  const nombre = texto(forma === "lateral" ? "publicoLateral" : forma === "alrededor" ? "publicoAlrededor" : "publicoFrontal", enDocumento);
-  const lado = forma === "lateral" ? " " + texto(plano.ladoPublico === "izquierda" ? "ladoIzquierdo" : "ladoDerecho", enDocumento) : "";
-  const ancho = plano.anchoPublico && forma !== "alrededor" ? ` ${conUnidad(plano.anchoPublico)} ×` : "";
+  const nombre = texto(nombresDeForma[forma], enDocumento);
+  const lado = formasConLado.includes(forma) ? " " + texto(plano.ladoPublico === "izquierda" ? "ladoIzquierdo" : "ladoDerecho", enDocumento) : "";
+  const ancho = plano.anchoPublico && formasConAncho.includes(forma) ? ` ${conUnidad(plano.anchoPublico)} ×` : "";
   return `${nombre}${lado}${ancho} ${texto("hasta", enDocumento)}`;
 }
 
@@ -250,8 +271,14 @@ function zonasDelPlano(ctx: CanvasRenderingContext2D, vista: Vista, plano: Plano
   // El público lleva un tono propio para leerse aparte del espacio de trabajo.
   ctx.fillStyle = exportado ? "#fbf5ea" : "#1d1913";
   ctx.beginPath();
-  bloques.forEach(trazar);
+  bloquesDeGente(plano).forEach(trazar);
   ctx.fill();
+  const preferenciales = bloquesPreferenciales(plano);
+  ctx.fillStyle = exportado ? "#f3e3c6" : "#2c2415";
+  ctx.beginPath();
+  preferenciales.forEach(trazar);
+  ctx.fill();
+  marcasDePublico(ctx, vista, plano, exportado);
   ctx.save();
   ctx.beginPath();
   [base, ...bloques].forEach(trazar);
@@ -295,7 +322,43 @@ function zonasDelPlano(ctx: CanvasRenderingContext2D, vista: Vista, plano: Plano
   ctx.strokeStyle = exportado ? "#b0864a" : "#8c7350";
   ctx.beginPath();
   bloques.forEach(trazar);
+  if (plano.pasilloPublico) bloquesDeGente(plano).forEach(trazar);
+  preferenciales.forEach(trazar);
   ctx.stroke();
+  // El nombre va en la franja de delante, a la izquierda: el centro lo ocupa el rótulo FRENTE.
+  const franja = preferenciales.find(r => r.y1 <= base.y0);
+  const rotulo = texto("preferencial", exportado).toLocaleUpperCase("es");
+  ctx.font = `600 11px ${letraDibujo(exportado)}`;
+  if (franja && (franja.y1 - franja.y0) * escala > 44 && (franja.x1 - franja.x0) * escala > ctx.measureText(rotulo).width + 12) {
+    ctx.textAlign = "left";
+    ctx.fillStyle = exportado ? "#8a5a1a" : "#d6b27a";
+    ctx.fillText(rotulo, px(Math.max(franja.x0, base.x0)) + 6, py(franja.y0) - 6);
+  }
+  ctx.restore();
+}
+
+/** Trama que distingue público de pie (puntos), sentado (sillas) y en mesas (círculos). Es un dibujo de textura, no una silla por persona. */
+function marcasDePublico(ctx: CanvasRenderingContext2D, vista: Vista, plano: Plano, exportado: boolean) {
+  const tipo = plano.tipoPublico;
+  if (!tipo) return;
+  const { izquierda, escala } = vista, frente = vista.arriba + vista.alto, bloques = bloquesDeGente(plano);
+  const area = bloques.reduce((suma, r) => suma + (r.x1 - r.x0) * (r.y1 - r.y0), 0) * escala * escala;
+  // Con el público muy grande o muy cerca, la trama se abre para no dibujar miles de marcas.
+  const paso = Math.max(tipo === "mesas" ? 30 : 15, escala / Math.sqrt(densidadDePublico(plano)) * (tipo === "mesas" ? 2 : 1), Math.sqrt(area / 5000));
+  ctx.save();
+  ctx.fillStyle = ctx.strokeStyle = exportado ? "#d9c29a" : "#574a33";
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  for (const r of bloques) {
+    const x0 = izquierda + r.x0 * escala, x1 = izquierda + r.x1 * escala, y0 = frente - r.y1 * escala, y1 = frente - r.y0 * escala;
+    const columnas = Math.floor((x1 - x0) / paso), filas = Math.floor((y1 - y0) / paso);
+    for (let i = 0; i < columnas; i++) for (let j = 0; j < filas; j++) {
+      const x = x0 + (x1 - x0) * (i + 0.5) / columnas, y = y0 + (y1 - y0) * (j + 0.5) / filas;
+      if (tipo === "sentado") ctx.rect(x - 2.5, y - 2, 5, 4);
+      else { const radio = tipo === "mesas" ? 6 : 1.7; ctx.moveTo(x + radio, y); ctx.arc(x, y, radio, 0, Math.PI * 2); }
+    }
+  }
+  if (tipo === "mesas") ctx.stroke(); else ctx.fill();
   ctx.restore();
 }
 
@@ -315,14 +378,15 @@ export function rotuloPublico(ctx: CanvasRenderingContext2D, vista: Vista, plano
   const recortado = pantalla.some(r => r.x < 0 || r.y < 0 || r.x + r.ancho > anchoLienzo || r.y + r.alto > altoLienzo);
   const titulo = texto("publico", exportado).toLocaleUpperCase("es");
   const largo = `${titulo} · ${descripcionPublico(plano, exportado)} ${conUnidad(plano.publico ?? 0)}`, corto = `${titulo} · ${conUnidad(plano.publico ?? 0)}`;
-  const lateral = formaDePublico(plano) === "lateral";
+  const conAforo = textoAforo(plano, exportado) ? `${largo} · ${textoAforo(plano, exportado)}` : largo;
+  const lateral = publicoALosLados(plano);
   // El público lateral suele verse como una franja alta y angosta: ahí el rótulo va en vertical.
   const vertical = lateral && visible.y1 - visible.y > visible.x1 - visible.x;
   const disponible = (vertical ? visible.y1 - visible.y : visible.x1 - visible.x) - 8;
   ctx.save();
   ctx.font = `700 ${exportado ? 13 : 12}px ${letraDibujo(exportado)}`;
   // Sin achicar la letra: si el texto completo no cabe en lo visible, va el corto; si tampoco, no se rotula.
-  const nombre = ctx.measureText(largo).width <= disponible ? largo : corto;
+  const nombre = [conAforo, largo].find(t => ctx.measureText(t).width <= disponible) ?? corto;
   const anchoNombre = ctx.measureText(nombre).width;
   ctx.font = `${exportado ? 12 : 11}px ${letraDibujo(exportado)}`;
   const avisoLargo = texto("fueraDeCuadro", exportado);
@@ -334,7 +398,7 @@ export function rotuloPublico(ctx: CanvasRenderingContext2D, vista: Vista, plano
   if ((vertical ? visible.x1 - visible.x : visible.y1 - visible.y) < alto + 4) return;
   if (vertical) {
     // Centrado en la franja, lejos del borde de la tarima.
-    const x = plano.ladoPublico === "izquierda" ? visible.x + 4 : visible.x1 - 4 - alto;
+    const x = bloques[0].x1 <= 0 ? visible.x + 4 : visible.x1 - 4 - alto;
     return { caja: { x, y: (visible.y + visible.y1) / 2 - ancho / 2, ancho: alto, alto: ancho }, nombre, aviso, vertical };
   }
   // Pegado al borde lejano de lo visible: lejos de la tarima y de sus rótulos.

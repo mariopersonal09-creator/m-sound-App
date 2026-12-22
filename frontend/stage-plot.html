@@ -29,10 +29,20 @@
       <label>Fondo (m)<input id="fondo-plano" type="number" min="1" max="100" step="0.01" required></label>
       <label>Altura tarima (m)<input id="altura-plano" type="number" min="0" max="3" step="0.01" required></label>
       <label class="casilla plot-interruptor" title="Espacio delante de la tarima para refuerzos y punto de escucha. Ahí Y es negativa."><input id="publico-activo" type="checkbox" role="switch" aria-checked="false"> Zona de público</label>
-      <label class="campo-publico" hidden title="Frontal: delante de la tarima. Lateral: escena de costado, con el público a un lado. Alrededor: escena central, con público por los cuatro lados.">Forma del público<select id="forma-publico"><option value="frontal">Frontal</option><option value="lateral">Lateral (escena de costado)</option><option value="alrededor">Alrededor (360°)</option></select></label>
+      <label class="campo-publico" hidden title="Frontal: delante de la tarima. Lateral: escena de costado, con el público a un lado. Frente y un costado: tarima en una esquina. Tres lados: tarima que entra en el público. Ambos costados: público enfrentado, con la tarima en medio. Alrededor: escena central, con público por los cuatro lados.">Forma del público<select id="forma-publico"><option value="frontal">Frontal</option><option value="lateral">Lateral (escena de costado)</option><option value="esquina">Frente y un costado (esquina)</option><option value="tresLados">Tres lados (frente y costados)</option><option value="dosCostados">Ambos costados</option><option value="alrededor">Alrededor (360°)</option></select></label>
       <label class="campo-publico campo-publico-lado" hidden>Lado del público<select id="lado-publico"><option value="derecha">Derecha</option><option value="izquierda">Izquierda</option></select></label>
       <label id="campo-publico" class="campo-publico" hidden title="Distancia desde el borde de la tarima hasta el final del público.">Hasta (m desde la tarima)<input id="publico-plano" type="number" min="0.01" max="100" step="0.01" value="20" required></label>
       <label class="campo-publico campo-publico-ancho" hidden title="Ancho del bloque de público, centrado en la tarima. 0 ocupa todo el plano.">Ancho del público (m, 0 = todo)<input id="ancho-publico" type="number" min="0" max="200" step="0.01" value="0" required></label>
+      <label class="campo-publico" hidden title="Cómo está el público. Sirve para dibujarlo en planta y estimar el aforo.">Tipo de público<select id="tipo-publico"><option value="">Sin definir</option><option value="dePie">De pie</option><option value="sentado">Sentado (sillas)</option><option value="mesas">En mesas</option></select></label>
+      <details class="campo-publico plot-publico-mas" hidden>
+        <summary>Más opciones de público</summary>
+        <div>
+          <label class="campo-publico campo-publico-densidad" hidden title="Personas por metro cuadrado. Trae un valor de referencia: ajústalo a tu evento.">Personas por m²<input id="densidad-publico" type="number" min="0.1" max="6" step="0.05" value="2" required></label>
+          <label title="Pasillo que sale del centro de la tarima y parte el público en dos. 0 = sin pasillo.">Pasillo central (m)<input id="pasillo-publico" type="number" min="0" max="20" step="0.01" value="0" required></label>
+          <label title="Metros de zona preferencial o VIP, desde donde empieza el público. 0 = sin zona preferencial.">Zona preferencial (m)<input id="preferencial-publico" type="number" min="0" max="100" step="0.01" value="0" required></label>
+        </div>
+      </details>
+      <output id="aforo-publico" class="campo-publico-densidad plot-aforo" hidden></output>
       <label class="casilla plot-interruptor" title="Espacio alrededor de la tarima para torres, PA, subs, vallas, estructuras o generador. Se apoyan en el piso del recinto."><input id="alrededor-activo" type="checkbox" role="switch" aria-checked="false"> Alrededor de la tarima</label>
       <label class="campo-alrededor" hidden>Espacio a la izquierda (m)<input id="izquierda-plano" type="number" min="0" max="50" step="0.01" value="3" required></label>
       <label class="campo-alrededor" hidden>Espacio a la derecha (m)<input id="derecha-plano" type="number" min="0" max="50" step="0.01" value="3" required></label>
@@ -191,6 +201,9 @@
         <div id="vista-conjuntos" role="tabpanel" aria-labelledby="pestana-conjuntos" hidden>
           <p class="sub plot-ayuda-tarjetas">Un clic agrega el conjunto completo, agrupado y con canales libres. Se mueve como una sola pieza.</p>
           <div id="lista-conjuntos" class="plot-tarjetas"></div>
+          <h3 class="plot-subtitulo-tarjetas">Sistemas de PA completos</h3>
+          <p class="sub plot-ayuda-tarjetas">Quedan en espejo a los dos lados del frente: en el piso si hay espacio a los lados, o en las esquinas de la tarima. Es un esquema de ubicación, no un plano de rigging.</p>
+          <div id="lista-sistemas-pa" class="plot-tarjetas"></div>
         </div>
         <div id="vista-escenarios" role="tabpanel" aria-labelledby="pestana-escenarios" hidden>
           <p class="sub plot-ayuda-tarjetas">Reemplaza el plano por un montaje listo para ajustar. Guarda antes tu plano si lo quieres conservar.</p>

@@ -1,4 +1,4 @@
-import { etiquetaElemento, leerPlano, tieneMusico, tiposSalida, type Elemento, type Plano } from "./stage-plot-modelo.ts";
+import { densidadDePublico, etiquetaElemento, formaDePublico, formasConLado, leerPlano, tieneMusico, tiposSalida, type Elemento, type Plano } from "./stage-plot-modelo.ts";
 
 export const estadosVersion = { borrador: "Borrador", enviada: "Enviada", aprobada: "Aprobada" } as const;
 export type EstadoVersion = keyof typeof estadosVersion;
@@ -59,7 +59,7 @@ const camposPlano: Record<string, string> = {
   cotas: "cotas", ocultarCotas: "visibilidad de las cotas", cableado: "cableado y stage box",
 };
 const tratadosElemento = new Set(["id", "x", "y", "z", "giro", "ancho", "fondo", "alto", "etiqueta", "modeloComercial", "entradas", "grupo", "vatios", "circuito", "notas", "musico", "alturaSoporte"]);
-const tratadosPlano = new Set(["formato", "version", "nombre", "ancho", "fondo", "alturaEscenario", "publico", "formaPublico", "ladoPublico", "anchoPublico", "ladoIzquierdo", "ladoDerecho", "atras", "adelante", "elementos", "salidas", "energia", "retardos", "notas", "rider", "mostrarMusicos"]);
+const tratadosPlano = new Set(["formato", "version", "nombre", "ancho", "fondo", "alturaEscenario", "publico", "formaPublico", "ladoPublico", "anchoPublico", "tipoPublico", "densidadPublico", "pasilloPublico", "preferencial", "ladoIzquierdo", "ladoDerecho", "atras", "adelante", "elementos", "salidas", "energia", "retardos", "notas", "rider", "mostrarMusicos"]);
 
 function otrosCampos(anterior: object, actual: object, tratados: Set<string>, nombres: Record<string, string>): string[] {
   const a = anterior as Record<string, unknown>, b = actual as Record<string, unknown>;
@@ -83,10 +83,15 @@ export function compararPlanos(anterior: Plano, actual: Plano): string[] {
     cambios.push(`Escenario: ${n(anterior.ancho)} × ${n(anterior.fondo)} m, tarima ${n(anterior.alturaEscenario)} m → ${n(actual.ancho)} × ${n(actual.fondo)} m, tarima ${n(actual.alturaEscenario)} m.`);
   }
   if ((anterior.publico ?? 0) !== (actual.publico ?? 0)) cambios.push(`Zona de público: ${n(anterior.publico ?? 0)} m → ${n(actual.publico ?? 0)} m.`);
-  const forma = (p: Plano) => p.formaPublico === "lateral" ? `lateral ${p.ladoPublico === "izquierda" ? "izquierda" : "derecha"}` : p.formaPublico ?? "frontal";
+  const nombresForma = { frontal: "frontal", lateral: "lateral", alrededor: "alrededor", esquina: "de frente y a la", tresLados: "por tres lados", dosCostados: "a ambos costados" };
+  const forma = (p: Plano) => nombresForma[formaDePublico(p)] + (formasConLado.includes(formaDePublico(p)) ? ` ${p.ladoPublico === "izquierda" ? "izquierda" : "derecha"}` : "");
   if (forma(anterior) !== forma(actual)) cambios.push(`Forma del público: ${forma(anterior)} → ${forma(actual)}.`);
   if ((anterior.anchoPublico ?? 0) !== (actual.anchoPublico ?? 0))
     cambios.push(`Ancho del público: ${anterior.anchoPublico ? n(anterior.anchoPublico) + " m" : "todo el plano"} → ${actual.anchoPublico ? n(actual.anchoPublico) + " m" : "todo el plano"}.`);
+  const tipoDePublico = (p: Plano) => p.tipoPublico ? `${{ dePie: "de pie", sentado: "sentado", mesas: "en mesas" }[p.tipoPublico]} (${n(densidadDePublico(p))} personas/m²)` : "sin definir";
+  if (tipoDePublico(anterior) !== tipoDePublico(actual)) cambios.push(`Tipo de público: ${tipoDePublico(anterior)} → ${tipoDePublico(actual)}.`);
+  if ((anterior.pasilloPublico ?? 0) !== (actual.pasilloPublico ?? 0)) cambios.push(`Pasillo del público: ${n(anterior.pasilloPublico ?? 0)} m → ${n(actual.pasilloPublico ?? 0)} m.`);
+  if ((anterior.preferencial ?? 0) !== (actual.preferencial ?? 0)) cambios.push(`Zona preferencial: ${n(anterior.preferencial ?? 0)} m → ${n(actual.preferencial ?? 0)} m.`);
   if ((anterior.ladoIzquierdo ?? 0) !== (actual.ladoIzquierdo ?? 0)) cambios.push(`Espacio a la izquierda: ${n(anterior.ladoIzquierdo ?? 0)} m → ${n(actual.ladoIzquierdo ?? 0)} m.`);
   if ((anterior.ladoDerecho ?? 0) !== (actual.ladoDerecho ?? 0)) cambios.push(`Espacio a la derecha: ${n(anterior.ladoDerecho ?? 0)} m → ${n(actual.ladoDerecho ?? 0)} m.`);
   if ((anterior.atras ?? 0) !== (actual.atras ?? 0)) cambios.push(`Espacio de atrás: ${n(anterior.atras ?? 0)} m → ${n(actual.atras ?? 0)} m.`);
