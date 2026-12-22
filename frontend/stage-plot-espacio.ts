@@ -17,7 +17,7 @@ export const restar = (a: Vector, b: Vector): Vector => [a[0] - b[0], a[1] - b[1
 export const escalar = (a: Vector, n: number): Vector => [a[0] * n, a[1] * n, a[2] * n];
 export const producto = (a: Vector, b: Vector) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 export const cruz = (a: Vector, b: Vector): Vector => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
-export const unidad = (a: Vector) => escalar(a, 1 / Math.hypot(...a));
+export const unidad = (a: Vector) => escalar(a, 1 / Math.hypot(a[0], a[1], a[2]));
 
 export interface Camara {
   posicion?: Vector;
@@ -119,7 +119,10 @@ export function crearCamara(plano: Plano, vista: Vista3d, ancho: number, alto: n
       return t < 0 ? null : sumar(inicio, escalar(direccion, t));
     },
     visible(normal, sobreLaCara) {
-      return producto(normal, perspectiva ? restar(origen, sobreLaCara) : atras) > 0.0001;
+      if (!perspectiva) return producto(normal, atras) > 0.0001;
+      // Igual que producto(normal, restar(origen, sobreLaCara)), sin crear un vector por cara.
+      return normal[0] * (origen[0] - sobreLaCara[0]) + normal[1] * (origen[1] - sobreLaCara[1])
+        + normal[2] * (origen[2] - sobreLaCara[2]) > 0.0001;
     },
   };
 }

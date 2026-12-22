@@ -18,7 +18,7 @@ function copaDeBoquilla(extremo: Vector, boca: Vector, radio: number) {
 
 export function limitesPiezas(piezas: Pieza[]) {
   const min: Vector = [Infinity, Infinity, Infinity], max: Vector = [-Infinity, -Infinity, -Infinity];
-  for (const { vertices } of piezas) for (const vertice of vertices) for (const i of [0,1,2] as const) {
+  for (const { vertices } of piezas) for (const vertice of vertices) for (let i = 0; i < 3; i++) {
     min[i] = Math.min(min[i], vertice[i]);
     max[i] = Math.max(max[i], vertice[i]);
   }
