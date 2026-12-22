@@ -2916,16 +2916,19 @@ lienzo.addEventListener("pointerdown", evento => {
     return;
   }
   const seleccionado = elementoActual();
+  const equipo = elementoEnPunto(planoVisible(plano), vista, ...inicio, idSeleccionado, visor.fotos);
   if (seleccionado && !marcados.size && !modoMultiple && !evento.shiftKey) {
     const m = manijaGiro(vista, seleccionado);
-    if (Math.hypot(inicio[0] - m.x, inicio[1] - m.y) <= 11) {
+    // Sobre el símbolo de otro equipo, la manija solo gana dentro de su círculo dibujado (7 px):
+    // así agarrar al vecino no gira el seleccionado. En un espacio libre conserva el margen de 11 px.
+    const alcance = equipo && equipo.id !== seleccionado.id ? 8 : 11;
+    if (Math.hypot(inicio[0] - m.x, inicio[1] - m.y) <= alcance) {
       gestoPlanta = { ...gesto, tipo: "giro", equipo: seleccionado, antes: capturarPosturas(plano, seleccionado),
         giroInicial: seleccionado.giro, anguloInicial: Math.atan2(m.cy - inicio[1], inicio[0] - m.cx) };
       lienzo.style.cursor = "grabbing";
       return;
     }
   }
-  const equipo = elementoEnPunto(planoVisible(plano), vista, ...inicio, idSeleccionado, visor.fotos);
   const ids = idsSeleccionados();
   const dentroDeSeleccion = equipo && bloqueDeSeleccion(plano, ids).some(e => e.id === equipo.id);
   if (evento.shiftKey || (modoMultiple && !dentroDeSeleccion)) {
