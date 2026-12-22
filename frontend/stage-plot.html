@@ -414,7 +414,7 @@
       <div class="plot-ajustes">
         <label>PA de referencia<select id="ret-ref"></select></label><label>Línea o grupo<select id="ret-grupo"></select></label>
         <label>Temperatura (°C)<input type="number" id="ret-temp" value="20" min="-273.15" step="any" required></label>
-        <label>Margen (ms)<input type="number" id="ret-margen" value="0" min="0" step="any"></label>
+        <label title="Retardo extra que se suma a cada caja del grupo para que la referencia llegue primero (efecto de precedencia). No es el retardo que ya tenga el procesador: ese réstalo de la tabla.">Margen de precedencia (ms)<input type="number" id="ret-margen" value="0" min="0" step="any"></label>
       </div>
       <div class="plot-ajustes">
         <label class="casilla"><input type="checkbox" id="ret-escucha"> Calcular para un punto de escucha</label>
@@ -422,6 +422,7 @@
         <label class="ret-punto">Escucha Y (m)<input type="number" id="ret-y" step="any" required></label>
         <label class="ret-punto">Escucha Z (m)<input type="number" id="ret-z" min="-3" max="40" step="any" required></label>
       </div>
+      <p class="sub">La tabla da el retardo total de cada caja, margen incluido. Si el procesador ya tiene un retardo aplicado, ajusta solo la diferencia.</p>
       <p class="sub" id="ret-aviso">Estimación geométrica entre cajas. Verifica el ajuste con medición acústica en el sitio.</p>
       <div id="ret-tabla"></div>
     </details>
