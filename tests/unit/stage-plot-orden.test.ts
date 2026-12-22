@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { cruz, escalar, producto, restar, type Vector } from "../../frontend/stage-plot-espacio.ts";
-import { contornoProyectado, juntarCaras, normalDeCara, ordenarPorProfundidad, profundidadMedia, textoRgb } from "../../frontend/stage-plot-orden.ts";
+import { contornoProyectado, juntarCaras, limiteDiminuto, normalDeCara, ordenarPorProfundidad, pintarDiminuta, profundidadMedia, textoRgb } from "../../frontend/stage-plot-orden.ts";
 
 // Pseudoaleatorio con semilla: la prueba da siempre lo mismo.
 function azar(semilla: number) {
@@ -44,5 +44,33 @@ describe("ayudantes del dibujo 3D: mismo resultado que el código original", () 
     const tapados = [false, true, false, true];
     expect(juntarCaras(porObjeto, tapados, false)).toEqual(porObjeto.filter((_, i) => !tapados[i]).flat());
     expect(juntarCaras(porObjeto, tapados, true)).toEqual(porObjeto.filter((_, i) => tapados[i]).flat());
+  });
+});
+
+describe("caras que no llegan a un píxel", () => {
+  function lienzo(escala = 1) {
+    const rectangulos: number[][] = [];
+    const ctx = { fillStyle: "", getTransform: () => ({ a: escala }), fillRect: (...r: number[]) => rectangulos.push(r) };
+    return { ctx: ctx as unknown as CanvasRenderingContext2D, rectangulos };
+  }
+
+  it("pinta un rectángulo que cubre la cara y el grosor de su borde", () => {
+    const { ctx, rectangulos } = lienzo();
+    expect(pintarDiminuta(ctx, [[10, 20, 1], [10.5, 20.25, 1], [10.25, 20.5, 1]], "rgb(1,2,3)", 1, 0.6)).toBe(true);
+    expect(rectangulos).toEqual([[9.5, 19.5, 1.5, 1.5]]);
+    expect(ctx.fillStyle).toBe("rgb(1,2,3)");
+  });
+
+  it("deja el trazado completo a las caras visibles, también a las largas y delgadas", () => {
+    const { ctx, rectangulos } = lienzo();
+    expect(pintarDiminuta(ctx, [[0, 0, 1], [8, 0, 1], [8, 0.1, 1], [0, 0.1, 1]], "red", 1, 0.6)).toBe(false);
+    expect(pintarDiminuta(ctx, [[5, 5, 1], [4, 5, 1], [4, 4, 1]], "red", 1, 0.6)).toBe(false);
+    expect(rectangulos).toEqual([]);
+  });
+
+  it("en una exportación ampliada solo cuentan las que caben en un píxel de la imagen", () => {
+    expect(limiteDiminuto(lienzo(1).ctx)).toBe(0.6);
+    expect(limiteDiminuto(lienzo(2).ctx)).toBe(0.5);
+    expect(limiteDiminuto(lienzo(4).ctx)).toBe(0.25);
   });
 });

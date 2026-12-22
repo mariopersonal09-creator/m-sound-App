@@ -74,3 +74,26 @@ export function textoRgb(color: readonly number[]): string {
   if (texto === undefined) textosRgb.set(clave, texto = `rgb(${r},${g},${b})`);
   return texto;
 }
+
+/** Hasta qué tamaño, en unidades del lienzo, una cara cabe en un píxel físico. En exportaciones ampliadas baja solo. */
+export function limiteDiminuto(ctx: CanvasRenderingContext2D): number {
+  const escala = Math.abs(ctx.getTransform?.()?.a ?? 1) || 1;
+  return Math.min(0.6, 1 / escala);
+}
+
+/**
+ * Pinta como un rectángulo una cara que no llega a un píxel y dice si lo hizo. En un músico visto entero son más
+ * de un tercio de las caras: el contorno exacto no se distingue y cuesta unas doce órdenes al lienzo en vez de dos.
+ */
+export function pintarDiminuta(ctx: CanvasRenderingContext2D, contorno: readonly Vector[], color: string, grosor: number, limite: number): boolean {
+  let x0 = contorno[0][0], x1 = x0, y0 = contorno[0][1], y1 = y0;
+  for (let i = 1; i < contorno.length; i++) {
+    const x = contorno[i][0], y = contorno[i][1];
+    if (x < x0) x0 = x; else if (x > x1) x1 = x;
+    if (y < y0) y0 = y; else if (y > y1) y1 = y;
+    if (x1 - x0 > limite || y1 - y0 > limite) return false;
+  }
+  ctx.fillStyle = color;
+  ctx.fillRect(x0 - grosor / 2, y0 - grosor / 2, x1 - x0 + grosor, y1 - y0 + grosor);
+  return true;
+}
