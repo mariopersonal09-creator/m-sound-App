@@ -1,3 +1,4 @@
+import { uuid } from "./huella.ts";
 import { esDBR12, fichaComercial } from "./stage-plot-marcas.ts";
 import { leerHoja, type AjustesHoja } from "./stage-plot-hoja.ts";
 import { MAX_VATIOS, type AjustesEnergia } from "./stage-plot-energia.ts";
@@ -265,7 +266,7 @@ export interface Salida {
 export const MAX_SALIDAS = 24;
 
 export function salidaNueva(numero: number): Salida {
-  return { id: crypto.randomUUID(), nombre: `Mon ${numero}`, tipo: "cuna", destino: "", notas: "" };
+  return { id: uuid(), nombre: `Mon ${numero}`, tipo: "cuna", destino: "", notas: "" };
 }
 
 export function esTipoSalida(valor: unknown): valor is TipoSalida {
@@ -586,7 +587,7 @@ export function planoNuevo(): Plano {
 }
 
 export function elementoNuevo(tipo: Tipo, x: number, y: number): Elemento {
-  const elemento: Elemento = { id: crypto.randomUUID(), tipo, etiqueta: tipos[tipo].nombre, x, y, ...medidasIniciales(tipo), notas: "", entradas: [] };
+  const elemento: Elemento = { id: uuid(), tipo, etiqueta: tipos[tipo].nombre, x, y, ...medidasIniciales(tipo), notas: "", entradas: [] };
   if (tipo === "lineArray") {
     aplicarArreglo(Object.assign(elemento, { arreglo: arregloInicial() }));
     elemento.z = Math.round((ALTURA_COLGADO_INICIAL - elemento.alto) * 1e6) / 1e6;

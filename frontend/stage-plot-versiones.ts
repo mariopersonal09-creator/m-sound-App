@@ -1,3 +1,4 @@
+import { uuid } from "./huella.ts";
 import { densidadDePublico, etiquetaElemento, formaDePublico, formasConLado, leerPlano, tieneMusico, tiposSalida, type Elemento, type Plano } from "./stage-plot-modelo.ts";
 
 export const estadosVersion = { borrador: "Borrador", enviada: "Enviada", aprobada: "Aprobada" } as const;
@@ -20,7 +21,7 @@ export function esEstadoVersion(valor: unknown): valor is EstadoVersion {
 }
 
 export function crearVersion(plano: Plano, nombre: string, estado: EstadoVersion = "borrador", ahora = new Date()): Version {
-  return { id: crypto.randomUUID(), nombre: nombre.trim().slice(0, 60) || "Sin nombre", estado, fecha: ahora.toISOString(), contenido: JSON.stringify(plano) };
+  return { id: uuid(), nombre: nombre.trim().slice(0, 60) || "Sin nombre", estado, fecha: ahora.toISOString(), contenido: JSON.stringify(plano) };
 }
 
 /** Lee la lista guardada. Ignora lo que no sea una versión válida y lo que ya no se pueda abrir como plano. */

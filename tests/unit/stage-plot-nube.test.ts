@@ -392,21 +392,94 @@ describe("guardar cuando se pierde la respuesta", () => {
     expect(ultimo().contenido.notas).toBe("clic");
   });
 
-  it("sin cálculo de huellas (http en la red local) guarda como antes", async () => {
-    vi.stubGlobal("crypto", { randomUUID: () => "x" });
-    const documento = await guardarEnNube({ id: null }, "Ensayo", { notas: "a" }, v => escribirVinculo(almacen, v));
-    expect(leerVinculo(almacen)).toMatchObject({ id: documento.id, revision: 1 });
+  describe("dos pestañas que ya guardaron (fallo 19)", () => {
+    /** Una pestaña con su propio vínculo, como `conectarNube`. */
+    const pestana = (nombre: string) => {
+      let visto = leerVinculo(almacen);
+      return async (notas: string, confirmar?: ConfirmarNube) => {
+        const inicial = visto;
+        return guardarEnNube(() => leerVinculo(almacen), "Ensayo", plano(notas), (v, deshacer) => {
+          anotar(v);
+          visto = deshacer ? inicial : v;
+        }, nombre, confirmar, () => inicial);
+      };
+    };
+    const textos = () => [...filas.values()].map(f => f.contenido.notas);
+
+    it("la segunda no reemplaza lo que guardó la primera: pregunta, y cada una sigue con su plano", async () => {
+      await guardar("a");
+      const a = pestana("p1"), b = pestana("p2"), no = responder(false), si = responder(true);
+      await a("de A");
+      for (let i = 0; i < 2; i++) await expect(b("de B", no)).rejects.toThrow(/No se guardó/);
+      expect([no.preguntas, textos()]).toEqual([["otraPestana", "otraPestana"], ["de A"]]);
+      expect((await b("de B", si)).comoNuevo).toBe("otraPestana");
+      expect(textos()).toEqual(["de A", "de B"]);
+      await a("de A 2", no);
+      await b("de B 2", no);
+      expect(textos()).toEqual(["de A 2", "de B 2"]);
+      expect(no.preguntas).toHaveLength(2);
+    });
+
+    it("un rechazo del servidor no hace olvidar que estaba atrasada", async () => {
+      await guardar("a");
+      const a = pestana("p1"), b = pestana("p2"), no = responder(false);
+      await a("de A");
+      cortes = [422];
+      await expect(b("de B", responder(true))).rejects.toMatchObject({ estado: 422 });
+      await expect(b("de B", no)).rejects.toThrow(/No se guardó/);
+      expect(textos()).toEqual(["de A"]);
+    });
+
+    it("con el mismo contenido confirma sin preguntar ni escribir", async () => {
+      await guardar("a");
+      const a = pestana("p1"), b = pestana("p2"), no = responder(false);
+      await a("igual");
+      escrituras = [];
+      await b("igual", no);
+      expect([no.preguntas, escrituras]).toEqual([[], []]);
+    });
+
+    it("primer guardado a la vez: iguales dejan un plano; distintos no se pisan", async () => {
+      const no = responder(false);
+      await Promise.all([pestana("p1")("igual", no), pestana("p2")("igual", no)]);
+      expect(filas.size).toBe(1);
+      filas.clear(); almacen = almacenFalso();
+      const a = pestana("p1"), b = pestana("p2");
+      await a("de A", no);
+      await expect(b("de B", no)).rejects.toThrow(/No se guardó/);
+      expect(textos()).toEqual(["de A"]);
+    });
+
+    it("si la otra pestaña empezó otro plano, esta sigue actualizando el suyo", async () => {
+      await guardar("a");
+      const b = pestana("p2"), no = responder(false);
+      anotar({ id: null }); // «Nuevo plano» en la primera
+      await pestana("p1")("otro plano", no);
+      await b("a, editado", no);
+      expect([textos(), no.preguntas]).toEqual([["a, editado", "otro plano"], []]);
+    });
   });
 
-  it("sin cálculo de huellas tampoco recrea sin preguntar un plano que ya no está", async () => {
-    vi.stubGlobal("crypto", { randomUUID: () => "x" });
-    const documento = await guardarEnNube({ id: null }, "Ensayo", { notas: "a" }, anotar);
-    filas.clear();
-    await expect(guardarEnNube(leerVinculo(almacen), "Ensayo", { notas: "b" }, anotar)).rejects.toThrow(/No se guardó/);
-    expect(filas.size).toBe(0);
-    expect(leerVinculo(almacen).id).toBe(documento.id);
-    const si = responder(true);
-    const nuevo = await guardarEnNube(leerVinculo(almacen), "Ensayo", { notas: "b" }, anotar, "", si);
-    expect([si.preguntas, nuevo.comoNuevo, filas.size]).toEqual([["desconocido"], "desconocido", 1]);
+  describe("por http desde otro equipo, sin crypto.subtle ni randomUUID (fallo 18)", () => {
+    beforeEach(() => {
+      const real = globalThis.crypto;
+      vi.stubGlobal("crypto", { getRandomValues: (a: Uint8Array<ArrayBuffer>) => real.getRandomValues(a) });
+    });
+
+    it("un alta sin respuesta no se duplica al reintentar", async () => {
+      cortes = ["despues"];
+      await expect(guardar("a")).rejects.toThrow();
+      await guardar("a");
+      await guardar("b");
+      expect([...filas.values()]).toMatchObject([{ revision: 2, contenido: { notas: "b" } }]);
+    });
+
+    it("tampoco recrea sin preguntar un plano borrado", async () => {
+      await guardar("a");
+      filas.clear();
+      await expect(guardar("b")).rejects.toThrow(/No se guardó/);
+      expect(filas.size).toBe(0);
+      expect((await guardar("b", "Ensayo", "p1", responder(true))).comoNuevo).toBe("borrado");
+    });
   });
 });

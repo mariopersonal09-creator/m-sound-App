@@ -1,4 +1,9 @@
 import type { Escenario } from "../compartido/core/escenario.ts";
+import { ordenar } from "./huella.ts";
+
+const texto = (escenario: unknown) => JSON.stringify(ordenar(escenario));
+/** Envíos sin respuesta que se recuerdan: cubre una racha larga de cortes. */
+const MAX_PENDIENTES = 20;
 
 export function sincronizacion(
   actual: () => Escenario | undefined,
@@ -14,6 +19,8 @@ export function sincronizacion(
   const estado = document.getElementById("e-revision")!;
   let revision = 0;
   let ocupado = false;
+  // Lo enviado sin confirmar: si el servidor tiene justo eso, el cambio es propio y no un conflicto.
+  let pendientes: { id: string; texto: string }[] = [];
 
   if (location.protocol === "https:" || ["localhost", "127.0.0.1"].includes(location.hostname)) {
     const detectar = () => {
@@ -30,8 +37,27 @@ export function sincronizacion(
 
   function cambiar(e: Escenario, numero: number) {
     revision = numero;
+    pendientes = [];
     id.value = e.id;
     estado.textContent = numero ? "Revisión " + numero + " recibida." : "Copia local · " + e.id;
+  }
+
+  const cabeceras = () => ({ ...(clave.value ? { Authorization: "Bearer " + clave.value } : {}), "Content-Type": "application/json" });
+
+  /** Si un envío anterior sí llegó, se sigue desde esa revisión. Si no, no cambia nada y el servidor decide. */
+  async function reconciliar(escenario: Escenario) {
+    if (!pendientes.some(p => p.id === escenario.id)) return;
+    const respuesta = await fetch("/api/v1/proyectos?id=" + encodeURIComponent(escenario.id), {
+      headers: cabeceras(), redirect: "error", cache: "no-store", signal: AbortSignal.timeout(15000),
+    });
+    if (!respuesta.ok) return;
+    const guardado = await respuesta.json();
+    const suyo = texto(guardado.escenario);
+    // Si es lo mismo que se va a enviar, el servidor confirma el reenvío sin crear otra revisión.
+    if (suyo !== texto(escenario) && guardado.revision === revision + 1 && pendientes.some(p => p.id === escenario.id && p.texto === suyo)) {
+      revision = guardado.revision;
+      pendientes = [];
+    }
   }
 
   async function transferir(accion: "guardar" | "abrir" | "listar") {
@@ -46,16 +72,22 @@ export function sincronizacion(
     listar.disabled = consultar.disabled = guardar.disabled = clave.disabled = id.disabled = true;
     estado.textContent = "Conectando…";
     try {
+      if (subir) {
+        await reconciliar(inicial!);
+        pendientes = [...pendientes, { id: inicial!.id, texto: texto(inicial) }].slice(-MAX_PENDIENTES);
+      }
       let consulta = "";
       if (subir) consulta = "?revision=" + revision;
       if (accion === "abrir") consulta = "?id=" + encodeURIComponent(id.value);
       const respuesta = await fetch("/api/v1/proyectos" + consulta, {
         method: subir ? "PUT" : "GET",
-        headers: { ...(clave.value ? { Authorization: "Bearer " + clave.value } : {}), "Content-Type": "application/json" },
+        headers: cabeceras(),
         body: subir ? JSON.stringify(inicial) : undefined,
         redirect: "error", cache: "no-store", signal: AbortSignal.timeout(15000),
       });
       const datos = await respuesta.json();
+      // El servidor contestó que no lo guardó.
+      if (subir && respuesta.status >= 400 && respuesta.status < 500) pendientes.pop();
       if (actual() !== inicial) return;
       if (!respuesta.ok) {
         estado.textContent = datos.errores?.join(" ") ?? "Revisa los datos del proyecto.";
@@ -73,6 +105,7 @@ export function sincronizacion(
         id.select();
       } else if (subir) {
         revision = datos.revision;
+        pendientes = [];
         estado.textContent = "Guardado en el servidor · " + datos.id + " · revisión " + revision;
         if (datos.respaldo === true) estado.textContent += " · respaldo verificado";
         if (datos.respaldo === false) estado.textContent += " · Falló el respaldo. Descarga una copia local.";
@@ -90,6 +123,7 @@ export function sincronizacion(
   }
   clave.addEventListener("input", () => {
     revision = 0;
+    pendientes = [];
     lista.replaceChildren();
     estado.textContent = "";
   });

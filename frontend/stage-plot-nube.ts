@@ -2,6 +2,8 @@
 // app se abrió sin él, avisan y el resto del editor sigue funcionando igual.
 
 import * as api from "./api.ts";
+import { ordenar, sha256, uuid } from "./huella.ts";
+import { CLAVE_PLANO } from "./stage-plot-modelo.ts";
 
 export interface OpcionesNube {
   /** El plano actual, tal como se descarga con «Guardar plano». */
@@ -14,6 +16,8 @@ export interface OpcionesNube {
 
 /** Clave del vínculo entre el borrador de este navegador y un plano de la cuenta. */
 export const CLAVE_VINCULO_NUBE = "msound:stage-plot:nube";
+/** De qué plano y revisión partió el borrador guardado: lo anota la pestaña que lo escribe. */
+export const CLAVE_BASE_BORRADOR = "msound:stage-plot:nube-base";
 
 /** Envío sin confirmar: puede que el servidor lo tenga aunque la respuesta se perdiera. */
 export interface PendienteNube {
@@ -38,7 +42,7 @@ export interface VinculoNube extends VinculoCuenta {
 }
 
 /** Por qué un guardado tiene que crear otro plano: se pregunta antes y se dice después. */
-export type MotivoNube = "borrado" | "otraCuenta" | "desconocido";
+export type MotivoNube = "borrado" | "otraCuenta" | "desconocido" | "otraPestana";
 export type ConfirmarNube = (motivo: MotivoNube) => boolean | Promise<boolean>;
 export interface GuardadoNube extends api.MetaDocumento { comoNuevo?: MotivoNube }
 
@@ -75,9 +79,9 @@ function recortar(otras: Record<string, VinculoCuenta>): Record<string, VinculoC
   return quedan.length ? Object.fromEntries(quedan) : undefined;
 }
 
-export function leerVinculo(almacen: Almacen): VinculoNube {
+export function leerVinculo(almacen: Almacen, clave = CLAVE_VINCULO_NUBE): VinculoNube {
   try {
-    const datos: unknown = JSON.parse(almacen.getItem(CLAVE_VINCULO_NUBE) ?? "null");
+    const datos: unknown = JSON.parse(almacen.getItem(clave) ?? "null");
     if (!datos || typeof datos !== "object") return { id: null };
     const { cuenta, otras: dato } = datos as Record<string, unknown>;
     const otras = dato && typeof dato === "object" && !Array.isArray(dato)
@@ -101,17 +105,6 @@ export function escribirVinculo(almacen: Almacen, vinculo: VinculoNube): boolean
   }
 }
 
-/** PostgreSQL devuelve las claves en otro orden: se ordenan para que el mismo plano dé la misma huella. */
-const ordenar = (valor: unknown): unknown => Array.isArray(valor) ? valor.map(ordenar)
-  : valor && typeof valor === "object"
-    ? Object.fromEntries(Object.entries(valor).sort(([a], [b]) => a < b ? -1 : 1).map(([clave, dato]) => [clave, ordenar(dato)]))
-    : valor;
-
-async function sha256(texto: string): Promise<string> {
-  const bytes = new TextEncoder().encode(texto);
-  return Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)), b => b.toString(16).padStart(2, "0")).join("");
-}
-
 export const huellaPlano = (nombre: string, contenido: unknown) => sha256(JSON.stringify([nombre.trim(), ordenar(contenido)]));
 
 const estado = (error: unknown) => error instanceof api.ErrorApi ? error.estado : 0;
@@ -132,18 +125,25 @@ function enTurno<T>(tarea: () => Promise<T>): Promise<T> {
  * `vinculo` puede ser una función: se llama cuando le toca el turno a esta pestaña, para leer lo
  * último que dejó otra. `pestana` identifica a esta pestaña en los envíos pendientes.
  *
+ * `visto` es el vínculo que conoce esta pestaña. Si otra guardó después, su versión no se reemplaza: se
+ * pregunta si esta va como plano nuevo. Si otra pestaña pasó a otro plano, esta sigue con el suyo.
+ *
+ * `recordar` recibe `true` cuando solo hay que devolver el vínculo compartido a como estaba.
+ *
  * Nunca crea otro plano sin preguntar: si el vinculado se borró, es de otra cuenta o no se sabe de
  * quién es, llama a `confirmar` con el motivo. Si dice que no, no escribe nada y el vínculo no cambia.
  * Si dice que sí, crea un plano nuevo (con otro ID) y lo devuelve con `comoNuevo`.
  */
 export async function guardarEnNube(
-  vinculo: VinculoNube | (() => VinculoNube), nombre: string, plano: unknown, recordar: (v: VinculoNube) => void, pestana = "",
-  confirmar: ConfirmarNube = () => false,
+  vinculo: VinculoNube | (() => VinculoNube), nombre: string, plano: unknown, recordar: Recordar, pestana = "",
+  confirmar: ConfirmarNube = () => false, visto?: () => VinculoNube,
 ): Promise<GuardadoNube> {
   // El plano puede seguir cambiando mientras se espera al servidor: se trabaja con una copia.
   const contenido: unknown = JSON.parse(JSON.stringify(plano));
-  return enTurno(() => guardarAhora(typeof vinculo === "function" ? vinculo() : vinculo, nombre, contenido, recordar, pestana, confirmar));
+  return enTurno(() => guardarAhora(typeof vinculo === "function" ? vinculo() : vinculo, nombre, contenido, recordar, pestana, confirmar, visto?.()));
 }
+
+type Recordar = (v: VinculoNube, deshacer?: boolean) => void;
 
 const noGuardado = () => new api.ErrorApi(409,
   "No se guardó en tu cuenta. El borrador sigue en este navegador; puedes descargarlo con «Guardar plano».");
@@ -155,30 +155,26 @@ async function preguntar(confirmar: ConfirmarNube, motivo: MotivoNube): Promise<
 const deUnaCuenta = ({ id, revision, pendiente }: VinculoCuenta): VinculoCuenta =>
   ({ id, ...(id ? { revision } : {}), ...(pendiente ? { pendiente } : {}) });
 
+/** El vínculo de esta pestaña cuando el compartido ya es de otro plano, que se conserva si es de otra cuenta. */
+function vinculoPropio(visto: VinculoNube, compartido: VinculoNube): VinculoNube {
+  const otras = { ...compartido.otras };
+  if (compartido.cuenta && !vacio(compartido)) otras[compartido.cuenta] = deUnaCuenta(compartido);
+  if (visto.cuenta) delete otras[visto.cuenta];
+  return { ...deUnaCuenta(visto), ...(visto.cuenta ? { cuenta: visto.cuenta } : {}), otras };
+}
+
 async function guardarAhora(
-  vinculo: VinculoNube, nombre: string, contenido: unknown, recordar: (v: VinculoNube) => void, pestana: string,
-  confirmar: ConfirmarNube,
+  compartido: VinculoNube, nombre: string, contenido: unknown, recordar: Recordar, pestana: string,
+  confirmar: ConfirmarNube, visto?: VinculoNube,
 ): Promise<GuardadoNube> {
-  if (!crypto.subtle) {
-    // Por http desde otro equipo el navegador no calcula huellas: se guarda sin reconocer reenvíos
-    // ni distinguir cuentas. Aun así, si el plano vinculado no está, se pregunta antes de crear otro.
-    let comoNuevo: MotivoNube | undefined;
-    const documento = await (vinculo.id
-      ? api.actualizar("planos", vinculo.id, { nombre, contenido, revision: vinculo.revision }).catch(async (error: unknown) => {
-        if (estado(error) !== 404) throw error;
-        await preguntar(confirmar, comoNuevo = "desconocido");
-        return api.crear("planos", contenido, nombre);
-      })
-      : api.crear("planos", contenido, nombre));
-    recordar({ id: documento.id, revision: documento.revision, ...(vinculo.otras ? { otras: vinculo.otras } : {}) });
-    return comoNuevo ? { ...documento, comoNuevo } : documento;
-  }
+  const vinculo = visto?.id && visto.id !== compartido.id ? vinculoPropio(visto, compartido) : compartido;
+  // Otra pestaña guardó una versión que esta no ha visto.
+  const atrasada = visto && vinculo.id && (visto.id !== vinculo.id || visto.revision !== vinculo.revision);
   const huella = await huellaPlano(nombre, contenido);
   const usuario = await api.yo();
   if (!usuario) throw new api.ErrorApi(401, "Inicia sesión.");
   const cuenta = await sha256(usuario.usuario);
   // Si el servidor rechaza este envío, el vínculo vuelve a como estaba: también el pendiente de otra pestaña.
-  const confirmado = vinculo;
   const otras: Record<string, VinculoCuenta> = { ...vinculo.otras };
   let previo = deUnaCuenta(vinculo);
   // Se sabe que el vínculo es de esta cuenta: si su plano falta, es que se borró.
@@ -195,6 +191,21 @@ async function guardarAhora(
       propio = true;
     } else {
       await preguntar(confirmar, comoNuevo = "otraCuenta");
+      previo = { id: null };
+    }
+  }
+  if (atrasada && previo.id && (!dueno || dueno === cuenta)) {
+    const remoto = await api.leer("planos", previo.id).catch((error: unknown) => {
+      if (estado(error) === 404) return null; // Se borró: lo dirá el envío, que ya sabe preguntarlo.
+      throw error;
+    });
+    if (remoto && await huellaPlano(remoto.documento.nombre, remoto.contenido) === huella) {
+      const { documento } = remoto;
+      recordar({ id: documento.id, revision: documento.revision, cuenta, ...(recortar(otras) ? { otras: recortar(otras) } : {}) });
+      return documento;
+    }
+    if (remoto) {
+      await preguntar(confirmar, comoNuevo = "otraPestana");
       previo = { id: null };
     }
   }
@@ -225,7 +236,7 @@ async function guardarAhora(
     }
   }
 
-  const id = previo.id ?? previo.pendiente?.id ?? crypto.randomUUID();
+  const id = previo.id ?? previo.pendiente?.id ?? uuid();
   const anteriores = (previo.pendiente?.huellas ?? []).filter(h => h !== huella);
   recordar({ ...previo, pendiente: { id, huellas: [...anteriores, huella].slice(-MAX_HUELLAS), cuenta, pestana }, ...base });
   let documento: api.MetaDocumento;
@@ -234,7 +245,7 @@ async function guardarAhora(
       ? await api.actualizar("planos", id, { nombre, contenido, revision: previo.revision })
       : await api.crear("planos", contenido, nombre, id);
   } catch (error) {
-    if (rechazado(error)) recordar(confirmado);
+    if (rechazado(error)) recordar(compartido, true);
     if (previo.id && estado(error) === 404) {
       // El servidor no distingue «se borró» de «es de otra cuenta»: tampoco lo revela.
       const motivo = propio ? "borrado" : "desconocido";
@@ -249,16 +260,38 @@ async function guardarAhora(
   return comoNuevo ? { ...documento, comoNuevo } : documento;
 }
 
-/** Dura lo que la pestaña, también al recargar. Una pestaña duplicada hereda el mismo. */
+/** Dura lo que la pestaña, también al recargar. */
 function idPestana(): string {
   const clave = "msound:stage-plot:pestana";
-  const nuevo = () => globalThis.crypto?.randomUUID?.() ?? Math.random().toString(36).slice(2) + Date.now().toString(36);
   try {
     let id = sessionStorage.getItem(clave);
-    if (!id) sessionStorage.setItem(clave, id = nuevo());
+    if (!id) sessionStorage.setItem(clave, id = uuid());
     return id;
   } catch {
-    return nuevo();
+    return uuid();
+  }
+}
+
+/**
+ * Una pestaña duplicada hereda el identificador de la original y daría por suyos sus envíos. Cada una
+ * aparta el suyo mientras está abierta; si ya está tomado, estrena otro. Se espera un momento porque
+ * al recargar la página anterior puede tardar en soltarlo.
+ */
+async function apartarPestana(): Promise<string> {
+  const id = idPestana(), candados = navigator.locks;
+  if (!candados) return id;
+  const apartar = (cual: string, espera?: AbortSignal) => new Promise<string>((listo, falla) => {
+    candados.request("msound:pestana:" + cual, espera ? { signal: espera } : {}, () => {
+      listo(cual);
+      return new Promise(() => undefined);
+    }).catch(falla);
+  });
+  try {
+    return await apartar(id, AbortSignal.timeout(1500));
+  } catch {
+    const nuevo = uuid();
+    try { sessionStorage.setItem("msound:stage-plot:pestana", nuevo); } catch { /* Vale el de memoria. */ }
+    return apartar(nuevo);
   }
 }
 
@@ -266,11 +299,13 @@ const SIN_GUARDAR = "\n\nSi cancelas, no se guarda nada en la cuenta y el borrad
 const PREGUNTAS: Record<MotivoNube, string> = {
   borrado: "El plano vinculado a este borrador se borró de la cuenta.\n¿Guardarlo como plano nuevo?" + SIN_GUARDAR,
   otraCuenta: "Este borrador está vinculado a un plano de otra cuenta, que no se va a tocar.\n¿Guardarlo como plano nuevo?" + SIN_GUARDAR,
+  otraPestana: "Este plano se guardó en la cuenta desde otra pestaña con cambios que esta no tiene. Esa versión no se va a tocar.\n¿Guardar la de esta pestaña como plano nuevo?" + SIN_GUARDAR,
   desconocido: "El plano vinculado a este borrador ya no está en la cuenta: se borró o es de otra cuenta.\n¿Guardarlo como plano nuevo?" + SIN_GUARDAR,
 };
 const AVISOS: Record<MotivoNube, string> = {
   borrado: "El anterior se había borrado.",
   otraCuenta: "El de la otra cuenta no cambió.",
+  otraPestana: "El que guardaste desde la otra pestaña no cambió.",
   desconocido: "El anterior ya no estaba en la cuenta.",
 };
 
@@ -279,29 +314,46 @@ function mensajeError(error: unknown): string {
   return error instanceof Error ? error.message : "No se pudo hablar con el servidor.";
 }
 
-export function conectarNube(o: OpcionesNube): { olvidar: () => void; releer: () => void } {
+export function conectarNube(o: OpcionesNube): { olvidar: () => void; anotarBorrador: () => void } {
   const guardar = document.getElementById("guardar-nube") as HTMLButtonElement;
   const abrir = document.getElementById("abrir-nube") as HTMLButtonElement;
   const dialogo = document.getElementById("dialogo-nube") as HTMLDialogElement;
   const lista = document.getElementById("nube-lista") as HTMLUListElement;
   const situacion = document.getElementById("nube-estado") as HTMLParagraphElement;
 
-  // El plano del servidor que se está editando: «Guardar en mi cuenta» lo actualiza.
+  // El plano del servidor que se está editando en esta pestaña: «Guardar en mi cuenta» lo actualiza.
   // Se guarda junto al borrador para que una recarga no lo pierda y el siguiente
   // guardado no cree una copia nueva en la cuenta.
+  // Al abrir, el borrador puede partir de una versión anterior a la última guardada por otra pestaña.
   let vinculo = leerVinculo(localStorage);
+  try {
+    if (localStorage.getItem(CLAVE_BASE_BORRADOR)) {
+      const base = leerVinculo(localStorage, CLAVE_BASE_BORRADOR);
+      if (base.id !== vinculo.id || base.revision !== vinculo.revision) vinculo = base;
+    }
+  } catch { /* Sin almacenamiento local no hay otra pestaña con quien compararse. */ }
+  let borradorPropio = true;
+  const anotarBase = () => {
+    if (!borradorPropio) return;
+    const { otras: _, ...base } = vinculo;
+    try { localStorage.setItem(CLAVE_BASE_BORRADOR, JSON.stringify(base)); } catch { /* Como el borrador: dura lo que la página. */ }
+  };
   // Si el navegador no pudo guardarlo, vale el de memoria; si no, el compartido, que otra pestaña pudo cambiar.
   let compartido = true;
   const recordar = (nuevo: VinculoNube) => {
     vinculo = nuevo;
     compartido = escribirVinculo(localStorage, nuevo);
+    anotarBase();
   };
-  const pestana = idPestana();
+  window.addEventListener("storage", evento => {
+    if (evento.key === CLAVE_PLANO) borradorPropio = false;
+  });
+  const pestana = apartarPestana();
 
   async function abrirDocumento(id: string) {
     const { documento, contenido } = await api.leer("planos", id);
     // Se anota de qué cuenta es: si luego guarda otra en este navegador, no lo toca sin preguntar.
-    const usuario = crypto.subtle ? await api.yo().catch(() => null) : null;
+    const usuario = await api.yo().catch(() => null);
     const cuenta = usuario ? await sha256(usuario.usuario) : undefined;
     if (o.abrir(JSON.stringify(contenido), `Plano «${documento.nombre}» abierto desde tu cuenta.`)) {
       recordar({ id: documento.id, revision: documento.revision, ...(cuenta ? { cuenta } : {}) });
@@ -312,11 +364,19 @@ export function conectarNube(o: OpcionesNube): { olvidar: () => void; releer: ()
     guardar.disabled = true;
     try {
       // Si entretanto se abre otro plano, este guardado ya no cambia su vínculo.
-      let propio = vinculo;
-      const leer = () => propio = vinculo = compartido ? leerVinculo(localStorage) : vinculo;
-      const documento = await guardarEnNube(leer, o.nombre(), o.contenido(), nuevo => {
-        if (vinculo === propio) recordar(propio = nuevo);
-      }, pestana, motivo => confirm(PREGUNTAS[motivo]));
+      const quien = await pestana;
+      let inicial = vinculo, propio = vinculo;
+      const leer = () => {
+        inicial = propio = vinculo;
+        return compartido ? leerVinculo(localStorage) : vinculo;
+      };
+      const documento = await guardarEnNube(leer, o.nombre(), o.contenido(), (nuevo, deshacer) => {
+        if (vinculo !== propio) return;
+        recordar(nuevo);
+        // Lo compartido vuelve a como estaba, pero esta pestaña no ha visto lo que guardó otra.
+        if (deshacer) { vinculo = inicial; anotarBase(); }
+        propio = vinculo;
+      }, quien, motivo => confirm(PREGUNTAS[motivo]), () => inicial);
       o.avisar(documento.comoNuevo
         ? `Se guardó como plano nuevo: «${documento.nombre}». ${AVISOS[documento.comoNuevo]}`
         : `Plano «${documento.nombre}» guardado en tu cuenta.`);
@@ -364,7 +424,7 @@ export function conectarNube(o: OpcionesNube): { olvidar: () => void; releer: ()
 
   return {
     olvidar: () => recordar({ id: null }),
-    /** Relee el vínculo cuando otra pestaña lo cambió. */
-    releer: () => { vinculo = leerVinculo(localStorage); compartido = true; },
+    /** Esta pestaña acaba de escribir el borrador: se anota de qué versión de la cuenta partió. */
+    anotarBorrador: () => { borradorPropio = true; anotarBase(); },
   };
 }

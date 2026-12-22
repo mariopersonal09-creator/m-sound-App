@@ -1,3 +1,4 @@
+import { uuid } from "./huella.ts";
 import {
   CLAVE_PLANO, MAX_CANAL, MAX_ELEMENTOS, MAX_ENTRADAS, MAX_FOTO, MAX_SALIDAS, MAX_Z, PASO_REJILLA, capaVisible, cabeEnPlano, coordenada, elementoNuevo, limitesPlano, pisoEn,
   esFotoLocal, esRiderBackline, etiquetaElemento, gruposEquipo, inventarioPlano, leerPlano, listaCanales, numeroDisponible, planoDemostracion3d,
@@ -29,7 +30,7 @@ import { alturaParalInicial, arregloDeModelo, catalogoComercial, conParal, esDBR
 import { LIMITE_FICHA, leerFicha, proponerFicha, type FichaMusico } from "./stage-plot-ficha.ts";
 import { EquipoSinCatalogo, prepararAdiciones } from "./stage-plot-asistente.ts";
 import { encajeDeMezcla, esHallazgoDeCanales, paresEncimados, resumenRevision, revisarPlano, type Gravedad, type Hallazgo, type ParEncimado } from "./stage-plot-revision.ts";
-import { CLAVE_VINCULO_NUBE, conectarNube } from "./stage-plot-nube.ts";
+import { conectarNube } from "./stage-plot-nube.ts";
 import { detalleArreglo, esSistemaPA, rolesPAEnIngles, ALTURA_COLGADO_INICIAL, AVISO_ESQUEMA_PA, MAX_CAJAS_ARREGLO, aplicarArreglo, arregloInicial, clonarArreglo, conCajas, esRolPA, etiquetaConRol, geometriaArreglo, leerAngulos, palabrasDeBusqueda, rolesDe, rolesPA, textoAngulos, tieneRoles } from "./stage-plot-line-array.ts";
 
 function control<T extends HTMLElement>(id: string): T {
@@ -176,6 +177,7 @@ function persistir(mensaje = "Borrador guardado en este navegador.") {
   if (versionComparada) mostrarCambios(versionComparada);
   try {
     localStorage.setItem(CLAVE_PLANO, JSON.stringify(plano));
+    nube.anotarBorrador();
     if (cambioEnOtraPestana) mensaje = "Borrador guardado desde esta pestaña: reemplazó los cambios de la otra.";
     cambioEnOtraPestana = false;
     avisar(mensaje);
@@ -1279,7 +1281,7 @@ control("limpiar-seleccion").addEventListener("click", () => aplicarSeleccion(ne
 control("duplicar-seleccion").addEventListener("click", () => {
   const ids = idsSeleccionados();
   const equipos = bloqueDeSeleccion(plano, ids);
-  const copias = duplicarSeleccion(plano, equipos, equipos.map(() => crypto.randomUUID()));
+  const copias = duplicarSeleccion(plano, equipos, equipos.map(() => uuid()));
   if (!copias) { avisar(`La selección no se puede duplicar dentro del escenario o supera el límite de ${MAX_ELEMENTOS} equipos.`, true); return; }
   plano.elementos.push(...copias);
   aplicarSeleccion(new Set(copias.filter((_, i) => ids.has(equipos[i].id)).map(equipo => equipo.id)));
@@ -2630,7 +2632,7 @@ control("duplicar-elemento").addEventListener("click", () => {
   if (!elemento) return;
   const posicion = posicionInicial();
   // La copia aparece sobre el escenario aunque el original esté en el piso de alrededor.
-  const copia: Elemento = { ...elemento, ...posicion, z: Math.max(pisoEn(plano, posicion.x, posicion.y), elemento.z), id: crypto.randomUUID(), entradas: [],
+  const copia: Elemento = { ...elemento, ...posicion, z: Math.max(pisoEn(plano, posicion.x, posicion.y), elemento.z), id: uuid(), entradas: [],
     ...(elemento.arreglo ? { arreglo: clonarArreglo(elemento.arreglo) } : {}) };
   insertar(copia);
   if (copia.foto || copia.fotoPlanta) void refrescarFotos();
@@ -3218,7 +3220,6 @@ if (!inicio.borrador) nube.olvidar();
 
 // Todas las pestañas comparten un borrador. Si otra lo cambia, esta lo dice antes de pisarlo.
 window.addEventListener("storage", evento => {
-  if (evento.key === CLAVE_VINCULO_NUBE) nube.releer();
   if (evento.key !== CLAVE_PLANO || !evento.newValue || evento.newValue === JSON.stringify(plano)) return;
   cambioEnOtraPestana = true;
   avisar("Este plano cambió en otra pestaña. Recarga esta página para ver esa versión; si sigues editando aquí, tus cambios reemplazarán los de la otra pestaña.", true);
