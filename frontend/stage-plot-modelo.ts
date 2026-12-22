@@ -432,6 +432,19 @@ export function rectangulosPublico(plano: Contorno): Rectangulo[] {
   return bloques.filter(tieneArea);
 }
 
+/**
+ * Metros que ocupa el espacio alrededor cuando no deja sitio al público (o, en el anillo, a alguno de sus lados).
+ * El público se mide desde la tarima, así que debe llegar más allá de esa medida. Sin problema devuelve 0.
+ */
+export function espacioQueTapaPublico(plano: Contorno): number {
+  if (!plano.publico) return 0;
+  const { ladoIzquierdo = 0, ladoDerecho = 0, atras = 0, adelante = 0 } = plano;
+  const forma = formaDePublico(plano);
+  const ocupado = forma === "alrededor" ? Math.max(ladoIzquierdo, ladoDerecho, atras, adelante)
+    : forma === "lateral" ? (plano.ladoPublico === "izquierda" ? ladoIzquierdo : ladoDerecho) : adelante;
+  return plano.publico <= ocupado ? ocupado : 0;
+}
+
 /** Extremos del plano: la tarima más las zonas que la rodean. Sin zonas coinciden con la tarima. */
 export function limitesPlano(plano: Contorno): Rectangulo {
   return envolvente([rectanguloAlrededor(plano), ...rectangulosPublico(plano)]);

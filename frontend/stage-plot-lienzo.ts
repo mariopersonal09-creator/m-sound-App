@@ -38,8 +38,12 @@ export const conUnidad = (valor: number) => (unidadVista === "ft" ? piesPulgadas
 /** Ancho × fondo · tarima, para encabezados. */
 export const dimensionesDelPlano = (plano: Plano, enDocumento = false) => (unidadVista === "ft"
   ? `${piesPulgadas(plano.ancho)} × ${piesPulgadas(plano.fondo)} · ${texto("tarima", enDocumento)} ${piesPulgadas(plano.alturaEscenario)}`
-  : `${metros(plano.ancho)} × ${metros(plano.fondo)} m · ${texto("tarima", enDocumento)} ${metros(plano.alturaEscenario)} m`) + (["publico", "ladoIzquierdo", "ladoDerecho", "atras", "adelante"] as const).map(zona => plano[zona]
+  : `${metros(plano.ancho)} × ${metros(plano.fondo)} m · ${texto("tarima", enDocumento)} ${metros(plano.alturaEscenario)} m`) + (["publico", "ladoIzquierdo", "ladoDerecho", "atras", "adelante"] as const).map(zona => plano[zona] && (zona !== "publico" || rectangulosPublico(plano).length)
     ? ` · ${texto(zona, enDocumento)}${zona === "publico" ? " " + descripcionPublico(plano, enDocumento) : ""} ${conUnidad(plano[zona])}` : "").join("");
+
+/** Rótulo del borde frontal. Con público lateral el frente no da al público, y no debe decirlo. */
+export const rotuloFrente = (plano: Plano, enDocumento = false) =>
+  texto(plano.publico && formaDePublico(plano) === "lateral" ? "frenteSolo" : "frente", enDocumento);
 
 /** «frontal», «lateral derecha» o «alrededor (360°)», con el ancho del bloque si se dio. */
 export function descripcionPublico(plano: Plano, enDocumento = false) {
@@ -431,7 +435,7 @@ function rejilla(ctx: CanvasRenderingContext2D, vista: Vista, plano: Plano, expo
   ctx.font = fuenteOrientacion(exportado);
   ctx.fillText(texto("fondo", exportado), izquierda + ancho / 2, arriba - 10);
   ctx.fillStyle = exportado ? "#004f80" : "#00b4ff";
-  ctx.fillText(texto("frente", exportado), izquierda + ancho / 2, frente + distanciaRotuloPublico);
+  ctx.fillText(rotuloFrente(plano, exportado), izquierda + ancho / 2, frente + distanciaRotuloPublico);
   // Izquierda y derecha se leen desde el público.
   if (ancho > (exportado ? 520 : 300)) {
     ctx.textAlign = "left";
@@ -843,7 +847,7 @@ export function dibujarPlano(ctx: CanvasRenderingContext2D, plano: Plano, ancho:
   if (hoja || tieneZonas(plano)) {
     ctx.save();
     ctx.font = fuenteOrientacion(exportado);
-    const ancho = ctx.measureText(texto("frente", exportado)).width;
+    const ancho = ctx.measureText(rotuloFrente(plano, exportado)).width;
     ctx.restore();
     const base = vista.arriba + vista.alto + distanciaRotuloPublico;
     ocupadas.push({ x: vista.izquierda + (vista.ancho - ancho) / 2, y: base - 12, ancho, alto: 16 });

@@ -218,14 +218,15 @@ export const rolesPAEnIngles: Record<RolPA, string> = {
 };
 
 /** Una línea de texto con las cajas, el montaje, la altura y los ángulos del arreglo, para la hoja y la impresión. */
-export function detalleArreglo(arreglo: ArregloLineal, z: number, alto: number, idioma: "es" | "en"): string {
+export function detalleArreglo(arreglo: ArregloLineal, z: number, alto: number, idioma: "es" | "en",
+  medida = (metros: number) => `${metros.toLocaleString(idioma === "es" ? "es-CO" : "en", { maximumFractionDigits: 2 })} m`): string {
   const formato = new Intl.NumberFormat(idioma === "es" ? "es-CO" : "en", { maximumFractionDigits: 2 });
   const angulos = arreglo.angulos.map(a => formato.format(a)).join(" ");
   const es = idioma === "es";
   const partes = [
     `${arreglo.cajas} ${es ? (arreglo.cajas === 1 ? "caja" : "cajas") : (arreglo.cajas === 1 ? "box" : "boxes")}`,
     es ? (arreglo.montaje === "volado" ? "volado" : "apilado") : (arreglo.montaje === "volado" ? "flown" : "ground-stacked"),
-    arreglo.montaje === "volado" ? `${es ? "borde superior" : "top edge"} ${formato.format(z + alto)} m` : "",
+    arreglo.montaje === "volado" ? `${es ? "borde superior" : "top edge"} ${medida(z + alto)}` : "",
     `${es ? "inclinación" : "tilt"} ${formato.format(arreglo.inclinacion)}°`,
     angulos ? `${es ? "ángulos" : "splay"} ${angulos}°` : "",
   ];

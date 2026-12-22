@@ -9,7 +9,8 @@ import { filasDePatch } from "./stage-plot-cableado.ts";
 import { cargasPorCircuito } from "./stage-plot-energia.ts";
 import { montajeMusico } from "./stage-plot-equipo.ts";
 import { giroZ, type Vector } from "./stage-plot-espacio.ts";
-import { MAX_CANAL, pisoEn, posturaDeMusico, sobreTablero, tipos, tiposSalida, type Elemento, type Plano, type Salida, type Tipo, type TipoSalida } from "./stage-plot-modelo.ts";
+import type { RolPA } from "./stage-plot-line-array.ts";
+import { espacioQueTapaPublico, formaDePublico, MAX_CANAL, MAX_PUBLICO, pisoEn, posturaDeMusico, sobreTablero, tipos, tiposSalida, type Elemento, type Plano, type Salida, type Tipo, type TipoSalida } from "./stage-plot-modelo.ts";
 
 export type Gravedad = "alta" | "media" | "baja";
 
@@ -96,9 +97,19 @@ function personas(plano: Plano): Persona[] {
   return todas.filter(p => !voces.has(p.elemento.tipo) || !instrumentos.some(i => distancia(i.punto, p.punto) < 0.9));
 }
 
-function sidefills(plano: Plano) {
-  return new Set((plano.salidas ?? []).filter(s => s.tipo === "sidefill" && s.elementoId).map(s => s.elementoId!));
+const rolDeSalida: Partial<Record<TipoSalida, RolPA>> = {
+  cuna: "cuna", inear: "inEar", sidefill: "sideFill", drumfill: "drumFill", principal: "principal", subs: "subs", frontfill: "frontFill", outfill: "outFill", delay: "delay",
+};
+
+/** Papel del altavoz en el sistema: el rol escrito en el equipo o, si no tiene, el de la mezcla que lo alimenta. */
+function papelDe(plano: Plano, e: Elemento): RolPA | undefined {
+  const salida = e.rol ? undefined : plano.salidas?.find(s => s.elementoId === e.id);
+  return e.rol ?? (salida && rolDeSalida[salida.tipo]);
 }
+
+/** Cajas que suenan hacia el público. Los subgraves van aparte. */
+const cajasPA = new Set<Tipo>(["pa", "lineArray"]);
+const papelesDeMonitoreo = new Set<RolPA | undefined>(["sideFill", "drumFill", "cuna"]);
 
 const nombre = (e: Elemento) => `«${nombreDe(e)}»`;
 
@@ -189,9 +200,10 @@ function canalEnInstrumentoVecino(plano: Plano, mic: Elemento) {
 function revisarMonitores(plano: Plano): Hallazgo[] {
   const hallazgos: Hallazgo[] = [];
   const gente = personas(plano);
-  const monitores = plano.elementos.filter(e => e.tipo === "monitor");
+  // Un side fill o drum fill monitorea aunque sea una caja PA o un line array; un monitor usado de front fill suena para el público.
+  const monitores = plano.elementos.filter(e => e.tipo === "monitor" ? papelDe(plano, e) !== "frontFill" : cajasPA.has(e.tipo) && papelesDeMonitoreo.has(papelDe(plano, e)));
   const inEars = plano.elementos.filter(e => e.tipo === "inEar");
-  const laterales = sidefills(plano);
+  const laterales = new Set(monitores.filter(e => papelDe(plano, e) === "sideFill").map(e => e.id));
   if (!gente.length) return hallazgos;
   if (!monitores.length && !inEars.length) {
     return [{ control: "sin-monitores", gravedad: "media", mensaje: `El plano tiene ${gente.length} músico(s) y ningún monitor ni in-ear.`, elementos: [gente[0].elemento.id] }];
@@ -263,27 +275,52 @@ function revisarEspacio(plano: Plano): Hallazgo[] {
 
 function revisarPA(plano: Plano): Hallazgo[] {
   const hallazgos: Hallazgo[] = [];
-  const pa = plano.elementos.filter(e => e.tipo === "pa");
-  // Los refuerzos de la zona de público no entran en la simetría, pero sí en el riesgo de realimentación.
-  const principal = pa.filter(e => e.y >= -LIMITES.adelantoPA);
-  if (principal.length >= 2) {
-    const izquierda = principal.filter(e => e.x < plano.ancho / 2).sort((a, b) => a.y - b.y);
-    const derecha = principal.filter(e => e.x > plano.ancho / 2).sort((a, b) => a.y - b.y);
-    if (izquierda.length !== derecha.length) {
-      hallazgos.push({ control: "pa-asimetrico", gravedad: "baja", mensaje: `El PA tiene ${izquierda.length} caja(s) a la izquierda y ${derecha.length} a la derecha.`, elementos: principal.map(e => e.id) });
+  const pa = plano.elementos.filter(e => cajasPA.has(e.tipo) && !papelesDeMonitoreo.has(papelDe(plano, e)));
+  const forma = plano.publico ? formaDePublico(plano) : "frontal", lateral = forma === "lateral";
+  // Ejes vistos desde el público: `ancho` corre de un lado al otro del PA y `hacia` crece en dirección al público.
+  const ancho = (e: Elemento) => lateral ? e.y : e.x, largo = lateral ? plano.fondo : plano.ancho;
+  const hacia = (e: Elemento) => !lateral ? -e.y : plano.ladoPublico === "izquierda" ? -e.x : e.x - plano.ancho;
+  // Solo el PA principal debe ser simétrico: los refuerzos con rol y los que están dentro del público no cuentan, pero sí en el riesgo de realimentación.
+  const principal = pa.filter(e => [undefined, "principal"].includes(papelDe(plano, e)) && hacia(e) <= LIMITES.adelantoPA);
+  // En una escena central no hay un eje único que deba quedar en espejo.
+  if (principal.length >= 2 && forma !== "alrededor") {
+    const [ladoA, ladoB] = lateral ? ["hacia el frente", "hacia el fondo"] : ["a la izquierda", "a la derecha"];
+    const orden = (a: Elemento, b: Elemento) => hacia(b) - hacia(a);
+    const primeros = principal.filter(e => ancho(e) < largo / 2).sort(orden), segundos = principal.filter(e => ancho(e) > largo / 2).sort(orden);
+    if (primeros.length !== segundos.length) {
+      hallazgos.push({ control: "pa-asimetrico", gravedad: "baja", mensaje: `El PA tiene ${primeros.length} caja(s) ${ladoA} y ${segundos.length} ${ladoB}.`, elementos: principal.map(e => e.id) });
     } else {
-      izquierda.forEach((l, i) => {
-        const r = derecha[i];
-        if (Math.abs(l.x - (plano.ancho - r.x)) > LIMITES.simetriaPA || Math.abs(l.y - r.y) > LIMITES.simetriaPA)
-          hallazgos.push({ control: "pa-asimetrico", gravedad: "baja", mensaje: `${nombre(l)} y ${nombre(r)} no quedan en posiciones espejo.`, elementos: [l.id, r.id] });
+      const espejo = (a: Elemento, b: Elemento) => a.tipo === b.tipo && Math.abs(ancho(a) - (largo - ancho(b))) <= LIMITES.simetriaPA && Math.abs(hacia(a) - hacia(b)) <= LIMITES.simetriaPA;
+      const libres = [...segundos];
+      const sinPar = primeros.filter(a => {
+        const i = libres.findIndex(b => espejo(a, b));
+        if (i >= 0) libres.splice(i, 1);
+        return i < 0;
       });
+      sinPar.forEach((a, i) => hallazgos.push({ control: "pa-asimetrico", gravedad: "baja", mensaje: `${nombre(a)} y ${nombre(libres[i])} no quedan en posiciones espejo.`, elementos: [a.id, libres[i].id] }));
     }
   }
   for (const mic of plano.elementos.filter(e => voces.has(e.tipo))) {
-    const caja = pa.find(c => mic.y < c.y - c.fondo / 2 - LIMITES.delanteDelPA && Math.abs(mic.x - c.x) <= LIMITES.ladoDelPA);
+    // Delante es hacia donde mira la caja, no siempre el frente de la tarima: el PA de un público lateral va girado.
+    const caja = pa.find(c => {
+      const [mx, my] = mirada(c.giro), dx = mic.x - c.x, dy = mic.y - c.y;
+      return dx * mx + dy * my > c.fondo / 2 + LIMITES.delanteDelPA && Math.abs(dx * my - dy * mx) <= LIMITES.ladoDelPA;
+    });
     if (caja) hallazgos.push({ control: "voz-delante-del-pa", gravedad: "alta", mensaje: `${nombre(mic)} está delante de ${nombre(caja)}: riesgo de realimentación.`, elementos: [mic.id, caja.id] });
   }
   return hallazgos;
+}
+
+/** El espacio alrededor puede ocupar toda la zona de público y borrarla del plano. */
+function revisarPublico(plano: Plano): Hallazgo[] {
+  const ocupado = espacioQueTapaPublico(plano);
+  if (!ocupado) return [];
+  const hasta = Math.min(MAX_PUBLICO, ocupado + 10);
+  return [{
+    control: "publico-sin-sitio", gravedad: "media", elementos: [],
+    mensaje: `El público llega a ${plano.publico!.toLocaleString("es-CO")} m de la tarima, pero el espacio alrededor ya ocupa ${ocupado.toLocaleString("es-CO")} m${formaDePublico(plano) === "alrededor" ? " en algún lado" : ""}: ahí no queda público.`,
+    correccion: { texto: `Llevar el público hasta ${hasta.toLocaleString("es-CO")} m`, aplicar: p => { p.publico = hasta; } },
+  }];
 }
 
 function revisarCableYEnergia(plano: Plano): Hallazgo[] {
@@ -309,7 +346,7 @@ export const paresEncimados = (hallazgos: readonly Hallazgo[]): ParEncimado[] =>
 
 /** Revisa el plano completo. No lo modifica. */
 export function revisarPlano(plano: Plano): Hallazgo[] {
-  return [...revisarCanales(plano), ...revisarEspacio(plano), ...revisarMonitores(plano), ...revisarMezclas(plano), ...revisarPA(plano), ...revisarCableYEnergia(plano)]
+  return [...revisarCanales(plano), ...revisarEspacio(plano), ...revisarMonitores(plano), ...revisarMezclas(plano), ...revisarPA(plano), ...revisarPublico(plano), ...revisarCableYEnergia(plano)]
     .sort((a, b) => orden[a.gravedad] - orden[b.gravedad]);
 }
 

@@ -23,7 +23,7 @@ import { acabadoTablero, vestirTarima } from "./stage-plot-faldon.ts";
 import { musicoVisible, etiquetaElemento, limitesEncuadre, pisoEn, enEscenario, tieneZonas, tipos, type Elemento, type Plano } from "./stage-plot-modelo.ts";
 import { dibujarZonas3d } from "./stage-plot-zonas-3d.ts";
 import { doc, etiquetaDocumento, texto } from "./stage-plot-idioma.ts";
-import { colorDeGrupo, conUnidad, dibujarEscucha, dimensionesDelPlano, letraDibujo } from "./stage-plot-lienzo.ts";
+import { colorDeGrupo, conUnidad, dibujarEscucha, dimensionesDelPlano, letraDibujo, rotuloFrente } from "./stage-plot-lienzo.ts";
 import { fotoEnVista } from "./stage-plot-simbolos.ts";
 import { subdividirPerfil, refinarContorno, relieveDorso, relieveTenar, unirNudillo, unirMangas, recortarManga } from "./stage-plot-humano.ts";
 
@@ -1447,8 +1447,8 @@ export function dibujar3d(ctx: CanvasRenderingContext2D, plano: Plano, vista: Vi
     ctx.font = `600 11px ${letraDibujo(enDocumento)}`;
     ctx.textAlign = "center";
     ctx.fillStyle = tonos.rotulo;
-    ctx.fillText(texto("frente", enDocumento), frente[0], Math.min(alto - 9, frente[1] + 19));
-    const anchoFrente = ctx.measureText(texto("frente", enDocumento)).width;
+    ctx.fillText(rotuloFrente(plano, enDocumento), frente[0], Math.min(alto - 9, frente[1] + 19));
+    const anchoFrente = ctx.measureText(rotuloFrente(plano, enDocumento)).width;
     reservadas.push({ x: frente[0] - anchoFrente / 2, y: Math.min(alto - 9, frente[1] + 19) - 11, ancho: anchoFrente, alto: 14 });
     // Izquierda y derecha se leen desde el público.
     const izquierda = camara.proyectar([0, -0.44, -plano.alturaEscenario]);

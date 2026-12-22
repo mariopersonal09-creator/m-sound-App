@@ -4,7 +4,7 @@ import {
   AREA_MINIMA, areaValida, girarGrupo, planoNuevo, planoVisible, recortarPlano, salidaNueva, esTipoSalida, tipos, tiposSalida, type Elemento, type Entrada, type GrupoEquipo, type Plano, type Tipo,
   estaturaInicial, posturaDeMusico, tieneMusico, zDeApoyo, nombreReferencia,
   aparienciaCompleta, aparienciaInicial, aparienciasRapidas, coloresCabello, coloresZapatos, disenosMusico, estilosCabello, expresiones, formasRostro, gorros, prendas, siluetas, tonosPiel,
-  type Apariencia, type PuntoEscucha, formaDePublico, type Zonas, recortarTexto,
+  type Apariencia, type PuntoEscucha, espacioQueTapaPublico, formaDePublico, type Zonas, recortarTexto,
 } from "./stage-plot-modelo.ts";
 import { coordenadasEscenario, conUnidad as medidaConUnidad, dibujarPlano, distanciaEntre, type Medicion, elementoEnPunto, elementosEnRectangulo, dimensionesDelPlano, manijaGiro, metros, usarUnidad, vistaPlano } from "./stage-plot-lienzo.ts";
 import { acercarCamara, aplicarCamara, camaraEncuadrada, centroYDistancia, factorDeRueda, limitarCamara, rectanguloEntre, zoomMaximo, zoomMinimo, type Punto2d } from "./stage-plot-camara-2d.ts";
@@ -1565,6 +1565,9 @@ function irALosCanales(id: string) {
 
 function corregirHallazgo(hallazgo: Hallazgo) {
   hallazgo.correccion?.aplicar(plano);
+  // Una corrección puede cambiar el público: sus campos y las medidas del encabezado se leen del plano.
+  sincronizarZonas();
+  actualizarMedidas();
   mostrarInspector();
   actualizarLista();
   actualizarInventario();
@@ -1983,7 +1986,7 @@ for (const [campo, dimension] of [[ancho, "ancho"], [fondo, "fondo"], [altura, "
       avisar(`Ingresa una medida entre ${campo.min} y ${campo.max} m, con hasta dos decimales.`, true);
       return;
     }
-    if (!confirmarReduccion({ [dimension]: campo.valueAsNumber })) {
+    if (!confirmarReduccion({ ...plano, [dimension]: campo.valueAsNumber })) {
       campo.value = String(plano[dimension]);
       return;
     }
@@ -2008,9 +2011,8 @@ for (const [campo, dimension] of [[ancho, "ancho"], [fondo, "fondo"], [altura, "
   });
 }
 
-/** Avisa qué quedaría fuera con las medidas nuevas. Devuelve false si la persona cancela. */
-function confirmarReduccion(medidas: Partial<Pick<Plano, "ancho" | "fondo" | "alturaEscenario"> & Zonas>) {
-  const nuevo = { ...plano, ...medidas };
+/** Avisa qué quedaría fuera con el plano ya cambiado. Recibe el plano completo: en `conZonas` una zona quitada no trae su campo. Devuelve false si la persona cancela. */
+function confirmarReduccion(nuevo: Plano) {
   const escucha = plano.retardos?.escucha;
   const fuera = plano.elementos.filter(e => !cabeEnPlano(nuevo, e.x, e.y)).map(e => etiquetaElemento(e));
   if (escucha && !cabeEnPlano(nuevo, escucha.x, escucha.y)) fuera.push("el punto de escucha");
@@ -2170,7 +2172,9 @@ function cambiarZonas(medidas: Partial<Zonas>, nombreZona: string) {
   mostrarInspector();
   repintar();
   const movidos = [equipos ? `${equipos} equipo(s)` : "", escuchaFuera ? "el punto de escucha" : ""].filter(Boolean).join(" y ");
-  persistir(movidos ? `${nombreZona} ${Object.values(medidas).some(Boolean) ? "reducida" : "quitada"}. Se movió a su borde: ${movidos}. Revisa los retardos; puedes deshacerlo.` : undefined);
+  const tapado = espacioQueTapaPublico(plano);
+  const sinSitio = tapado ? ` El espacio alrededor ocupa ${metros(tapado)} m y no deja sitio al público${formaDePublico(plano) === "alrededor" ? " en todos los lados" : ""}: escribe más de ${metros(tapado)} en «Hasta».` : "";
+  persistir(movidos || sinSitio ? `${movidos ? `${nombreZona} ${Object.values(medidas).some(Boolean) ? "cambiada" : "quitada"}. Se movió a su borde: ${movidos}. Revisa los retardos; puedes deshacerlo.` : "Borrador guardado."}${sinSitio}` : undefined);
 }
 
 function aplicarMedidasDelModelo(elemento: Elemento) {
@@ -2181,13 +2185,16 @@ function aplicarMedidasDelModelo(elemento: Elemento) {
   else Object.assign(elemento, medidas);
 }
 
-/** Cambia el arreglo de un line array y recalcula su huella. Un volado conserva la altura de su borde superior. */
-function cambiarArreglo(elemento: Elemento, arreglo: NonNullable<Elemento["arreglo"]>) {
+/** Cambia el arreglo de un line array y recalcula su huella. Un volado conserva la altura de su borde superior; si no cabe, sube y devuelve el aviso. */
+function cambiarArreglo(elemento: Elemento, arreglo: NonNullable<Elemento["arreglo"]>): string | undefined {
   const borde = elemento.z + elemento.alto;
   const volado = elemento.arreglo?.montaje === "volado" && arreglo.montaje === "volado";
   elemento.arreglo = arreglo;
   aplicarArreglo(elemento);
-  if (volado) elemento.z = Math.max(pisoEn(plano, elemento.x, elemento.y), Math.round((borde - elemento.alto) * 1000) / 1000);
+  if (!volado) return;
+  const z = Math.round((borde - elemento.alto) * 1000) / 1000, piso = pisoEn(plano, elemento.x, elemento.y);
+  elemento.z = Math.max(piso, z);
+  if (z < piso) return `El arreglo mide ${metros(elemento.alto)} m y tocaba el piso: su borde superior subió a ${metros(piso + elemento.alto)} m.`;
 }
 
 const nombresDeRol = Object.values(rolesPA) as string[];
@@ -2266,15 +2273,18 @@ control<HTMLSelectElement>("mezcla-pa").addEventListener("change", evento => {
 function editarArreglo(cambio: (arreglo: NonNullable<Elemento["arreglo"]>) => NonNullable<Elemento["arreglo"]>) {
   const elemento = elementoActual();
   if (!elemento?.arreglo) return;
+  let aviso: string | undefined;
   try {
-    cambiarArreglo(elemento, cambio(clonarArreglo(elemento.arreglo)));
+    aviso = cambiarArreglo(elemento, cambio(clonarArreglo(elemento.arreglo)));
   } catch (error) {
     avisar(error instanceof Error ? error.message : "Revisa los datos del line array.", true);
+    mostrarInspector();
+    return;
   }
   mostrarInspector();
   actualizarInventario();
   repintar();
-  persistir();
+  persistir(aviso);
 }
 
 const campoDelArreglo = (id: string, aplicar: (valor: number, arreglo: NonNullable<Elemento["arreglo"]>) => NonNullable<Elemento["arreglo"]>, rango: string) => {
@@ -2306,9 +2316,9 @@ control<HTMLInputElement>("colgado-arreglo").addEventListener("change", evento =
   const campo = evento.currentTarget as HTMLInputElement;
   const elemento = elementoActual();
   if (!elemento?.arreglo) return;
-  const z = Math.round((campo.valueAsNumber - elemento.alto) * 1000) / 1000;
-  if (!campo.validity.valid || z < pisoEn(plano, elemento.x, elemento.y)) {
-    avisar(`El borde superior debe quedar al menos ${metros(elemento.alto)} m sobre el piso: es el alto del arreglo.`, true);
+  const z = Math.round((campo.valueAsNumber - elemento.alto) * 1000) / 1000, piso = pisoEn(plano, elemento.x, elemento.y);
+  if (!campo.validity.valid || z < piso) {
+    avisar(`El borde superior va de ${metros(piso + elemento.alto)} a 40 m, medidos desde el piso de la tarima. El arreglo mide ${metros(elemento.alto)} m de alto.`, true);
     mostrarInspector();
     return;
   }
@@ -3306,7 +3316,7 @@ function filasSistemaPA(): string[][] {
     const indice = salidas.findIndex(salida => salida.elementoId === e.id);
     const mezcla = indice < 0 ? "—" : `${indice + 1} · ${salidas[indice].nombre}`;
     const rol = e.rol ? (idioma === "en" ? rolesPAEnIngles[e.rol] : rolesPA[e.rol]) : "—";
-    const detalle = e.arreglo ? detalleArreglo(e.arreglo, e.z, e.alto, idioma) : nombreReferencia(e) || traducirNombre(tipos[e.tipo].nombre);
+    const detalle = e.arreglo ? detalleArreglo(e.arreglo, e.z, e.alto, idioma, medidaConUnidad) : nombreReferencia(e) || traducirNombre(tipos[e.tipo].nombre);
     // El detalle del arreglo es el texto más largo: va en la columna ancha de la hoja.
     return [rol, detalle, etiquetaDocumento(e), mezcla];
   });
