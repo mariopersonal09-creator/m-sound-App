@@ -263,14 +263,14 @@ function idPestana(): string {
 
 const SIN_GUARDAR = "\n\nSi cancelas, no se guarda nada en la cuenta y el borrador sigue en este navegador.";
 const PREGUNTAS: Record<MotivoNube, string> = {
-  borrado: "El plano vinculado a este borrador se borró de tu cuenta.\n¿Guardarlo como plano nuevo en tu cuenta?" + SIN_GUARDAR,
-  otraCuenta: "Este borrador está vinculado a un plano de otra cuenta, que no se va a tocar.\n¿Guardarlo como plano nuevo en tu cuenta?" + SIN_GUARDAR,
-  desconocido: "El plano vinculado a este borrador ya no está en tu cuenta: se borró o es de otra cuenta.\n¿Guardarlo como plano nuevo en tu cuenta?" + SIN_GUARDAR,
+  borrado: "El plano vinculado a este borrador se borró de la cuenta.\n¿Guardarlo como plano nuevo?" + SIN_GUARDAR,
+  otraCuenta: "Este borrador está vinculado a un plano de otra cuenta, que no se va a tocar.\n¿Guardarlo como plano nuevo?" + SIN_GUARDAR,
+  desconocido: "El plano vinculado a este borrador ya no está en la cuenta: se borró o es de otra cuenta.\n¿Guardarlo como plano nuevo?" + SIN_GUARDAR,
 };
 const AVISOS: Record<MotivoNube, string> = {
   borrado: "El anterior se había borrado.",
   otraCuenta: "El de la otra cuenta no cambió.",
-  desconocido: "El anterior ya no estaba en tu cuenta.",
+  desconocido: "El anterior ya no estaba en la cuenta.",
 };
 
 function mensajeError(error: unknown): string {
@@ -317,7 +317,7 @@ export function conectarNube(o: OpcionesNube): { olvidar: () => void; releer: ()
         if (vinculo === propio) recordar(propio = nuevo);
       }, pestana, motivo => confirm(PREGUNTAS[motivo]));
       o.avisar(documento.comoNuevo
-        ? `Se guardó como plano nuevo en tu cuenta: «${documento.nombre}». ${AVISOS[documento.comoNuevo]}`
+        ? `Se guardó como plano nuevo: «${documento.nombre}». ${AVISOS[documento.comoNuevo]}`
         : `Plano «${documento.nombre}» guardado en tu cuenta.`);
     } catch (error) {
       o.avisar(mensajeError(error), true);
