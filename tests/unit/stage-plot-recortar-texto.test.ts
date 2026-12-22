@@ -6,7 +6,7 @@ describe("recortarTexto", () => {
     const nombre = "a".repeat(39) + "🎸 guitarras";
     const recortado = recortarTexto(nombre, 40);
     expect(recortado).toBe("a".repeat(39));
-    expect(recortado.isWellFormed()).toBe(true);
+    expect(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])/.test(recortado)).toBe(false);
   });
 
   it("conserva el emoji entero cuando cabe y no toca textos cortos", () => {

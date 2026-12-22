@@ -3384,7 +3384,11 @@ function hojaCompletaPng() {
     }
     bloques.push({ texto: doc("avisoEnergia") });
   }
-  if (plano.notas.trim()) bloques.push({ texto: doc("notasMontaje"), titulo: true }, { texto: plano.notas.trim() });
+  // Igual que en la impresión: las notas del montaje y luego las de cada equipo («requiere phantom»).
+  const conNotas = plano.elementos.filter(elemento => elemento.notas.trim());
+  if (plano.notas.trim() || conNotas.length) bloques.push({ texto: doc("notasMontaje"), titulo: true });
+  if (plano.notas.trim()) bloques.push({ texto: plano.notas.trim() });
+  for (const elemento of conNotas) bloques.push({ texto: `${etiquetaDocumento(elemento)} — ${elemento.notas.trim()}` });
   const columnasX = [margen, margen + 170, margen + 920, margen + 1560];
   const maquetar = (ctx: CanvasRenderingContext2D, dibujar: boolean, desde: number) => {
     let y = desde;
