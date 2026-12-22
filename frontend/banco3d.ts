@@ -1,5 +1,6 @@
-import { leerEnsayo, comparar, errores, fuerzas, type Ensayo } from "./banco3d-ensayo.ts";
-import { enMovimiento, oslo, referencias, limitesMedidas, type Ajustes, type Medidas, type TipoDinamico } from "./stage-plot-dinamica.ts";
+import { detectarAcentos, type DestinoAudio, type Pista } from "./banco3d-audio.ts";
+import { leerEnsayo, comparar, errores, fuerzas, rodillas, simultaneos, picosApoyo, repartoPies, tiemposDeApoyo, cambiosDeApoyo, type Ensayo } from "./banco3d-ensayo.ts";
+import { bajoDePie, masaAveiro, patronesBajo, enMovimiento, escalaFlexion, oslo, referencias, limitesMedidas, type Ajustes, type Medidas, type TipoDinamico } from "./stage-plot-dinamica.ts";
 // Banco de pruebas 3D: la misma escena del Stage Plot con cámara exacta, vistas fijas y capas de depuración.
 // La vista vive en el hash de la dirección (#az=43&el=22…), así que un enlace repite la misma imagen.
 // window.banco expone una API para pruebas automáticas (cargar, vista, capas, informe, png).
@@ -9,11 +10,11 @@ import { CLAVE_PLANO, leerPlano, planoDemostracion3d, type Plano } from "./stage
 import { analizarPlano, type Informe } from "./banco3d-analisis.ts";
 
 type Capas = { rotulos: boolean; guias: boolean; haces: boolean; musicos: boolean; titulo: boolean; ejes: boolean; cajas: boolean; contactos: boolean; cruces: boolean };
-interface Estado { fase:number; tempo:number; modo: Vista3d["modo"]; az: number; el: number; zoom: number; w: number; h: number; capas: Capas }
+interface Estado { ciclo:number; fase:number; tempo:number; modo: Vista3d["modo"]; az: number; el: number; zoom: number; w: number; h: number; capas: Capas }
 
 const CLAVE_BANCO = "msound:banco3d:plano";
 const inicial: Estado = {
-  fase:-1, tempo:100, modo: "perspectiva", az: 27, el: 33, zoom: 1, w: 1600, h: 960,
+  ciclo:0, fase:-1, tempo:100, modo: "perspectiva", az: 27, el: 33, zoom: 1, w: 1600, h: 960,
   capas: { rotulos: true, guias: true, haces: false, musicos: true, titulo: false, ejes: true, cajas: false, contactos: true, cruces: true },
 };
 /** Vistas fijas en grados: ángulo 0 = desde el público, positivo = cámara hacia la DER. del público. */
@@ -50,7 +51,8 @@ function refrescarEnsayo(){
   informeDe="";
   pausa();
   mostrarMedidas();
-  cambiar({fase:activo()?0:-1,tempo:activo()?.bpm??estado.tempo});
+  segundos=0;
+  cambiar({ciclo:0,fase:activo()?0:-1,tempo:activo()?.bpm??estado.tempo});
 }
 selectorCSV.addEventListener("change",async()=>{
   const tipo=tipoMedidas.value as TipoDinamico,archivo=selectorCSV.files?.[0];
@@ -58,7 +60,8 @@ selectorCSV.addEventListener("change",async()=>{
   if(!archivo) return;
   try{
     if(archivo.size>3000000) throw Error("El archivo supera los 3 MB.");
-    const ensayo=leerEnsayo(await archivo.text(),tipo);
+    const referencia=$<HTMLInputElement>("b-referencia").checked;
+    const ensayo=leerEnsayo(await archivo.text(),tipo,referencia);
     if(Object.values(ensayos).some(e=>e.tipo!==tipo && Math.abs(e.bpm-ensayo.bpm)>.01))
       throw Error("Usa el mismo tempo o quita los otros ensayos.");
     ensayos[tipo]=ensayo;
@@ -74,7 +77,7 @@ $("b-quitar").addEventListener("click",()=>{
 });
 $("b-plantilla").addEventListener("click",()=>{
   const tipo=tipoMedidas.value;
-  const campos=["tiempo_s","cadera_mm","caja_mm",tipo==="acordeon"?"fuelle_mm":"mastil_deg",...fuerzas];
+  const campos=["tiempo_s","cadera_mm",...(tipo==="guitarra"?[]:["cadera_z_mm",...rodillas]),"caja_mm",tipo==="acordeon"?"fuelle_mm":"mastil_deg",...fuerzas];
   const enlace=document.createElement("a");
   enlace.download="ensayo-"+tipo+".csv";
   enlace.href=URL.createObjectURL(new Blob([campos.join(";")+"\r\n"],{type:"text/csv"}));
@@ -86,7 +89,7 @@ const campos=Object.keys(limitesMedidas) as (keyof Medidas)[];
 const tipoMedidas=$<HTMLSelectElement>("b-tipo");
 const nombres={musico:"Músico (kg)",instrumento:"Instrumento (kg)",cadera:"Cadera lateral (mm)",caja:"Caja vertical (mm)",fuelle:"Fuelle (mm)"};
 const origen={
-  acordeon:"Un acordeonista de 1,88 m y 95 kg. El modelo conserva el acordeón de 4,6 kg en lugar del de 13 kg del estudio.",
+  acordeon:"Referencia corporal de 1,88 m y 95 kg. El acordeón del modelo pesa 4,6 kg por defecto.",
   guitarra:"Media de 25 guitarristas de 1,755 m y 73,8 kg. La guitarra de 3,5 kg es una estimación.",
   bajo:"Media de 15 bajistas de 1,73 m y 76 kg. Bajo de 4,5 kg del modelo biomecánico publicado."
 };
@@ -102,29 +105,102 @@ $("b-evaluar").addEventListener("click",async()=>{
   pausa();
   const panel=$("b-errores");
   const turno=++revision;
+  const ciclo=estado.ciclo,duracion=240/ensayo.bpm;
+  const inicio=Math.floor(segundos/duracion)*duracion;
+  const audio=ensayo.soloReferencia && grabacion?.pista[tipo as "acordeon"|"bajo"] ? grabacion : undefined;
+  if(audio && inicio+duracion>audio.buffer.duration+.00001){
+    panel.textContent="El ciclo de audio está incompleto. Sitúa el cursor en un ciclo anterior.";
+    return;
+  }
   const elementos=plano.elementos.filter(e=>e.tipo===tipo && e.musico?.postura!=="sentado");
   const series=new Map<string,{nombre:string;filas:ReturnType<typeof comparar>[]}>();
-  for(let i=0;i<16;i++){
-    panel.textContent="Evaluando fase "+(i+1)+" de 16…";
+  const picos=tiemposDeApoyo(ensayo);
+  const cambios=cambiosDeApoyo(ensayo);
+  const fondo=picos.find(p=>p.desdeDescensoMs===0);
+  const eventos=[
+    ...picos.map(p=>({...p,origen:"Muestra "+(p.fila+1)})),
+    ...cambios.slice(0,8).map(c=>({...c,nombres:["Hacia el pie "+c.hacia],
+      origen:c.hasta===c.desde+1 ? "Interpolación entre muestras "+(c.desde+1)+" y "+(c.hasta+1)
+        : "Primer apoyo igual en la muestra "+(c.desde+2),
+      desdeDescensoMs:fondo ? (c.segundos-fondo.segundos)*1000 : undefined}))
+  ];
+  const fases=[...Array.from({length:16},(_,i)=>i/16),...eventos.map(p=>p.fase)];
+  for(const [i,fase] of fases.entries()){
+    panel.textContent=i<16 ? "Evaluando fase "+(i+1)+" de 16…" : "Comparando picos y cambios de apoyo…";
     await new Promise<void>(resolver=>requestAnimationFrame(()=>resolver()));
     if(turno!==revision) return;
-    const p=enMovimiento({...plano,elementos},i/16,ensayo.bpm,ajustes,ensayos);
+    const p=enMovimiento({...plano,elementos},fase,ensayo.bpm,ajustes,ensayos,ciclo,
+      audio ? {pista:audio.pista,segundos:inicio+fase*duracion} : undefined);
     for(const f of analizarPlano(p,true).elementos){
       if(!f.equilibrio) continue;
       const serie=series.get(f.id)??{nombre:f.nombre,filas:[]};
-      serie.filas.push(comparar(ensayo,i/16,f.equilibrio));
+      serie.filas.push(comparar(ensayo,fase,f.equilibrio));
       series.set(f.id,serie);
     }
   }
-  panel.textContent=series.size?"16 fases · error absoluto medio, sesgo y máximo en N":"El plano no tiene un músico visible de pie para este instrumento.";
+  panel.textContent=series.size?"16 fases · error absoluto medio, sesgo y máximo absoluto":"El plano no tiene un músico visible de pie para este instrumento.";
   for(const serie of series.values()){
     const titulo=document.createElement("strong");
     titulo.textContent=serie.nombre;
     panel.append(document.createElement("br"),titulo);
-    for(const r of errores(serie.filas)){
+    if(!serie.filas[0]?.length || serie.filas.length!==fases.length){
+      panel.append(" · Sin canales comparables en todas las fases de esta figura.");
+      continue;
+    }
+    const uniformes=serie.filas.slice(0,16);
+    const apoyos=uniformes.map(repartoPies);
+    const resumenErrores=errores(uniformes);
+    if(apoyos.every(a=>a.length===2)){
+      const rango=(campo:"dato"|"modelo")=>{
+        const valores=apoyos.map(a=>a[1][campo]);
+        return numero(Math.max(...valores)-Math.min(...valores),2);
+      };
+      panel.append(document.createElement("br"),"Variación de carga del pie derecho en 16 fases (máximo − mínimo) · registro "+
+        rango("dato")+" / modelo "+rango("modelo")+" puntos porcentuales");
+      for(const r of errores(apoyos)) resumenErrores.push({...r,nombre:r.nombre.replace("(%)","(puntos porcentuales)")});
+    }else if(ensayo.datos.pie_izq_n || ensayo.datos.pie_der_n){
+      panel.append(document.createElement("br"),"Reparto omitido. Se necesitan ambas fuerzas y una carga total positiva en las 16 fases.");
+    }
+    for(const r of resumenErrores){
       const linea=document.createElement("div");
       linea.textContent=r.nombre+" · "+[r.absoluto,r.sesgo,r.maximo].map(v=>numero(v,2)).join(" / ");
       panel.append(linea);
+    }
+    if(picos.length) panel.append(document.createElement("br"),"Picos del CSV · registro / modelo al mismo instante");
+    for(const [i,pico] of eventos.entries()){
+      if(i===picos.length){
+        panel.append(document.createElement("br"),"Cambios de apoyo · igualdad de fuerzas en el CSV");
+        if(cambios.length>8) panel.append(document.createElement("br"),"Se muestran los primeros 8 de "+cambios.length+". Revisa si hay ruido en las fuerzas.");
+      }
+      const detalle=document.createElement("details"),resumen=document.createElement("summary");
+      resumen.textContent=numero(1000*pico.segundos,1)+" ms · "+pico.nombres.join(" + ");
+      detalle.append(resumen);
+      const dt=pico.desdeDescensoMs;
+      detalle.open=dt===0;
+      const momento=document.createElement("div");
+      momento.textContent=pico.origen+(dt===undefined ? "" : dt===0
+        ? " · Máximo descenso de cadera"
+        : " · "+numero(Math.abs(dt),1)+" ms "+(dt<0?"antes":"después")+" del máximo descenso");
+      detalle.append(momento);
+      const lecturas=serie.filas[16+i];
+      for(const c of [...lecturas,...repartoPies(lecturas)]){
+        const fila=document.createElement("div");
+        fila.textContent=c.nombre+" · "+numero(c.dato,2)+" / "+numero(c.modelo,2);
+        detalle.append(fila);
+      }
+      const ver=document.createElement("button");
+      ver.type="button";
+      ver.textContent="Ver esta postura en 3D";
+      const instante=inicio+pico.segundos;
+      ver.disabled=!!grabacion && instante>grabacion.buffer.duration;
+      ver.addEventListener("click",()=>{
+        pausa();
+        if(grabacion) situarAudio(instante);
+        cambiar({fase:pico.fase*100,ciclo,capas:{musicos:true}});
+        lienzo.scrollIntoView({block:"nearest"});
+      });
+      detalle.append(ver);
+      panel.append(detalle);
     }
   }
 });
@@ -133,8 +209,11 @@ function mostrarMedidas(){
   const tipo=tipoMedidas.value as TipoDinamico;
   const ensayo=ensayos[tipo];
   $("b-quitar").hidden=!ensayo;
-  $("b-evaluar").hidden=!ensayo || !fuerzas.some(k=>ensayo.datos[k]);
-  $("b-datos").textContent=ensayo ? ensayo.n+" muestras · "+numero(ensayo.bpm)+" BPM. "+Object.keys(ensayo.datos).join(", ")+". Solo en esta sesión." : "Sin ensayo para este instrumento.";
+  $("b-evaluar").hidden=!ensayo || !(ensayo.soloReferencia || [...fuerzas,...rodillas].some(k=>ensayo.datos[k]));
+  $("b-evaluar").textContent=ensayo && cambiosDeApoyo(ensayo).length ? "Evaluar fases, picos y apoyos"
+    : ensayo && picosApoyo(ensayo).length ? "Evaluar 16 fases y picos" : "Evaluar 16 fases";
+  const modo=ensayo?.soloReferencia ? "Solo comparación · "+simultaneos.filter(k=>ensayo.datos[k]).length+"/5 canales de apoyo" : "Ensayo con movimiento";
+  $("b-datos").textContent=ensayo ? modo+" · "+ensayo.n+" muestras · "+numero(ensayo.bpm)+" BPM. "+Object.keys(ensayo.datos).join(", ")+". Solo en esta sesión." : "Sin ensayo para este instrumento.";
   const caja=$("b-valores");
   caja.replaceChildren();
   if(tipo==="guitarra"){
@@ -159,6 +238,7 @@ function mostrarMedidas(){
     check.checked=!!ajustes[tipo]?.estudio;
     check.addEventListener("change",()=>{
       (ajustes[tipo]??={}).estudio=check.checked;
+      if(tipo==="bajo" && check.checked) ajustes.bajo!.klugarova=false;
       pausa(); mostrarMedidas(); cambiar({});
     });
     fila.append(check,tipo==="acordeon"?" Explorar flexión de codos":" Probar mástil a 35°");
@@ -168,6 +248,38 @@ function mostrarMedidas(){
       ? "Medved y colaboradores registraron el codo derecho por encima de 100° durante el 83 % de la toma y el izquierdo hasta 60° durante el 53 %. Esta prueba eleva la caja 3 cm y abre el fuelle 7,5 cm adicionales a 1,75 m. Son ajustes de prueba."
       : "Inclinación aproximada en la foto frontal del estudio de bajo, figura 4a. El movimiento del CSV se suma a esta postura.";
     caja.append(fila,nota);
+    if(tipo==="acordeon"){
+      const filaMasa=document.createElement("label"), compararMasa=document.createElement("input");
+      filaMasa.className="casilla";
+      compararMasa.type="checkbox"; compararMasa.id="b-aveiro";
+      compararMasa.checked=!!ajustes.acordeon?.aveiro;
+      compararMasa.addEventListener("change",()=>{
+        (ajustes.acordeon??={}).aveiro=compararMasa.checked;
+        pausa(); mostrarMedidas(); cambiar({});
+      });
+      filaMasa.append(compararMasa," Probar masa media de Aveiro · 9,8 kg");
+      const ayuda=document.createElement("p");
+      ayuda.className="sub";
+      ayuda.textContent="Solo cambia la masa del acordeón. Aveiro evaluó la postura antes de clase. Al desactivar se recupera la masa anterior.";
+      caja.append(filaMasa,ayuda);
+    }
+    if(tipo==="bajo"){
+      const opcion=document.createElement("label"),caso=document.createElement("input");
+      opcion.className="casilla";
+      caso.type="checkbox"; caso.id="b-klugarova";
+      caso.checked=!!ajustes.bajo?.klugarova;
+      caso.addEventListener("change",()=>{
+        const a=ajustes.bajo??={};
+        a.klugarova=caso.checked;
+        if(caso.checked) a.estudio=false;
+        pausa(); mostrarMedidas(); cambiar({});
+      });
+      opcion.append(caso," Klugarová · caso 4 de pie · 30°");
+      const ayuda=document.createElement("p");
+      ayuda.className="sub";
+      ayuda.textContent="Bajo de 4,2 kg salvo que ingreses otra masa. Las rodillas, el descenso y las cargas por pie siguen siendo estimaciones.";
+      caja.append(opcion,ayuda);
+    }
     const centrar=document.createElement("input"), opcion=document.createElement("label");
     centrar.type="checkbox"; centrar.id="b-centrar";
     centrar.checked=!!ajustes[tipo]?.centrar;
@@ -189,19 +301,88 @@ function mostrarMedidas(){
       pausa(); mostrarMedidas(); cambiar({});
     });
     etiqueta.append(gesto," Acentuar el apoyo derecho");
-    ayuda.textContent=ensayo?.curvas.cadera_mm ? "El recorrido de cadera del CSV sustituye el gesto simulado."
+    const sincronizado=document.createElement("input"), ritmo=document.createElement("label");
+    sincronizado.type="checkbox"; sincronizado.id="b-sincronizar";
+    sincronizado.checked=!!ajustes[tipo]?.sincronizar;
+    sincronizado.disabled=gesto.disabled || !gesto.checked;
+    ritmo.className="casilla";
+    ritmo.append(sincronizado,tipo==="acordeon"?" Seguir la apertura del fuelle":" Seguir los acentos del bajo");
+    sincronizado.addEventListener("change",()=>{
+      (ajustes[tipo]??={}).sincronizar=sincronizado.checked;
+      pausa(); mostrarMedidas(); cambiar({});
+    });
+    const sigue=sincronizado.checked && !sincronizado.disabled;
+    const conAudio=grabacion?.pista[tipo] && (!ensayo || ensayo.soloReferencia);
+    if(conAudio) ritmo.lastChild!.textContent=" Seguir acentos de la grabación";
+    ayuda.textContent=conAudio && sigue ? "La cadera y las rodillas siguen la intensidad de los ataques del audio. La flexión es una estimación."
+      : ensayo?.curvas.cadera_mm ? "El recorrido de cadera del CSV sustituye el gesto simulado."
+      : sigue ? (tipo==="acordeon" ? "El gesto alcanza su máximo al abrir el fuelle." : "El patrón se repite cada cuatro pulsos al tempo elegido.")
+        +(ensayo && !ensayo.soloReferencia?" Intensidad fija durante el ensayo.":" La intensidad varía suavemente en cuatro ciclos.")
       : gesto.checked ? "Parte del centro, alcanza la derecha en el tercer pulso y vuelve al centro. Ajusta el recorrido en Cadera lateral."
       : centrar.checked ? "Balanceo a ambos lados del centro." : "Postura original con apoyo derecho sostenido. Centra la cadera para activar el acento.";
-    caja.append(opcion,etiqueta,ayuda);
+    caja.append(opcion,etiqueta,ritmo);
+    if(!(conAudio && sigue) && (!ensayo || ensayo.soloReferencia)){
+      const fila=document.createElement("label"), flexionar=document.createElement("input");
+      fila.className="casilla";
+      flexionar.type="checkbox";
+      flexionar.id="b-flexionar-patron";
+      flexionar.disabled=gesto.disabled || !gesto.checked;
+      flexionar.checked=!flexionar.disabled && !!ajustes[tipo]?.flexionarPatron;
+      flexionar.addEventListener("change",()=>{
+        (ajustes[tipo]??={}).flexionarPatron=flexionar.checked;
+        limpiarComparacion(); pausa(); mostrarMedidas(); cambiar({});
+      });
+      fila.append(flexionar," Flexionar rodillas con el patrón");
+      caja.append(fila);
+      if(flexionar.checked){
+        const opcionTempo=document.createElement("label"), adaptar=document.createElement("input");
+        opcionTempo.className="casilla";
+        adaptar.type="checkbox";
+        adaptar.id="b-adaptar-flexion";
+        adaptar.checked=!!ajustes[tipo]?.adaptarFlexion;
+        adaptar.addEventListener("change",()=>{
+          (ajustes[tipo]??={}).adaptarFlexion=adaptar.checked;
+          pausa(); mostrarMedidas(); cambiar({});
+        });
+        opcionTempo.append(adaptar," Adaptar la flexión al tempo (experimental)");
+        caja.append(opcionTempo);
+        ayuda.textContent+=" El descenso de cadera es simulado y depende del recorrido lateral.";
+        if(adaptar.checked){
+          const escala=document.createElement("strong");
+          escala.id="b-escala-flexion";
+          escala.textContent=numero(100*escalaFlexion(estado.tempo),1)+" %";
+          ayuda.append(" Descenso respecto a 100 BPM ",escala,". Hipótesis inspirada en movimientos de saxofonistas. Falta validarla en el dúo.");
+        }
+      }
+    }
+    if(tipo==="bajo" && sigue && !conAudio){
+      const patron=document.createElement("select"), titulo=document.createElement("label");
+      patron.id="b-patron"; titulo.className="campo";
+      for(const p of patronesBajo) patron.add(new Option(p.split("").join(" y "),p));
+      patron.value=ajustes.bajo?.patron??"3";
+      patron.addEventListener("change",()=>{
+        (ajustes.bajo??={}).patron=patron.value;
+        limpiarComparacion(); pausa(); cambiar({});
+      });
+      titulo.append("Pulsos acentuados",patron); caja.append(titulo);
+    }
+    caja.append(ayuda);
   }
-  $("b-origen").textContent=origen[tipo];
+  $("b-origen").textContent=tipo==="bajo" && ajustes.bajo?.klugarova
+    ? "Klugarová y colaboradores, tabla 1. Se usan el ángulo y la masa del bajo del caso 4. La talla y masa del músico se conservan del modelo."
+    : origen[tipo];
   for(const k of campos){
     if(k==="fuelle" && tipo!=="acordeon") continue;
     const fila=document.createElement("label"), input=document.createElement("input");
     fila.className="campo";
     const [min,max]=limitesMedidas[k];
     Object.assign(input,{type:"number",id:"b-kg-mm-"+k,min,max,step:"any",
-      placeholder:String(tipo==="guitarra" && ajustes.guitarra?.oslo && k==="caja"?oslo.recorrido:referencias[tipo][k]),value:ajustes[tipo]?.[k]??""});
+      placeholder:String(tipo==="bajo" && ajustes.bajo?.klugarova && k==="instrumento" ? bajoDePie.instrumento :
+        tipo==="guitarra" && ajustes.guitarra?.oslo && k==="caja"?oslo.recorrido:referencias[tipo][k]),value:ajustes[tipo]?.[k]??""});
+    if(tipo==="acordeon" && ajustes.acordeon?.aveiro && k==="instrumento"){
+      input.disabled=true;
+      input.value=String(masaAveiro);
+    }
     if(ensayo && (k==="cadera"||k==="caja"||k==="fuelle") && ensayo.curvas[(k+"_mm") as keyof Ensayo["curvas"]]){
       input.disabled=true;
       input.value="";
@@ -222,7 +403,7 @@ tipoMedidas.addEventListener("change",mostrarMedidas);
 $("b-restaurar").addEventListener("click",()=>{
   const tipo=tipoMedidas.value as TipoDinamico;
   if(tipo==="guitarra") delete ajustes[tipo];
-  else ajustes[tipo]={centrar:true,expresivo:true};
+  else ajustes[tipo]={centrar:true,expresivo:true,sincronizar:true};
   pausa(); mostrarMedidas(); cambiar({});
 });
 
@@ -243,9 +424,15 @@ function leerHash(): Estado {
     const a=ajustes[tipo]??={};
     a.centrar=centro!=="0";
     a.expresivo=p.has(tipo+"-expresivo") ? p.get(tipo+"-expresivo")==="1" : centro===null;
-    if(p.get(tipo+"-estudio")==="1") (ajustes[tipo]??={}).estudio=true;
+    a.sincronizar=p.has(tipo+"-ritmo") ? p.get(tipo+"-ritmo")==="1" : centro===null;
+    a.flexionarPatron=p.get(tipo+"-flexion")==="1";
+    a.adaptarFlexion=p.get(tipo+"-flexion-tempo")==="1";
+    if(tipo==="bajo") a.patron=patronesBajo.find(v=>v===p.get("patron"))??"3";
+    if(tipo==="bajo" && p.get("bajo-klugarova")==="1") a.klugarova=true;
+    else if(p.get(tipo+"-estudio")==="1") a.estudio=true;
   }
   if(p.get("oslo")==="1") (ajustes.guitarra??={}).oslo=true;
+  if(p.get("acordeon-aveiro")==="1") (ajustes.acordeon??={}).aveiro=true;
   mostrarMedidas();
   const capas = { ...inicial.capas };
   if (p.has("capas")) {
@@ -253,7 +440,7 @@ function leerHash(): Estado {
     for (const clave of Object.keys(capas) as (keyof Capas)[]) capas[clave] = activas.has(nombresCapas[clave]);
   }
   return {
-    fase:limitar(n("fase",-1),-1,100), tempo:limitar(n("tempo",100),60,140),
+    ciclo:Math.floor(limitar(n("ciclo",0),0,3)), fase:limitar(n("fase",-1),-1,100), tempo:limitar(n("tempo",100),60,140),
     modo: p.get("modo") === "frente" ? "frente" : "perspectiva",
     az: n("az", inicial.az), el: limitar(n("el", inicial.el), 0, 89.9), zoom: limitar(n("zoom", inicial.zoom), 0.2, 4),
     w: limitar(Math.round(n("w", inicial.w)), 320, 4000), h: limitar(Math.round(n("h", inicial.h)), 240, 4000), capas,
@@ -266,10 +453,17 @@ function escribirHash() {
   for(const tipo of ["acordeon","bajo"] as const){
     p.set(tipo+"-centrar",ajustes[tipo]?.centrar?"1":"0");
     p.set(tipo+"-expresivo",ajustes[tipo]?.expresivo?"1":"0");
+    p.set(tipo+"-ritmo",ajustes[tipo]?.sincronizar?"1":"0");
+    if(ajustes[tipo]?.flexionarPatron) p.set(tipo+"-flexion","1");
+    if(ajustes[tipo]?.adaptarFlexion) p.set(tipo+"-flexion-tempo","1");
     if(ajustes[tipo]?.estudio) p.set(tipo+"-estudio","1");
   }
   if(ajustes.guitarra?.oslo) p.set("oslo","1");
-  if(estado.fase>=0) p.set("fase",String(estado.fase));
+  if(ajustes.bajo?.klugarova) p.set("bajo-klugarova","1");
+  if(ajustes.acordeon?.aveiro) p.set("acordeon-aveiro","1");
+  if(ajustes.bajo?.patron) p.set("patron",ajustes.bajo.patron);
+  if(estado.ciclo) p.set("ciclo",String(estado.ciclo));
+  if(estado.fase>=0 && !grabacion) p.set("fase",String(estado.fase));
   if(estado.tempo!==100) p.set("tempo",String(estado.tempo));
   for(const tipo of tiposDinamicos) for(const k of campos){
     const valor=ajustes[tipo]?.[k];
@@ -291,21 +485,127 @@ const casillas: Record<keyof Capas, HTMLInputElement> = {
 
 const fase=$<HTMLInputElement>("b-fase"), tempo=$<HTMLInputElement>("b-tempo");
 const tocar=$<HTMLButtonElement>("b-tocar");
+const archivoAudio=$<HTMLInputElement>("b-archivo-audio"),destino=$<HTMLSelectElement>("b-destino");
+const posicion=$<HTMLInputElement>("b-posicion"),resultado=$("b-resultado-audio");
+const timbre=$<HTMLInputElement>("b-timbre");
+function mostrarTimbre(){
+  $("b-control-timbre").hidden=$("b-ayuda-timbre").hidden=destino.value!=="mezcla";
+}
+let contexto:AudioContext|undefined,fuente:AudioBufferSourceNode|undefined;
+let grabacion:{buffer:AudioBuffer;nombre:string;pista:Pista}|undefined;
+// Al alternar el filtro, reutilizar los resultados de la misma grabación.
+const lecturas=new WeakMap<AudioBuffer,Map<string,Pista>>();
+let segundos=0,inicioAudio=0,solicitud=0;
+function relojAudio(){
+  if(!fuente || !contexto || !grabacion) return;
+  // Seguir la muestra que llega a la salida, no la que se está preparando.
+  const salida=contexto.getOutputTimestamp?.().contextTime;
+  const reloj=salida && salida>0 ? salida : contexto.currentTime;
+  segundos=limitar(reloj-inicioAudio,0,grabacion.buffer.duration);
+}
+function situarAudio(t:number){
+  segundos=t;
+  const ciclos=t*estado.tempo/240;
+  estado.ciclo=Math.floor(ciclos)%4;
+  estado.fase=(ciclos%1)*100;
+}
+function analizarAudio(buffer:AudioBuffer,nombre:string){
+  const canales=Array.from({length:Math.min(2,buffer.numberOfChannels)},(_,i)=>buffer.getChannelData(i));
+  pausa();
+  const conservar=grabacion?.buffer===buffer;
+  const filtro=destino.value==="mezcla" && timbre.checked;
+  const opciones=lecturas.get(buffer)??new Map<string,Pista>();
+  const clave=filtro?"timbre":destino.value;
+  const pista=opciones.get(clave)??detectarAcentos(canales,buffer.sampleRate,destino.value as DestinoAudio,filtro);
+  opciones.set(clave,pista);
+  lecturas.set(buffer,opciones);
+  grabacion={buffer,nombre,pista};
+  posicion.max=String(buffer.duration);
+  $("b-pista").hidden=false;
+  resultado.textContent=nombre+(filtro?" · filtro activo":"")+" · "+Object.entries(pista).map(([k,v])=>(k==="bajo"?"Bajo":"Acordeón")+" "+v.length).join(" · ")+" acentos estimados.";
+  if(!Object.values(pista).some(a=>a.length)) resultado.textContent+=" Sin acentos claros. Prueba otra fuente o revisa el filtro.";
+  for(const tipo of ["acordeon","bajo"] as const){
+    if(!pista[tipo]?.length) continue;
+    if(ensayos[tipo] && !ensayos[tipo].soloReferencia) resultado.textContent+=" El CSV tiene prioridad en "+tipo+".";
+    else if(!ajustes[tipo]?.centrar || !ajustes[tipo]?.expresivo || !ajustes[tipo]?.sincronizar)
+      resultado.textContent+=" Activa el centrado, el acento derecho y la sincronización en Medidas por instrumento para "+tipo+".";
+  }
+  informeDe="";
+  situarAudio(conservar ? segundos : 0); mostrarMedidas(); cambiar({});
+}
+archivoAudio.addEventListener("change",async()=>{
+  const archivo=archivoAudio.files?.[0];
+  if(!archivo) return;
+  archivoAudio.value="";
+  const id=++solicitud;
+  destino.disabled=true;
+  pausa();
+  resultado.textContent="Analizando la grabación…";
+  try{
+    contexto??=new AudioContext();
+    // Mantener la resolución de las ventanas independiente de la tarjeta de sonido.
+    const lector=new OfflineAudioContext(2,1,44100);
+    const buffer=await lector.decodeAudioData(await archivo.arrayBuffer());
+    if(id===solicitud) analizarAudio(buffer,archivo.name);
+  }catch{
+    if(id===solicitud) resultado.textContent="No se pudo leer el audio. Prueba con WAV o MP3."+(grabacion?" Sigue activa la grabación anterior.":"");
+  }finally{if(id===solicitud) destino.disabled=false;}
+});
+function revisarFuente(){
+  mostrarTimbre();
+  if(grabacion) analizarAudio(grabacion.buffer,grabacion.nombre);
+}
+destino.addEventListener("change",revisarFuente);
+timbre.addEventListener("change",revisarFuente);
+mostrarTimbre();
+posicion.addEventListener("input",()=>{pausa();situarAudio(Number(posicion.value));cambiar({});});
+$("b-sin-audio").addEventListener("click",()=>{
+  solicitud++; destino.disabled=false; pausa(); grabacion=undefined; segundos=0;
+  $("b-pista").hidden=true; resultado.textContent="Sin grabación.";
+  informeDe=""; mostrarMedidas(); cambiar({fase:-1,ciclo:0});
+});
+function reproducirAudio(){
+  if(!grabacion || !contexto) return;
+  if(segundos>=grabacion.buffer.duration) situarAudio(0);
+  const nodo=contexto.createBufferSource();
+  nodo.buffer=grabacion.buffer;
+  nodo.connect(contexto.destination);
+  fuente=nodo;
+  inicioAudio=contexto.currentTime-segundos;
+  nodo.onended=()=>{
+    if(fuente!==nodo || !grabacion) return;
+    pausa(); situarAudio(grabacion.buffer.duration); cambiar({});
+  };
+  void contexto.resume().catch(()=>{
+    if(fuente===nodo){pausa();resultado.textContent="El navegador bloqueó la reproducción.";}
+  });
+  nodo.start(0,segundos);
+  tocar.textContent="Pausar";
+  function avanzarAudio(){
+    if(fuente!==nodo) return;
+    relojAudio(); situarAudio(segundos); mostrarControles(); dibujar();
+    if(fuente===nodo) cuadro=requestAnimationFrame(avanzarAudio);
+  }
+  cuadro=requestAnimationFrame(avanzarAudio);
+}
 let cuadro=0;
 function pausa(){
+  if(fuente){relojAudio(); situarAudio(segundos); fuente.onended=null; fuente.stop(); fuente.disconnect(); fuente=undefined;}
   cancelAnimationFrame(cuadro);
   cuadro=0;
   tocar.textContent="Reproducir";
 }
 tocar.addEventListener("click",()=>{
-  if(cuadro){ pausa(); escribirHash(); return; }
-  let anterior=performance.now(), porcentaje=Math.max(0,estado.fase);
+  if(cuadro){ pausa(); cambiar({}); return; }
+  if(grabacion){ reproducirAudio(); return; }
+  let anterior=performance.now(), porcentaje=estado.ciclo*100+Math.max(0,estado.fase);
   tocar.textContent="Pausar";
   function avanzar(ahora:number){
-    porcentaje=(porcentaje+Math.max(0,ahora-anterior)*estado.tempo/2400)%100;
+    porcentaje=(porcentaje+Math.max(0,ahora-anterior)*estado.tempo/2400)%400;
     anterior=ahora;
-    const valor=Math.floor(porcentaje);
-    if(valor!==estado.fase){
+    const valor=Math.floor(porcentaje%100), ciclo=Math.floor(porcentaje/100);
+    if(valor!==estado.fase || ciclo!==estado.ciclo){
+      estado.ciclo=ciclo;
       estado.fase=valor;
       mostrarControles();
       dibujar();
@@ -315,16 +615,23 @@ tocar.addEventListener("click",()=>{
   cuadro=requestAnimationFrame(avanzar);
 });
 fase.addEventListener("input",()=>{ pausa(); cambiar({fase:Number(fase.value)}); });
-tempo.addEventListener("input",()=>cambiar({tempo:Number(tempo.value)}));
-$("b-reposo").addEventListener("click",()=>{ pausa(); cambiar({fase:-1}); });
+tempo.addEventListener("input",()=>{estado.tempo=Number(tempo.value);if(grabacion && estado.fase>=0) situarAudio(segundos);cambiar({});});
+$("b-reposo").addEventListener("click",()=>{ pausa(); segundos=0; cambiar({fase:-1,ciclo:0}); });
 function mostrarControles() {
   if(!estado.capas.musicos) pausa();
   tocar.disabled=fase.disabled=tempo.disabled=!estado.capas.musicos;
+  if(grabacion){
+    fase.disabled=true;
+    posicion.value=String(segundos);
+    $("b-segundos").textContent=segundos.toFixed(2)+" / "+grabacion.buffer.duration.toFixed(2)+" s";
+  }
   if(activo()) tempo.disabled=true;
   fase.value=String(Math.max(0,estado.fase));
   tempo.value=String(estado.tempo);
-  $("b-fase-v").textContent=estado.fase<0 ? "Reposo" : estado.fase+" %";
+  $("b-fase-v").textContent=estado.fase<0 ? "Reposo" : (estado.ciclo+1)+"/4 · "+Math.round(estado.fase)+" %";
   $("b-tempo-v").textContent=estado.tempo+" BPM";
+  const escala=document.getElementById("b-escala-flexion");
+  if(escala) escala.textContent=numero(100*escalaFlexion(estado.tempo),1)+" %";
   control.modo.value = estado.modo;
   control.az.value = String(estado.az); control.el.value = String(estado.el); control.zoom.value = String(estado.zoom);
   control.w.value = String(estado.w); control.h.value = String(estado.h);
@@ -407,17 +714,55 @@ function vista3d(): Vista3d {
 }
 
 function actualizarInforme(plano:Plano) {
-  const clave = `${JSON.stringify(plano)}|${JSON.stringify(ajustes)}|${estado.fase}|${estado.tempo}|${estado.capas.musicos}`;
+  const clave = `${segundos}|${JSON.stringify(plano)}|${JSON.stringify(ajustes)}|${estado.ciclo}|${estado.fase}|${estado.tempo}|${estado.capas.musicos}`;
   if (clave === informeDe && informe) return;
   informe = analizarPlano(plano, estado.capas.musicos);
   informeDe = clave;
   pintarInforme(informe);
 }
 
+const sincronia=$<HTMLCanvasElement>("b-sincronia");
+function dibujarSincronia(){
+  sincronia.hidden=!grabacion;
+  if(!grabacion) return;
+  const w=Math.max(270,sincronia.clientWidth),ratio=window.devicePixelRatio||1;
+  if(sincronia.width!==Math.round(w*ratio) || sincronia.height!==Math.round(92*ratio)){
+    sincronia.width=Math.round(w*ratio); sincronia.height=Math.round(92*ratio);
+  }
+  const ctx=sincronia.getContext("2d");
+  if(!ctx) return;
+  ctx.setTransform(ratio,0,0,ratio,0,0);ctx.clearRect(0,0,w,92);
+  const x0=90,x1=w-70,centro=(x0+x1)/2;
+  ctx.font="12px 'DM Sans', 'Segoe UI', system-ui, sans-serif"; ctx.textAlign="center"; ctx.fillStyle="#aaa69d";
+  ctx.fillText(segundos.toFixed(2)+" s",centro,16);
+  ctx.fillText("Pie der.",w-36,16);
+  if(w>420){ ctx.fillText("−1 s",x0,16); ctx.fillText("+1 s",x1-15,16); }
+  for(const tipo of ["acordeon","bajo"] as const){
+    const y=tipo==="bajo"?70:41, color=tipo==="bajo"?"#ffb265":"#51d7cf";
+    const marca=grabacion.pista[tipo];
+    ctx.textAlign="left"; ctx.fillStyle=color; ctx.fillText(tipo==="bajo"?"Bajo":"Acordeón",10,y+4);
+    ctx.fillStyle="#34312d";ctx.fillRect(x0,y,x1-x0,1);
+    if(marca) for(const a of marca){
+      const d=a.t-segundos;
+      if(d< -1) continue;
+      if(d>1) break;
+      const alto=6+16*a.fuerza;
+      ctx.fillStyle=color;
+      ctx.fillRect(centro+d*(x1-x0)/2-2,y-alto/2,4,alto);
+    }
+    const b=informe?.elementos.find(f=>f.tipo===tipo && f.equilibrio)?.equilibrio;
+    ctx.textAlign="right";ctx.fillStyle=color;
+    ctx.fillText(b?numero(100*(1-b.pieIzquierdo),1)+" %":"—",w-10,y+4);
+  }
+  ctx.fillStyle="#f8f7f4";ctx.fillRect(centro-.6,23,1.2,61);
+}
 function dibujar() {
   if (!plano) return;
-  const vista=!estado.capas.musicos ? plano : enMovimiento(plano,Math.max(0,estado.fase)/100,estado.tempo,ajustes,estado.fase<0?{}:ensayos);
+  const reposo=estado.fase<0;
+  const perfil=reposo ? {...ajustes,acordeon:{...ajustes.acordeon,sincronizar:false},bajo:{...ajustes.bajo,sincronizar:false}} : ajustes;
+  const vista=!estado.capas.musicos ? plano : enMovimiento(plano,Math.max(0,estado.fase)/100,estado.tempo,perfil,reposo?{}:ensayos,estado.ciclo,grabacion && !reposo ? {pista:grabacion.pista,segundos} : undefined);
   actualizarInforme(vista);
+  dibujarSincronia();
   const { w, h, capas } = estado;
   if (lienzo.width !== w) lienzo.width = w;
   if (lienzo.height !== h) lienzo.height = h;
@@ -556,7 +901,10 @@ function pintarInforme(r: Informe) {
     const b=f.equilibrio;
     if(!b || (f.tipo!=="acordeon" && f.tipo!=="bajo")) return [];
     const columnas=[b.derechaPostura,b.derechaEstatica,1-b.pieIzquierdo];
-    return ["<tr><td>"+escapar(f.nombre)+"</td>"+columnas.map(x=>"<td>"+numero(100*x,2)+" %</td>").join("")+"</tr>"];
+    const flexion=b.descenso!==undefined
+      ? "<br>Descenso de cadera "+numero(b.descenso*1000,1)+" mm" : "";
+    const rodillas=b.flexionRodillas ? "<br>Rodillas izq. / der. "+b.flexionRodillas.map(x=>numero(x,1)+"°").join(" / ") : "";
+    return ["<tr><td>"+escapar(f.nombre)+flexion+rodillas+"</td>"+columnas.map(x=>"<td>"+numero(100*x,2)+" %</td>").join("")+"</tr>"];
   });
   const desglose=reparto.length ? `<h3>Carga estimada sobre el pie derecho</h3>
     <p class="sub">En la misma pose, cada columna añade un efecto. La primera usa la cintura como centro corporal. Compara el centro y el acento derecho en Medidas por instrumento.</p>
@@ -564,14 +912,15 @@ function pintarInforme(r: Informe) {
   const diferencias=r.elementos.flatMap(f=>{
     const ensayo=ensayos[f.tipo as TipoDinamico];
     if(!ensayo || !f.equilibrio || estado.fase<0) return [];
-    return comparar(ensayo,estado.fase/100,f.equilibrio).map(c=>
+    const lecturas=comparar(ensayo,estado.fase/100,f.equilibrio);
+    return [...lecturas,...repartoPies(lecturas)].map(c=>
       `<tr><td>${escapar(f.nombre)}</td><td>${c.nombre}</td><td>${numero(c.dato,2)}</td><td>${numero(c.modelo,2)}</td><td>${numero(c.error,2)}</td></tr>`);
   });
-  const contraste=diferencias.length ? `<h3>Fuerzas del ensayo · N</h3>
-    <p class="sub">Lectura interpolada a la fase actual. La diferencia es el modelo menos el valor del CSV.</p>
+  const contraste=diferencias.length ? `<h3>Comparación del ensayo</h3>
+    <p class="sub">Lectura interpolada a la fase actual. La diferencia es el modelo menos el valor del CSV. El reparto requiere ambas fuerzas. Su diferencia se expresa en puntos porcentuales.</p>
     <table><thead><tr><th>Músico</th><th>Canal</th><th>CSV</th><th>Modelo</th><th>Diferencia</th></tr></thead><tbody>${diferencias.join("")}</tbody></table>` : "";
   const balance=cargas.length ? `<h3>Equilibrio estimado</h3>
-    <p class="sub">Modelo ${estado.fase<0?"estático":"dinámico · "+estado.tempo+" BPM · "+estado.fase+" % del ciclo"} frontal con masas de referencia o ingresadas. Las fuerzas y los recorridos predeterminados son estimaciones. Los ángulos de codo se miden desde la extensión del brazo. La tensión sigue la dirección de la cinta y la carga vertical indica cuánto peso sostiene cada apoyo.</p>
+    <p class="sub">Modelo ${estado.fase<0?"estático":"dinámico · "+estado.tempo+" BPM · "+Math.round(estado.fase)+" % del ciclo"} frontal con masas de referencia o ingresadas. Las fuerzas y los recorridos predeterminados son estimaciones. Los ángulos de codo se miden desde la extensión del brazo. La tensión sigue la dirección de la cinta y la carga vertical indica cuánto peso sostiene cada apoyo.</p>
     <table><thead><tr><th>Instrumento</th><th>Tensión</th><th>Carga vertical</th><th>Pies izq. / der.</th><th>Margen</th></tr></thead><tbody>${cargas.join("")}</tbody></table>
     <p class="sub">El punto dorado marca el centro de masa del instrumento. La línea punteada ${estado.fase<0?"proyecta el centro conjunto al piso":"une el centro conjunto con el centro de presión estimado en el piso"}. El margen mide la distancia al borde de apoyo de las suelas.</p>${desglose}${contraste}` : "";
   const tablaContactos = contactos.length

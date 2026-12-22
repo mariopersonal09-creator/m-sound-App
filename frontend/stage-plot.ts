@@ -3704,7 +3704,7 @@ for (const [id, modo] of vistas) control(id).addEventListener("click", () => {
   lienzo3d.setAttribute("aria-label", modo === "frente" ? "Vista frontal del montaje tridimensional." : "Perspectiva tridimensional del escenario. Usa las flechas para girar la cámara.");
   control("ayuda-plano").hidden = !planta;
   control("ayuda-3d").hidden = planta;
-  control("ayuda-3d").textContent = modo === "frente" ? "Arrastra un equipo para cambiar su posición lateral o su altura." : "Arrastra un espacio libre para orbitar o un equipo para moverlo.";
+  control("ayuda-3d").textContent = (modo === "frente" ? "Arrastra un equipo para cambiar su posición lateral o su altura." : "Arrastra el fondo para girar o un equipo para moverlo.") + " Doble clic en un equipo o Enter sobre la selección para ver el detalle 3D.";
   botonMultiple.hidden = !planta;
   botonCota.hidden = !planta;
   control("opciones-planta").hidden = !planta;

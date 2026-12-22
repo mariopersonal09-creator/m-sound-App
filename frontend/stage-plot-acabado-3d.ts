@@ -1,14 +1,14 @@
 import { producto, unidad, type Vector } from "./stage-plot-espacio.ts";
 import type { Pieza } from "./stage-plot-equipo.ts";
 
-const principal = unidad([-0.48, -0.64, 1]);
+export const luzPrincipal = unidad([-0.48, -0.64, 1]);
 const relleno = unidad([0.84, -0.24, 0.95]);
 const contraluz = unidad([0.54, 0.65, 0.72]);
 const saturar = (canal: number) => Math.max(0, Math.min(255, Math.round(canal)));
 
 /** Luz principal cálida, relleno y un reflejo frío en las caras que miran al fondo. */
 export function iluminarCara(color: readonly number[], normal: Vector, brillo = 0): [number, number, number] {
-  const directa = Math.max(0, producto(normal, principal));
+  const directa = Math.max(0, producto(normal, luzPrincipal));
   const lateral = Math.max(0, producto(normal, relleno));
   const borde = Math.max(0, producto(normal, contraluz));
   const intensidad = 0.57 + directa * 0.59 + lateral * 0.20 + brillo;

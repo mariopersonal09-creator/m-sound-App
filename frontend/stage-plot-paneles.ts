@@ -1,6 +1,6 @@
 import type { Vector } from "./stage-plot-espacio.ts";
 
-export type DetallePanel = "inEar"|"ventilas"|"teclado"|"multipad"|"modulo"|"agudos"|"bajos"|"marfil"|"ebano"|"pad"|"nacar"|"plato";
+export type DetallePanel = "inEar"|"ventilas"|"teclado"|"multipad"|"modulo"|"agudos"|"bajos"|"marfil"|"ebano"|"pad"|"nacar"|"plato"|"costado"|"tapaRoja";
 const fondos=new Map<DetallePanel,HTMLCanvasElement>();
 
 // Paneles dibujados en su plano local. La misma muestra sirve en el visor y el PDF.
@@ -8,7 +8,7 @@ function muestra(tipo:DetallePanel){
   const anterior=fondos.get(tipo);
   if(anterior) return anterior;
   const lienzo=document.createElement("canvas");
-  const acordeon=tipo==="agudos" || tipo==="bajos";
+  const acordeon=tipo==="agudos" || tipo==="bajos" || tipo==="costado" || tipo==="tapaRoja";
   const w=lienzo.width=acordeon?320:tipo==="teclado"?1536:680;
   const h=lienzo.height=acordeon?800:tipo==="modulo"?360:236;
   const c=lienzo.getContext("2d");
@@ -57,6 +57,26 @@ function muestra(tipo:DetallePanel){
       c.fillStyle=j%2?"#ffb0aa18":"#50071c21";
       c.beginPath();c.ellipse(x,y,16,4,Math.sin(j)*.9,0,Math.PI*2);c.fill();
     }
+    if(tipo==="costado" || tipo==="tapaRoja"){
+      rect(0,0,w,h,0,brillo(0,0,w,60,"#2d000948","#f0988024","#47061655","#34051288"));
+      const laca=c.createLinearGradient(0,0,w,h*.3);
+      ["#fff9ef28","#ffdace08","#f3e6df38","#fec39b00","#0c071938","#fff5ca20","#1d0a2188"].forEach((t,i)=>laca.addColorStop([0,.15,.24,.27,.69,.94,1][i],t));
+      rect(0,0,w,h,0,laca);
+      for(const u of [13,w-19]){
+        rect(u-3,0,11,h,1,"#330715");rect(u,0,5,h,1,metal);
+        for(const y of [33,h-33]){disco(u+2,y,7,metal);rect(u-2,y-1,9,2,1,"#431b1c");}
+      }
+      if(tipo==="costado"){
+        rect(0,0,w,h,0,brillo(0,h,0,0,"#0f06158c","#13061d5a","#26041028"));
+        // Canal del perfil y remaches en las dos tapas de cierre.
+        for(const y of [71,h-76]){
+          rect(0,y,w,6,1,"#2c0b19");rect(0,y+6,w,3,1,"#f8967b");
+          rect(w*.43,y-21,w*.14,48,6,metal);
+          disco(w/2,y-10,5,"#462f27");disco(w/2,y+14,5,"#462f27");
+        }
+      }
+      fondos.set(tipo,lienzo);return lienzo;
+    }
     for(const y of [8,h-28]){
       rect(5,y,w-10,18,4,metal);rect(10,y+6,w-20,5,2,"#4e2524");
     }
@@ -68,7 +88,8 @@ function muestra(tipo:DetallePanel){
       for(let k=0;k<5;k++)for(let m=0;m<3;m++) disco(x+16+15*k,y+8*m,3.4,"#9a8d76");
       rect(x+9,y+23,74,6,3,metal);
     }
-    rect(agudos?22:132,48,agudos?171:165,696,28,"#51132188");
+    rect(agudos?22:132,48,agudos?171:165,696,28,"#370918aa");
+    for (const u of [x+4,x+88]) rect(u,101,2,586,1,"#fffcef9c");
     for(const y of [40,760])for(const u of [33,w-33]){
       disco(u,y,7,metal);rect(u-4,y-1,8,2,1,"#4d4141");
     }
@@ -130,9 +151,14 @@ export function pintarSuperficie(ctx:CanvasRenderingContext2D,v:Vector[],tipo:De
     if(Math.abs(ux*vy-uy*vx)<5) return;
     ctx.save();ctx.transform(ux,uy,vx,vy,(a[0]+d[0])/2,(a[1]+d[1])/2);
     const g=ctx.createRadialGradient(-.25,.25,.02,0,0,1);
-    const colores=tipo==="nacar"?["#ffffff","#fff3dc","#d9c7ac","#6e5946"]:["#505967","#252e39","#303a44","#131822"];
+    const colores=tipo==="nacar"?["#fffef1","#eadcc6","#ae9077","#3c2222"]:["#505967","#252e39","#303a44","#131822"];
     colores.forEach((c,i)=>g.addColorStop([0,.57,.87,1][i],c));
     ctx.fillStyle=g;ctx.beginPath();ctx.arc(0,0,1,0,Math.PI*2);ctx.fill();
+    if(tipo==="nacar"){
+      ctx.strokeStyle="#fff9dbb8";ctx.lineWidth=.085;
+      ctx.beginPath();ctx.arc(0,0,.78,.38,2.7);ctx.stroke();
+      ctx.fillStyle="#ffffffdb";ctx.beginPath();ctx.ellipse(-.27,.39,.25,.094,.5,0,Math.PI*2);ctx.fill();
+    }
     if(tipo==="plato"){
       ctx.lineWidth=.009;ctx.strokeStyle="#b0bcc82b";
       for(let k=10;k<26;k++){ctx.beginPath();ctx.arc(0,0,k/27,0,Math.PI*2);ctx.stroke();}

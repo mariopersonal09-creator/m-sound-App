@@ -10,7 +10,7 @@ export interface Carga {
   apoyoBajos?:Vector;
   alturaCaja?:number;
   par?:number;
-  paso?:{giro?:{a:number;v:number};musico:number;instrumento:number;aceleracion:number;ax:number;az:number};
+  paso?:{giro?:{a:number;v:number};musico:number;instrumento:number;aceleracion:number;ax:number;az:number;azCuerpo?:number};
 }
 
 export function cargaInstrumento(tipo:string,piezas:Pieza[],paso?:Carga["paso"]):Carga|undefined{
@@ -124,8 +124,8 @@ export function equilibrio(carga:Carga,figura:Pieza[],masaMusico=carga.paso?.mus
   const centro=escalar(sumar(escalar(cintura,masaMusico),escalar(carga.centro,carga.kg)),1/(masaMusico+carga.kg));
   // Centro de presión para dos masas puntuales, sin giro del tronco.
   // En los cambios de sentido la reacción del suelo se adelanta al centro.
-  const cuerpo=masaMusico*9.81, peso=cargaVertical(carga);
   const paso=carga.paso;
+  const cuerpo=masaMusico*(9.81+(paso?.azCuerpo??0)), peso=cargaVertical(carga);
   const suelo:Vector=paso ? [
     (cuerpo*cintura[0]+peso*carga.centro[0]-masaMusico*cintura[2]*paso.aceleracion
       -carga.kg*carga.centro[2]*paso.ax+(carga.par??0))/(cuerpo+peso),

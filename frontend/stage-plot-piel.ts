@@ -1,7 +1,7 @@
 import type { Vector } from "./stage-plot-espacio.ts";
 import type { Pieza } from "./stage-plot-equipo.ts";
 
-type Zona = "dedo" | "pulgar" | "palma" | "brazo" | "cabello" | NonNullable<Pieza["texturaCabello"]>;
+type Zona = "dedo" | "pulgar" | "palma" | "brazo" | "cabello" | "rostro" | NonNullable<Pieza["texturaCabello"]>;
 const muestras = new Map<Zona,HTMLCanvasElement>();
 
 // Coordenadas de la piel sobre la circunferencia y a lo largo de las falanges.
@@ -11,7 +11,7 @@ function muestraPiel(zona:Zona) {
   if (previa) return previa;
   const lienzo=document.createElement("canvas");
   const dedo=zona==="dedo" || zona==="pulgar";
-  const w=lienzo.width=dedo ? 256 : 640, h=lienzo.height=380;
+  const w=lienzo.width=dedo ? 256 : zona==="rostro" ? 1536 : 640, h=lienzo.height=zona==="rostro" ? 768 : 380;
   const g=lienzo.getContext("2d");
   if (!g) return;
   let semilla=zona==="pulgar" ? 3577 : 179;
@@ -34,16 +34,17 @@ function muestraPiel(zona:Zona) {
   }
   if(zona==="cabello" || zona==="ondulado"){
     // Mechones con fibras de distinta longitud, continuos en la costura angular.
-    for(let i=0;i<580;i++){
+    for(let i=0;i<1150;i++){
       const x=azar()*w, y=azar()*h*.73-65, largo=95+azar()*245;
-      const curva=18*Math.sin(x*Math.PI*8/w)+azar()*6;
-      g.strokeStyle=i%3 ? "rgba(15,8,5,.14)" : "rgba(255,224,184,.075)";
-      g.lineWidth=.45+azar()*.86;
+      const curva=12*Math.sin(x*Math.PI*8/w)+azar()*6;
+      const barrido=42*Math.sin(x*Math.PI*2/w-.7)-34;
+      g.strokeStyle=i%4 ? "rgba(15,8,5,.19)" : "rgba(255,224,184,.12)";
+      g.lineWidth=.35+azar()*.83;
       for(const u of [x-w,x,x+w]){
         g.beginPath();
         g.moveTo(u,y);
         const onda=zona==="ondulado" ? 54 : 0;
-        g.bezierCurveTo(u+curva*.24+onda,y+largo*.3,u+curva-14-onda,y+largo*.74,u+curva-35,y+largo);
+        g.bezierCurveTo(u+curva*.24+onda,y+largo*.3,u+curva+barrido*.55-onda,y+largo*.74,u+curva+barrido,y+largo);
         g.stroke();
       }
     }
@@ -59,6 +60,16 @@ function muestraPiel(zona:Zona) {
     pixeles.data[i+3]=Math.abs(ruido)*(dedo ? 17 : 13);
   }
   g.putImageData(pixeles,0,0);
+  if(zona==="rostro"){
+    // Variaciones de pigmento en la piel, independientes del tono elegido.
+    for(let i=0;i<3400;i++){
+      const x=azar()*w,y=azar()*h,r=1+azar()**3*14;
+      const nube=g.createRadialGradient(x,y,0,x,y,r);
+      nube.addColorStop(0,i%3 ? "#992c1908" : "#ffdab608");
+      nube.addColorStop(1,"#9b423300");
+      g.fillStyle=nube;g.fillRect(x-r,y-r,r*2,r*2);
+    }
+  }
   for(let i=0;i<w*h/34;i++){
     const x=azar()*w,y=azar()*h;
     g.fillStyle="rgba(88,39,22,.067)";
@@ -137,9 +148,9 @@ function muestraPiel(zona:Zona) {
 export interface TexturaPiel { patron:CanvasPattern; ancho:number; alto:number }
 export function texturaPiel(ctx:CanvasRenderingContext2D,p:Pieza,diametro:number):TexturaPiel|undefined {
   if(typeof document==="undefined" || !ctx.createPattern || !p.anilloSuave) return;
-  const pelo=p.acabado==="pelo";
-  if(pelo ? diametro<65 : p.yema ? diametro<22 : !p.unionMuneca || diametro<78) return;
-  const zona=pelo ? p.texturaCabello??"cabello" : p.pulgar ? "pulgar" : p.yema ? "dedo" : p.unionMuneca==="inicio" ? "palma" : "brazo";
+  const pelo=p.acabado==="pelo", rostro=p.acabado==="rostro";
+  if(rostro ? diametro<110 : pelo ? diametro<65 : p.yema ? diametro<22 : !p.unionMuneca || diametro<78) return;
+  const zona=rostro ? "rostro" : pelo ? p.texturaCabello??"cabello" : p.pulgar ? "pulgar" : p.yema ? "dedo" : p.unionMuneca==="inicio" ? "palma" : "brazo";
   const muestra=muestraPiel(zona);
   if(!muestra) return;
   const patron=ctx.createPattern(muestra,"repeat");

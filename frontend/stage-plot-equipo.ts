@@ -14,7 +14,11 @@ import { cascosBateria, referenciaDeEquipo } from "./stage-plot-backline.ts";
 import { piezasLineArray } from "./stage-plot-line-array-3d.ts";
 
 export interface Pieza {
+  tejidoSombrero?: "ala" | "copa" | "cinta";
   piernaFlexionada?: boolean;
+  cinturaSentada?: string;
+  canaLabrada?: boolean;
+  melena?: boolean;
   anclajesCorrea?: [number,number];
   clavijero?:boolean;
   traccion?:import("./stage-plot-equilibrio.ts").Traccion;
@@ -32,6 +36,8 @@ export interface Pieza {
   tudel?: boolean;
   numeroCuerda?: number;
   traste?: number;
+  diapason?: boolean;
+  incrustacion?: boolean;
   apoyoTraste?: number;
   respaldo?: "dorso del mástil" | "borde de bajos" | "borde de agudos";
   boton?: string;
@@ -81,6 +87,8 @@ export interface Pieza {
   manga?: "brazo" | "antebrazo";
   /** Borde compartido entre la piel del antebrazo y la palma. */
   unionMuneca?: "inicio" | "fin";
+  puno?: "manga" | "ribete";
+  moduloLed?: number;
 }
 
 const carasCubo = [[0, 3, 2, 1], [4, 5, 6, 7], [0, 1, 5, 4], [1, 2, 6, 5], [2, 3, 7, 6], [3, 0, 4, 7]];
@@ -540,6 +548,7 @@ function guitarra(bajo: boolean, conSoporte = true, detalle = false): Pieza[] {
   if(detalle) {
     piezas[4].herraje=bajo?"puenteBajo":"puente";
     piezas[1].respaldo="dorso del mástil";
+    piezas[2].diapason=true;
     clavijero.clavijero=true;
     dividirFrente(piezas[1],28,true);
     dividirFrente(clavijero,10);
@@ -584,7 +593,7 @@ function guitarra(bajo: boolean, conSoporte = true, detalle = false): Pieza[] {
     if(detalle && [3,5,7,9,12,15,17,19,21,24].includes(traste)){
       const centro=posicionTraste(traste-.5);
       for(const x of traste%12?[0]:[-.013,.013])
-        piezas.push(cilindro([x,-.137,centro],.0045,.0033,.001,"#e7dcc8",true));
+        piezas.push({...cilindro([x,-.137,centro],.0045,.0033,.001,"#e7dcc8",true),incrustacion:true});
     }
   }
   for (const z of bajo ? [0.225, 0.305] : [0.218, 0.279, 0.328]) {
@@ -1423,9 +1432,13 @@ function guacharaca3d(): Pieza[] {
   filas.push(anillo(.882,.327),anillo(.936,.327),anillo(.95,.296));
   const cuerpo=pielDeAnillos(filas,"#b77d41");
   cuerpo.ejeVeta=[0,cuerpo.vertices.length-16];
+  cuerpo.canaLabrada=true;
+  // En cada surco hay una pared en sombra, una arista lisa y el
+  // descenso al siguiente corte. La luz queda fija en la madera.
+  cuerpo.sombraAros=filas.map((_,i)=>i<3 || i>=90 ? [.81,.95,1][i%3] : [.56,1.04,.91][i%3]);
   const piezas=[cuerpo];
   for(const z of [.069,.092,.888,.911])
-    piezas.push(cilindro([0,.03,z],.332,.36,.009,"#523623"));
+    piezas.push({...cilindro([0,.03,z],.332,.36,.009,"#523623"),canaLabrada:true});
   // El montaje en manos sustituye la última pieza por el trinche articulado.
   piezas.push(barra([.30,-.39,.35],[.21,-.27,.79],.075,metal));
   return piezas;
@@ -1654,7 +1667,7 @@ function formas(elemento: Elemento): Pieza[] {
           .map(v => Math.round(v).toString(16).padStart(2, "0")).join("");
         const modulo = { ...panel, x: (i - 5.5) * .079, z: (j + .5) * .19 + .025, radioX: .0395, radioZ: .095, color: "#17202b" };
         const [junta, pixeles] = superficieAltavoz(modulo, [{ ...modulo, radioX: .0386, radioZ: .093, y: -.5075, color }]);
-        piezas.push(junta, { ...pixeles, brillo: .08 });
+        piezas.push(junta, { ...pixeles, brillo: .08, moduloLed:j*12+i });
       }
       return piezas;
     }
@@ -1872,7 +1885,12 @@ export function piezasLocales(elemento: Elemento, mostrarMusicos = true, vista3d
 }
 
 export function equipo(elemento: Elemento, mostrarMusicos = true, vista3d = false): Pieza[] {
+  // Mismas operaciones que sumar(giroZ(punto, giro), posición), con el seno y el coseno calculados una vez.
+  const radianes = elemento.giro * Math.PI / 180, coseno = Math.cos(radianes), seno = Math.sin(radianes);
+  const { x, y, z } = elemento;
   return piezasLocales(elemento, mostrarMusicos, vista3d).map(pieza => ({
-    ...pieza, vertices: pieza.vertices.map(punto => sumar(giroZ(punto, elemento.giro), [elemento.x, elemento.y, elemento.z])),
+    ...pieza, vertices: pieza.vertices.map((punto): Vector => [
+      (punto[0] * coseno - punto[1] * seno) + x, (punto[0] * seno + punto[1] * coseno) + y, punto[2] + z,
+    ]),
   }));
 }

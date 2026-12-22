@@ -1,26 +1,40 @@
 import { mapaPiel, texturaPiel } from "./stage-plot-piel.ts";
+import { acabadoCorrea, coserCorrea, detalleCamisa, luzDeHombros, tejerSombrero } from "./stage-plot-vestuario.ts";
+import { pliegueFuelle, redondearCaja } from "./stage-plot-acordeon.ts";
 import { rugosidadMetal, texturaTorno, reflejoTubular, tubosDelInstrumento, type TuboReflector } from "./stage-plot-reflejos.ts";
 import { detallarTubo, suavizarPerfilMetal } from "./stage-plot-metales.ts";
 import { pintarSuperficie } from "./stage-plot-paneles.ts";
-import { pintarHerraje, proyectarBarniz } from "./stage-plot-luteria.ts";
+import { proyectarModulo } from "./stage-plot-pantalla.ts";
+import { bandasTapa, pintarCuerda, pintarHerraje, proyectarBarniz, proyectarCuerda } from "./stage-plot-luteria.ts";
 import { atarMazos, organizarPiso, type Accesorio } from "./stage-plot-organizacion.ts";
 import { carril, indiceCruces } from "./stage-plot-cruces-cables.ts";
 import { mapaApoyos, rodearApoyos, bordeTarima } from "./stage-plot-apoyos.ts";
 import { pintarPanel } from "./stage-plot-gabinetes.ts";
 import { holgura, prepararTendidos, type Tendido } from "./stage-plot-tendidos.ts";
 import { acabadoInstrumento, tramaAltavoz, detallePanel } from "./stage-plot-materiales.ts";
-import { caja, equipo, limitesMontaje, montajeMusico, type Pieza } from "./stage-plot-equipo.ts";
+import { caja, limitesMontaje, montajeMusico, type Pieza } from "./stage-plot-equipo.ts";
+import { montajeEnEscena, fueraDelLienzo, franjasVisibles, mallaEnMovimiento, resaltarSeleccion } from "./stage-plot-detalle.ts";
+import { contornoProyectado, juntarCaras, limiteDiminuto, normalDeCara, ordenarPorProfundidad, pintarDiminuta, profundidadMedia, textoRgb } from "./stage-plot-orden.ts";
 import { limitesPiezas } from "./stage-plot-poses.ts";
 import { contiene, crearCamara, cruz, detrasDeTarima, escalar, giroZ, producto, restar, sumar, unidad, type Camara, type Pantalla, type Vector, type Vista3d } from "./stage-plot-espacio.ts";
-import { apoyoEnPiso, fotoEnRotulo, iluminarCara, rotuloVisible, ubicarRotulo, type Apoyo, type CajaRotulo } from "./stage-plot-acabado-3d.ts";
-import { musicoVisible, etiquetaElemento, limitesEncuadre, pisoEn, tieneZonas, tipos, type Elemento, type Plano } from "./stage-plot-modelo.ts";
+import { fotoEnRotulo, iluminarCara, luzPrincipal, rotuloVisible, ubicarRotulo, type CajaRotulo } from "./stage-plot-acabado-3d.ts";
+import { pintarSombras, texturaTarima } from "./stage-plot-sombras.ts";
+import { acabadoTablero, vestirTarima } from "./stage-plot-faldon.ts";
+import { musicoVisible, etiquetaElemento, limitesEncuadre, pisoEn, enEscenario, tieneZonas, tipos, type Elemento, type Plano } from "./stage-plot-modelo.ts";
 import { dibujarZonas3d } from "./stage-plot-zonas-3d.ts";
 import { doc, etiquetaDocumento, texto } from "./stage-plot-idioma.ts";
 import { colorDeGrupo, conUnidad, dibujarEscucha, dimensionesDelPlano, letraDibujo } from "./stage-plot-lienzo.ts";
 import { fotoEnVista } from "./stage-plot-simbolos.ts";
-import { subdividirPerfil, refinarContorno, relieveDorso, relieveTenar, unirNudillo, unirMangas } from "./stage-plot-humano.ts";
+import { subdividirPerfil, refinarContorno, relieveDorso, relieveTenar, unirNudillo, unirMangas, recortarManga } from "./stage-plot-humano.ts";
 
 interface Cara {
+  cuerda?: {grosor:number;entorchada:boolean};
+  led?: {indice:number;encendida:boolean};
+  sombrero?: {zona:Pieza["tejidoSombrero"];indice:number};
+  costura?: boolean;
+  sarga?: CanvasPattern;
+  tablero?: boolean;
+  piso?: CanvasPattern;
   superficieSuave?: boolean;
   mapaPiel?: DOMMatrix2DInit;
   pulido?: boolean;
@@ -32,6 +46,7 @@ interface Cara {
   contactos?: CanvasGradient[];
   tejido?: CanvasPattern;
   herraje?: Pieza["herraje"];
+  marcoHerraje?: Vector[];
   superficie?: Pieza["superficie"];
   barniz?:CanvasPattern;
   panel?: Pieza["panel3d"];
@@ -44,6 +59,7 @@ interface Etiqueta extends CajaRotulo {
 }
 
 interface Opciones {
+  movimiento?: boolean;
   ancho: number;
   alto: number;
   etiquetas: boolean;
@@ -111,6 +127,29 @@ export function aporteEspecular(focos: Foco[], punto: Vector, reflejo: Vector, e
   return aporte;
 }
 
+// Luz directa en el cono y rebote suave en el resto del escenario.
+// La intensidad cae con la distancia y con el ángulo de incidencia.
+export function luzEscenica(focos:Foco[],p:Vector,normal:Vector,vista:Vector) {
+  const luz:Vector=[0,0,0];
+  const borde=(1-Math.min(1,Math.abs(producto(normal,vista))))**2;
+  for(const f of focos){
+    const x=f.origen[0]-p[0],y=f.origen[1]-p[1],z=f.origen[2]-p[2];
+    const d2=x*x+y*y+z*z;
+    if(z<=0 || d2>100) continue;
+    const t=z/(f.origen[2]-f.suelo[2]);
+    if(t<=0 || t>1) continue;
+    const dx=x+(f.suelo[0]-f.origen[0])*t,dy=y+(f.suelo[1]-f.origen[1])*t;
+    const r=f.radio*(.22+.78*t);
+    const eje=(dx*f.lateral[0]+dy*f.lateral[1])/r;
+    const largo=(dx*f.frente[0]+dy*f.frente[1])/(1.27*r);
+    const cono=Math.max(0,1-eje*eje-largo*largo)**2;
+    const incidencia=Math.max(0,(x*normal[0]+y*normal[1]+z*normal[2])/Math.sqrt(d2));
+    const fuerza=(110*cono+28/(1+.58*(dx*dx+dy*dy)))*(.17+incidencia*(.82+2*borde))/(1+.08*d2);
+    for(let k=0;k<3;k++) luz[k]+=fuerza*f.canales[k];
+  }
+  return luz;
+}
+
 interface CapaLuz {
   profundidad: number;
   /** La tarima principal la tapa: va antes que ella. */
@@ -140,13 +179,17 @@ function representarHaces(ctx: CanvasRenderingContext2D, camara: Camara, focos: 
     charcos.push({ fuera: suelo[2] < 0, pintar() {
       ctx.save();
       ctx.transform(ejeX[0] - centro[0], ejeX[1] - centro[1], ejeY[0] - centro[0], ejeY[1] - centro[1], centro[0], centro[1]);
-      halo(0, 0, 1, "8a");
+      ctx.globalCompositeOperation="screen";
+      ctx.globalAlpha=.4;
+      halo(0,0,2.8,"8a");
+      ctx.globalAlpha=.9;
+      halo(0, 0, 1, "bd");
       ctx.restore();
     } });
     // Intercalar la luz con las caras opacas conserva la pantalla detrás y los músicos delante.
     const ancho = Math.max(2, Math.hypot(ejeX[0] - centro[0], ejeX[1] - centro[1]) / 1.65);
     const lente = Math.max(1, ancho * .22);
-    const capas = 12;
+    const capas = 32;
     for (let i = 0; i < capas; i++) {
       const t = (i + .5) / capas;
       const r = lente + (ancho - lente) * t;
@@ -154,17 +197,32 @@ function representarHaces(ctx: CanvasRenderingContext2D, camara: Camara, focos: 
         ctx.save();
         ctx.translate(emisor[0], emisor[1]);
         ctx.rotate(Math.atan2(dy, dx));
-        const haz = ctx.createLinearGradient(0, -r, 0, r);
+        ctx.globalCompositeOperation="screen";
+        const haz = ctx.createLinearGradient(0, -r*1.6, 0, r*1.6);
         haz.addColorStop(0, color + "00");
+        haz.addColorStop(.24,color+"21");
+        haz.addColorStop(.42,color+"cb");
         haz.addColorStop(.5, color);
+        haz.addColorStop(.58,color+"cb");
+        haz.addColorStop(.76,color+"21");
         haz.addColorStop(1, color + "00");
-        ctx.globalAlpha = .48 * (1 - t) + .08;
+        ctx.globalAlpha = (.55*(1-t)**2+.13)*Math.min(1,8*(1-t));
         ctx.fillStyle = haz;
-        ctx.fillRect(i * largo / capas, -r, largo / capas + .4, 2 * r);
+        ctx.fillRect(i * largo / capas, -1.6*r, largo / capas, 3.2*r);
         ctx.restore();
       } });
     }
-    luces.push({ profundidad: emisor[2] - .06, pintar: () => halo(emisor[0], emisor[1], Math.max(8, lente * 5), "ad") });
+    luces.push({ profundidad: emisor[2] - .06, pintar() {
+      ctx.save();
+      ctx.globalCompositeOperation="screen";
+      const radio=Math.max(8,lente*4.8);
+      ctx.globalAlpha=.46;
+      halo(emisor[0],emisor[1],radio*2.9,"cc");
+      ctx.globalAlpha=1;
+      halo(emisor[0],emisor[1],radio,"ef");
+      halo(emisor[0],emisor[1],radio*.46,"ff");
+      ctx.restore();
+    }});
   }
   return { luces: luces.sort((a, b) => b.profundidad - a.profundidad), charcos };
 }
@@ -172,7 +230,7 @@ function representarHaces(ctx: CanvasRenderingContext2D, camara: Camara, focos: 
 function trazado(ctx: CanvasRenderingContext2D, contorno: Vector[]) {
   ctx.beginPath();
   ctx.moveTo(contorno[0][0], contorno[0][1]);
-  for (const [x, y] of contorno.slice(1)) ctx.lineTo(x, y);
+  for (let i = 1; i < contorno.length; i++) ctx.lineTo(contorno[i][0], contorno[i][1]);
   ctx.closePath();
 }
 
@@ -188,7 +246,26 @@ function linea(ctx: CanvasRenderingContext2D, camara: Camara, a: Vector, b: Vect
   ctx.stroke();
 }
 
-interface VolumenMano { centro: Vector; radio: number; piel: Vector; tramo?:Vector; radioFin?:number }
+interface VolumenMano { centro: Vector; radio: number; piel: Vector; tramo?:Vector; radioFin?:number; dedo?:Pieza }
+
+// Oclusión entre falanges. Buscar el punto más cercano del hueso vecino
+// y descontar la luz solo en la cara que mira hacia él.
+export function sombraEntreDedos(p:Vector, normal:Vector, vecinos:VolumenMano[]) {
+  let sombra=0;
+  for (const {centro,tramo,radio,radioFin} of vecinos) {
+    if (!tramo) continue;
+    let x=centro[0]-p[0],y=centro[1]-p[1],z=centro[2]-p[2];
+    const t=Math.min(1,Math.max(0,-(x*tramo[0]+y*tramo[1]+z*tramo[2])/Math.max(1e-12,producto(tramo,tramo))));
+    x+=t*tramo[0]; y+=t*tramo[1]; z+=t*tramo[2];
+    const r=radio+t*((radioFin??radio)-radio);
+    const d2=x*x+y*y+z*z;
+    if(d2>=9*r*r || d2<1e-14) continue;
+    const d=Math.sqrt(d2);
+    const frente=Math.max(0,(x*normal[0]+y*normal[1]+z*normal[2])/d);
+    sombra=Math.max(sombra,frente*Math.min(1,1.5-.5*d/r)**2);
+  }
+  return sombra;
+}
 
 // Aproximar las falanges y la palma con volúmenes locales del mismo músico.
 // La huella del reflejo se ensancha con la rugosidad y la distancia.
@@ -284,14 +361,22 @@ function tonoMetal(centro:Vector,N:Vector,vista:Vector,base:number[],luz:number,
 
 // Normales compartidas de las secciones de piel y tela. Las tapas se mantienen
 // planas para no arrastrar su iluminación al contorno de la prenda.
-function tonosDeAnillos(p: Pieza, n: number, color: number[], camara: Camara, focos: Foco[], manos: VolumenMano[], nudillos: Vector[] = [], ejeMuneca?:Vector, tubos:TuboReflector[]=[]) {
+function tonosDeAnillos(p: Pieza, n: number, color: number[], camara: Camara, focos: Foco[], manos: VolumenMano[], nudillos: Vector[] = [], ejeMuneca?:Vector, tubos:TuboReflector[]=[], hombros?:ReturnType<typeof luzDeHombros>, original=p) {
   const v = p.vertices;
+  const cintura=p.cinturaSentada && [1,3,5].map(i=>parseInt(p.cinturaSentada!.slice(i,i+2),16));
+  const vecinos=p.yema && n>=16 ? manos.filter(q=>q.dedo && q.dedo!==original &&
+    Math.hypot(...restar(q.centro,v[0]))<.135) : [];
   return v.map((centro, i) => {
     const antes = i % n ? i - 1 : i + n - 1;
     const despues = (i + 1) % n ? i + 1 : i - n + 1;
     const tangente = restar(v[despues], v[antes]);
-    const costura = (p.unionMuneca==="inicio" && i<n) || (p.unionMuneca==="fin" && i>=v.length-n);
-    let eje = costura && ejeMuneca ? ejeMuneca : restar(v[i + n] ?? centro, v[i - n] ?? centro);
+    let eje = restar(v[i + n] ?? centro, v[i - n] ?? centro);
+    const distanciaMuneca=Math.floor((p.unionMuneca==="fin" ? v.length-1-i : i)/n)/(p.pasoPerfil??1);
+    if(ejeMuneca && distanciaMuneca<3){
+      const t=distanciaMuneca/3;
+      const peso=t*t*(3-2*t);
+      eje=sumar(escalar(unidad(ejeMuneca),1-peso),escalar(unidad(eje),peso));
+    }
     if(p.acabado==="rostro"){
       // Mantener el mismo ancho de suavizado al subdividir la piel en primer plano.
       const paso=(p.pasoPerfil??1)*n;
@@ -315,7 +400,7 @@ function tonosDeAnillos(p: Pieza, n: number, color: number[], camara: Camara, fo
       // Placa ungueal en la cara dorsal de la última falange.
       const t = (fila-filas+4.4)/1.85;
       const placa = Math.max(0,Math.min(1,(Math.sin(angulo)-(p.pulgar ? .68 : .74)-.18*t*t)*7));
-      base = color.map((c,k)=>c+([242,180,165][k]-c)*(.37+.08*Math.max(0,1-Math.abs(fila-filas+3)))*placa);
+      base = color.map((c,k)=>c+([242,179,163][k]-c)*(.48+.12*Math.max(0,1-Math.abs(fila-filas+3)))*placa);
       if (placa>0 && camara.haciaCamara && Math.hypot(...normal)>1e-10) {
         const vista=camara.posicion ? unidad(restar(camara.posicion,centro)) : camara.haciaCamara;
         const mitad=unidad(sumar(vista,[-.35,-.45,.82]));
@@ -326,11 +411,23 @@ function tonosDeAnillos(p: Pieza, n: number, color: number[], camara: Camara, fo
       const rubor = p.acabado === "oreja" ? .60 :
         Math.exp(-(((fila-9)/1.5)**2+((Math.abs(Math.cos(angulo))-.56)/.25)**2))*Math.max(0,-Math.sin(angulo));
       const u=Math.abs(Math.cos(angulo));
-      const sombra=p.acabado==="rostro" ? Math.max(0,-Math.sin(angulo))*(
-        .13*Math.exp(-(((fila-11.5)/.99)**2+((u-.37)/.22)**2))+
-        .14*Math.exp(-(((fila-8.65)/.65)**2+(u/.16)**2))+
-        .095*Math.exp(-(((fila-6.45)/.45)**2+(u/.21)**2))) : 0;
-      base = [color[0]+12*rubor,color[1]-10*rubor,color[2]-8*rubor].map(c=>c*(1-sombra));
+      // Los anillos 5, 7, 9 y 11 corresponden a mentón, boca, nariz y ojos.
+      // Modelar la luz indirecta en los huecos sin pintar marcas en las sienes.
+      const zona=(z:number,dz:number,x:number,dx:number)=>Math.exp(-(((fila-z)/dz)**2+((u-x)/dx)**2));
+      const frente=Math.max(0,-Math.sin(angulo));
+      const sombra=p.acabado==="rostro" ? frente*(
+        .27*zona(11.71,.86,.37,.26)+.12*zona(10.97,.37,.36,.21)+
+        .32*zona(8.54,.42,.035,.19)+.10*zona(7.98,.58,0,.045)+
+        .16*zona(6.44,.34,.035,.24)+.14*zona(7.15,.32,.31,.075)+
+        .115*zona(7.88,.97,.284-.093*(fila-7.9),.057)+
+        .12*zona(8.22,1.25,.80,.18)-.085*zona(10.05,.81,.59,.22)-
+        .09*zona(5.75,.69,.035,.28)-.06*zona(12.27,.4,.39,.32)+
+        (p.unionSien ? .29*zona(16,2,.42,.81) : 0)) : 0;
+      const cuello=p.acabado==="rostro" ? .32*zona(3.5,1.48,.46,.72) : 0;
+      const concha=p.acabado==="oreja" ? .55*zona(8,.94,.61,.41)*Math.max(0,-Math.cos(angulo))
+        +.15*zona(4.9,.9,.24,.63)-.08*zona(2,1,.5,.54) : 0;
+      base = [color[0]*1.065+15*rubor,color[1]*.99-12*rubor,color[2]*.98-8*rubor]
+        .map((c,k)=>c*(1-cuello-(sombra+concha)*(.85+.14*k)));
     } else if (p.acabado === "nariz") {
       // Las narinas se sombrean sobre la cara inferior de cada aleta,
       // de modo que la punta las oculte cuando se mira desde arriba.
@@ -339,9 +436,22 @@ function tonosDeAnillos(p: Pieza, n: number, color: number[], camara: Camara, fo
       const punta=Math.exp(-(((fila-4.6)/1.85)**2))*frente**5;
       base=[color[0]+6*punta,color[1]-4*punta,color[2]-3*punta].map(c=>c*(1-.8*fosa));
       brilloPiel=.026*punta;
+    } else if (p.acabado === "tela" && filas>6) {
+      const t=fila/(filas-1);
+      const lado=Math.cos(angulo);
+      const tension=Math.sin(angulo*4+t*7)+.45*Math.sin(angulo*7-t*11);
+      const pliegue=p.prenda==="camisa" ? .063*tension*(.25+.75*lado**2)
+        -.21*Math.exp(-(((t-.82)/.14)**2))*lado**8-.18*Math.exp(-(((t-.97)/.055)**2))
+        : .047*tension+.072*Math.sin(angulo*3+31*t)*Math.sin(Math.PI*t)**2;
+      base=(cintura && fila<=3 ? cintura : color).map(c=>c*(.94+pliegue));
+    } else if(p.canaLabrada){
+      const veta=.036*Math.sin(7*angulo+.23*Math.sin(fila*.2))+.04*Math.cos(17*angulo+.035*fila);
+      base=[color[0]*(.92+veta),color[1]*(.8+veta),color[2]*(.68+veta)];
     } else if (p.acabado === "pelo") {
-      const onda=p.texturaCabello==="rapado" ? 0 : .12*Math.cos(angulo*9+.72*fila)+.07*Math.sin(angulo*5-.23*fila);
-      base = color.map(c=>c*(.86+.14*Math.min(1,fila/2)+onda));
+      const onda=p.texturaCabello==="rapado" ? 0 : p.melena ?
+        .19*Math.cos(angulo*12+.45*fila)+.14*Math.sin(angulo*17-.24*fila)+.09*Math.cos(angulo*28+.76*fila)
+        : .17*Math.cos(angulo*9+.72*fila)+.1*Math.sin(angulo*5-.23*fila);
+      base = color.map(c=>c*(.59+.28*Math.min(1,fila/2)+onda));
       brilloPiel=.055*Math.exp(-(((fila-2.8-.64*Math.sin(angulo*3))/1.25)**2));
     }
     if (p.pulido && camara.haciaCamara && Math.hypot(...normal)>1e-10) {
@@ -350,6 +460,15 @@ function tonosDeAnillos(p: Pieza, n: number, color: number[], camara: Camara, fo
       return tonoMetal(centro,N,vista,base,luz,focos,manos,tubos,eje);
     }
     let N:Vector = Math.hypot(...normal)>1e-10 ? unidad(normal) : [0,0,1];
+    if (p.acabado==="tela" && filas>6 && hombros) {
+      const union=hombros(centro);
+      if(union){
+        const {peso,normal}=union;
+        const mezcla=sumar(escalar(N,1-peso),escalar(normal,peso));
+        if (Math.hypot(...mezcla)>.001) N=unidad(mezcla);
+        base=base.map((c,k)=>c*(1-peso)+color[k]*.94*peso);
+      }
+    }
     if(p.acabado==="nariz"){
       // Fundir las normales laterales del puente con el plano de las mejillas.
       // El eje se obtiene de la base, que gira junto con la cabeza.
@@ -368,7 +487,21 @@ function tonosDeAnillos(p: Pieza, n: number, color: number[], camara: Camara, fo
       base=[base[0]+15*rebote,base[1]+6*rebote,base[2]+4*rebote];
       brilloPiel+=.025*rasante;
     }
-    const tono = iluminarCara(luz === 1 ? base : base.map(c => c*luz), N, (p.brillo ?? 0)+brilloPiel);
+    if (camara.haciaCamara && (p.acabado==="rostro" || p.acabado==="nariz" || p.acabado==="pelo" || p.acabado==="tela" || p.unionMuneca || p.yema)) {
+      const vista=camara.posicion ? unidad(restar(camara.posicion,centro)) : camara.haciaCamara;
+      const brillo=Math.max(0,producto(N,unidad(sumar(vista,luzPrincipal))));
+      const borde=(1-Math.min(1,Math.abs(producto(N,vista))))**3;
+      const tela=p.acabado==="tela", pelo=p.acabado==="pelo";
+      const reflejo=tela ? 5*brillo**8 : pelo ? 13*brillo**12 : 17*brillo**24+5*brillo**6;
+      const filo=borde*(tela ? 26 : pelo ? 31 : 12)*(.36+.64*Math.max(0,N[2]));
+      const ambiente=focos.length ? luzEscenica(focos,centro,N,vista) : undefined;
+      base=base.map((c,k)=>c+reflejo+filo*(.76+.22*k)+(ambiente?.[k]??0));
+    }
+    if(p.yema){
+      const rubor=Math.exp(-(((fila-(p.pulgar ? 8 : 11))/1.55)**2))+.62*Math.exp(-(((fila-13)/1.2)**2));
+      base=[base[0]+5*rubor,base[1]-9*rubor,base[2]-6*rubor];
+    }
+    let tono = iluminarCara(luz === 1 ? base : base.map(c => c*luz), N, (p.brillo ?? 0)+brilloPiel);
     // Unificar la luz de las dos superficies donde nace cada dedo.
     if ((p.yema || p.unionMuneca==="inicio") && nudillos.length) {
       let d2 = Infinity;
@@ -383,14 +516,19 @@ function tonosDeAnillos(p: Pieza, n: number, color: number[], camara: Camara, fo
         relieve[1]+=y*peso;
         relieve[2]+=z*peso;
       }
-      if (d2>.001 || Math.hypot(...relieve)<1e-7) return tono;
-      const comun = iluminarCara(color,unidad(relieve));
-      const mezcla = Math.exp(-((Math.max(0,d2-.00024)/.00023)**2));
-      // Reservar el detalle local para el dorso. En la intersección
-      // el sombreado debe ser idéntico en la palma y en la falange.
-      const detalle=p.unionMuneca==="inicio" && fila<6
-        ? .35*Math.max(0,-Math.sin(angulo))*(1-fila/6) : 0;
-      return tono.map((c,k)=>Math.round(c+(.62*comun[k]+.35*color[k]-c)*mezcla*(1-detalle)));
+      if (d2<=.001 && Math.hypot(...relieve)>=1e-7) {
+        const comun = iluminarCara(color,unidad(relieve));
+        const mezcla = Math.exp(-((Math.max(0,d2-.00024)/.00023)**2));
+        // Conservar los tendones del dorso y el color compartido de la muñeca.
+        const dorso=p.unionMuneca==="inicio" ? Math.max(0,-Math.sin(angulo)) : 0;
+        const detalle=dorso*.65*Math.max(0,1-fila/12);
+        const peso=mezcla*(1-detalle)*(p.yema ? 1 : Math.min(1,fila/4));
+        tono=tono.map((c,k)=>Math.round(c+(.7*comun[k]+.28*color[k]-c)*peso)) as typeof tono;
+      }
+    }
+    if(vecinos.length && fila>1) {
+      const oclusion=sombraEntreDedos(centro,N,vecinos)*Math.min(1,(fila-1)/4);
+      if(oclusion>0) tono=tono.map((c,k)=>Math.round(c*(1-(.32+.05*k)*oclusion))) as typeof tono;
     }
     return tono;
   });
@@ -406,7 +544,7 @@ function fundirPuente(nariz:Pieza,tonos:number[][],cara:{pieza:Pieza;tonos:numbe
   }
   const m=nariz.anilloSuave!;
   const escala=Math.hypot(...restar(nariz.vertices[3*m/4],nariz.vertices[m/4]));
-  const radio2=(1.8*escala)**2;
+  const radio2=((paso>=4 ? .87 : 1.55)*escala)**2;
   nariz.vertices.forEach(([x,y,z],i)=>{
     if(i%m<m/2) return;
     let peso=0,profundidad=0,r=0,g=0,b=0;
@@ -421,10 +559,42 @@ function fundirPuente(nariz:Pieza,tonos:number[][],cara:{pieza:Pieza;tonos:numbe
       profundidad+=w*(dx*frente[0]+dy*frente[1]+dz*frente[2]);
     }
     if(!peso) return;
-    const t=Math.max(0,Math.min(1,(profundidad/peso/escala-.19)/.9));
+    const t=Math.max(0,Math.min(1,(profundidad/peso/escala-.32)/.93));
     const relieve=t*t*(3-2*t);
     tonos[i]=[r,g,b].map((valor,k)=>Math.round(valor/peso*(1-relieve)+tonos[i][k]*relieve));
   });
+}
+
+// Fundir la raíz de cada oreja con los colores de la sien más cercana.
+// Las dos piezas ya están orientadas en el espacio de la cabeza.
+function fundirOreja(oreja:Pieza,tonos:number[][],cara:{pieza:Pieza;tonos:number[][]}){
+  const n=cara.pieza.anilloSuave!,paso=cara.pieza.pasoPerfil??1;
+  const m=oreja.anilloSuave!, seccion=m*(oreja.pasoPerfil??1);
+  const muestras:number[]=[];
+  for(let fila=6*paso;fila<=13*paso;fila++){
+    for(let j=-Math.floor(n*.066);j<=Math.floor(n*.066);j++){
+      const i=fila*n+(j+n)%n,k=fila*n+n/2+j;
+      for(const candidato of [i,k]){
+        const p=cara.pieza.vertices[candidato];
+        if(Math.hypot(...restar(p,oreja.vertices[0]))<.06) muestras.push(candidato);
+      }
+    }
+  }
+  const r2=.014**2;
+  for(let i=0;i<seccion*1.5;i++){
+    const [x,y,z]=oreja.vertices[i];
+    let r=0,g=0,b=0,peso=0;
+    for(const k of muestras){
+      const v=cara.pieza.vertices[k];
+      const d2=(x-v[0])**2+(y-v[1])**2+(z-v[2])**2;
+      if(d2>=r2) continue;
+      const w=(1-d2/r2)**3, c=cara.tonos[k];
+      r+=c[0]*w;g+=c[1]*w;b+=c[2]*w;peso+=w;
+    }
+    if(peso<.01) continue;
+    const relieve=Math.max(0,Math.min(1,(Math.floor(i/m)*m/seccion-.4)/1.1));
+    tonos[i]=[r,g,b].map((c,k)=>Math.round(c/peso*(1-relieve)+tonos[i][k]*relieve));
+  }
 }
 
 // Aproximación lineal del sombreado de los cuatro vértices en pantalla.
@@ -434,7 +604,7 @@ function sombrear(ctx: CanvasRenderingContext2D, cara: Cara, tonos: number[][]) 
   const luminosidad = tonos.map(([r,g,b]) => .3*r + .59*g + .11*b);
   const claro = Math.max(...luminosidad), oscuro = Math.min(...luminosidad);
   const media = [0,1,2].map(k => Math.round(tonos.reduce((s,t) => s+t[k],0)/tonos.length));
-  cara.color = `rgb(${media.join(",")})`;
+  cara.color = textoRgb(media);
   if (claro - oscuro < (cara.pulido ? 2 : 4)) return;
   const dx = v[2][0]-v[0][0], dy = v[2][1]-v[0][1];
   const ultimo = v.length-1;
@@ -469,23 +639,25 @@ function tejido(ctx: CanvasRenderingContext2D) {
   return sarga;
 }
 
-function superficie(camara: Camara, piezas: Pieza[], elemento?: Elemento, ctx?: CanvasRenderingContext2D, focos: Foco[] = []): Cara[] {
+function superficie(camara: Camara, piezas: Pieza[], elemento?: Elemento, ctx?: CanvasRenderingContext2D, focos: Foco[] = [], marco?:Opciones): Cara[] {
   const caras: Cara[] = [];
+  const rapido=!!marco?.movimiento;
   // La sombra pertenece a la superficie receptora y se oculta con ella.
-  const yemas = ctx ? piezas.flatMap(p => {
-    if (!p.yema || !p.anilloSuave) return [];
-    const aro = p.vertices.slice(-p.anilloSuave);
+  const yemas = ctx && !rapido ? piezas.flatMap(p => {
+    const palma=p.unionMuneca==="inicio";
+    if ((!p.yema && !palma) || !p.anilloSuave) return [];
+    const aro = palma ? p.vertices.slice(2*p.anilloSuave,3*p.anilloSuave) : p.vertices.slice(-p.anilloSuave);
     const centro = escalar(aro.reduce(sumar),1/aro.length);
-    const radio = Math.hypot(...restar(aro[0],centro))*6;
+    const radio = Math.hypot(...restar(aro[0],centro))*(palma ? 2.2 : 6);
     const q = camara.proyectar(centro);
     if (!q) return [];
     const r = Math.max(...[[radio,0,0],[0,radio,0],[0,0,radio]].map(d => {
       const v = camara.proyectar(sumar(centro,d as Vector));
       return v ? Math.hypot(v[0]-q[0],v[1]-q[1]) : 0;
     }));
-    return r > 1.5 ? [{centro,q,r,radio}] : [];
+    return r > 1.5 ? [{centro,q,r,radio,palma}] : [];
   }) : [];
-  const tubos=ctx ? tubosDelInstrumento(piezas) : [];
+  const tubos=ctx && !rapido ? tubosDelInstrumento(piezas) : [];
   const manos: VolumenMano[] = [];
   const nudillos: Vector[] = [];
   if (yemas.length) for (const p of piezas) {
@@ -512,7 +684,7 @@ function superficie(camara: Camara, piezas: Pieza[], elemento?: Elemento, ctx?: 
         manos.push({centro:restar(centro,lateral),tramo:escalar(lateral,2),radio:espesor,piel});
       }
       else if (previo) manos.push({...previo,tramo:restar(centro,previo.centro),radioFin:radio});
-      previo={centro,radio,piel};
+      previo={centro,radio,piel,dedo:p.yema ? p : undefined};
     }
   }
   let tela:CanvasPattern|undefined,rejilla:CanvasPattern|undefined,pintura:CanvasPattern|undefined;
@@ -536,6 +708,7 @@ function superficie(camara: Camara, piezas: Pieza[], elemento?: Elemento, ctx?: 
   // El iris y los párpados comparten el plano del ojo. Al verlo de perfil
   // se reduce la prioridad de esas capas para que las oculte la sien.
   const vistaOjo=new Map<number,number>();
+  const hombros=luzDeHombros(piezas.find(p=>p.prenda==="camisa"));
   let luzRostro:{pieza:Pieza;tonos:number[][]}|undefined;
   const nariz=piezas.find(p=>p.acabado==="nariz");
   const cuarto=(nariz?.anilloSuave ?? 0)/4;
@@ -547,18 +720,40 @@ function superficie(camara: Camara, piezas: Pieza[], elemento?: Elemento, ctx?: 
     const vista=camara.posicion ? unidad(restar(camara.posicion,v[j])) : camara.haciaCamara;
     vistaOjo.set(p.ladoOjo,producto(frente,vista));
   }
-  for (const original of unirMangas(piezas)) {
+  for (const parte of unirMangas(piezas)) {
+    const original=recortarManga(parte);
+    if(original.luzFacial && !original.ladoOjo && frenteCara && camara.haciaCamara){
+      const vista=camara.posicion ? unidad(restar(camara.posicion,original.vertices[0])) : camara.haciaCamara;
+      if(producto(vista,frenteCara)<-.08) continue;
+    }
     const incidencia=original.ladoOjo ? vistaOjo.get(original.ladoOjo)??1 : 1;
     if(incidencia<.29) continue;
-    let pieza = original;
+    const cajaNacar=(original.superficie==="agudos" || original.superficie==="bajos")
+      ? redondearCaja(original) : undefined;
+    let pieza = cajaNacar?.pieza ?? original;
     let proyectados = pieza.vertices.map(camara.proyectar);
+    if(marco && fueraDelLienzo(proyectados,marco.ancho,marco.alto)) continue;
+    if(original.numeroCuerda!==undefined && ctx){
+      const cuerda=proyectarCuerda(original,camara);
+      if(cuerda){
+        const {puntos,grosor}=cuerda;
+        const entorchada=elemento?.tipo==="bajo" || original.numeroCuerda<3;
+        const [a,b,c,d]=puntos;
+        const tramos=rapido ? [[a,d,c,b]] : bandasTapa([a,d,c,b],.004);
+        for(const [u,v,w,z] of tramos){
+          caras.push({contorno:[u,z,w,v],elemento,profundidad:(u[2]+w[2])*.5-.005,
+            color:original.color,cuerda:{grosor,entorchada}});
+        }
+        continue;
+      }
+    }
     // Redondear únicamente la copia dibujada. Conservar la malla de medición.
-    if (original.ladosCilindro && original.material && ctx) {
+    if (!rapido && original.ladosCilindro && (original.material || original.incrustacion || original.superficie==="nacar") && ctx) {
       const n = original.ladosCilindro;
       const a = proyectados[0], b = proyectados[n/2], c = proyectados[n/4], d = proyectados[3*n/4];
       if (a && b && c && d) {
         const ancho = Math.max(Math.hypot(a[0]-b[0],a[1]-b[1]),Math.hypot(c[0]-d[0],c[1]-d[1]));
-        if (ancho>42) {
+        if (ancho>(original.incrustacion ? 18 : 42)) {
           pieza = refinarContorno({...original,anilloSuave:n});
           while (pieza.anilloSuave!<96 && ancho*(1-Math.cos(Math.PI/pieza.anilloSuave!))>.32)
             pieza=refinarContorno(pieza,true);
@@ -601,11 +796,17 @@ function superficie(camara: Camara, piezas: Pieza[], elemento?: Elemento, ctx?: 
           Math.hypot(b[0]-a[0],b[1]-a[1]), Math.hypot(d[0]-c[0],d[1]-c[1]));
       }
       if (original.unionMuneca) diametro *= 1.6;
-      if (diametro > (original.yema ? 13 : original.pulido ? 19 : 36)) {
+      if (!rapido && diametro > (original.yema ? 13 : original.pulido ? 19 : 36)) {
         pieza = refinarContorno(original);
+        if(original.acabado==="tela" && diametro>115) {
+          pieza=subdividirPerfil(pieza);
+          if (diametro>245) pieza=refinarContorno(pieza,true);
+        }
         if((diametro>84 && (original.acabado==="rostro" || original.acabado==="pelo" || original.acabado==="oreja")) ||
            (diametro>40 && original.acabado==="nariz")){
           if(diametro>160 && original.acabado==="pelo" && !original.unionSien)
+            pieza=refinarContorno(pieza,true);
+          if(diametro>255 && (original.unionSien || original.acabado==="rostro"))
             pieza=refinarContorno(pieza,true);
           pieza=subdividirPerfil(pieza);
           if(diametro>190) pieza=subdividirPerfil(pieza);
@@ -650,6 +851,17 @@ function superficie(camara: Camara, piezas: Pieza[], elemento?: Elemento, ctx?: 
           pieza=suavizarPerfilMetal(pieza);
           if (diametro>170) pieza=suavizarPerfilMetal(pieza);
         }
+        if(pieza.melena && diametro>64){
+          const ancho=pieza.anilloSuave!;
+          const alto=pieza.vertices.length/ancho-1;
+          // Puntas de largos distintos, con la raíz fija al cráneo.
+          const radio=.5*Math.hypot(...restar(pieza.vertices[0],pieza.vertices[ancho/2]));
+          pieza={...pieza,vertices:pieza.vertices.map(([x,y,z],i):Vector=>{
+            const t=Math.floor(i/ancho)/alto, a=2*Math.PI*(i%ancho)/ancho;
+            const mecha=.5+.26*Math.sin(12*a+.43*t)+.16*Math.cos(21*a)+.08*Math.sin(33*a);
+            return [x,y,z-radio*(.155+.185*mecha)*(1-t)**4];
+          })};
+        }
         proyectados = pieza.vertices.map(camara.proyectar);
       }
     }
@@ -658,13 +870,15 @@ function superficie(camara: Camara, piezas: Pieza[], elemento?: Elemento, ctx?: 
     // desde arriba, según la profundidad proyectada del radio de contacto.
     // Las facetas de la frente pueden tapar las puntas del pelo por
     // la profundidad media de cada polígono, sobre todo en tres cuartos.
-    let ajuste = pieza.acabado === "pelo" && !pieza.unionSien ? .009 : 0;
+    let ajuste = pieza.acabado === "pelo" && !pieza.unionSien ? .009 : pieza.acabado==="oreja" ? .003 : 0;
     // La profundidad media de una duela puede tapar tramos del tensor.
     if(pieza.tensor) ajuste=.037;
+    if(pieza.canaLabrada && pieza.ladosCilindro) ajuste=.004;
     // Las caras anchas de la camisa pueden tapar el ribete en vistas oblicuas.
     if(pieza.correaMusico) ajuste=pieza.correaMusico==="hebilla" ? .027 : .021;
     // Compensar el orden de las caras del diapasón sin adelantar la cuerda sobre los dedos.
     if (pieza.numeroCuerda !== undefined) ajuste=.006;
+    if (pieza.incrustacion) ajuste=.004;
     // El hi-hat comparte espacio con el modulo y ya tiene su propio soporte vertical.
     if((pieza.campanaPlato || (pieza.superficie==="plato" && !pieza.golpe)) && camara.visible([0,0,1],pieza.vertices[0]))
       ajuste=pieza.campanaPlato ? .084 : .075;
@@ -678,44 +892,66 @@ function superficie(camara: Camara, piezas: Pieza[], elemento?: Elemento, ctx?: 
     const rgb = Number.parseInt(pieza.color.slice(1), 16);
     const color = [rgb >> 16, (rgb >> 8) & 255, rgb & 255];
     let veta:CanvasPattern|undefined;
-    const barniz=ctx && pieza.tapa ? proyectarBarniz(ctx,pieza,proyectados) : undefined;
+    const barniz=ctx && pieza.tapa ? proyectarBarniz(ctx,pieza,proyectados,yemas) : undefined;
     const vecinos = pieza.pulido && diametro>10 ? tubos.filter(t=>t.pieza!==original) : [];
-    let tonos = pieza.anilloSuave && ctx && diametro > 5
-      ? tonosDeAnillos(pieza,pieza.anilloSuave,color,camara,focos,manos,nudillos,ejesMuneca.get(original),vecinos)
+    let tonos = pieza.anilloSuave && ctx && diametro > (rapido ? 55 : 5)
+      ? tonosDeAnillos(pieza,pieza.anilloSuave,color,camara,focos,manos,nudillos,ejesMuneca.get(original),vecinos,hombros,original)
       : undefined;
     if(tonos && pieza.acabado==="rostro") luzRostro={pieza,tonos};
     if(tonos && pieza.acabado==="nariz" && luzRostro && frenteCara && diametro>11)
       fundirPuente(pieza,tonos,luzRostro,frenteCara);
+    if(tonos && pieza.acabado==="oreja" && luzRostro && diametro>34)
+      fundirOreja(pieza,tonos,luzRostro);
     // Un solo perfil de brillo alrededor del aro. Las tapas conservan su acabado.
     const lados = pieza.ladosCilindro;
-    if (!tonos && ctx && camara.haciaCamara && lados && !pieza.anilloSuave &&
-        (pieza.material==="cromo" || pieza.material==="bronce")) {
+    if (!rapido && !tonos && ctx && camara.haciaCamara && lados && !pieza.anilloSuave &&
+        (pieza.material==="cromo" || pieza.material==="bronce" || pieza.superficie==="nacar")) {
       const a = proyectados[0], b = proyectados[lados/2];
       const c = proyectados[lados/4], d = proyectados[3*lados/4];
       if (a && b && c && d && Math.max(Math.hypot(a[0]-b[0],a[1]-b[1]),Math.hypot(c[0]-d[0],c[1]-d[1])) > 8) {
-        const pared = {...pieza,pulido:true,vertices:pieza.vertices.slice(0,2*lados)};
+        const pared = {...pieza,pulido:pieza.superficie!=="nacar",vertices:pieza.vertices.slice(0,2*lados)};
         tonos = tonosDeAnillos(pared,lados,color,camara,focos,manos);
       }
     }
     // La pared interior solo puede verse a través de la abertura del pabellón.
     const paso=pieza.anilloSuave ?? 0;
-    const piel=ctx && (pieza.unionMuneca || pieza.yema || pieza.acabado==="pelo") ? texturaPiel(ctx,pieza,diametro) : undefined;
+    const piel=!rapido && ctx && (pieza.unionMuneca || pieza.yema || pieza.acabado==="pelo" || pieza.acabado==="rostro") ? texturaPiel(ctx,pieza,diametro) : undefined;
+    const camisa=!rapido && ctx ? detalleCamisa(ctx,pieza,diametro) : undefined;
     const labio=(pieza.bordePabellon ?? 0)*paso;
     const abertura=labio ? proyectados.slice(labio,labio+paso) : undefined;
     // Los labios comparten un plano de iluminación. La variación local está
     // definida por el relieve y el color de cada borde, sin franjas negras.
     const frenteLabio=pieza.luzFacial && !pieza.ladoOjo ? frenteCara : undefined;
-    for (const indices of pieza.caras) {
-      const [a, b, c] = indices.map(i => pieza.vertices[i]);
-      const normal = unidad(cruz(restar(b, a), restar(c, a)));
+    const facciones=pieza.luzFacial || pieza.ladoOjo;
+    const poligonos=facciones ? franjasVisibles(pieza,proyectados,rapido)
+      : rapido && diametro<=55 ? mallaEnMovimiento(pieza) : pieza.caras;
+    for (const indices of poligonos) {
+      // Las tapas convexas sirven al banco de medidas. En pantalla quedan
+      // dentro del puño y su profundidad media puede ocultar toda la manga.
+      if (indices.length===paso && (pieza.unionMuneca==="fin" || pieza.puno==="ribete" ||
+          (pieza.puno==="manga" && indices[0]>=paso))) continue;
+      const a=pieza.vertices[indices[0]], b=pieza.vertices[indices[1]], c=pieza.vertices[indices[2]];
+      const normal=normalDeCara(a, b, c);
+      if(!normal) continue;
       if (!camara.visible(normal, a)) continue;
-      const contorno = indices.map(i => proyectados[i]);
-      if (contorno.some(punto => punto === null)) continue;
-      const vertices = contorno as Vector[];
+      const vertices = contornoProyectado(indices, proyectados);
+      if (!vertices) continue;
       const colores = iluminarCara(color, frenteLabio ?? normal, pieza.brillo);
-      const cara: Cara = { panel: pieza.panel3d, contorno: vertices, profundidad: vertices.reduce((total, p) => total + p[2], 0) / vertices.length - ajuste,
-        color: `rgb(${colores.join(",")})`, elemento };
-      if (pieza.yema || pieza.unionMuneca || pieza.acabado || pieza.unionCuello) cara.superficieSuave = true;
+      const cara: Cara = { panel: pieza.panel3d, contorno: vertices, profundidad: profundidadMedia(vertices) - ajuste,
+        color: textoRgb(colores), elemento };
+      if (elemento?.tipo === "tarima" && normal[2] > .999) cara.tablero = true;
+      if(pieza.incrustacion && ctx && indices[0]===pieza.ladosCilindro){
+        const [u,v]=vertices[0],[x,y]=vertices[vertices.length/2];
+        if(Math.hypot(x-u,y-v)>5){
+          const nacar=ctx.createLinearGradient(u,v,x,y);
+          nacar.addColorStop(0,"#a49280");nacar.addColorStop(.27,"#e5dac5");
+          nacar.addColorStop(.52,"#f7f5e7");nacar.addColorStop(.82,"#c4cac2");nacar.addColorStop(1,"#938975");
+          cara.degradado=nacar;
+        }
+      }
+      if(pieza.moduloLed!==undefined) cara.led={indice:pieza.moduloLed,encendida:!!marco?.haces};
+      if (pieza.tejidoSombrero && indices.length===4) cara.sombrero={zona:pieza.tejidoSombrero,indice:indices[0]};
+      if (pieza.yema || pieza.unionMuneca || pieza.acabado || pieza.unionCuello || pieza.canaLabrada) cara.superficieSuave = true;
       if (pieza.yema && tonos && indices.length===paso && indices[0]<paso) {
         const media=color.map((_,k)=>Math.round(indices.reduce((s,j)=>s+tonos![j][k],0)/paso));
         cara.color="rgb("+media.join(",")+")";
@@ -736,11 +972,20 @@ function superficie(camara: Camara, piezas: Pieza[], elemento?: Elemento, ctx?: 
         const tipo=pieza.superficie;
         const frontal=tipo==="agudos" || tipo==="bajos" || tipo==="inEar";
         const disco=tipo==="nacar" || tipo==="plato";
-        if(disco?indices.length>=8 && indices[0]===pieza.ladosCilindro:
+        if(cajaNacar){
+          const plano=cajaNacar.planos.get(indices);
+          if (plano===2) cara.superficie=tipo;
+          else if (plano!==undefined) cara.superficie=plano>=4 ? "tapaRoja" : "costado";
+          else if (camara.haciaCamara) {
+            const vista=camara.posicion ? unidad(restar(camara.posicion,a)) : camara.haciaCamara;
+            const reflejo=Math.max(0,producto(normal,unidad(sumar(vista,luzPrincipal))))**18;
+            cara.color="rgb("+colores.map((c,k)=>Math.min(255,Math.round(c*(k===0 ? .99 : .48)+reflejo*155))).join(",")+")";
+          }
+        } else if(disco?indices.length>=8 && indices[0]===pieza.ladosCilindro:
           frontal?indices[0]===0 && indices[1]===1:indices[0]===4 && indices[1]===5) cara.superficie=tipo;
         // Los botones se apoyan sobre el frente entero, incluso en escorzo.
         if(tipo==="inEar" && indices[0]===4 && indices[1]===5) cara.superficie="ventilas";
-        if(frontal && tipo!=="inEar" && cara.superficie) frentes[tipo]=cara.profundidad;
+        if(frontal && tipo!=="inEar" && cara.superficie===tipo) frentes[tipo]=cara.profundidad;
         if(pieza.botonera){
           const frente=frentes[pieza.botonera];
           if(frente!==undefined) cara.profundidad=Math.min(cara.profundidad,frente-.001+cara.profundidad*.000001);
@@ -767,7 +1012,7 @@ function superficie(camara: Camara, piezas: Pieza[], elemento?: Elemento, ctx?: 
       if(ctx && pieza.pintura) cara.tejido=pintura??=tramaAltavoz(ctx,"pintura",camara,elemento);
       if(pieza.herraje && indices[0]===0 && indices[1]===1){
         cara.herraje=pieza.herraje;
-        cara.profundidad-=.004;
+        cara.profundidad-=.001;
       }
       if(pieza.mandoInstrumento && indices.length>=8 && indices[0]===pieza.ladosCilindro){
         cara.mando="perilla";
@@ -787,20 +1032,40 @@ function superficie(camara: Camara, piezas: Pieza[], elemento?: Elemento, ctx?: 
         }
       } else if(barniz && indices[0]>=4*pieza.caras[0].length){
         cara.barniz=barniz;
-      } else if (ctx && pieza.material && !suave) {
+        if(!rapido){
+          for(const franja of bandasTapa(vertices)){
+            const profundidad=franja.reduce((s,v)=>s+v[2],0)/franja.length;
+            caras.push({...cara,contorno:franja,profundidad});
+          }
+          continue;
+        }
+      } else if (ctx && pieza.material && (!suave || pieza.canaLabrada)) {
         const acabado = veta ?? acabadoInstrumento(ctx,pieza.material,vertices,proyectados,colores,pieza);
         if (acabado && "addColorStop" in acabado) cara.degradado = acabado;
         else if (acabado) {cara.tejido=acabado;if(pieza.material==="madera" || pieza.material==="laca") veta=acabado;}
       }
-      if (ctx && pieza.acabado === "tela" && diametro > 68) cara.tejido = tejido(ctx);
+      if (ctx && pieza.acabado === "tela" && diametro > 68) {
+        const mapa=indices.length===4 && camisa?.mapa(indices[0],vertices);
+        if (mapa && camisa) { cara.mapaPiel=mapa; cara.tejido=camisa.patron; }
+        cara.sarga = tejido(ctx);
+      }
+      if (ctx && pieza.correaMusico) {
+        cara.degradado=acabadoCorrea(ctx,pieza.correaMusico,vertices,colores);
+        cara.costura=pieza.correaMusico==="banda";
+      }
+      if (ctx && pieza.fuelle) cara.degradado=pliegueFuelle(ctx,vertices,Math.floor(indices[0]/4)%2===1);
 
-      if (ctx && !pieza.sombraAros && !pieza.unionMuneca) for (const {centro,q,r,radio} of yemas) {
+      if (ctx && !cara.barniz && !pieza.sombraAros && !pieza.unionMuneca) for (const {centro,q,r,radio,palma} of yemas) {
+        if(palma && !(pieza.tapa || pieza.superficie || pieza.herraje || pieza.fuelle || pieza.material==="madera")) continue;
         const distancia = producto(normal,restar(centro,a));
         if (distancia < -.006 || distancia >= radio) continue;
         if ([0,1].some(k => vertices.every(v => v[k] < q[k]-r) || vertices.every(v => v[k] > q[k]+r))) continue;
-        const sombra = ctx.createRadialGradient(q[0],q[1],0,q[0],q[1],r);
-        sombra.addColorStop(0, `rgba(30,16,14,${.42*(1-Math.abs(distancia)/radio)})`);
-        sombra.addColorStop(1, "rgba(30,16,14,0)");
+        const x=q[0]+r*.12,y=q[1]+r*.16;
+        const sombra = ctx.createRadialGradient(x,y,0,x,y,r);
+        const peso=(palma ? .8 : .62)*(1-Math.abs(distancia)/radio);
+        sombra.addColorStop(0, `rgba(20,8,15,${peso})`);
+        sombra.addColorStop(.43, `rgba(20,8,15,${peso*.71})`);
+        sombra.addColorStop(1, "rgba(20,8,15,0)");
         (cara.contactos ??= []).push(sombra);
       }
       if (pieza.luzFacial && ctx) {
@@ -822,34 +1087,52 @@ function superficie(camara: Camara, piezas: Pieza[], elemento?: Elemento, ctx?: 
         }
         sombrear(ctx,cara,tintas);
       }
+      if(!rapido && (pieza.herraje || pieza.traste || pieza.diapason) && vertices.length===4){
+        // Las piezas transversales quedan a distinta distancia de la cámara
+        // en cada cuerda. Mantener el mismo dibujo en todas las secciones.
+        const [a,b,c,d]=vertices;
+        const largo=Math.abs(d[2]-a[2])>Math.abs(b[2]-a[2]) && !cara.herraje;
+        const bandas=bandasTapa(largo ? [b,c,d,a] : vertices,.004);
+        if(bandas.length>1){
+          const sesgo=cara.herraje ? .001 : pieza.traste ? .0012 : 0;
+          for(const banda of bandas) caras.push({...cara,contorno:banda,
+            marcoHerraje:cara.herraje ? vertices : undefined,profundidad:banda.reduce((s,p)=>s+p[2],0)*.25-sesgo});
+          continue;
+        }
+      }
       caras.push(cara);
     }
   }
   return caras;
 }
 
-function pintarCaras(ctx: CanvasRenderingContext2D, caras: Cara[], seleccionado?: string, luces: CapaLuz[] = []) {
+function pintarCaras(ctx: CanvasRenderingContext2D, caras: Cara[], luces: CapaLuz[] = []) {
   const unionPrevia=ctx.lineJoin;
-  caras.sort((a, b) => b.profundidad - a.profundidad);
+  ordenarPorProfundidad(caras);
+  const limite = limiteDiminuto(ctx);
   let siguiente = 0;
   for (const cara of caras) {
     while (siguiente < luces.length && luces[siguiente].profundidad >= cara.profundidad) luces[siguiente++].pintar();
+    if(cara.cuerda){
+      pintarCuerda(ctx,cara.contorno,cara.cuerda.grosor,cara.cuerda.entorchada);
+      continue;
+    }
+    const grosor = cara.barniz ? 1.65 : cara.superficieSuave ? 1.06 : cara.pulido ? .92 : .6;
+    const simple = !(cara.abertura || cara.piso || cara.barniz || cara.tejido || cara.sarga || cara.mapaPiel || cara.costura || cara.sombrero
+      || cara.superficie || cara.led || cara.herraje || cara.panel || cara.mando || cara.contactos);
+    if(simple && pintarDiminuta(ctx,cara.contorno,cara.color,grosor,limite)) continue;
     if(cara.abertura) { ctx.save(); trazado(ctx,cara.abertura); ctx.clip(); }
     trazado(ctx, cara.contorno);
-    ctx.fillStyle = cara.barniz ?? cara.degradado ?? cara.color;
+    ctx.fillStyle = cara.piso ?? cara.barniz ?? cara.degradado ?? cara.color;
     ctx.fill();
     if (cara.tejido && !cara.mapaPiel) {
       ctx.fillStyle = cara.tejido;
       ctx.fill();
     }
-    if (cara.contactos) for (const sombra of cara.contactos) {
-      ctx.fillStyle = sombra;
-      ctx.fill();
-    }
-    const activo = cara.elemento && cara.elemento.id === seleccionado;
-    ctx.strokeStyle = activo ? "#64e6ff9e" : cara.barniz ?? cara.degradado ?? cara.color;
+    if (cara.sarga) { ctx.fillStyle=cara.sarga; ctx.fill(); }
+    ctx.strokeStyle = cara.piso ?? cara.barniz ?? cara.degradado ?? cara.color;
     ctx.lineJoin=cara.superficieSuave || cara.pulido ? "round" : unionPrevia;
-    ctx.lineWidth = activo ? .78 : cara.barniz ? 1.65 : cara.superficieSuave ? 1.06 : cara.pulido ? .92 : .6;
+    ctx.lineWidth = grosor;
     ctx.stroke();
     if (cara.mapaPiel && cara.tejido) {
       cara.tejido.setTransform(cara.mapaPiel);
@@ -858,34 +1141,40 @@ function pintarCaras(ctx: CanvasRenderingContext2D, caras: Cara[], seleccionado?
       ctx.lineWidth=.55;
       ctx.stroke();
     }
+    if(cara.costura) coserCorrea(ctx,cara.contorno);
+    if(cara.sombrero) tejerSombrero(ctx,cara.contorno,cara.sombrero.zona,cara.sombrero.indice);
     if(cara.superficie) pintarSuperficie(ctx,cara.contorno,cara.superficie);
-    if(cara.herraje) pintarHerraje(ctx,cara.contorno,cara.herraje);
+    if(cara.led) proyectarModulo(ctx,cara.contorno,cara.led.indice,cara.led.encendida);
+    if(cara.herraje) {
+      if(cara.marcoHerraje){
+        // Solapar un píxel al recortar el dibujo continuo de la pastilla.
+        ctx.save();
+        const [a,b,c,d]=cara.contorno;
+        const u=escalar(restar(b,a),1/Math.max(1,Math.hypot(b[0]-a[0],b[1]-a[1])));
+        trazado(ctx,[restar(a,u),sumar(b,u),sumar(c,u),restar(d,u)]);
+        ctx.clip();
+      }
+      pintarHerraje(ctx,cara.marcoHerraje??cara.contorno,cara.herraje);
+      if(cara.marcoHerraje)ctx.restore();
+    }
     if (cara.panel) pintarPanel(ctx,cara.contorno,cara.panel);
     if (cara.mando) detallePanel(ctx,cara.mando,cara.contorno);
+    // El panel opaco cubre la base. Aplicar el contacto sobre el acabado final.
+    if (cara.contactos) {
+      trazado(ctx,cara.contorno);
+      for (const sombra of cara.contactos) {
+        ctx.fillStyle=sombra;
+        ctx.fill();
+      }
+    }
     if (cara.abertura) ctx.restore();
   }
   ctx.lineJoin=unionPrevia;
   while (siguiente < luces.length) luces[siguiente++].pintar();
 }
 
-function pintarApoyo(ctx: CanvasRenderingContext2D, camara: Camara, { x, y, radioX, radioY }: Apoyo, z = 0) {
-  const centro = camara.proyectar([x, y, z]);
-  const ejeX = camara.proyectar([x + radioX * 1.47, y, z]);
-  const ejeY = camara.proyectar([x, y + radioY * 1.47, z]);
-  if (!centro || !ejeX || !ejeY) return;
-  ctx.save();
-  ctx.transform(ejeX[0] - centro[0], ejeX[1] - centro[1], ejeY[0] - centro[0], ejeY[1] - centro[1], centro[0], centro[1]);
-  const sombra = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
-  sombra.addColorStop(0, "#080d15ae");
-  sombra.addColorStop(.63, "#080d156c");
-  sombra.addColorStop(1, "#080d1500");
-  ctx.fillStyle = sombra;
-  ctx.fillRect(-1, -1, 2, 2);
-  ctx.restore();
-}
-
 /** Piso del recinto, con el contorno de las zonas y las sombras de lo que se apoya en él. */
-function pisoDelRecinto(ctx: CanvasRenderingContext2D, camara: Camara, plano: Plano, visible: boolean, apoyos: readonly Apoyo[],
+function pisoDelRecinto(ctx: CanvasRenderingContext2D, camara: Camara, plano: Plano, visible: boolean, apoyos: readonly Pieza[],
   tonos: (typeof TONOS)[keyof typeof TONOS]) {
   const { ancho, fondo, alturaEscenario } = plano;
   const z = -alturaEscenario - 0.002;
@@ -902,11 +1191,11 @@ function pisoDelRecinto(ctx: CanvasRenderingContext2D, camara: Camara, plano: Pl
     if (visible) linea(ctx, camara, [inicioX, y, z], [finX, y, z], y === 0 ? tonos.cero : tonos.menor, 0.8);
   }
   const rotulo = tieneZonas(plano) ? dibujarZonas3d(ctx, camara, plano, z, tonos.frente, tonos === TONOS.documento) : undefined;
-  for (const apoyo of apoyos) pintarApoyo(ctx, camara, apoyo, -alturaEscenario);
+  pintarSombras(ctx, camara, apoyos, -alturaEscenario);
   return rotulo;
 }
 
-function tarimaPrincipal(ctx: CanvasRenderingContext2D, camara: Camara, plano: Plano, visible: boolean, apoyos: readonly Apoyo[],
+function tarimaPrincipal(ctx: CanvasRenderingContext2D, camara: Camara, plano: Plano, visible: boolean, apoyos: readonly Pieza[],
   tonos: (typeof TONOS)[keyof typeof TONOS]) {
   const { ancho, fondo, alturaEscenario } = plano;
   const paso = ancho > 25 || fondo > 25 ? 5 : 1;
@@ -915,27 +1204,39 @@ function tarimaPrincipal(ctx: CanvasRenderingContext2D, camara: Camara, plano: P
     pintarCaras(ctx, superficie(camara, [caja(ancho / 2, fondo / 2, -alturaEscenario, ancho, fondo, alturaEscenario, tonos.losa)]));
   }
   const esquinas: Vector[] = [[0, 0, 0], [ancho, 0, 0], [ancho, fondo, 0], [0, fondo, 0]];
+  vestirTarima(ctx, camara, esquinas, alturaEscenario);
   const techo = esquinas.map(camara.proyectar);
   if (techo.every(punto => punto !== null)) {
     trazado(ctx, techo as Vector[]);
-    const borde = camara.proyectar([ancho / 2, 0, 0]);
-    const fondoPiso = camara.proyectar([ancho / 2, fondo, 0]);
-    ctx.fillStyle = tonos.piso[1];
-    if (borde && fondoPiso && Math.hypot(borde[0] - fondoPiso[0], borde[1] - fondoPiso[1]) > 1) {
-      const luz = ctx.createLinearGradient(borde[0], borde[1], fondoPiso[0], fondoPiso[1]);
-      luz.addColorStop(0, tonos.piso[0]);
-      luz.addColorStop(0.42, tonos.piso[1]);
-      luz.addColorStop(1, tonos.piso[2]);
-      ctx.fillStyle = luz;
-    }
+    ctx.fillStyle = tonos.piso[2];
     ctx.fill();
     ctx.save();
     ctx.clip();
+    // La luz se abre sobre los ejes del tablero, incluso al mirar desde un lateral.
+    const [a,b,c,d] = techo;
+    const centro = camara.proyectar([ancho*.45, fondo*.46, 0]);
+    if (centro) {
+      const ux = (b[0]-a[0]+c[0]-d[0])*.38, uy = (b[1]-a[1]+c[1]-d[1])*.38;
+      const vx = (d[0]-a[0]+c[0]-b[0])*.41, vy = (d[1]-a[1]+c[1]-b[1])*.41;
+      if (Math.abs(ux*vy-uy*vx) > 1) {
+        ctx.save();
+        ctx.transform(ux,uy,vx,vy,centro[0],centro[1]);
+        const luz = ctx.createRadialGradient(0,0,0,0,0,1);
+        luz.addColorStop(0,tonos.piso[1]);
+        luz.addColorStop(.26,tonos.piso[1]);
+        luz.addColorStop(.72,tonos.piso[0]);
+        luz.addColorStop(1,tonos.piso[2]);
+        ctx.fillStyle = luz;
+        ctx.fillRect(-1,-1,2,2);
+        ctx.restore();
+      }
+    }
+    acabadoTablero(ctx,camara,ancho,fondo,visible);
     if (visible) {
       for (let x = paso; x < ancho; x += paso) linea(ctx, camara, [x, 0, 0], [x, fondo, 0], tonos.lineaPiso, 0.65);
       for (let y = paso; y < fondo; y += paso) linea(ctx, camara, [0, y, 0], [ancho, y, 0], tonos.lineaPiso, 0.65);
     }
-    for (const apoyo of apoyos) pintarApoyo(ctx, camara, apoyo);
+    pintarSombras(ctx, camara, apoyos, 0);
     ctx.restore();
   }
   esquinas.forEach((p, i) => linea(ctx, camara, p, esquinas[(i + 1) % 4], i === 0 ? tonos.frente : tonos.borde, i === 0 ? 2.2 : 0.85));
@@ -1043,7 +1344,8 @@ function zonaDeObjeto(caras: readonly Cara[]): CajaRotulo[] {
   const tipo = caras[0]?.elemento?.tipo;
   if (!tipo || tipo === "tarima" || tipo === "alfombra" || tipo === "led" || tipo === "truss") return [];
   let izq = Infinity, arriba = Infinity, der = -Infinity, abajo = -Infinity;
-  for (const cara of caras) for (const [x, y] of cara.contorno) {
+  for (const cara of caras) for (let i = 0; i < cara.contorno.length; i++) {
+    const x = cara.contorno[i][0], y = cara.contorno[i][1];
     izq = Math.min(izq, x);
     der = Math.max(der, x);
     arriba = Math.min(arriba, y);
@@ -1059,11 +1361,25 @@ const TONOS = {
     losa: "#344051", piso: ["#363d48", "#464d5a", "#253043"], lineaPiso: "#86a3bb38",
     rotulo: "#8cd8e9", activo: "#91ebff", guia: "#a8bed199", placa: "#121c2bea", placaActiva: "#194252", filo: "#526475", filoActivo: "#67d5ee",
     nombre: "#dbe7f4", nombreActivo: "#eeffff", cota: "#a9c8d9" },
-  pantalla: { fondo: ["#262421", "#1a1917", "#121212"], mayor: "#3a3732", menor: "#2a2825", cero: "#4a463f", frente: "#00b4ff", borde: "#7d776e",
-    losa: "#3b3833", piso: ["#3a3733", "#494641", "#2a2825"], lineaPiso: "#aaa69d38",
+  pantalla: { fondo: ["#273344", "#171c24", "#101115"], mayor: "#343d48", menor: "#262d37", cero: "#465463", frente: "#00b4ff", borde: "#78899f",
+    losa: "#222c39", piso: ["#364152", "#515c6b", "#283342"], lineaPiso: "#b4cbdf38",
     rotulo: "#aaa69d", activo: "#00b4ff", guia: "#aaa69d99", placa: "#121212ea", placaActiva: "#1c1b19", filo: "#4a463f", filoActivo: "#00b4ff",
     nombre: "#f8f7f4", nombreActivo: "#ffffff", cota: "#aaa69d" },
 } as const;
+
+/** Mismo motor, sin rótulos ni equipos vecinos, para examinar un solo modelo. */
+export function dibujarDetalle(ctx:CanvasRenderingContext2D,camara:Camara,piezas:Pieza[],elemento:Elemento,
+  ancho:number,alto:number,movimiento=false){
+  const fondo=ctx.createRadialGradient(ancho*.48,alto*.42,0,ancho*.5,alto*.5,Math.max(ancho,alto)*.65);
+  fondo.addColorStop(0,"#344150");
+  fondo.addColorStop(.59,"#1b2430");
+  fondo.addColorStop(1,"#0e141d");
+  ctx.fillStyle=fondo;
+  ctx.fillRect(0,0,ancho,alto);
+  const opciones={ancho,alto,movimiento,etiquetas:false,guias:false};
+  const caras=superficie(camara,piezas,elemento,ctx,[],opciones);
+  pintarCaras(ctx,caras);
+}
 
 export function dibujar3d(ctx: CanvasRenderingContext2D, plano: Plano, vista: Vista3d, opciones: Opciones) {
   const { ancho, alto, titulo } = opciones;
@@ -1076,20 +1392,16 @@ export function dibujar3d(ctx: CanvasRenderingContext2D, plano: Plano, vista: Vi
   }
   const camara = opciones.camaraFija ?? crearCamara(plano, vista, ancho, alto, volumenes);
   // Medir antes de que el tendido añada conectores a las piezas del equipo.
-  const objetos = plano.elementos.map(elemento => {
-    const piezas = equipo(elemento, musicos, true);
-    let altura = 0;
-    for (const p of piezas) for (const v of p.vertices) altura = Math.max(altura, v[2] - elemento.z);
-    return { elemento, piezas, altura };
-  });
+  const objetos = plano.elementos.map(elemento => montajeEnEscena(elemento,musicos));
   const obstaculos = plano.cableado?.visible ? mapaApoyos(objetos,-plano.alturaEscenario) : new Set<number>();
   const tendidos = prepararTendidos(plano,objetos,obstaculos);
-  const apoyos: Apoyo[] = [], apoyosFuera: Apoyo[] = [];
+  const apoyos: Pieza[] = [], apoyosFuera: Pieza[] = [];
+  if (plano.alturaEscenario > 0) apoyosFuera.push(caja(plano.ancho/2, plano.fondo/2,
+    -plano.alturaEscenario, plano.ancho, plano.fondo, plano.alturaEscenario, "#000000"));
   for (const { elemento, piezas } of objetos) {
-    if (elemento.tipo === "tarima" || elemento.tipo === "alfombra") continue;
-    const nivel = pisoEn(plano, elemento.x, elemento.y);
-    const apoyo = apoyoEnPiso(piezas, nivel);
-    if (apoyo) (nivel < 0 ? apoyosFuera : apoyos).push(apoyo);
+    if (elemento.tipo === "alfombra") continue;
+    const destino = enEscenario(plano, elemento.x, elemento.y) ? apoyos : apoyosFuera;
+    for (const pieza of piezas) destino.push(pieza);
   }
   const enDocumento = opciones.documento ?? titulo !== undefined, tonos = TONOS[enDocumento ? "documento" : "pantalla"];
   const fondo = ctx.createRadialGradient(ancho * 0.5, alto * 0.37, 2, ancho * 0.5, alto * 0.47, Math.max(ancho, alto) * 0.71);
@@ -1100,7 +1412,17 @@ export function dibujar3d(ctx: CanvasRenderingContext2D, plano: Plano, vista: Vi
   ctx.fillRect(0, 0, ancho, alto);
   const rotuloZonas = pisoDelRecinto(ctx, camara, plano, opciones.guias, apoyosFuera, tonos);
   const focos = opciones.haces ? focosDelPlano(plano) : [];
-  const porObjeto = objetos.map(({ elemento, piezas }) => superficie(camara, piezas, elemento, ctx, focos));
+  const porObjeto = objetos.map(({ elemento, piezas }) => {
+    const caras = superficie(camara, piezas, elemento, ctx, focos, opciones);
+    if (elemento.tipo === "tarima") {
+      const tablero = caras.filter(c => c.tablero);
+      if (tablero.length) {
+        const piso = texturaTarima(ctx,camara,elemento,objetos,tablero.map(c=>c.contorno),tablero[0].color);
+        for (const cara of tablero) cara.piso = piso;
+      }
+    }
+    return caras;
+  });
   // Lo que está en el piso, al otro lado de la tarima, se pinta antes que ella para que lo tape.
   const tapados = objetos.map(({ piezas }) => {
     if (!tieneZonas(plano) || !piezas.length) return false;
@@ -1115,8 +1437,9 @@ export function dibujar3d(ctx: CanvasRenderingContext2D, plano: Plano, vista: Vi
     lucesTapadas.sort((a, b) => b.profundidad - a.profundidad);
     luces.sort((a, b) => b.profundidad - a.profundidad);
   }
-  const carasTapadas = porObjeto.filter((_, i) => tapados[i]).flat();
-  pintarCaras(ctx, carasTapadas, opciones.seleccionado, lucesTapadas);
+  const carasTapadas = juntarCaras(porObjeto, tapados, true);
+  pintarCaras(ctx, carasTapadas, lucesTapadas);
+  if(opciones.seleccionado) resaltarSeleccion(ctx,carasTapadas,opciones.seleccionado,ancho,alto);
   tarimaPrincipal(ctx, camara, plano, opciones.guias, apoyos, tonos);
   const frente = camara.proyectar([plano.ancho / 2, -0.44, -plano.alturaEscenario]);
   const reservadas: CajaRotulo[] = [];
@@ -1131,8 +1454,14 @@ export function dibujar3d(ctx: CanvasRenderingContext2D, plano: Plano, vista: Vi
     const izquierda = camara.proyectar([0, -0.44, -plano.alturaEscenario]);
     const derecha = camara.proyectar([plano.ancho, -0.44, -plano.alturaEscenario]);
     if (izquierda && derecha && derecha[0] - izquierda[0] > (enDocumento ? 420 : 220)) {
-      ctx.fillText(texto("izquierda", enDocumento), izquierda[0], Math.min(alto - 9, izquierda[1] + 19));
-      ctx.fillText(texto("derecha", enDocumento), derecha[0], Math.min(alto - 9, derecha[1] + 19));
+      for(const [lado,p] of [["izquierda",izquierda],["derecha",derecha]] as const){
+        const rotulo=texto(lado,enDocumento), margen=8+ctx.measureText(rotulo).width/2;
+        if(p[0]<-margen || p[0]>ancho+margen) continue;
+        const x=Math.min(ancho-margen,Math.max(margen,p[0]));
+        const y=Math.min(alto-9,p[1]+19);
+        ctx.fillText(rotulo,x,y);
+        reservadas.push({x:x-margen,y:y-11,ancho:margen*2,alto:14});
+      }
     }
   }
   const escucha = plano.retardos?.escucha;
@@ -1142,8 +1471,9 @@ export function dibujar3d(ctx: CanvasRenderingContext2D, plano: Plano, vista: Vi
     dibujarEscucha(ctx, oido[0], oido[1], texto("escucha", titulo !== undefined), false, enDocumento);
   }
   for (const charco of charcos) if (!charco.fuera) charco.pintar();
-  const carasVisibles = porObjeto.filter((_, i) => !tapados[i]).flat();
-  pintarCaras(ctx, carasVisibles, opciones.seleccionado, luces);
+  const carasVisibles = juntarCaras(porObjeto, tapados, false);
+  pintarCaras(ctx, carasVisibles, luces);
+  if(opciones.seleccionado) resaltarSeleccion(ctx,carasVisibles,opciones.seleccionado,ancho,alto);
   // El último en pintarse es el primero que se toca.
   const caras = [...carasTapadas, ...carasVisibles];
   const siluetas = opciones.etiquetas || opciones.seleccionado ? porObjeto.flatMap(zonaDeObjeto) : [];

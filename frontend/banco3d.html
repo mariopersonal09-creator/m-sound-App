@@ -38,6 +38,23 @@
         <label class="campo">Tempo <output id="b-tempo-v"></output>
           <input id="b-tempo" type="range" min="60" max="140" step="5">
         </label>
+        <details id="b-grabacion">
+          <summary>Acentos de una grabación</summary>
+          <label class="campo">Fuente
+            <select id="b-destino"><option value="mezcla">Mezcla completa</option><option value="acordeon">Acordeón aislado</option><option value="bajo">Bajo aislado</option></select>
+          </label>
+          <label class="casilla" id="b-control-timbre"><input type="checkbox" id="b-timbre" checked> Reducir confusiones con bombo y voz</label>
+          <p class="sub" id="b-ayuda-timbre">El filtro busca notas sostenidas y armónicos. Puede omitir notas cortas. Desmárcalo para comparar en el mismo instante.</p>
+          <label class="boton-archivo">Abrir audio…<input id="b-archivo-audio" type="file" accept="audio/*"></label>
+          <p id="b-resultado-audio" class="sub" role="status">El audio se analiza en este equipo. Para mayor precisión, usa pistas aisladas.</p>
+          <div id="b-pista" hidden>
+            <label class="campo">Grabación <output id="b-segundos"></output>
+              <input id="b-posicion" type="range" min="0" max="1" step="0.01" value="0">
+            </label>
+            <button type="button" id="b-sin-audio">Quitar audio</button>
+          </div>
+          <p class="sub">Usa Reproducir para escuchar y mover la cadera. El tempo controla el ciclo de fondo. Cada ensayo CSV conserva prioridad.</p>
+        </details>
         <details id="b-medidas">
           <summary>Medidas por instrumento</summary>
           <label class="campo">Aplicar a
@@ -47,10 +64,13 @@
           <p class="sub" id="b-origen"></p>
           <p class="sub">Los recorridos son de extremo a extremo. En blanco se estiman según la talla del plano. Los valores ingresados en mm se usan tal cual.</p>
           <h3>Ensayo de cuatro pulsos</h3>
+          <label class="casilla"><input type="checkbox" id="b-referencia"> Usar el próximo CSV solo para comparar</label>
+          <p class="sub">En comparación, el CSV fija el tempo y deja libre la postura. Alinea la primera fila con el inicio del ciclo. Para el dúo, registra ambas rodillas en grados desde la extensión (0°), altura de cadera en mm y carga por pie en N.</p>
           <label class="boton-archivo">Cargar CSV…<input id="b-ensayo" type="file" accept=".csv,text/csv"></label>
           <button type="button" id="b-plantilla">Plantilla</button>
           <p class="sub" id="b-datos" role="status"></p>
           <p class="sub">Un ciclo a intervalos iguales, sin repetir el final. Elimina columnas sin datos. Tensión 1 y 2 corresponden a derecha e izquierda en acordeón, cuerno y culata en cuerdas. La cadera es positiva hacia la izquierda del músico.</p>
+          <p class="sub">En acordeón y bajo, cadera_z_mm registra la altura desde el suelo, positiva hacia arriba, igual que caja_mm. El límite de ±8 mm respecto a la media filtrada solo aplica al dirigir la postura. El descenso se mide desde la posición más alta del ciclo.</p>
           <button type="button" id="b-evaluar" hidden>Evaluar 16 fases</button>
           <div id="b-errores" class="sub" role="status"></div>
           <button type="button" id="b-quitar" hidden>Quitar ensayo</button>
@@ -118,6 +138,7 @@
     </aside>
 
     <section class="banco-vista" aria-label="Vista 3D">
+      <canvas id="b-sincronia" hidden role="img" aria-label="Ataques de audio y carga en el pie derecho durante los dos segundos alrededor del cursor"></canvas>
       <canvas id="b-lienzo" role="img" aria-label="Vista 3D del plano"></canvas>
       <div id="b-informe" class="banco-informe" aria-live="polite"></div>
     </section>

@@ -16,6 +16,20 @@ export { encoger, seCruzan };
 
 const largo = (v: Vector) => Math.hypot(...v);
 
+// En la pierna completa de pie los anillos 0, 2 y 4 corresponden al
+// tobillo, la rodilla y el muslo alto. No extrapolar bajo una falda.
+function flexionRodillas(cuerpo:Pieza[]){
+  const piernas=cuerpo.flatMap(p=>{
+    const n=p.anilloSuave;
+    if(p.prenda!=="pantalon" || !n || p.vertices.length!==6*n) return [];
+    const [pie,rodilla,cadera]=[0,2,4].map(i=>centroide(p.vertices.slice(i*n,(i+1)*n)));
+    const a=resta(rodilla,pie),b=resta(cadera,rodilla);
+    const cos=producto(a,b)/(largo(a)*largo(b));
+    return [{x:pie[0],grados:Math.acos(Math.max(-1,Math.min(1,cos)))*180/Math.PI}];
+  });
+  return piernas.length===2 ? piernas.sort((a,b)=>b.x-a.x).map(p=>p.grados) : undefined;
+}
+
 export interface Caja { min: Vector; max: Vector }
 
 export function cajaDe(puntos: Vector[]): Caja {
@@ -129,7 +143,7 @@ export interface Aviso { elemento: string; nombre: string; texto: string; lugar:
 
 export interface FichaElemento {
   equilibrio?:{
-    flexionCodos?:number[]; inclinacionMastil?:number;
+    flexionCodos?:number[]; flexionRodillas?:number[]; inclinacionMastil?:number; descenso?:number;
     derechaPostura:number; derechaEstatica:number;
     kg:number; masaMusico:number; reaccion:number; centroInstrumento:Vector; centroConjunto:Vector; suelo:Vector;
     margen:number; pieIzquierdo:number; tiras:Traccion[]; apoyoBajos:number; momento:number;
@@ -247,7 +261,8 @@ export function analizarPlano(plano: Plano, musicos = plano.mostrarMusicos ?? tr
         const puente=montaje.instrumento?.find(p=>p.herraje==="puenteBajo" || p.herraje==="puente");
         const cabeza=montaje.instrumento?.find(p=>p.clavijero);
         const eje=puente && cabeza && resta(centroide(cabeza.vertices.slice(0,8)),centroide(puente.vertices));
-        informe.elementos.at(-1)!.equilibrio={flexionCodos:montaje.flexionCodos,
+        informe.elementos.at(-1)!.equilibrio={flexionCodos:montaje.flexionCodos,descenso:movimiento(e)?.descenso,
+          flexionRodillas:e.tipo==="bajo" || e.tipo==="acordeon" ? flexionRodillas(montaje.cuerpo??[]) : undefined,
           derechaPostura:balance.derechaPostura,derechaEstatica:balance.derechaEstatica,
           inclinacionMastil:eje ? Math.atan2(eje[2],eje[0])*180/Math.PI : undefined,kg:carga.kg,masaMusico:balance.masaMusico,reaccion:balance.reaccion,tiras,apoyoBajos,margen,pieIzquierdo,
           centroInstrumento:transformar(carga.centro),centroConjunto:transformar(centro),

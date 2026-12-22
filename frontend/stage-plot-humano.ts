@@ -93,6 +93,13 @@ function suavizarMano(pieza: Pieza, filas: Vector[][]) {
   const luz = filas.map((_,i)=>pieza.sombraAros?.[i] ?? 1);
   if (dedo) {
     const raiz = perfil[0];
+    // El cuerpo de la falange se afina entre las articulaciones.
+    // Conservar los centros de los huesos y el apoyo de la yema.
+    for (const k of [1,2,5]) {
+      const c=escalar(perfil[k].reduce(sumar),1/perfil[k].length);
+      const radio=pieza.pulgar ? .97 : k===1 ? .89 : .94;
+      perfil[k]=perfil[k].map(v=>sumar(c,escalar(restar(v,c),radio)));
+    }
     const inicio = escalar(raiz.reduce(sumar),1/raiz.length);
     perfil[0] = raiz.map(v=>sumar(inicio,escalar(restar(v,inicio),.68)));
     const fin = perfil.at(-1)!;
@@ -686,9 +693,12 @@ function cabezaYAccesorios(a: Required<Apariencia>, c: Colores, pose:Omit<PoseHu
       [.095,.6],[.098,.49],[.096,.38],[.093,.22],[.093,.018]].map(([salida,r]) =>
       Array.from({length:24},(_,i): Vector => {
         const t = lado*i*Math.PI/12, h = Math.sin(t), u=Math.cos(t);
-        const y = .016*r*u*(1+.22*h);
-        const trago=.004*Math.max(0,-u)**6*Math.exp(-(((r-.54)/.22)**2));
-        return [lado*(salida+.24*y-.003*(r*h)**2+trago), .002+y+.005*h*r-.003*(1-r), 1.603+.031*r*h-.003*(1-r)];
+        const y = .016*r*u*(1+.24*h-.12*Math.max(0,-u)**4);
+        const trago=.006*Math.max(0,-u)**6*Math.exp(-(((r-.54)/.22)**2));
+        const lobulo=Math.max(0,-h)**5;
+        const pliegue=.0025*Math.exp(-(((r-.55)/.17)**2))*Math.max(0,u+.37*h);
+        return [lado*(salida+.17*y-.002*(r*h)**2+trago+pliegue-.003*lobulo),
+          .002+y+.006*h*r-.004*(1-r)-.0015*lobulo,1.604+.032*r*h-.005*(1-r)];
       })),c.piel);
     oreja.acabado = "oreja";
     oreja.sombraAros = [.79,.96,1,.96,.83,.79,.95,.83,.62,.57];
@@ -808,6 +818,7 @@ function cabezaYAccesorios(a: Required<Apariencia>, c: Colores, pose:Omit<PoseHu
       v[0] += Math.sign(v[0])*.007*lateral*peso;
     }
     melena.acabado = "pelo";
+    melena.melena = true;
     piezas.push(melena);
   }
   if (a.cabello === "recogido") piezas.push({...volumen([[0,.092,1.655,.026,.024],[0,.108,1.685,.043,.038],
@@ -856,6 +867,7 @@ function cabezaYAccesorios(a: Required<Apariencia>, c: Colores, pose:Omit<PoseHu
       });
       const franja = (a: Vector[], b: Vector[], color: string) => {
         const f = pielDeAnillos([a,b],color);
+        f.tejidoSombrero="ala";
         f.caras.splice(0,2);
         f.anilloSuave = undefined;
         piezas.push(f);
@@ -876,8 +888,8 @@ function cabezaYAccesorios(a: Required<Apariencia>, c: Colores, pose:Omit<PoseHu
         [0,.01,1.766,.093,.101],[0,.01,1.786,.084,.092],[0,.01,1.797,.066,.074]],fibra,32);
       const cinta = copaVuelta.caras.splice(2+3*32,32);
       if (a.cabello !== "sin cabello") copaVuelta.caras.shift();
-      piezas.push({...copaVuelta,anilloSuave:undefined},
-        {vertices:copaVuelta.vertices,caras:cinta,color:oscuro});
+      piezas.push({...copaVuelta,anilloSuave:undefined,tejidoSombrero:"copa"},
+        {vertices:copaVuelta.vertices,caras:cinta,color:oscuro,tejidoSombrero:"cinta"});
       break;
     }
     case "sombrero de ala":
@@ -1248,12 +1260,30 @@ export function puntoHombro(lado:number,apariencia:Apariencia|undefined,sentado=
 }
 
 // Trabajar en las secciones de la prenda para que los pliegues roten con el músico.
-function vestirPrenda(p:Pieza,alturaBorde?:number):Pieza {
+function vestirPrenda(p:Pieza,alturaBorde?:number,cintura?:string):Pieza {
   const n=p.anilloSuave!;
   const filas:Vector[][]=[], luz:number[]=[];
   const centro=(f:Vector[])=>escalar(f.reduce(sumar),1/n);
   for(let i=0;i<p.vertices.length;i+=n){
     const a=p.vertices.slice(i,i+n), b=p.vertices.slice(i+n,i+2*n);
+    if(p.prenda==="camisa" && cintura && i<2*n){
+      // Al sentarse la tela recoge el vientre por encima del muslo.
+      // El perfil inferior corresponde al pantalón o la falda.
+      filas.push(a);
+      luz.push(.75);
+      if(i===n){
+        const c=centro(b);
+        for(const [t,r,sombra] of [[.68,.96,.91],[.91,.96,.68],[.93,1.025,.73],[.97,1.044,1.02]]){
+          filas.push(a.map((v,j)=>{
+            const angulo=j*2*Math.PI/n;
+            const u=t-.08*Math.cos(angulo)**2+.013*Math.sin(4*angulo);
+            return sumar(sumar(v,escalar(restar(b[j],v),u)),escalar(restar(b[j],c),r-1));
+          }));
+          luz.push(sombra);
+        }
+      }
+      continue;
+    }
     if(p.prenda==="pantalon"){
       // Recoger el pantalón bajo el dobladillo, evitando que salga por la camisa.
       const c=centro(a), r=!b.length ? .42 : i+2*n===p.vertices.length ? .62 : 1;
@@ -1307,7 +1337,7 @@ function vestirPrenda(p:Pieza,alturaBorde?:number):Pieza {
       luz.push(r<0 ? .93 : 1);
     }
   }
-  return {...p,...pielDeAnillos(filas,p.color),sombraAros:luz.length ? luz : undefined};
+  return {...p,...pielDeAnillos(filas,p.color),cinturaSentada:p.prenda==="camisa" ? cintura : undefined,sombraAros:luz.length ? luz : undefined};
 }
 
 // El banco conserva los tres volúmenes convexos. El visor une las secciones
@@ -1315,11 +1345,12 @@ function vestirPrenda(p:Pieza,alturaBorde?:number):Pieza {
 export function unirMangas(piezas: Pieza[]): Pieza[] {
   if (!piezas.some(p => p.manga)) return piezas;
   const alturaBorde=piezas.find(p=>p.prenda==="camisa")?.vertices[0][2];
+  const cintura=piezas.find(p=>p.piernaFlexionada)?.color;
   const salida: Pieza[] = [];
   for (let i=0; i<piezas.length; i++) {
     const a = piezas[i], b = piezas[i+2];
     if (a.manga !== "brazo" || b?.manga !== "antebrazo") {
-      salida.push(a.prenda ? vestirPrenda(a,alturaBorde) : a);
+      salida.push(a.prenda ? vestirPrenda(a,alturaBorde,cintura) : a.piernaFlexionada ? {...a,acabado:"tela"} : a);
       continue;
     }
     const n = 10;
@@ -1364,11 +1395,33 @@ export function unirMangas(piezas: Pieza[]): Pieza[] {
     const ribete=piezas[i+1];
     if(ribete?.anilloSuave===n && ribete.vertices.length===2*n && piezas[i+2]?.unionMuneca==="fin"){
       const [base,borde]=filas(ribete);
-      const banda=pielDeAnillos([perfilar(base,1.04),perfilar(borde,1.06)],ribete.color);
+      tela.puno="manga";
+      // Transportar el último pliegue de la manga hasta la primera sección
+      // del antebrazo. Compartir ambos bordes evita dientes al girar el brazo.
+      const pliegue=fin.at(-2)!;
+      const piel=piezas[i+2].vertices.slice(0,n);
+      const costos=pliegue.map((_,k)=>pliegue.reduce((s,v,j)=>s+Math.hypot(...restar(v,piel[(j+k)%n])),0));
+      const salto=costos.indexOf(Math.min(...costos));
+      const costura=piel.map((_,j)=>piel[(j+salto)%n]);
+      const eje=restar(centro(borde),centro(base));
+      const vuelta=(t:number,r:number)=>perfilar(costura,r).map(v=>sumar(v,escalar(eje,t)));
+      const banda=pielDeAnillos([pliegue,perfilar(pliegue,1.04).map(v=>sumar(v,escalar(eje,.1))),
+        vuelta(-.15,1.21),vuelta(-.04,1.17),vuelta(0,1.08),costura],ribete.color);
       banda.acabado="tela";
+      banda.puno="ribete";
+      banda.sombraAros=[.72,1,1,1.06,.82,.4];
       salida.push(banda);
       i++;
     }
   }
   return salida;
+}
+
+// Solo el dibujo sustituye el segmento final por el puño. La manga
+// completa sigue disponible para medir el equipo y comprobar los apoyos.
+export function recortarManga(p:Pieza):Pieza {
+  const n=p.anilloSuave;
+  if(!n || p.puno!=="manga") return p;
+  const filas=Array.from({length:p.vertices.length/n-1},(_,i)=>p.vertices.slice(i*n,i*n+n));
+  return {...p,...pielDeAnillos(filas,p.color),sombraAros:p.sombraAros?.slice(0,-1)};
 }

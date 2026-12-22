@@ -1,4 +1,5 @@
 import { dibujar3d } from "./stage-plot-3d.ts";
+import { abrirDetalle } from "./stage-plot-primer-plano.ts";
 import { vistaInicial, type Camara, type Pantalla, type Vector, type Vista3d } from "./stage-plot-espacio.ts";
 import type { Elemento, Plano } from "./stage-plot-modelo.ts";
 
@@ -40,6 +41,8 @@ export class VisorStage3d {
   /** Duración del último cuadro y espera pendiente para escenas lentas. */
   private duracion = 0;
   private espera?: ReturnType<typeof setTimeout>;
+  private reposo?: ReturnType<typeof setTimeout>;
+  private navegando = false;
 
   constructor(private lienzo: HTMLCanvasElement, private acciones: Acciones) {
     new ResizeObserver(() => {
@@ -47,6 +50,11 @@ export class VisorStage3d {
       if (`${width}×${height}` !== this.tamano) this.renderizar();
     }).observe(lienzo);
     lienzo.addEventListener("pointerdown", evento => this.iniciar(evento));
+    lienzo.addEventListener("dblclick",evento=>{
+      const r=lienzo.getBoundingClientRect();
+      const elegido=this.escena?.seleccionar([evento.clientX-r.left,evento.clientY-r.top]);
+      if(elegido) abrirDetalle(elegido,this.musicos);
+    });
     lienzo.addEventListener("pointermove", evento => this.mover(evento));
     lienzo.addEventListener("pointerup", evento => this.terminar(evento));
     lienzo.addEventListener("pointercancel", evento => this.terminar(evento, true));
@@ -56,6 +64,11 @@ export class VisorStage3d {
       this.zoom(Math.exp(limitar(evento.deltaY, -90, 90) * -0.003));
     }, { passive: false });
     lienzo.addEventListener("keydown", evento => {
+      if(evento.key==="Enter" && !this.gesto && !evento.repeat){
+        const e=this.acciones.plano().elementos.find(p=>p.id===this.acciones.seleccionado());
+        if(e){evento.preventDefault();evento.stopPropagation();abrirDetalle(e,this.musicos)}
+        return;
+      }
       const direccion = teclas.get(evento.key);
       if (!direccion || this.vista.modo !== "perspectiva" || this.gesto) return;
       evento.preventDefault();
@@ -66,12 +79,29 @@ export class VisorStage3d {
   zoom(factor: number) {
     if (this.gesto) return;
     this.vista.zoom = limitar(this.vista.zoom * factor, 0.56, 2.75);
+    this.navegar();
+  }
+
+  // Durante un gesto costoso aplazar el refinado de superficies. Reponer
+  // el detalle también si el usuario pausa el gesto sin soltar el ratón.
+  private navegar() {
+    if(this.navegando || this.duracion>LENTO) {
+      this.navegando=true;
+      clearTimeout(this.reposo);
+      this.reposo=setTimeout(()=>this.refinar(),160);
+    }
+    this.pedirCuadro();
+  }
+
+  private refinar(){
+    clearTimeout(this.reposo);
+    this.navegando=false;
     this.pedirCuadro();
   }
 
   encuadrar() {
     this.vista = { ...vistaInicial, modo: this.vista.modo };
-    this.pedirCuadro();
+    this.refinar();
   }
 
   /**
@@ -109,6 +139,7 @@ export class VisorStage3d {
       this.escena = dibujar3d(ctx, this.acciones.plano(), this.vista, {
         ancho, alto, etiquetas: this.etiquetas, guias: this.guias, haces: this.haces, fotos: this.fotos, musicos: this.musicos, seleccionado: this.acciones.seleccionado(),
         camaraFija: this.gesto?.arrastre?.camara,
+        movimiento:this.navegando,
       });
       this.duracion = performance.now() - inicio;
     });
@@ -139,7 +170,7 @@ export class VisorStage3d {
   private orbitar(vista: Vista3d, dx: number, dy: number) {
     this.vista.azimut = (vista.azimut - dx * 0.007) % (2 * Math.PI);
     this.vista.elevacion = limitar(vista.elevacion + dy * 0.006, 0.13, 1.48);
-    this.pedirCuadro();
+    this.navegar();
   }
 
   private mover(evento: PointerEvent) {
@@ -152,7 +183,10 @@ export class VisorStage3d {
     if (gesto.arrastre) {
       const { elemento, origen, camara, eje, ancla } = gesto.arrastre;
       const punto = camara.desproyectar(posicion, eje, origen[eje]);
-      if (punto) this.acciones.mover(elemento, [origen[0] + punto[0] - ancla[0], origen[1] + punto[1] - ancla[1], origen[2] + punto[2] - ancla[2]]);
+      if (punto) {
+        this.acciones.mover(elemento, [origen[0] + punto[0] - ancla[0], origen[1] + punto[1] - ancla[1], origen[2] + punto[2] - ancla[2]]);
+        this.navegar();
+      }
     } else if (this.vista.modo === "perspectiva") this.orbitar(gesto.vista, dx, dy);
   }
 
@@ -163,6 +197,6 @@ export class VisorStage3d {
     delete this.lienzo.dataset.arrastre;
     if (gesto.arrastre && gesto.movido) this.acciones.finalizar(gesto.arrastre.elemento, gesto.arrastre.origen, cancelar);
     else if (!gesto.movido && !cancelar && !gesto.arrastre) this.acciones.seleccionar();
-    this.pedirCuadro();
+    this.refinar();
   }
 }
