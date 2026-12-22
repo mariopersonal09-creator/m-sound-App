@@ -137,7 +137,16 @@ function marcasDelPlano(plano: Plano, vista: Vista, impreso: boolean, conFotos: 
     const filas = Math.ceil(orden.length / columnas);
     const minimoGrupo = impreso ? minimo : Math.max(...orden.map(({ elemento }) => minimoVisualPlanta(elemento.tipo, minimo)));
     const separacion = orden.length > 4 ? minimoGrupo * 0.95 : minimoGrupo * 1.22;
-    return orden.map(({ elemento, ancla }, indice) => {
+    // El orden de dibujo sigue la altura (lo de arriba tapa), pero la casilla de cada símbolo sigue su posición
+    // real: de arriba abajo por filas y de izquierda a derecha, así un vecino nunca queda al otro lado.
+    const porPosicion = [...orden].sort((p, q) => p.ancla[1] - q.ancla[1]);
+    const casilla = new Map<Elemento, number>();
+    for (let fila = 0; fila < filas; fila++) {
+      porPosicion.slice(fila * columnas, (fila + 1) * columnas).sort((p, q) => p.ancla[0] - q.ancla[0])
+        .forEach(({ elemento }, columna) => casilla.set(elemento, fila * columnas + columna));
+    }
+    return orden.map(({ elemento, ancla }) => {
+      const indice = casilla.get(elemento)!;
       const centro: Punto = [
         ancla[0] + (indice % columnas - (columnas - 1) / 2) * separacion,
         ancla[1] + (Math.floor(indice / columnas) - (filas - 1) / 2) * separacion,
