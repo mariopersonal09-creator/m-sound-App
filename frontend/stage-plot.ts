@@ -4,7 +4,7 @@ import {
   AREA_MINIMA, areaValida, girarGrupo, planoNuevo, planoVisible, recortarPlano, salidaNueva, esTipoSalida, tipos, tiposSalida, type Elemento, type Entrada, type GrupoEquipo, type Plano, type Tipo,
   estaturaInicial, posturaDeMusico, tieneMusico, zDeApoyo, nombreReferencia,
   aparienciaCompleta, aparienciaInicial, aparienciasRapidas, coloresCabello, coloresZapatos, disenosMusico, estilosCabello, expresiones, formasRostro, gorros, prendas, siluetas, tonosPiel,
-  type Apariencia, type PuntoEscucha, formaDePublico, type Zonas,
+  type Apariencia, type PuntoEscucha, formaDePublico, type Zonas, recortarTexto,
 } from "./stage-plot-modelo.ts";
 import { coordenadasEscenario, conUnidad as medidaConUnidad, dibujarPlano, distanciaEntre, type Medicion, elementoEnPunto, elementosEnRectangulo, dimensionesDelPlano, manijaGiro, metros, usarUnidad, vistaPlano } from "./stage-plot-lienzo.ts";
 import { acercarCamara, aplicarCamara, camaraEncuadrada, centroYDistancia, factorDeRueda, limitarCamara, rectanguloEntre, zoomMaximo, zoomMinimo, type Punto2d } from "./stage-plot-camara-2d.ts";
@@ -394,7 +394,7 @@ selectorGrupo.addEventListener("change", () => {
     const existentes = new Set(plano.elementos.map(otro => otro.grupo));
     let n = 1;
     while (existentes.has(`Grupo ${n}`)) n++;
-    nombre = (window.prompt("Nombre del grupo (por ejemplo, Batería):", `Grupo ${n}`) ?? "").trim().slice(0, 40);
+    nombre = recortarTexto((window.prompt("Nombre del grupo (por ejemplo, Batería):", `Grupo ${n}`) ?? "").trim(), 40);
   }
   if (nombre) elemento.grupo = nombre;
   else delete elemento.grupo;
@@ -1121,7 +1121,7 @@ control<HTMLInputElement>("vatios-elemento").addEventListener("change", () => {
 control<HTMLInputElement>("circuito-elemento").addEventListener("change", () => {
   const elemento = elementoActual();
   if (!elemento) return;
-  const nombre = control<HTMLInputElement>("circuito-elemento").value.trim().slice(0, 20);
+  const nombre = recortarTexto(control<HTMLInputElement>("circuito-elemento").value.trim(), 20);
   if (nombre) elemento.circuito = nombre;
   else delete elemento.circuito;
   persistir();
@@ -1220,7 +1220,7 @@ control("agrupar-varios").addEventListener("click", () => {
   const campo = control<HTMLInputElement>("nombre-varios");
   let n = 1;
   while (plano.elementos.some(elemento => elemento.grupo === `Grupo ${n}`)) n++;
-  agruparMarcados(campo.value.trim().slice(0, 40) || `Grupo ${n}`);
+  agruparMarcados(recortarTexto(campo.value.trim(), 40) || `Grupo ${n}`);
   campo.value = "";
 });
 control("desagrupar-varios").addEventListener("click", () => agruparMarcados(undefined));
@@ -1266,7 +1266,8 @@ function actualizarAccionesSeleccion() {
 
 control("agrupar-seleccion").addEventListener("click", () => {
   const sugerido = nombreDeGrupoLibre(plano, "Grupo");
-  const grupo = window.prompt("Nombre del grupo:", sugerido)?.trim().slice(0, 40);
+  const respuesta = window.prompt("Nombre del grupo:", sugerido)?.trim();
+  const grupo = respuesta === undefined ? undefined : recortarTexto(respuesta, 40);
   if (grupo) agruparMarcados(grupo);
 });
 control("limpiar-seleccion").addEventListener("click", () => aplicarSeleccion(new Set()));
@@ -1306,7 +1307,7 @@ function tablaRetardos(documento = false) {
   const filas = calcularRetardos(plano);
   if (!filas.length) return;
   const t = documento ? doc : pantalla;
-  const n = new Intl.NumberFormat(documento && idiomaActual() === "en" ? "en" : "es-CO", {maximumFractionDigits:2});
+  const n = new Intl.NumberFormat(documento && idiomaActual() === "en" ? "en" : "es-CO", {minimumFractionDigits:2, maximumFractionDigits:2});
   const tabla = document.createElement("table"), encabezado = tabla.createTHead().insertRow();
   for (const clave of ["equipo", plano.retardos?.escucha ? "distanciaEscucha" : "distancia", "retardo"] as const) {
     const th = document.createElement("th"); th.scope = "col"; th.textContent = t(clave); encabezado.append(th);
@@ -3110,7 +3111,7 @@ lienzo.addEventListener("keydown", evento => {
 
 function nombreArchivo() {
   const limpio = plano.nombre.trim().replace(/[<>:"/\\|?*\x00-\x1f]/g, "-").replace(/[. ]+$/, "");
-  return limpio.slice(0, 100) || "stage-plot";
+  return recortarTexto(limpio, 100) || "stage-plot";
 }
 
 function descargar(contenido: Blob, nombre: string) {
@@ -3365,7 +3366,7 @@ function hojaCompletaPng() {
   const retardos = calcularRetardos(plano);
   if (retardos.length) {
     bloques.push({ texto: doc("retardos"), titulo: true }, { texto: "", columnas: ["#", doc("equipo"), doc(plano.retardos?.escucha ? "distanciaEscucha" : "distancia"), doc("retardo")], encabezado: true });
-    const dos = new Intl.NumberFormat(idiomaActual() === "en" ? "en" : "es-CO", { maximumFractionDigits: 2 });
+    const dos = new Intl.NumberFormat(idiomaActual() === "en" ? "en" : "es-CO", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     retardos.forEach(({ caja, distancia, retardo }, i) => bloques.push({ texto: "", columnas: [String(i + 1), etiquetaDocumento(caja), dos.format(distancia), dos.format(retardo)] }));
     const escucha = plano.retardos?.escucha;
     bloques.push({ texto: escucha ? `${doc("escucha")} · ${coordenadasDeEscucha(escucha)}. ${doc("avisoEscucha")}` : doc("avisoRetardo") });

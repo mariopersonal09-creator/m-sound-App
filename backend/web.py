@@ -327,7 +327,10 @@ def instalar(api, sesion, leer_json, respaldar):
         if not editor:
             raise HTTPException(403, "Solo lectura.")
         nombre = validar_plano(datos)
-        if not isinstance(datos.get("revision"), int):
+        revision = datos.get("revision")
+        if isinstance(revision, bool) or (isinstance(revision, int) and not 0 <= revision < 2**62):
+            raise HTTPException(422, "Revisión inválida.")
+        if not isinstance(revision, int):
             raise HTTPException(409, "Abre el plano para consultar su revisión.")
         if not db.execute("""UPDATE msound_planos SET nombre=%s, contenido=%s, revision=revision+1,
             actualizado=now() WHERE propietario=%s AND plano_id::text=%s AND revision=%s""",

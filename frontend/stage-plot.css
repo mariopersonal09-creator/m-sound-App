@@ -348,6 +348,8 @@ li[data-gravedad="media"] .plot-gravedad { color: var(--aviso); }
   #plano-impreso table { font-size: 10pt; }
   #plano-impreso tr { break-inside: avoid; }
   #plano-impreso th, #plano-impreso td { padding: 2px 8px; color: inherit; border-color: #c7d2df; overflow-wrap: anywhere; }
+  /* Los encabezados se parten entre palabras, nunca a mitad de una («Cana/l»). */
+  #plano-impreso th { overflow-wrap: normal; }
   #plano-impreso .canales-impresos { margin-top: 4mm; }
   #plano-impreso .canales-impresos thead { display: table-header-group; break-inside: avoid; }
   #plano-impreso .canales-impresos thead td { padding: 0 0 3mm; border-bottom: 1pt solid currentColor; }

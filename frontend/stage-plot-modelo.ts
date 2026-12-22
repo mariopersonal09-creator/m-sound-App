@@ -482,6 +482,15 @@ export function pisoEn(plano: Pick<Plano, "ancho" | "fondo" | "alturaEscenario">
 }
 export const MAX_FOTO = 22000;
 
+/** Recorta a `maximo` caracteres sin partir un emoji: medio emoji impide guardar el plano en la cuenta. */
+export function recortarTexto(texto: string, maximo: number): string {
+  if (texto.length <= maximo) return texto;
+  let fin = maximo;
+  const ultimo = texto.charCodeAt(fin - 1);
+  if (ultimo >= 0xd800 && ultimo <= 0xdbff) fin--;
+  return texto.slice(0, fin);
+}
+
 export function esFotoLocal(foto: unknown): foto is string {
   return typeof foto === "string" && foto.length <= MAX_FOTO && /^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/=]+$/.test(foto);
 }

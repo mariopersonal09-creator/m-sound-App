@@ -341,6 +341,21 @@ class Pruebas(unittest.TestCase):
             self.assertEqual(self.cliente.put(ruta, headers=lectora, json=plano | {"revision": 2}).status_code, 403)
             self.assertEqual(self.cliente.get("/api/planos", headers=duena).json()["documentos"], [])
 
+            # Datos mal formados: error de datos, no 503 ni 500 como si el servidor estuviera caído.
+            otro = self.cliente.post("/api/planos", headers=duena, json=plano).json()["documento"]["id"]
+            for revision in (True, 2**70, -1):
+                r = self.cliente.put("/api/planos/" + otro, headers=duena, json=plano | {"revision": revision})
+                self.assertEqual(r.status_code, 422, revision)
+            crudo = lambda ruta, texto, quien=duena: self.cliente.post(
+                ruta, headers=quien | {"Content-Type": "application/json"}, content=texto.encode("utf-8"))
+            for nombre in ('"Voz\\u0000"', '"Voz \\ud83d"'):
+                r = crudo("/api/planos", '{"nombre": %s, "contenido": {"formato": "msound-stage-plot", "version": 2}}' % nombre)
+                self.assertEqual(r.status_code, 400, nombre)
+            # Escribir la barra y la u a propósito no es un carácter nulo.
+            literal = crudo("/api/planos", '{"nombre": "Barra \\\\u0000", "contenido": {"formato": "msound-stage-plot", "version": 2}}')
+            self.assertEqual(literal.status_code, 201)
+            self.assertEqual(crudo("/api/auth/entrar", '{"usuario": "nadie", "contrasena": "x\\udc00"}', {}).status_code, 400)
+
     @unittest.skipUnless(os.getenv("MSOUND_TEST_DATABASE_URL"), "Requiere PostgreSQL de prueba")
     def test_intentos_y_recuperacion(self):
         import re

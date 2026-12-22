@@ -80,10 +80,34 @@ async def leer_json(request: Request, limite: int):
         cuerpo.extend(parte)
     try:
         datos = json.loads(cuerpo.decode("utf-8-sig"))
-        json.dumps(datos, allow_nan=False)
-        return datos
+        texto = json.dumps(datos, allow_nan=False)
     except (ValueError, RecursionError):
         raise HTTPException(400, "El archivo debe ser JSON válido.")
+    # PostgreSQL no guarda el carácter nulo, y medio emoji (un sustituto suelto) no se puede codificar.
+    # Sin esto llegaban como 503 o 500, como si el servidor estuviera caído.
+    if "\\u" in texto:  # Solo hay escapes \\uXXXX si algún texto trae un carácter especial.
+        for cadena in cadenas(datos):
+            if "\x00" in cadena:
+                raise HTTPException(400, "El texto tiene un carácter nulo. Revisa nombres y notas.")
+            try:
+                cadena.encode("utf-8")
+            except UnicodeEncodeError:
+                raise HTTPException(400, "El texto tiene un carácter incompleto, como medio emoji. Revisa nombres y notas.")
+    return datos
+
+
+def cadenas(valor):
+    """Todos los textos de un JSON, claves incluidas, sin recursión (el anidamiento ya se validó)."""
+    pendientes = [valor]
+    while pendientes:
+        actual = pendientes.pop()
+        if isinstance(actual, str):
+            yield actual
+        elif isinstance(actual, dict):
+            pendientes.extend(actual.keys())
+            pendientes.extend(actual.values())
+        elif isinstance(actual, list):
+            pendientes.extend(actual)
 
 
 async def entrada(request: Request):
