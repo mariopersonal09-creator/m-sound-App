@@ -230,9 +230,9 @@ class Pruebas(unittest.TestCase):
             alta = c.post("/api/planos", json=plano).json()
             self.assertTrue(alta["respaldo"])
             ruta = "/api/planos/" + alta["documento"]["id"]
-            plano["revision"] = 1
-            self.assertEqual(c.put(ruta, json=plano).json()["documento"]["revision"], 2)
-            self.assertEqual(c.put(ruta, json=plano).json()["documento"]["revision"], 2)  # reenvío
+            r = plano["revision"] = alta["documento"]["revision"]
+            self.assertEqual(c.put(ruta, json=plano).json()["documento"]["revision"], r + 1)
+            self.assertEqual(c.put(ruta, json=plano).json()["documento"]["revision"], r + 1)  # reenvío
             self.assertEqual(c.put(ruta, json=plano | {"nombre": "Otro"}).status_code, 409)
             self.assertEqual(c.put(ruta, json=plano | {"revision": 0}).status_code, 409)
             e = ejemplo("10m-frente-a-13-43m")
@@ -245,8 +245,8 @@ class Pruebas(unittest.TestCase):
             self.assertEqual(c.get(ruta).status_code,401)
             self.assertEqual(c.post("/api/auth/entrar",json=datos).status_code,200)
             self.assertEqual(c.get(ruta).json()["contenido"],plano["contenido"])
-            self.assertEqual(c.delete(ruta+"?revision=1").status_code,409)
-            self.assertEqual(c.delete(ruta+"?revision=2").status_code,200)
+            self.assertEqual(c.delete(ruta+f"?revision={r}").status_code,409)
+            self.assertEqual(c.delete(ruta+f"?revision={r + 1}").status_code,200)
 
     @unittest.skipUnless(os.getenv("MSOUND_TEST_DATABASE_URL"), "Requiere PostgreSQL de prueba")
     def test_alta_repetida(self):
@@ -273,7 +273,7 @@ class Pruebas(unittest.TestCase):
             primera, segunda = crear(duena, **alta), crear(duena, **alta)
             self.assertEqual((primera.status_code, segunda.status_code), (201, 200))
             self.assertEqual(primera.json()["documento"], segunda.json()["documento"])
-            self.assertEqual((segunda.json()["documento"]["id"], segunda.json()["documento"]["revision"]), (id, 1))
+            self.assertEqual(segunda.json()["documento"]["id"], id)
             # Mismo contenido con las claves en otro orden y 8 en vez de 8.0
             orden = {"b": {"x": [1, 2.5], "y": 1}, "z": -0.65, "ancho": 8, "version": 2, "formato": "msound-stage-plot"}
             self.assertEqual(crear(duena, **alta | {"contenido": orden}).status_code, 200)
@@ -302,7 +302,7 @@ class Pruebas(unittest.TestCase):
             with ThreadPoolExecutor(6) as hilos:
                 iguales = list(hilos.map(lambda _: crear(duena, **alta | {"id": nuevo}), range(6)))
             self.assertEqual(sorted(r.status_code for r in iguales), [200] * 5 + [201])
-            self.assertEqual({r.json()["documento"]["revision"] for r in iguales}, {1})
+            self.assertEqual(len({r.json()["documento"]["revision"] for r in iguales}), 1)
             nuevo = str(uuid4())
             with ThreadPoolExecutor(6) as hilos:
                 distintas = list(hilos.map(lambda i: crear(duena, **alta | {"id": nuevo, "nombre": f"N{i}"}), range(6)))
@@ -326,20 +326,29 @@ class Pruebas(unittest.TestCase):
             titular, duena = acceso(True)
             editora, lectora = acceso(True, titular)[1], acceso(False, titular)[1]
             plano = {"nombre": "Ensayo", "contenido": {"formato": "msound-stage-plot", "version": 2, "ancho": 8}}
-            id = self.cliente.post("/api/planos", headers=duena, json=plano).json()["documento"]["id"]
+            documento = self.cliente.post("/api/planos", headers=duena, json=plano).json()["documento"]
+            id, r = documento["id"], documento["revision"]
             ruta = "/api/planos/" + id
             # Mientras exista, una revisión vieja sigue siendo un conflicto, también para el equipo.
-            self.assertEqual(self.cliente.put(ruta, headers=editora, json=plano | {"revision": 1}).status_code, 200)
-            self.assertEqual(self.cliente.put(ruta, headers=duena, json=plano | {"nombre": "Otro", "revision": 1}).status_code, 409)
-            self.assertEqual(self.cliente.delete(ruta + "?revision=2", headers=duena).status_code, 200)
+            self.assertEqual(self.cliente.put(ruta, headers=editora, json=plano | {"revision": r}).status_code, 200)
+            self.assertEqual(self.cliente.put(ruta, headers=duena, json=plano | {"nombre": "Otro", "revision": r}).status_code, 409)
+            self.assertEqual(self.cliente.delete(ruta + f"?revision={r + 1}", headers=duena).status_code, 200)
             # Borrado: 404, igual que un ID que nunca existió; nadie lo recrea al guardar.
             libre = self.cliente.put("/api/planos/" + str(uuid4()), headers=duena, json=plano | {"revision": 2})
             for quien in (duena, editora):
-                for revision in (1, 2, 3):
-                    r = self.cliente.put(ruta, headers=quien, json=plano | {"revision": revision})
-                    self.assertEqual((r.status_code, r.json()), (404, libre.json()))
+                for revision in (r, r + 1, r + 2):
+                    respuesta = self.cliente.put(ruta, headers=quien, json=plano | {"revision": revision})
+                    self.assertEqual((respuesta.status_code, respuesta.json()), (404, libre.json()))
             self.assertEqual(self.cliente.put(ruta, headers=lectora, json=plano | {"revision": 2}).status_code, 403)
             self.assertEqual(self.cliente.get("/api/planos", headers=duena).json()["documentos"], [])
+
+            # Fallo 15: otra alta con el mismo ID empieza en una revisión nueva; la pestaña vieja no la pisa.
+            otra = self.cliente.post("/api/planos", headers=duena, json=plano | {"id": id, "nombre": "Nuevo"}).json()["documento"]
+            self.assertGreater(otra["revision"], r + 1)
+            for revision in (r, r + 1):
+                self.assertEqual(self.cliente.put(ruta, headers=editora, json=plano | {"revision": revision}).status_code, 409)
+            self.assertEqual(self.cliente.get(ruta, headers=duena).json()["documento"]["nombre"], "Nuevo")
+            self.assertEqual(self.cliente.delete(ruta + f"?revision={otra['revision']}", headers=duena).status_code, 200)
 
             # Datos mal formados: error de datos, no 503 ni 500 como si el servidor estuviera caído.
             otro = self.cliente.post("/api/planos", headers=duena, json=plano).json()["documento"]["id"]

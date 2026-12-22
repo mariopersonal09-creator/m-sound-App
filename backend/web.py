@@ -301,8 +301,11 @@ def instalar(api, sesion, leer_json, respaldar):
             nombre = validar_plano(datos)
             id = id_de_plano(datos)
             # La clave incluye al propietario: el mismo ID en otra cuenta ni se consulta ni se toca.
+            # La primera revisión es el reloj en milisegundos y no 1: si se borra el plano y se vuelve a crear con
+            # el mismo ID, una pestaña vieja con la revisión del plano borrado ya no coincide y no lo pisa.
             nuevo = db.execute("""INSERT INTO msound_planos (propietario,plano_id,nombre,contenido,revision)
-                VALUES (%s,%s,%s,%s,1) ON CONFLICT DO NOTHING""", (propietario, id, nombre, Jsonb(contenido))).rowcount
+                VALUES (%s,%s,%s,%s,(extract(epoch FROM clock_timestamp()) * 1000)::bigint)
+                ON CONFLICT DO NOTHING""", (propietario, id, nombre, Jsonb(contenido))).rowcount
             aviso = "Ese plano ya existe con otro contenido. Descarga una copia local antes de volver a abrirlo."
         else:
             escenario = leer_escenario(contenido)
