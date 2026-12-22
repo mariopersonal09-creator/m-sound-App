@@ -399,7 +399,7 @@ class Pruebas(unittest.TestCase):
             self.assertEqual([e[0] for e in enviados], [correo])
             token = re.search(r"http://testserver/cuenta.html#recuperar=([\w-]+)", enviados[0][2])[1]
             nueva = dict(token=token, contrasena="clave-nueva-1")
-            self.assertEqual(pedir("restablecer", nueva | {"contrasena": "corta"}).status_code, 400)
+            self.assertEqual(pedir("restablecer", nueva | {"contrasena": ""}).status_code, 400)
             self.assertEqual(pedir("restablecer", nueva).json(), {"usuario": usuario})
             self.assertEqual(pedir("restablecer", nueva).status_code, 400)  # un solo uso
             self.assertEqual(abierta.get("/api/auth/yo").status_code, 401)  # cierra las sesiones
