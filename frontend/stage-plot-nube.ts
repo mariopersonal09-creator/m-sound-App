@@ -44,8 +44,9 @@ export interface GuardadoNube extends api.MetaDocumento { comoNuevo?: MotivoNube
 
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 const HUELLA = /^[0-9a-f]{64}$/;
-const MAX_HUELLAS = 5;
-const MAX_CUENTAS = 5;
+// Cada entrada ocupa menos de 100 bytes: 20 cubre rachas largas de fallos y navegadores compartidos (fallos 16 y 25).
+const MAX_HUELLAS = 20;
+const MAX_CUENTAS = 20;
 
 type Almacen = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 
