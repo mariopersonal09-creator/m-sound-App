@@ -487,12 +487,33 @@ export function colorDeGrupo(elementos: Elemento[], nombre: string, impreso = fa
   return (impreso ? coloresGrupoImpreso : coloresGrupo)[Math.max(0, orden.indexOf(nombre)) % coloresGrupo.length];
 }
 
+/** Largo máximo, en píxeles, de la guía entre el marco de un grupo y su rótulo. */
+const GUIA_GRUPO = 70;
+
+/**
+ * Lugar del rótulo de un grupo: pegado al marco si cabe; si no, el hueco libre más cercano.
+ * Con la planta muy llena puede quedar sobre un equipo, pero nunca sobre el rótulo de otro grupo mientras haya dónde ponerlo.
+ */
+export function situarRotuloDeGrupo(marco: Caja, ancho: number, alto: number, anchoLienzo: number,
+  zona: { arriba: number; abajo: number }, ocupadas: Caja[], otrosRotulos: Caja[]): Caja {
+  const candidatos = [marco.y - alto, marco.y + marco.alto + 2, marco.y + 3].map(y => ({ x: Math.max(4, marco.x), y, ancho, alto }));
+  const x = marco.x + marco.ancho / 2, y = marco.y;
+  return candidatos.find(c => !ocupadas.some(otra => seCruzan(c, otra)))
+    ?? situarEtiqueta(x, y, ancho, alto, anchoLienzo, zona, ocupadas, GUIA_GRUPO)
+    ?? candidatos.find(c => !otrosRotulos.some(otra => seCruzan(c, otra)))
+    ?? situarEtiqueta(x, y, ancho, alto, anchoLienzo, zona, otrosRotulos)
+    ?? candidatos[0];
+}
+
 /**
  * Dibuja el marco punteado de cada grupo de dos o más elementos y devuelve sus rótulos, para pintarlos al final, encima de las miniaturas.
  * Cada rótulo busca un hueco libre y lo reserva para que las etiquetas no lo tapen.
  */
-function marcosDeGrupos(ctx: CanvasRenderingContext2D, vista: Vista, plano: Plano, marcas: Marca[], ocupadas: Caja[], exportado: boolean): (() => void)[] {
+function marcosDeGrupos(ctx: CanvasRenderingContext2D, vista: Vista, plano: Plano, marcas: Marca[], ocupadas: Caja[], exportado: boolean,
+  anchoLienzo: number, zona: { arriba: number; abajo: number }): (() => void)[] {
   const rotulos: (() => void)[] = [];
+  const guias: (() => void)[] = [];
+  const cajas: Caja[] = [];
   const nombres = [...new Set(plano.elementos.flatMap(elemento => (elemento.grupo ? [elemento.grupo] : [])))];
   nombres.forEach(nombre => {
     const miembros = marcas.filter(marca => marca.elemento.grupo === nombre);
@@ -514,10 +535,19 @@ function marcosDeGrupos(ctx: CanvasRenderingContext2D, vista: Vista, plano: Plan
     ctx.font = `700 ${exportado ? 14 : 12}px ${letraDibujo(exportado)}`;
     const ancho = ctx.measureText(nombre).width + 12, alto = exportado ? 20 : 18;
     ctx.restore();
-    const x = Math.max(4, x0);
-    const candidatos = [y0 - alto, y1 + 2, y0 + 3].map(y => ({ x, y, ancho, alto }));
-    const etiqueta = candidatos.find(c => !ocupadas.some(otra => seCruzan(c, otra))) ?? candidatos[0];
+    const etiqueta = situarRotuloDeGrupo({ x: x0, y: y0, ancho: x1 - x0, alto: y1 - y0 }, ancho, alto, anchoLienzo, zona, ocupadas, cajas);
     ocupadas.push(etiqueta);
+    cajas.push(etiqueta);
+    // Guía desde el borde del marco hasta el rótulo, solo si quedó separado.
+    const desde: Punto = [Math.max(x0, Math.min(x1, etiqueta.x + ancho / 2)), Math.max(y0, Math.min(y1, etiqueta.y + alto / 2))];
+    const hasta: Punto = [Math.max(etiqueta.x, Math.min(etiqueta.x + ancho, desde[0])), Math.max(etiqueta.y, Math.min(etiqueta.y + alto, desde[1]))];
+    if (distanciaEntre(desde, hasta) > 4) guias.push(() => {
+      ctx.save();
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 1.5;
+      linea(ctx, ...desde, ...hasta);
+      ctx.restore();
+    });
     rotulos.push(() => {
       ctx.save();
       ctx.fillStyle = color;
@@ -531,7 +561,8 @@ function marcosDeGrupos(ctx: CanvasRenderingContext2D, vista: Vista, plano: Plan
       ctx.restore();
     });
   });
-  return rotulos;
+  // Las guías van debajo de todos los rótulos.
+  return [...guias, ...rotulos];
 }
 
 function dibujarArea(ctx: CanvasRenderingContext2D, vista: Vista, area: AreaImpresion) {
@@ -821,7 +852,8 @@ export function dibujarPlano(ctx: CanvasRenderingContext2D, plano: Plano, ancho:
   const escucha = plano.areaImpresion && exportado ? undefined : plano.retardos?.escucha;
   const puntoEscucha = escucha && proyectarEnPlanta(vista, [escucha.x, escucha.y]);
   if (puntoEscucha) ocupadas.push({ x: puntoEscucha[0] - 12, y: puntoEscucha[1] - 18, ancho: 80, alto: 30 });
-  const rotulosDeGrupo = marcosDeGrupos(ctx, vista, plano, marcas, ocupadas, exportado);
+  const rotulosDeGrupo = marcosDeGrupos(ctx, vista, plano, marcas, ocupadas, exportado, ancho,
+    { arriba: exportado && !hoja ? 87 : 4, abajo: alto - 4 });
   const elegido = marcas.find(({ elemento }) => elemento.id === seleccionado);
   const capa = (marca: Marca) => (marca.elemento.tipo === "tarima" || marca.elemento.tipo === "alfombra" ? 0 : esEstructura(marca.elemento.tipo) ? 1 : 2);
   const enOrden = [...marcas].sort((a, b) => capa(a) - capa(b) || a.elemento.z - b.elemento.z);
