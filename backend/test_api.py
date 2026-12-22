@@ -13,6 +13,7 @@ from fastapi.testclient import TestClient
 
 from .api import RAIZ, api
 from .respaldo import comprobar, restaurar
+from .web import derivar
 
 
 def ejemplo(nombre):
@@ -389,6 +390,7 @@ class Pruebas(unittest.TestCase):
             self.assertEqual(pedir("registro", buena).status_code, 400)
             for invalido in ["a@b", "a b@c.co", "a@b.co\nBcc: x@y.co", "x", 3]:
                 self.assertEqual(pedir("registro", buena | {"correo": invalido}).status_code, 400)
+            self.assertEqual(pedir("registro", buena | {"correo": correo, "contrasena": "corta-7"}).status_code, 400)
             abierta = TestClient(api)
             self.assertEqual(pedir("registro", buena | {"correo": correo.upper()}, abierta).status_code, 201)
             self.assertEqual(abierta.get("/api/auth/yo").json()["usuario"]["correo"], correo)
@@ -408,7 +410,7 @@ class Pruebas(unittest.TestCase):
             self.assertEqual([e[0] for e in enviados], [correo])
             token = re.search(r"http://testserver/cuenta.html#recuperar=([\w-]+)", enviados[0][2])[1]
             nueva = dict(token=token, contrasena="clave-nueva-1")
-            self.assertEqual(pedir("restablecer", nueva | {"contrasena": ""}).status_code, 400)
+            self.assertEqual(pedir("restablecer", nueva | {"contrasena": "corta-7"}).status_code, 400)
             self.assertEqual(pedir("restablecer", nueva).json(), {"usuario": usuario})
             self.assertEqual(pedir("restablecer", nueva).status_code, 400)  # un solo uso
             self.assertEqual(abierta.get("/api/auth/yo").status_code, 401)  # cierra las sesiones
@@ -427,6 +429,13 @@ class Pruebas(unittest.TestCase):
             self.assertEqual(pedir("correo", otro | {"contrasena": "clave-equivocada"}, abierta).status_code, 401)
             self.assertEqual(pedir("correo", otro | {"contrasena": "clave-nueva-1"}).status_code, 401)
             self.assertEqual(pedir("correo", otro | {"contrasena": "clave-nueva-1"}, abierta).json(), otro)
+
+            # Una cuenta anterior al mínimo de 8 entra y cambia su correo con la contraseña corta que ya tenía.
+            with psycopg.connect(dsn) as db:
+                sal = secrets.token_bytes(16)
+                db.execute("UPDATE msound_cuentas SET sal=%s, clave=%s WHERE nombre=%s", (sal, derivar("abc", sal), usuario))
+            self.assertEqual(pedir("entrar", {"usuario": usuario, "contrasena": "abc"}, abierta).status_code, 200)
+            self.assertEqual(pedir("correo", otro | {"contrasena": "abc"}, abierta).json(), otro)
 
             remoto = TestClient(api, base_url="https://falso.test")
             self.assertEqual(pedir("recuperar", {"correo": correo}, remoto).status_code, 503)

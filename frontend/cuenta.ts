@@ -173,7 +173,7 @@ async function mostrarSesion() {
 }
 
 type Modo = "entrar" | "crear" | "recuperar" | "restablecer";
-const AYUDA_CREAR = "Usuario: de 3 a 32 caracteres (letras sin tilde, números, punto o guion). Elige tu contraseña. Te recomendamos una frase larga y única.";
+const AYUDA_CREAR = "Usuario: de 3 a 32 caracteres (letras sin tilde, números, punto o guion). Contraseña: mínimo 8 caracteres. Te recomendamos una frase larga y única.";
 let modo: Modo = "entrar";
 let servidor: { correo?: boolean; recuperacion?: boolean } = {};
 let codigo = "";
@@ -191,6 +191,8 @@ function ponerModo(nuevo: Modo) {
   ver("c-campo-clave", clave, modo !== "recuperar");
   ver("c-campo-correo", direccion, conCorreo);
   clave.autocomplete = modo === "entrar" ? "current-password" : "new-password";
+  // Solo se exige en contraseñas nuevas: quien ya tenga una corta debe poder entrar.
+  clave.minLength = modo === "entrar" ? 0 : 8;
   $("c-texto-clave").textContent = modo === "restablecer" ? "Contraseña nueva" : "Contraseña";
   $("c-entrar").textContent = { entrar: "Entrar", crear: "Crear cuenta", recuperar: "Enviar enlace", restablecer: "Guardar contraseña" }[modo];
   $("c-registrar").textContent = modo === "entrar" ? "Crear cuenta" : "Volver a entrar";
@@ -199,7 +201,7 @@ function ponerModo(nuevo: Modo) {
     entrar: "",
     crear: AYUDA_CREAR,
     recuperar: "Escribe el correo de tu cuenta. El enlace vence en 30 minutos.",
-    restablecer: "Se cerrarán las sesiones abiertas en otros equipos.",
+    restablecer: "Mínimo 8 caracteres. Se cerrarán las sesiones abiertas en otros equipos.",
   }[modo];
 }
 

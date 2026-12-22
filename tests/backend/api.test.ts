@@ -108,7 +108,7 @@ describe("usuarios y sesiones", () => {
 
   it("guarda el perfil y después solo pide usuario y contraseña", async () => {
     const api = cliente();
-    const credenciales = { usuario: "prueba", contrasena: "ñ" };
+    const credenciales = { usuario: "prueba", contrasena: "ñandú-8c" };
     const perfil = { nombreCompleto: "Ana Pérez", correo: "ana@example.test" };
     expect((await api("POST", "/api/auth/registro", credenciales)).estado).toBe(400);
     expect((await api("POST", "/api/auth/registro", { ...credenciales, ...perfil, correo: "mal" })).estado).toBe(400);
@@ -123,6 +123,8 @@ describe("usuarios y sesiones", () => {
     expect((await api("POST", "/api/auth/registro", { nombreCompleto: "Ana Pérez", correo: "ana@example.test", usuario: "mario", contrasena: "otra-clave-9" })).estado).toBe(409);
     const vacia = await api("POST", "/api/auth/registro", { nombreCompleto: "Ana Pérez", correo: "ana@example.test", usuario: "ana", contrasena: "" });
     expect(vacia).toMatchObject({ estado: 400, datos: { campo: "contrasena" } });
+    const corta = await api("POST", "/api/auth/registro", { nombreCompleto: "Ana Pérez", correo: "ana@example.test", usuario: "ana", contrasena: "corta-7" });
+    expect(corta).toMatchObject({ estado: 400, datos: { campo: "contrasena" } });
     expect((await api("POST", "/api/auth/registro", { nombreCompleto: "Ana Pérez", correo: "ana@example.test", usuario: "a b", contrasena: "clave-segura-1" })).datos.campo).toBe("usuario");
   });
 

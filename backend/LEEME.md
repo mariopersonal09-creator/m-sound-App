@@ -70,7 +70,7 @@ La sesión es una cookie `HttpOnly` y `SameSite=Strict` que dura 30 días.
 | `GET /api/auth/yo` | — | `200 { usuario }` o `401` |
 
 Usuario: de 3 a 32 caracteres (`a-z`, `0-9`, `.`, `_`, `-`), sin distinguir mayúsculas.
-El registro pide nombre completo, correo electrónico, usuario y contraseña. Para entrar solo se necesitan usuario y contraseña. Se admiten de 1 a 200 caracteres en la contraseña. Se recomienda una frase larga y única.
+El registro pide nombre completo, correo electrónico, usuario y contraseña. Para entrar solo se necesitan usuario y contraseña. Una contraseña nueva lleva de 8 a 200 caracteres; las cuentas anteriores con una más corta siguen entrando. Se recomienda una frase larga y única.
 
 ### Planos y escenarios (necesitan sesión)
 

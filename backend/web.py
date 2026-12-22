@@ -105,9 +105,10 @@ def instalar(api, sesion, leer_json, respaldar):
         response.delete_cookie("msound_pg", httponly=True, samesite="strict")
         return {"ok": True}
 
-    def validar_clave(clave):
-        if not isinstance(clave, str) or not 1 <= len(clave) <= 200:
-            raise HTTPException(400, "La contraseña debe tener entre 1 y 200 caracteres.")
+    def validar_clave(clave, minimo=1):
+        """El mínimo de 8 es solo para contraseñas nuevas: las cuentas anteriores entran con la que tengan."""
+        if not isinstance(clave, str) or not minimo <= len(clave) <= 200:
+            raise HTTPException(400, f"La contraseña debe tener entre {minimo} y 200 caracteres.")
         return clave
 
     def validar_correo(correo):
@@ -190,7 +191,7 @@ def instalar(api, sesion, leer_json, respaldar):
     @api.post("/api/auth/restablecer")
     def restablecer(request: Request, datos=Depends(cuerpo), db=Depends(conexion)):
         frenar(request)
-        clave, token = validar_clave(datos.get("contrasena")), datos.get("token")
+        clave, token = validar_clave(datos.get("contrasena"), 8), datos.get("token")
         fila = db.execute("DELETE FROM msound_recuperaciones WHERE huella=%s AND vence>now() RETURNING cuenta",
                           (hashlib.sha256(token.encode()).digest(),)).fetchone() if isinstance(token, str) else None
         if not fila:
@@ -212,7 +213,7 @@ def instalar(api, sesion, leer_json, respaldar):
         nombre = datos.get("usuario")
         if not isinstance(nombre, str) or not re.fullmatch(r"[a-z0-9][a-z0-9._-]{2,31}", nombre.strip().lower()):
             raise HTTPException(400, "Usa entre 3 y 32 caracteres para el usuario.")
-        nombre, clave = nombre.strip().lower(), validar_clave(datos.get("contrasena"))
+        nombre, clave = nombre.strip().lower(), validar_clave(datos.get("contrasena"), 8 if accion == "registro" else 1)
         correo = validar_correo(datos.get("correo")) if accion == "registro" else None
         frenar(request)
         if accion == "registro":
