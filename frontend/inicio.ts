@@ -1,5 +1,3 @@
-import { yo } from "./api.ts";
-
 // Inicio: guarda la aplicación en el navegador para abrirla sin conexión y avisa del resultado.
 async function prepararInicioLocal(): Promise<void> {
   const estado = document.getElementById("estado-local")!;
@@ -25,19 +23,7 @@ async function prepararInicioLocal(): Promise<void> {
       : "Para abrir sin conexión, usa la edición portátil.";
   }
 }
-async function abrirInicio() {
-  if (location.protocol !== "file:") {
-    try {
-      if (!await yo()) {
-        location.replace("./cuenta.html");
-        return;
-      }
-    } catch {
-      // Sin servidor se conservan las herramientas locales de campo.
-    }
-  }
-  document.body.hidden = false;
-  void prepararInicioLocal();
-}
-void abrirInicio();
-addEventListener("pageshow", evento => { if (evento.persisted) void abrirInicio(); });
+// El inicio no consulta la sesión: las herramientas funcionan sin cuenta, que solo sirve para guardar en el servidor.
+void prepararInicioLocal();
+
+export {};

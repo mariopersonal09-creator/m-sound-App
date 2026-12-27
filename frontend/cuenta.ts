@@ -153,7 +153,6 @@ async function mostrarSesion() {
     return;
   }
   abierta.hidden = !usuario;
-  $("volver-inicio").hidden = !usuario;
   document.body.classList.toggle("acceso", !usuario);
   if (usuario && modo !== "restablecer") $("titulo-cuenta").textContent = "Mi cuenta";
   $("c-perfil").textContent = [usuario?.nombreCompleto, usuario?.correo].filter(Boolean).join(" · ");
@@ -198,7 +197,7 @@ function ponerModo(nuevo: Modo) {
   $("c-registrar").textContent = modo === "entrar" ? "Crear cuenta" : "Volver a entrar";
   $("c-olvido").hidden = modo !== "entrar" || !servidor.recuperacion;
   $("c-ayuda").textContent = {
-    entrar: "",
+    entrar: "La cuenta es opcional: sirve para guardar tus planos y escenarios en el servidor. Las herramientas funcionan sin ella.",
     crear: AYUDA_CREAR,
     recuperar: "Escribe el correo de tu cuenta. El enlace vence en 30 minutos.",
     restablecer: "Mínimo 8 caracteres. Se cerrarán las sesiones abiertas en otros equipos.",
