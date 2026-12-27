@@ -15,8 +15,8 @@
 | Briefing, fila P4 | Depende del motor probado y de escenarios versionados. **Se cierra cuando las cifras de una comparación A/B se reproducen sin IA.** |
 | Briefing, «Arquitectura» | El asistente entrega «propuestas con los parámetros y resultados que permiten reproducirlas». El proyecto debe abrirse y calcular sin conexión ni asistente. |
 | [README](../README.md) | Etapas 0 a 4 hechas. Comandos `npm test`, `npx tsc --noEmit` y `npm run app`. Sin dependencias en ejecución. |
-| [`backend/core/retardo.ts`](../backend/core/retardo.ts) | Ya hace el cálculo de fondo: `llegadas`, `alinearEnReceptor` (con `recibenRetardo` y `procedencia`), `aplicarAjustes`, `compararAntesDespues` y `evaluarReceptores`. |
-| [`backend/core/resultado.ts`](../backend/core/resultado.ts) | `Procedencia` con origen, escala y supuestos en lenguaje claro. |
+| [`compartido/core/retardo.ts`](../compartido/core/retardo.ts) | Ya hace el cálculo de fondo: `llegadas`, `alinearEnReceptor` (con `recibenRetardo` y `procedencia`), `aplicarAjustes`, `compararAntesDespues` y `evaluarReceptores`. |
+| [`compartido/core/resultado.ts`](../compartido/core/resultado.ts) | `Procedencia` con origen, escala y supuestos en lenguaje claro. |
 | [Caso P3](caso_aceptacion_p3.md) | Modelo de documento de cierre: comando, tabla de cifras, pasos en la interfaz y límites. |
 | [Propuesta de escenario](propuesta_escenario.md) | Formato `msound-escenario` versión 1, con IDs, `ambiente`, `receptores`, `analisis.receptorAlineacionId`, `variantes` A/B y `procedencia`. **Está propuesto, no implementado ni aprobado.** |
 | [Protocolo DBR12](ensayo_dbr12_p2.md) y [preguntas abiertas](ensayo_dbr12/preguntas_abiertas.md) | Qué datos faltan (latencia del DSP, polaridad, polar, temperatura) y cómo se medirían. Sirven de base para la parte «qué medición resolvería la incertidumbre». |
