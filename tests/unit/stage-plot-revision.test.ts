@@ -113,6 +113,15 @@ describe("revisión del plano: errores sembrados", () => {
     expect(controles(plano)).toEqual(["pa-asimetrico"]);
   });
 
+  it("10b · PA en un solo lado (media)", () => {
+    const plano = escenario("saxo-pista"), derecho = buscar(plano, "PA der.");
+    plano.elementos = plano.elementos.filter(e => e !== derecho);
+    const [aviso] = revisarPlano(plano).filter(h => h.control === "pa-asimetrico");
+    expect([aviso.gravedad, aviso.mensaje]).toEqual(["media", expect.stringContaining("a la izquierda")]);
+    buscar(plano, "PA izq.").x = plano.ancho / 2;
+    expect(controles(plano)).not.toContain("pa-asimetrico");
+  });
+
   it("11 · voz delante del PA (alta)", () => {
     const plano = planoNuevo();
     poner(plano, "pa", 2, 3, { etiqueta: "PA izq." });

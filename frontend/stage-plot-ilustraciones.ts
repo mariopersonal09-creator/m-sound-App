@@ -127,6 +127,73 @@ function bajo(ctx: CanvasRenderingContext2D) {
   for (const [x,y] of [[12,34],[14,39],[10,44]]) ovalo(ctx,x,y,1.9,1.9,metal,"#272b2d",.8);
 }
 
+/** Violín, viola, violonchelo y contrabajo: misma familia; cambian el largo del mástil, el ancho de la caja y la pica. */
+function cuerdaFrotada(ctx: CanvasRenderingContext2D, ancho: number, mastil: number, pica: number, barniz: string) {
+  ctx.translate(60, 60);
+  ctx.rotate(-.38);
+  const arriba = -50 + pica * .4, caja0 = arriba + mastil, fin = 50 - pica, y = (t: number) => caja0 + (fin - caja0) * t, x = (t: number) => t * ancho;
+  if (pica) linea(ctx, 0, fin, 0, fin + pica, metal, 2);
+  const lado = (s: number) => `C${x(.45 * s)} ${y(-.02)} ${x(.82 * s)} ${y(.06)} ${x(.80 * s)} ${y(.20)} C${x(.80 * s)} ${y(.30)} ${x(.72 * s)} ${y(.32)} ${x(.74 * s)} ${y(.35)} C${x(.48 * s)} ${y(.40)} ${x(.48 * s)} ${y(.52)} ${x(.80 * s)} ${y(.58)} C${x(1.08 * s)} ${y(.68)} ${x(1.06 * s)} ${y(1)} 0 ${y(1)}`;
+  silueta(ctx, `M0 ${y(0)} ${lado(1)} Z M0 ${y(0)} ${lado(-1)} Z`, barniz, "#4a2417", 1.8);
+  silueta(ctx, `M0 ${y(.02)} L0 ${y(.98)}`, barniz, barniz, 3);
+  for (const s of [-1, 1]) {
+    ctx.beginPath(); ctx.moveTo(x(.30 * s), y(.42)); ctx.bezierCurveTo(x(.16 * s), y(.44), x(.56 * s), y(.60), x(.40 * s), y(.63));
+    ctx.strokeStyle = "#2a1510"; ctx.lineWidth = 1.7; ctx.stroke();
+  }
+  silueta(ctx, `M-2.2 ${arriba + 6} L2.2 ${arriba + 6} L3.6 ${y(.36)} L-3.6 ${y(.36)} Z`, "#2b2422", "#171312", 1);
+  ovalo(ctx, 0, arriba + 1, 3.6, 4, barniz, "#4a2417", 1.4);
+  for (const [s, d] of [[-1, 5], [1, 7.5], [-1, 10], [1, 12.5]]) linea(ctx, 2 * s, arriba + d, 7 * s, arriba + d, "#2b2422", 2);
+  silueta(ctx, `M-3 ${y(.66)} L3 ${y(.66)} L2 ${y(.95)} L-2 ${y(.95)} Z`, "#2b2422", "#171312", .8);
+  caja(ctx, -x(.24), y(.53), x(.48), 2.2, .8, "#dcb883", "#6b4a2c", .7);
+  cuerdas(ctx, 0, arriba + 6, y(.67), 4, 1.1);
+}
+
+/** El arco queda al lado, como se deja el instrumento en el puesto. */
+function conArco(ctx: CanvasRenderingContext2D, ancho: number, mastil: number, pica: number, barniz: string) {
+  ctx.save();
+  cuerdaFrotada(ctx, ancho, mastil, pica, barniz);
+  ctx.restore();
+  ctx.translate(60, 60);
+  ctx.rotate(-.38);
+  const x = ancho + 9;
+  linea(ctx, x, -38, x, 40, "#6d3a20", 2.2); linea(ctx, x - 3, -36, x - 3, 36, "#efe9da", 1.3);
+  caja(ctx, x - 4, 33, 5, 6, 1, "#2b2422", null);
+}
+
+function guitarraClasica(ctx: CanvasRenderingContext2D) {
+  ctx.translate(60, 61);
+  ctx.rotate(-.42);
+  silueta(ctx, "M0 -6 C10 -7 16 -2 15 7 C14 13 12 15 13 19 C22 24 25 50 0 50 C-25 50 -22 24 -13 19 C-12 15 -14 13 -15 7 C-16 -2 -10 -7 0 -6 Z", "#d59b56", "#5b3218", 2);
+  ovalo(ctx, 0, 13, 7.2, 7.2, "#2a1a12", "#8a5a30", 2);
+  silueta(ctx, "M-3.6 -38 L3.6 -38 L4.2 8 L-4.2 8 Z", "#3a2a22", "#1f1612", 1);
+  silueta(ctx, "M-4 -37 L-6 -54 Q0 -58 6 -54 L4 -37 Z", "#9a5a34", "#4a2a18", 1.4);
+  for (const y of [-50, -45, -40]) for (const x of [-8, 8]) caja(ctx, x - 2, y - 1.3, 4, 2.6, 1, "#efe6cf", "#6b5a44", .6);
+  trastes(ctx, 0, 8, -35, 6);
+  caja(ctx, -11, 34, 22, 4, 1, "#4a2a18", "#2a1610", .8);
+  cuerdas(ctx, 0, -38, 35, 6, 1);
+}
+
+function clarinete(ctx: CanvasRenderingContext2D) {
+  ctx.translate(60, 60);
+  ctx.rotate(-.45);
+  silueta(ctx, "M-1.6 -54 L1.6 -54 L3.4 -40 L-3.4 -40 Z", "#24211f", "#0f0e0d", 1);
+  silueta(ctx, "M-3.6 -40 L3.6 -40 L4.4 36 Q5 46 10 54 L-10 54 Q-5 46 -4.4 36 Z", "#3a3532", "#12100f", 1.4);
+  for (const y of [-40, -27, 6, 36]) caja(ctx, -4.8, y - 1.6, 9.6, 3.2, 1, acero, "#4a4b47", .7);
+  caja(ctx, -8.6, 52.4, 17.2, 2.4, 1, acero, "#4a4b47", .6);
+  for (const y of [-20, -13, -6, 14, 21, 28]) ovalo(ctx, 0, y, 2.6, 2.6, acero, "#4a4b47", .8);
+  linea(ctx, 5.4, -22, 5.4, 2, metal, 1.6); linea(ctx, 5.4, 12, 5.4, 34, metal, 1.6);
+}
+
+function flauta(ctx: CanvasRenderingContext2D) {
+  ctx.translate(60, 60);
+  ctx.rotate(-.62);
+  caja(ctx, -3.4, -56, 6.8, 112, 2, "#d3d9dc", "#5a6266", 1.4);
+  for (const y of [-28, 34]) caja(ctx, -4.3, y - 1.6, 8.6, 3.2, 1, "#eef1f2", "#5a6266", .8);
+  ovalo(ctx, 0, -42, 4.6, 6, "#eef1f2", "#5a6266", 1); ovalo(ctx, 0, -42, 1.8, 2.6, "#2a2f32", null);
+  for (const y of [-19, -12, -5, 2, 9, 16, 23, 41, 47]) ovalo(ctx, 0, y, 2.9, 2.9, "#f4f6f6", "#5a6266", .9);
+  linea(ctx, 5, -22, 5, 26, metal, 1.6);
+}
+
 function teclado(ctx: CanvasRenderingContext2D) {
   caja(ctx, 6, 38, 108, 45, 4, "#343a40", "#879094", 1.6);
   caja(ctx, 13, 43, 94, 11, 1.5, "#22272b", "#15191d", 1);
@@ -274,6 +341,13 @@ const ilustraciones: Partial<Record<Tipo, Ilustracion>> = {
   bateriaMalla: [ctx => bateriaElectronica(ctx, true), 10, 24, 98, 72],
   guitarra: [guitarra, 25, 7, 71, 111],
   bajo: [bajo, 24, 0, 67, 114],
+  violin: [ctx => conArco(ctx, 15, 46, 0, "#a4532c"), 22, 8, 76, 104],
+  viola: [ctx => conArco(ctx, 18, 42, 0, "#8d4526"), 20, 8, 82, 104],
+  violonchelo: [ctx => cuerdaFrotada(ctx, 22, 38, 12, "#a9552c"), 22, 8, 78, 104],
+  contrabajo: [ctx => cuerdaFrotada(ctx, 27, 36, 8, "#7d3f22"), 18, 8, 84, 104],
+  guitarraClasica: [guitarraClasica, 20, 6, 80, 108],
+  clarinete: [clarinete, 25, 6, 70, 108],
+  flauta: [flauta, 22, 10, 76, 100],
   teclado: [teclado, 5, 36, 110, 49],
   voz: [voz, 23, 20, 75, 79],
   pa: [pa, 18, 26, 84, 70],

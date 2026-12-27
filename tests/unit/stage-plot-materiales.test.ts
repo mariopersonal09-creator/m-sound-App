@@ -238,7 +238,7 @@ it.each(["trompeta","trombon","guacharaca","campana","teclado","acordeon","timba
             const t=eje.reduce((s,v,k)=>s+v*(yema[k]-a[k]),0)/distancia(a,b)**2;
             expect(t).toBeGreaterThan(.65);
             expect(t).toBeLessThan(1.01);
-            const radio=.005+.003*t;
+            const radio=.0075+.003*t; // baqueta de 2 cm en la mano
             expect(Math.abs(distancia(yema,a.map((x,k)=>x+t*eje[k]))-radio)).toBeLessThan(.003);
           }
         });

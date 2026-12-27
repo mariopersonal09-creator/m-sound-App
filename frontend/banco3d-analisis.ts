@@ -85,6 +85,11 @@ function contactosDeYemas(m: Montaje, e: Elemento, nombre: string): Contacto[] {
   const caras = (m.instrumento ?? []).flatMap(p=>{
     const tipo = p.caraContacto ?? (p.superficie === "marfil" ? "tecla" : p.contactoMano==="piston" ? "pistón" : undefined);
     if(!tipo) return [];
+    // El botón de la trompeta va inclinado con el instrumento: se mide a la altura de su centro.
+    if(tipo==="pistón" && p.anilloSuave){
+      const aro=p.vertices.slice(-p.anilloSuave), altura=centroide(aro)[2];
+      return [{tipo,cara:aro.map(([x,y]):Vector=>[x,y,altura])}];
+    }
     const z = Math.max(...p.vertices.map(v=>v[2]));
     const cara = p.vertices.filter(v=>Math.abs(v[2]-z)<1e-7);
     return cara.length >= 3 ? [{tipo,cara}] : [];
@@ -171,10 +176,13 @@ const ALTURA_COLGADO = 2;
 
 export const nombreDe = (e: Elemento) => e.etiqueta || tipos[e.tipo]?.nombre || e.tipo;
 
-const aMundo = (e: Elemento) => (v: Vector): Vector => sumar(giroZ(v, e.giro), [e.x, e.y, e.z]);
-
-function piezasMundo(piezas: Pieza[], parte?: Parte): PiezaMundo[] {
-  return piezas.filter(p => p.vertices.length).map(p => ({ puntos: p.vertices, caja: cajaDe(p.vertices), parte }));
+function aMundo(e: Elemento) {
+  const [coseno,seno]=giroZ([1,0,0],e.giro);
+  return (v: Vector): Vector => [
+    v[0]*coseno-v[1]*seno+e.x,
+    v[0]*seno+v[1]*coseno+e.y,
+    v[2]+e.z,
+  ];
 }
 
 type Montaje = Partial<Record<Parte, Pieza[]>> & {
@@ -204,13 +212,24 @@ export function analizarPlano(plano: Plano, musicos = plano.mostrarMusicos ?? tr
   for (const e of plano.elementos) {
     const locales = piezasLocales(e, musicos);
     const transformar = aMundo(e);
-    const piezas = piezasMundo(locales.map(p => ({ ...p, vertices: p.vertices.map(transformar) })));
+    // Las comprobaciones externas e internas consultan la misma posición.
+    // Reutilizar los vértices y límites solo durante el análisis de este equipo.
+    const porPieza = new Map<Pieza,PiezaMundo>();
+    const situar = (p:Pieza):PiezaMundo => {
+      const previa=porPieza.get(p);
+      if(previa) return previa;
+      const puntos=p.vertices.map(transformar);
+      const actual={puntos,caja:cajaDe(puntos)};
+      porPieza.set(p,actual);
+      return actual;
+    };
+    const piezas = locales.filter(p=>p.vertices.length).map(situar);
     mundo.set(e.id, piezas);
     const nombre = nombreDe(e);
     const caja = piezas.length ? limitesPiezas(locales) : { min: [0, 0, 0] as Vector, max: [0, 0, 0] as Vector };
     const esquinas: Vector[] = [];
     for (const z of [caja.min[2], caja.max[2]]) for (const [x, y] of [[caja.min[0], caja.min[1]], [caja.max[0], caja.min[1]], [caja.max[0], caja.max[1]], [caja.min[0], caja.max[1]]])
-      esquinas.push(aMundo(e)([x, y, z]));
+      esquinas.push(transformar([x, y, z]));
     const montaje = montajeMusico(e, musicos, true) as Montaje | undefined;
     informe.elementos.push({
       id: e.id, nombre, tipo: e.tipo, posicion: [e.x, e.y, e.z], giro: e.giro,
@@ -270,26 +289,28 @@ export function analizarPlano(plano: Plano, musicos = plano.mostrarMusicos ?? tr
       }
     }
     informe.contactos.push(...contactosDeYemas(montaje,e,nombre));
-    const mapear = aMundo(e);
-    const grupo = (parte: Parte) => piezasMundo((montaje[parte] ?? []).flatMap(p => {
-      const vertices = p.vertices.map(mapear);
+    const grupo = (parte: Parte) => (montaje[parte] ?? []).flatMap((p):PiezaMundo[] => {
+      if(!p.vertices.length) return [];
+      const pieza=situar(p);
       // Una sola envolvente convexa llena el hueco detrás de la rodilla.
       const n = p.anilloSuave;
-      if (!p.piernaFlexionada || !n) return [{ ...p, vertices }];
-      return Array.from({length: vertices.length/n - 1}, (_,i) =>
-        ({...p, vertices: vertices.slice(i*n,(i+2)*n)}));
-    }), parte);
+      if (!p.piernaFlexionada || !n) return [{ ...pieza, parte }];
+      return Array.from({length: pieza.puntos.length/n - 1}, (_,i) => {
+        const puntos=pieza.puntos.slice(i*n,(i+2)*n);
+        return {puntos,caja:cajaDe(puntos),parte};
+      });
+    });
     // Dentro del músico: el cuerpo contra el instrumento y el asiento. Las manos agarran el instrumento a propósito.
     const cuerpo = grupo("cuerpo"), objeto = [...grupo("instrumento"), ...grupo("asiento")];
     const dentro = cruzarGrupos(cuerpo, objeto);
     if (dentro.piezas && dentro.lugar) informe.internos.push({ a: e.id, b: e.id, nombreA: nombre, nombreB: "su instrumento", piezas: dentro.piezas, lugar: dentro.lugar, interno: true });
-    const manos = (montaje.manosCentro ?? []).map(mapear), destinos = (montaje.contactos ?? []).map(mapear);
+    const manos = (montaje.manosCentro ?? []).map(transformar), destinos = (montaje.contactos ?? []).map(transformar);
     manos.forEach((mano, i) => {
       const hasta = destinos[i];
       if (hasta) informe.contactos.push({ elemento: e.id, nombre, que: i === 0 ? "mano 1 → contacto" : "mano 2 → contacto", desde: mano, hasta, distancia: largo(resta(hasta, mano)) });
     });
     if (montaje.boca && montaje.boquilla) {
-      const boca = mapear(montaje.boca), boquilla = mapear(montaje.boquilla);
+      const boca = transformar(montaje.boca), boquilla = transformar(montaje.boquilla);
       informe.contactos.push({ elemento: e.id, nombre, que: "boquilla", desde: boca, hasta: boquilla, distancia: largo(resta(boquilla, boca)) });
     }
   }

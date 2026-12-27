@@ -3,6 +3,7 @@ import {
   aplicarArreglo, arregloInicial, clonarArreglo, conCajas, etiquetaConRol, geometriaArreglo, leerAngulos, leerArreglo, rolesDe, rolesPA,
 } from "../../frontend/stage-plot-line-array.ts";
 import { piezasLineArray } from "../../frontend/stage-plot-line-array-3d.ts";
+import { encuadresDetalle } from "../../frontend/stage-plot-primer-plano.ts";
 import { elementoNuevo, inventarioPlano, leerPlano, planoNuevo, tipos } from "../../frontend/stage-plot-modelo.ts";
 import { catalogoComercial, medidasDeFabricante, nombreComercial } from "../../frontend/stage-plot-marcas.ts";
 import { duplicarSeleccion } from "../../frontend/stage-plot-seleccion.ts";
@@ -12,6 +13,23 @@ import { calcularRetardos } from "../../frontend/stage-plot-colocacion.ts";
 const caja = { ancho: 0.7, alto: 0.3, fondo: 0.45 };
 
 describe("geometría del line array", () => {
+  it.each(["volado", "apilado"] as const)("el detalle del arreglo %s sigue el orden de sus cajas", montaje => {
+    const e = elementoNuevo("lineArray", 5, 3);
+    for (const n of [1, 6, 4]) {
+      e.arreglo = arregloInicial(montaje, n);
+      aplicarArreglo(e);
+      const antes = JSON.stringify(e);
+      const { piezas, tomas } = encuadresDetalle(e, false);
+      expect(piezas.filter(p => p.detalleArreglo === "puente")).toHaveLength(n - 1);
+      expect(piezas.filter(p => p.frente === "rejilla")).toHaveLength(n);
+      expect(piezas.every(p => p.vertices.every(v => v.every(Number.isFinite)))).toBe(true);
+      expect(tomas.some(t => t.nombre === "Marco")).toBe(montaje === "volado");
+      expect(tomas.some(t => t.nombre === "Puente")).toBe(n > 1);
+      expect(tomas.some(t => t.nombre === "Herrajes")).toBe(true);
+      expect(JSON.stringify(e)).toBe(antes);
+    }
+  });
+
   it("con ángulos en cero es una columna recta de cajas", () => {
     const g = geometriaArreglo({ montaje: "volado", cajas: 4, caja, angulos: [0, 0, 0], inclinacion: 0 });
     expect(g.alto).toBeCloseTo(1.2, 6);
@@ -221,6 +239,6 @@ describe("catálogo", () => {
     const plano = planoNuevo();
     plano.elementos.push(elementoNuevo("lineArray", 1, 1));
     const audio = inventarioPlano(plano).find(g => g.grupo === "audio")!;
-    expect(audio.modelos[0].nombre).toBe("Line array · 6 cajas");
+    expect(audio.modelos[0]).toMatchObject({ nombre: "Line array", unidades: 6 });
   });
 });

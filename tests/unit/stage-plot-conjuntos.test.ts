@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { conjuntos, crearConjunto, escenarios, planoDeEscenario } from "../../frontend/stage-plot-conjuntos.ts";
 import { fichaComercial } from "../../frontend/stage-plot-marcas.ts";
-import { leerPlano, planoNuevo } from "../../frontend/stage-plot-modelo.ts";
+import { leerPlano, planoNuevo, tieneMusico } from "../../frontend/stage-plot-modelo.ts";
 import { analizarPlano } from "../../frontend/banco3d-analisis.ts";
 import { equipo } from "../../frontend/stage-plot-equipo.ts";
 import { limitesPiezas } from "../../frontend/stage-plot-poses.ts";
@@ -51,5 +51,12 @@ describe("Pre-posiciones y pre-escenarios", () => {
     const canales = plano.elementos.flatMap(e => e.entradas.map(x => x.canal)).sort((a, b) => a - b);
     expect(canales).toEqual(canales.map((_, i) => i + 1));
     expect(leerPlano(JSON.stringify(plano))).toEqual(plano);
+  });
+
+  it.each(escenarios.map(e => [e.nombre, e] as const))("%s: cada músico visible lleva una camisa distinta", (_, escenario) => {
+    const camisas = planoDeEscenario(escenario).elementos.filter(e => tieneMusico(e)).map(e => e.musico?.apariencia?.camisa);
+    expect(camisas.length).toBeGreaterThan(0);
+    expect(camisas).not.toContain(undefined);
+    expect(new Set(camisas).size).toBe(camisas.length);
   });
 });

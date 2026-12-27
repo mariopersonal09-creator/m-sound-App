@@ -1,4 +1,4 @@
-import { etiquetaElemento, gruposEquipo, musicoVisible, nombreReferencia, tipos, type Elemento, type Tipo, type TipoSalida } from "./stage-plot-modelo.ts";
+import { etiquetaElemento, gruposEquipo, musicoVisible, NOMBRE_MODULO_LED, nombreReferencia, tipos, type Elemento, type Tipo, type TipoSalida } from "./stage-plot-modelo.ts";
 import { conParal } from "./stage-plot-marcas.ts";
 
 /** Idioma del documento que se exporta o imprime. La pantalla de trabajo siempre está en español. */
@@ -24,6 +24,9 @@ const es = {
   tarima: "Tarima",
   alturaZ: "Z · Altura sobre la tarima",
   sobreTarima: "sobre tarima",
+  comparacionOpciones: "Comparación de opciones", opcion: "Opción", numeroRevision: "Revisión", sinVersion: "Sin guardar como versión", versionBorrador: "Borrador", versionEnviada: "Enviada", versionAprobada: "Aprobada",
+  camaraPublico: "Vista del público", camaraLateral: "Vista lateral", camaraDetalle: "Detalle",
+  avisoPresentacion: "Imagen ilustrativa del montaje. Las medidas y conexiones van en los planos técnicos.",
   tituloPlano: "Plano de escenario",
   planoEnPlanta: "Plano de escenario en planta",
   planoDeFrente: "Plano de escenario visto de frente",
@@ -62,6 +65,7 @@ const es = {
   canalesCompleto: "Canales del montaje completo",
   capasOcultas: "Todas las capas de equipos están ocultas",
   choque: "CHOQUE",
+  baseZ: "Z: base del equipo desde la tarima",
   posicionReal: "● Posición real del equipo, cuando su símbolo se separa para verlo",
 } as const;
 
@@ -82,6 +86,9 @@ const en: Record<keyof typeof es, string> = {
   tarima: "Stage deck",
   alturaZ: "Z · Height above stage deck",
   sobreTarima: "above stage deck",
+  comparacionOpciones: "Option comparison", opcion: "Option", numeroRevision: "Revision", sinVersion: "Not saved as a version", versionBorrador: "Draft", versionEnviada: "Sent", versionAprobada: "Approved",
+  camaraPublico: "Audience view", camaraLateral: "Side view", camaraDetalle: "Detail",
+  avisoPresentacion: "Illustrative image of the setup. Dimensions and connections are in the technical drawings.",
   tituloPlano: "Stage plot",
   planoEnPlanta: "Stage plot, plan view",
   planoDeFrente: "Stage plot, front view",
@@ -120,6 +127,7 @@ const en: Record<keyof typeof es, string> = {
   canalesCompleto: "Input list of the whole setup",
   capasOcultas: "All equipment layers are hidden",
   choque: "OVERLAP",
+  baseZ: "Z: base of the item from the deck",
   posicionReal: "● Actual position, where a symbol is set apart to keep it visible",
 };
 
@@ -142,7 +150,7 @@ export const tiposEnIngles: Record<Tipo, string> = {
   bateriaCompacta: "Compact electronic drum kit", bateriaMalla: "Mesh electronic drum kit", pad: "Percussion multipad", congas: "Congas",
   congasTres: "Three-conga set", timbales: "Timbales", bongo: "Bongos", campana: "Percussion bell", cajaVallenata: "Caja vallenata",
   acordeon: "Accordion", guacharaca: "Guacharaca", trompeta: "Trumpet", trombon: "Trombone", saxofon: "Saxophone", monitor: "Monitor wedge",
-  saxofonista: "Saxophonist",
+  saxofonista: "Saxophonist", violin: "Violin", viola: "Viola", violonchelo: "Cello", contrabajo: "Double bass", guitarraClasica: "Classical guitar", clarinete: "Clarinet", flauta: "Flute",
   pa: "PA speaker", lineArray: "Line array", di: "DI box", caja: "Stage box", inEar: "In-ear system", energia: "Power point", otro: "Other item", sub: "Subwoofer",
   tarima: "Auxiliary riser", led: "LED screen", truss: "Truss", micInstrumento: "Instrument microphone with boom",
   micJirafaCorta: "Microphone with short boom", micAereo: "Overhead microphone", micPinza: "Clip-on microphone",
@@ -161,6 +169,7 @@ export const gruposEnIngles: Record<keyof typeof gruposEquipo, string> = {
 };
 
 const nombreEnIngles = new Map<string, string>([
+  [NOMBRE_MODULO_LED, "LED screen module"],
   ...(Object.keys(tipos) as Tipo[]).map(tipo => [tipos[tipo].nombre, tiposEnIngles[tipo]] as const),
   ...(Object.keys(gruposEquipo) as (keyof typeof gruposEquipo)[]).map(grupo => [gruposEquipo[grupo], gruposEnIngles[grupo]] as const),
 ]);

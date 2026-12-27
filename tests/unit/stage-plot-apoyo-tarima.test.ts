@@ -56,14 +56,14 @@ it("distingue penetración lateral, separación y equipo elevado",()=>{
   expect(controles()).toContain("equipos-encimados");
 });
 it("usa el codo visible en el borde y ante un obstáculo",()=>{
-  const e={...elementoNuevo("guacharaca",.309,3),musico:{visible:true,estatura:1.75}};
+  const e={...elementoNuevo("guacharaca",.14,3),musico:{visible:true,estatura:1.75}};
   const p: Plano={...planoNuevo(),elementos:[e]};
   const controles=()=>revisarPlano(p).map(h=>h.control);
   expect(controles()).toContain("fuera-de-tarima");
   e.x=.5;
   expect(controles()).not.toContain("fuera-de-tarima");
   e.x=5;
-  const bloque={...elementoNuevo("otro",4.53,2.62),ancho:.26,fondo:.32,alto:1.35};
+  const bloque={...elementoNuevo("otro",4.70,2.75),ancho:.26,fondo:.32,alto:1.35};
   p.elementos.push(bloque);
   expect(controles()).toContain("equipos-encimados");
   p.elementos[1].x=4.2;

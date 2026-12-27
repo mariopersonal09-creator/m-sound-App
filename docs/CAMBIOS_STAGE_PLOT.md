@@ -216,3 +216,260 @@ Decisión de formato. Responsable: Mario (director). Motivo: torres, PA, estruct
 - [x] Al cambiar la altura de la tarima, la escucha que está fuera de ella conserva su altura sobre el piso. Decisión de Mario (2026-12-20).
 - [ ] Al reducir una zona, una tarima girada que toca el borde puede separarse de su carga. Ya ocurría al reducir la tarima.
 - Pruebas en `stage-plot-alrededor.test.ts`.
+
+## S. Pórticos por medidas y equipos colgados (2026-12-22)
+Pasos 01 y 02 de la guía de avance. Código en `stage-plot-portico.ts` y `stage-plot-colgado.ts`.
+
+- [x] «Pórtico por medidas»: ancho exterior (de borde a borde), altura libre (hasta la cara inferior del travesaño), profundidad y alto del truss, torres, centro y giro. La vista previa se arrastra y no toca ni el plano ni el historial.
+- [x] Se mueve, gira, copia, copia al lado opuesto y borra completo. Se edita con las mismas medidas y se puede separar en tres truss.
+- [x] No se crea con medidas inválidas, sin espacio o con las torres en pisos distintos. Al moverlo sí puede quedar así: avisa en el momento y en la revisión.
+- [x] Line arrays volados, beam, wash, PAR, blinder, luz, barra LED y pantalla LED se cuelgan de un truss tendido. Lo acompañan al mover, girar o cambiar la altura, y se sueltan al alejarlos. Las cabezas móviles y los PAR colgados quedan con la base arriba.
+- [x] Con una estructura elegida, el equipo del catálogo va al sitio libre más cercano; si los demás dejaron huecos angostos pero todos caben, se reparten.
+- [x] Al borrar o acortar la estructura, los equipos se conservan y la revisión lo avisa.
+- [x] Formato: campos opcionales `estructura` y `colgadoDe`; la versión sigue en 3. Los planos anteriores no adquieren uniones al abrir.
+- [x] Corregido: el dibujo del truss se salía hasta 14 mm de sus medidas y se metía en la pieza vecina. El marco de un line array tampoco contaba al colgarlo.
+- [x] Corregido: `npm run dev` se cerraba al editar, por un fallo de TypeScript 7.0.2 con una línea de `stage-plot-humano.ts`.
+- El imán (0,60 m) y el paso mínimo entre torres (0,50 m) son valores de uso, no normas. Nada de esto comprueba cargas, anclajes ni estabilidad.
+- [ ] Los accesorios sin tipo propio (motores, eslingas, garras) no existen todavía en la biblioteca.
+- [ ] En 3D hay que acertarle a un tubo para arrastrar el truss; entre los tubos se gira la cámara.
+- Pruebas en `stage-plot-portico.test.ts` y `stage-plot-colgado.test.ts`.
+
+## T. Sonido a los dos lados (2026-12-22)
+Paso 03 de la guía de avance. Código en `stage-plot-pareja.ts`.
+
+- [x] Dos line arrays pueden recordarse como los dos lados del PA. La unión nace con «Duplicar al lado opuesto», con los sistemas de PA de la biblioteca o al elegirla en «Line array del otro lado».
+- [x] «Los cambios se aplican a»: los dos lados o solo este. Vale para montaje, cajas, altura, inclinación, medidas, ángulos y modelo. Es un solo paso al deshacer.
+- [x] Cada lado conserva la altura de su borde superior y sigue enganchado a su estructura. Si las cajas o los ángulos no sirven en un lado, no cambia ninguno.
+- [x] Si los lados tienen cajas distintas, el panel lo dice.
+- [x] El inventario cuenta cajas y no arreglos, en pantalla, hoja e impresión, en español e inglés: «RCF HDL 6-A ×10 · 2 arreglos (6 + 4 cajas) · 2 marcos de colgar». Antes 6 + 4 salía en dos renglones sin el total.
+- [x] Formato: campo opcional `parejaDe`, válido solo si es mutuo; la versión sigue en 3. Los planos anteriores no adquieren uniones al abrir.
+- Los marcos se cuentan uno por arreglo volado; no se nombra una referencia de fabricante. Los herrajes y la base de un arreglo apilado no se cuentan.
+- La posición, el giro, el nombre y la mezcla son de cada lado. Los subgraves y las cajas sueltas no se unen por lados.
+- Pruebas en `stage-plot-pareja.test.ts`.
+
+## U. Pantalla por módulos y luces (2026-12-22)
+Paso 04 de la guía de avance. Código en `stage-plot-modulos.ts` y `stage-plot-sitio.ts`.
+
+- [x] Una pantalla LED se arma con columnas, filas y la medida del módulo. El ancho y el alto salen de ahí; el fondo se escribe aparte. Las del catálogo nacen de 8 × 3 módulos genéricos de 0,50 × 0,50 m o, en una estructura, con las columnas que quepan.
+- [x] Las pantallas de planos anteriores abren iguales. «Armar por módulos» propone la cantidad más parecida y «Usar medidas libres» lo revierte.
+- [x] El inventario cuenta módulos, también en la hoja y la impresión, en español e inglés.
+- [x] Colgada, si no cabe no cambia y dice cuánto falta y dónde. Suelta, cambia y avisa con qué equipo se cruza, por qué lado y cuánto, o por dónde se sale.
+- [x] «Luces como esta en la estructura» agrega o quita copias y las reparte. Las copias no llevan canales.
+- [x] «Repartir solo las luces» usa los tramos que dejan libres la pantalla y el PA, sin moverlos.
+- [x] La revisión avisa si dos luces de la misma estructura se tocan y ofrece repartirlas. Solo mira las que están unidas a una estructura.
+- [x] Formato: campo opcional `pantalla`; la versión sigue en 3.
+- El límite de 400 módulos por pantalla es de dibujo. El espacio mínimo de 5 cm entre luces es un valor de uso, no una norma.
+- No calcula peso, resolución ni consumo, ni el giro de las cabezas móviles.
+- Pruebas en `stage-plot-modulos.test.ts`.
+
+## V. Presentación al cliente (2026-12-22)
+Paso 05 de la guía de avance. Código en `stage-plot-camaras.ts` y `stage-plot-presentacion.ts`.
+
+- [x] Botones Público, Lateral y Detalle sobre el escenario. Mientras no se guarde otra, muestran una vista sugerida. «Guardar vista en…» conserva la actual y «Volver a la sugerida» la quita.
+- [x] Las cámaras van dentro del plano: viajan con cada versión, archivo y copia en la cuenta, y admiten Deshacer.
+- [x] «Acercar a la selección» encuadra un equipo o su grupo. Orbitar y acercar siguen funcionando desde ahí.
+- [x] «Presentación para el cliente», en la sección del documento: una o dos opciones, una página por cámara, PDF y PNG, en español e inglés.
+- [x] Con dos opciones, las dos usan una sola cámara que las abarca. El ángulo sale de la primera opción que lo tenga guardado.
+- [x] Sin rejilla, rótulos, zonas de trabajo, cables, retardos, canales, consumos ni notas. Las capas ocultas siguen ocultas.
+- [x] Cada imagen lleva opción, nombre de la versión, número de revisión, estado y fecha en que se guardó. El plano sin guardar lo dice.
+- [x] Las versiones guardadas antes reciben su número de revisión según la fecha.
+- [x] Formato: campo opcional `camaras`; la versión sigue en 3.
+- Si se elimina la versión con el número más alto, la siguiente que se guarde repite ese número. La fecha las distingue.
+- Las imágenes salen en el papel elegido en «Hoja en planta» (A4 o carta).
+- Una cámara puede quedar tapada por un equipo cercano: hay que girarla antes de guardarla.
+- Pruebas en `stage-plot-camaras.test.ts`.
+
+## W. Guía técnica y cargue (2026-12-22)
+Paso 06 de la guía de avance. Código en `stage-plot-guia.ts` y `stage-plot-elevacion.ts`.
+
+- [x] Botón «Guía técnica y cargue» en la sección del documento. Abre con el plano actual y permite elegir una versión guardada.
+- [x] Planta con cotas automáticas: tarima, distancia del centro a cada PA y largo de los truss. Conserva las cotas propias y no modifica el plano.
+- [x] Elevación de frente y lateral a escala normalizada (1:50, 1:75, 1:100…), con alturas desde el piso del lugar.
+- [x] Tabla de ubicación: X desde el centro, Y desde el frente, base, altura, giro y huella.
+- [x] Lista de cargue con casillas de salida y regreso. Cuenta cajas de line array, módulos LED, micrófonos de los canales, cables del patch y respaldos del rider. También sale en CSV.
+- [x] Pendientes por confirmar: avisos altos y medios del plano, modelos, consumos, canales, patch, rigging y datos de la hoja.
+- [x] Cada página lleva revisión, estado y fecha. Un plano sin guardar lo dice e incluye la hora. Indica qué cantidades cambian frente a la revisión anterior.
+- La guía incluye todos los equipos aunque haya capas ocultas o un área de impresión.
+- La planta sale a escala ajustada; para medir con escalímetro están las elevaciones, impresas al 100 %.
+- La lista solo incluye lo que hay en el plano. El truss se cuenta por piezas dibujadas, no por tramos comerciales.
+- En inglés, los avisos del plano se resumen en un número: sus frases solo existen en español.
+- Pruebas en `stage-plot-guia.test.ts`.
+
+## X. Ensayo con un evento (2026-12-22)
+
+Recorrido completo en la portátil, sin red y con los controles de la interfaz: abrir A, construir B, guardar, comparar, aprobar y sacar presentación, guía y CSV. No hubo pedidos a la red y el plano se recuperó igual al reabrir.
+
+- [x] «Duplicar al lado opuesto» en un equipo colgado sin estructura enfrente copia su estructura con todo lo que cuelga. Antes solo daba un error.
+- [x] El PA completo en un solo lado es ahora un aviso medio (antes bajo) y aparece en los pendientes. También cubre una sola caja corrida hacia un costado. Conserva el control `pa-asimetrico`.
+- [x] La ubicación de equipos añade el grupo cuando dos estructuras repiten nombres, como «Torre izq. (Pórtico)».
+- [x] Los pendientes preguntan qué sostiene las pantallas y luces que no cuelgan de nada en el plano.
+- [x] La planta aclara que Z se mide desde la tarima; la tabla de ubicación mide desde el piso.
+- El conjunto copiado se llama «Pórtico · copia 1»; se puede renombrar.
+- La cámara Detalle encuadra a los músicos y casi no muestra la diferencia de PA entre A y B.
+- Pendiente: impresión en papel y lectura de otra persona, con la hoja 4 de `Entregables/Ensayo con un evento/`.
+
+## Y. Estructura del rostro (2026-12-24)
+Código en `stage-plot-cabeza.ts` y `stage-plot-gl-malla.ts`. Solo cambia el dibujo realista.
+
+- [x] El rabillo del ojo, el pómulo y el final de la ceja retroceden de 3 a 4,5 mm: la cara ya no parece una máscara plana.
+- [x] El borde de la mandíbula llega al mentón en una sola curva y sin costura en el centro.
+- [x] El ángulo entre el mentón y el cuello es más abierto.
+- [x] El cráneo mide unos 3 mm menos de fondo y la sien perdió el hoyuelo.
+- [x] El borde delantero de la oreja se hunde en la sien.
+- [x] En la mujer, el reborde de las cejas y el mentón son más suaves.
+- La raíz de la nariz se probó con 4,7 mm de hondo y se descartó: su sombra unía las cejas.
+- El modo clásico conserva su propia geometría.
+- Pruebas en `stage-plot-cabello.test.ts` («Profundidad del rostro»).
+
+## Z. Rostros según las referencias de Mario (2026-12-24)
+Código en `stage-plot-cabeza.ts`, `stage-plot-cabeza-pintura.ts`, `stage-plot-cabello.ts`, `stage-plot-gl-malla.ts` y `stage-plot-gl-shaders.ts`.
+
+- [x] Ojos más grandes, con iris tocado por el párpado, pestañas más marcadas y cuenca con profundidad.
+- [x] Nariz más fina, entrecejo sin sombra y cejas casi rectas.
+- [x] Quijada y mentón más angostos, con mejilla recogida bajo el pómulo.
+- [x] Oreja esculpida con hélix, concha, trago y lóbulo.
+- [x] Mujer: nacimiento del pelo redondeado y mechones sueltos en el pelo largo, recogido y cola alta.
+- [x] Luz más suave en la piel, con menos rojo en la penumbra y rebote bajo la nariz y el mentón.
+- El modo clásico conserva su propia geometría.
+
+## AA. Proporciones del rostro (2026-12-24)
+Código en `stage-plot-cabeza.ts` y `stage-plot-cabeza-pintura.ts`. Solo cambia el dibujo realista.
+
+- [x] Nariz unos 4 mm más corta en el hombre y 7 en la mujer; parte baja del rostro unos 10 y 8 mm más larga.
+- [x] La punta baja, el dorso se define y las aletas se abren un poco: de frente ya no se ve tanto la base.
+- [x] La mujer tiene cabeza propia: pómulos más angostos, boca más alta, mentón más corto y cejas casi a nivel.
+- [x] Ojos un poco más separados en los dos.
+- [x] La quijada llega al mentón sin escalón.
+- [x] Las pruebas cambian los «tercios iguales» por la proporción medida en jóvenes de Cali.
+- La nariz sigue más angosta que el promedio del estudio, por estilo.
+- El cabello no cambió y el modo clásico conserva su propia geometría.
+
+## AB. Cabello por mechones grandes (2026-12-24)
+Código en `stage-plot-cabello.ts` y `stage-plot-cabeza.ts`. Solo cambia el dibujo realista; los rostros no se tocaron.
+
+- [x] Corto y ondulado: raya sobre la ceja, un lado largo que cruza la frente y otro corto.
+- [x] Largo: raya casi al centro, caída detrás de la oreja y melena en mechones.
+- [x] Recogido: raya de lado, volumen y moño enrollado. Cola alta: mechones hasta la punta.
+- [x] Rizado: rizos grandes sobre los pequeños.
+- [x] Mechones de la sien con cuerpo, sin esquinas.
+- La figura con pelo corto conserva su altura.
+- Rapado, gorros y modo clásico no cambian.
+
+## AC. Afro, trenzas y rizos definidos (2026-12-24)
+Tres peinados nuevos en «Apariencia del músico». Los anteriores no cambian.
+
+- [x] Afro: silueta redonda y porosa, con rizos cerrados.
+- [x] Trenzas pegadas: once, de la frente a la nuca, con cuero cabelludo a la vista y puntas sueltas.
+- [x] Rizos definidos: tirabuzones por capas, cortos adelante.
+- [x] Con gorra o sombrero asoman las puntas de las trenzas, los tirabuzones y el afro por detrás.
+- El modo clásico los muestra simplificados: las trenzas se ven como pelo corto con vetas.
+- Un plano que use estos peinados no abre en una versión anterior de la app.
+
+## AD. Nariz romana, rasgos para elegir y quijada (2026-12-24)
+- [x] La nariz es una sola superficie: puente recto desde la frente, punta definida, aletas recogidas y sombras difuminadas.
+- [x] Mejilla recta del pómulo al mentón; quijada y mentón más finos, sobre todo en la mujer.
+- [x] En «Apariencia del músico»: nariz (romana, fina, ancha, aguileña, respingada), labios (medios, finos, gruesos) y ojos (almendrados, redondos, rasgados, caídos).
+- La nariz y la quijada cambian también en los músicos de planos ya guardados. Los labios medios y los ojos almendrados conservan su forma; la boca femenina es un poco más angosta.
+- El modo clásico muestra los rasgos simplificados.
+- Un plano que use estos rasgos no abre en una versión anterior de la app.
+
+## AE. Rostros esculpidos (2026-12-24)
+- [x] La cara ya no sale de fórmulas: son dos cabezas esculpidas en Blender, hombre y mujer, con párpados, aletas, labios y quijada reales.
+- [x] Base: «Human Base Meshes» de Blender Studio (Dan Ulrich, CC0), ajustada a las láminas de Mario. Los scripts están en `scripts/rostro/`.
+- [x] Las opciones de nariz, labios, ojos y rostro, y los gestos, deforman esa escultura.
+- [x] Sin bolsas bajo los ojos ni reflejos en las narinas; sombras de nariz y quijada difuminadas.
+- La cara cambia en los músicos de planos ya guardados. Los peinados, los campos del plano y el modo clásico no cambian.
+- Las pruebas de proporciones se ajustaron a la cara nueva: nariz más fina que la distancia entre lagrimales y algo más saliente.
+
+## AF. Rostros afinados con referencias de Pinterest (2026-12-24)
+- [x] Las cinco narices se distinguen de perfil: romana recta, fina, ancha corta, aguileña con caballete y respingada con la punta arriba.
+- [x] Paredes de la nariz definidas y surco suave junto a las aletas.
+- [x] Mirada más serena: ojos menos abiertos, iris más pequeño, párpado y pliegue más marcados.
+- [x] Cejas más bajas y con más cuerpo; pómulo y mejilla definidos.
+- La cara cambia en los músicos de planos ya guardados. Los peinados y los campos del plano no cambian.
+- La prueba de la cara base usa la nueva abertura de los ojos. Las demás medidas no se aflojaron.
+
+## AG. Cabeza propia para la mujer (2026-12-24)
+- [x] Frente más vertical y redonda; arco de la ceja y entrecejo sin saliente.
+- [x] Quijada en óvalo, mentón pequeño y redondo, mejilla sin hueco.
+- [x] Cuello más delgado, que sigue llenando la camisa en la base.
+- [x] La malla de la cabeza del hombre es idéntica a la anterior en 176 combinaciones de rostro, cabello y gesto.
+- La cara cambia en las mujeres de planos ya guardados. Los campos del plano no cambian.
+- Prueba nueva: diferencias de frente, quijada, mentón y cuello entre mujer y hombre.
+- Prueba ajustada: el borde de la quijada de la mujer puede subir en V desde 30 mm del centro (antes desde 35 mm), porque su mentón es más angosto. El hombre conserva el límite.
+- Guiones: `scripts/rostro/esculpe.py` (paso 5) y `scripts/rostro/datos.py` (cuello).
+
+## AH. Labios y gestos (2026-12-24)
+- [x] Labios con volumen: centro y dos lados arriba, dos almohadillas abajo y hoyuelo en la comisura.
+- [x] Al sonreír sube la mejilla, se entrecierra el párpado de abajo y se marca el surco junto a la boca.
+- [x] Al cantar baja la mandíbula, la mejilla se estira y el pómulo queda más marcado.
+- [x] Sin la rayita vertical bajo la comisura ni el escalón al lado del mentón; ambos venían de antes.
+- Son gestos fijos según el músico y la expresión elegida. No hay animación.
+- La cara cambia en los músicos de planos ya guardados. Los campos del plano no cambian.
+- Prueba nueva: volumen de la comisura y movimiento de mejilla, párpado y mandíbula, en hombre y mujer.
+- Prueba ajustada: la distancia del labio de arriba a la nariz se mide con el borde real del labio, no con una suma aproximada. El límite de 4 mm es el mismo.
+
+## AI. Piel por zonas (2026-12-24)
+- [x] Sin manchas oscuras en la mejilla ni tras la quijada: la luz se promedia en un tramo mayor en esa zona. La forma no cambia.
+- [x] Frente más dorada, mejilla y centro más rosados, quijada más fría (más en el hombre).
+- El color de la piel cambia en los músicos de planos ya guardados.
+- Prueba nueva: diferencia de color entre frente, mejilla y quijada, y giro de la luz menor de 3° entre puntos vecinos de la mejilla.
+
+## AJ. Orejas (2026-12-24)
+- [x] Concha más pequeña, pliegue interior en Y, trago y lóbulo lleno. Antes era un anillo con un disco oscuro.
+- [x] Cerrado el agujerito del centro y suavizado el borde dentado.
+- El tamaño y la posición de la oreja no cambian.
+- Prueba nueva: centro cerrado y relieve de pliegue, surco y borde, en hombre y mujer.
+
+## AK. Quijada y cuello (2026-12-24)
+- Auditoría: el largo era normal (47 mm del mentón a la camisa); el cuello era muy delgado y por eso se veía largo.
+- [x] Ancho en la base: mujer de 87 a 97 mm, hombre de 106 a 114 mm.
+- [x] Borde de la camisa levantado 1 cm, que rodea el cuello. La piel no asoma por delante de la tela.
+- [x] Sin el corte junto al mentón de la mujer ni las manchas bajo la quijada del hombre.
+- El rostro del hombre no cambia (menos de 0,1 mm). En la mujer solo cambia el ángulo trasero de la quijada, hasta 2,2 mm.
+- Prueba nueva: ancho del cuello, pliegues por detrás y piel por dentro de la camisa, en hombre y mujer.
+- Prueba ajustada: el salto entre puntos del cuello bajo la oreja pasa de 1,3 a 1,4 mm, porque el cuello es más ancho.
+- Guion: `scripts/rostro/datos.py`. Camisa: `frontend/stage-plot-humano.ts`.
+
+## AL. Hombros y mangas (2026-12-24)
+- [x] Los hombros caen desde el cuello: quedan 38 mm por debajo del borde de la camisa (antes 16 mm).
+- [x] Manga más delgada: radio en el hombro de 75 a 65 mm (hombre) y 60 mm (mujer). El codo ya no se ve más ancho que el brazo.
+- [x] Sin el destello blanco de la correa del acordeón: el cuero es más mate (también en guitarra y bajo).
+- El rostro, las manos y la posición de los brazos no cambian.
+- Prueba nueva: caída del hombro y ancho del codo, en hombre y mujer.
+- Prueba ajustada: el espacio registrado de 12 músicos en `catalogo3d.test.ts` baja entre 0,2 y 2,2 cm de ancho. En la guacharaca también baja 0,4 cm de fondo.
+- Código: `frontend/stage-plot-humano.ts` y `frontend/stage-plot-gl-malla.ts`.
+
+## AM. Escenario estirado al cambiar el tamaño de la ventana (2026-12-24)
+
+- Causa: el navegador estiraba la imagen anterior hasta que llegaba la del tamaño nuevo.
+- [x] La imagen anterior conserva su proporción (`object-fit: contain`) en el escenario y en el detalle del instrumento.
+- [x] Prueba nueva: `tests/unit/stage-plot-proporcion-lienzo.test.ts`.
+- Cuerpo completo medido en un músico de 1,75 m: 7,6 cabezas de alto, codo a 1,10 m, hombros de 49 cm (hombre) y 45 cm (mujer). No se cambió.
+
+## AN. Orquesta, manos y niveles de detalle (2026-12-25)
+
+- [x] Manos espejadas corregidas en 13 de 24 tipos; las baquetas salen hacia el golpe.
+- [x] Siete instrumentos nuevos con músico: violín, viola, violonchelo, contrabajo, guitarra clásica, clarinete y flauta. Conjunto y escenario «Cuarteto de cuerdas».
+- [x] Teclado sentado, con banqueta y pedal. Congas, percusión y bongó bajan con el músico sentado.
+- [x] Trípodes con patas redondas.
+- [x] Niveles de detalle por tamaño en pantalla y descarte de lo que queda fuera de cámara.
+- [x] Pantalones de Jazz y Rock y falda de Vallenato más claros. El reparto evita camisas que se confunden con la madera.
+- [ ] Primera carga: preparar los modelos en segundo plano.
+- [ ] Piernas del tecladista sentado: quedan en sombra.
+- Pruebas: 2.299 en verde. Informe en `Revisiones/Auditoría músicos 3D 2026-12-25/INFORME.md`.
+- Código: `stage-plot-orquesta.ts`, `stage-plot-luteria.ts`, `stage-plot-gl-niveles.ts`, `stage-plot-gl.ts`, `stage-plot-equipo.ts`, `stage-plot-poses.ts`, `stage-plot-reparto.ts`.
+
+## Músicos 3D: personas modeladas (25 de diciembre de 2026)
+
+- [x] Los 31 tipos con músico usan personas modeladas, en la app y en la versión portátil.
+- [x] Pandereta y maracas en lugar de los dos bloques de percusión menor.
+- [x] Correa plana del saxofón, chaleco abotonado, visera, hebillas, ojos, gesto y telas corregidos.
+- [x] El reparto automático evita camisas que se confunden con el instrumento.
+- [x] Codos de viola y flauta a 34 cm o menos del centro del pecho (33,7 y 32,8), sin cruces con 12 vestuarios y nueve estaturas en la viola. Una prueba los vigila en hombre y mujer.
+- [x] 2.352 pruebas pasan.
+- [x] Las yemas se apoyan en la superficie del instrumento: de 19 en el aire y 104 hundidas a 1 y 0, de 310.
+- [x] Fisonomía propia por persona; la ropa ya no cambia la cara. Coronilla del cabello largo sin parche.
+- [ ] Gestos más vivos.
+- [ ] Postura en la tarjeta gráfica, instancias y animación.
+- [ ] Llevar los músicos nuevos al banco 3D y a la ficha portátiles.

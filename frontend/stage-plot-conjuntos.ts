@@ -1,6 +1,6 @@
 import { alturaParalInicial, arregloDeModelo, medidasDBR12, medidasDeFabricante } from "./stage-plot-marcas.ts";
 import { aplicarArreglo, arregloInicial, type MontajeArreglo } from "./stage-plot-line-array.ts";
-import { MAX_CANAL, elementoNuevo, planoNuevo, type Elemento, type Plano, type Tipo } from "./stage-plot-modelo.ts";
+import { MAX_CANAL, elementoNuevo, planoNuevo, type Apariencia, type Elemento, type Plano, type Tipo } from "./stage-plot-modelo.ts";
 
 /** Una pieza de un conjunto, relativa a su ancla: dx a la derecha vista desde el público, dy hacia el fondo. */
 export interface PiezaConjunto {
@@ -12,9 +12,45 @@ export interface PiezaConjunto {
   etiqueta?: string;
   modelo?: string;
   musico?: boolean;
+  /** Camisa y pantalón del músico, solo en piezas que lo muestran. */
+  ropa?: Ropa;
+  /** Rostro, cabello y corte: cada músico de un escenario es una persona distinta. */
+  persona?: Apariencia;
   /** Señales que entran a la consola; cada una toma el siguiente canal libre. */
   senales?: string[];
 }
+
+type Ropa = readonly [camisa: string, pantalon: string];
+/** Un color por músico. Todos contrastan al menos 2 a 1 con el fondo y la tarima del visor, y se apartan del color de su instrumento. */
+const ropa = {
+  crema: ["#d3c6a6", "#8597ad"], arena: ["#ada189", "#8395ad"], salvia: ["#9ea98a", "#aa9b7e"], celeste: ["#86a5ba", "#aa9b7e"],
+  blanco: ["#e6e2d8", "#969ea9"], guayaba: ["#e6e2d8", "#aa9b7e"], lila: ["#a894b6", "#959da7"], turquesa: ["#7faea6", "#b8aa8c"],
+  coral: ["#bb7a66", "#959da7"], rosa: ["#a98a8c", "#8395ad"], ladrillo: ["#a65a4c", "#959da7"], cielo: ["#b3c1ca", "#929cab"], marfil: ["#e4dcc8", "#8395ad"],
+  indigo: ["#5f78a8", "#ece4d0"], aguamarina: ["#a9d3cb", "#b8aa8c"], olivo: ["#9ea98a", "#c4b696"],
+} as const satisfies Record<string, Ropa>;
+
+const personas = {
+  cantante: { piel: "trigueña", cabello: "ondulado", colorCabello: "castaño", rostro: "cuadrado", barba: "barba corta", corte: "chaleco", zapatos: "#5b3a24" },
+  cantanteVallenato: { piel: "trigueña", cabello: "corto", colorCabello: "negro", rostro: "cuadrado", ojos: "rasgados", gorro: "sombrero vueltiao", corte: "guayabera", zapatos: "#5b3a24" },
+  cantante2: { silueta: "mujer", piel: "morena", cabello: "rizos definidos", colorCabello: "castaño", rostro: "ovalado", labios: "gruesos", nariz: "fina", prenda: "vestido", tela: "flores", zapatos: "#efe9dc" },
+  guitarrista: { piel: "clara", cabello: "largo", colorCabello: "castaño claro", rostro: "fino", nariz: "aguileña", labios: "finos", barba: "barba corta", corte: "chaqueta", zapatos: "#e6e3dc" },
+  bajista: { piel: "oscura", cabello: "afro", colorCabello: "negro", rostro: "redondo", nariz: "ancha", labios: "gruesos", corte: "camisa", tela: "cuadros", zapatos: "#9a6a3a" },
+  tecladista: { silueta: "mujer", piel: "clara", cabello: "cola alta", colorCabello: "rojizo", rostro: "fino", nariz: "respingada", gafas: true, corte: "camisa", tela: "flores", zapatos: "#e6e3dc" },
+  baterista: { piel: "media", cabello: "rapado", colorCabello: "castaño", rostro: "cuadrado", nariz: "ancha", ojos: "caídos", barba: "candado", corte: "camiseta", tela: "rayas", zapatos: "#8e1f24" },
+  conguero: { piel: "oscura", cabello: "trenzas", colorCabello: "negro", rostro: "ovalado", nariz: "ancha", labios: "gruesos", corte: "guayabera", zapatos: "#5b3a24" },
+  timbalero: { piel: "morena", cabello: "corto", colorCabello: "negro", rostro: "redondo", gorro: "boina", barba: "bigote", corte: "camisa", zapatos: "#5b3a24" },
+  bongosero: { piel: "trigueña", cabello: "rizado", colorCabello: "castaño", rostro: "fino", corte: "camiseta", tela: "rayas", zapatos: "#e6e3dc" },
+  trompetista: { piel: "clara", cabello: "corto", colorCabello: "canoso", rostro: "cuadrado", ojos: "caídos", labios: "finos", barba: "barba corta", corte: "chaleco", zapatos: "#5b3a24" },
+  trombonista: { piel: "morena", cabello: "sin cabello", colorCabello: "negro", rostro: "cuadrado", labios: "gruesos", gafas: true, barba: "candado", corte: "elegante", zapatos: "#5b3a24" },
+  saxofonista: { piel: "morena", cabello: "corto", colorCabello: "negro", gorro: "sombrero de ala", rostro: "cuadrado", barba: "candado", corte: "chaleco", zapatos: "#5b3a24" },
+  violinista: { silueta: "mujer", piel: "trigueña", cabello: "largo", colorCabello: "castaño", rostro: "ovalado", nariz: "fina", corte: "elegante", zapatos: "#5b3a24" },
+  violinista2: { piel: "clara", cabello: "ondulado", colorCabello: "castaño claro", rostro: "fino", ojos: "caídos", gafas: true, corte: "chaleco", zapatos: "#9a6a3a" },
+  violista: { silueta: "mujer", piel: "oscura", cabello: "rizos definidos", colorCabello: "negro", rostro: "redondo", labios: "gruesos", corte: "camisa", zapatos: "#e6e3dc" },
+  violonchelista: { piel: "morena", cabello: "corto", colorCabello: "canoso", rostro: "cuadrado", nariz: "aguileña", barba: "barba corta", corte: "camisa", zapatos: "#5b3a24" },
+  acordeonero: { piel: "trigueña", cabello: "corto", colorCabello: "canoso", gorro: "sombrero vueltiao", rostro: "redondo", barba: "bigote", corte: "guayabera", zapatos: "#9a6a3a" },
+  cajero: { piel: "oscura", cabello: "rapado", colorCabello: "negro", rostro: "ovalado", labios: "gruesos", corte: "guayabera", tela: "flores", zapatos: "#e6e3dc" },
+  guacharaquero: { piel: "morena", cabello: "ondulado", colorCabello: "negro", rostro: "fino", nariz: "aguileña", corte: "camisa", tela: "rayas", zapatos: "#5b3a24" },
+} as const satisfies Record<string, Apariencia>;
 
 export interface Conjunto {
   id: string;
@@ -29,31 +65,31 @@ const monitor = (dx = 0, dy = -0.85, etiqueta?: string): PiezaConjunto => ({ tip
 
 export const conjuntos: Conjunto[] = [
   { id: "cantante", nombre: "Cantante", descripcion: "Micrófono de voz con base y monitor de piso.", piezas: [
-    { tipo: "voz", dx: 0, dy: 0, etiqueta: "Voz", modelo: "Shure SM58", senales: ["Voz"] },
+    { tipo: "voz", dx: 0, dy: 0, etiqueta: "Voz", modelo: "Shure SM58", persona: personas.cantante, ropa: ropa.blanco, senales: ["Voz"] },
     monitor(0, -0.75, "Monitor voz"),
   ] },
   { id: "guitarrista", nombre: "Guitarrista", descripcion: "Guitarra con músico, amplificador con su micrófono y monitor.", piezas: [
-    { tipo: "guitarra", dx: 0, dy: 0, musico: true, etiqueta: "Guitarra", modelo: "Yamaha Pacifica PAC112V" },
+    { tipo: "guitarra", dx: 0, dy: 0, musico: true, persona: personas.guitarrista, ropa: ropa.arena, etiqueta: "Guitarra", modelo: "Yamaha Pacifica PAC112V" },
     { tipo: "ampliGuitarra", dx: 0.1, dy: 1.05, etiqueta: "Amplificador de guitarra" },
     { tipo: "micInstrumento", dx: 0.1, dy: 0.62, giro: 180, etiqueta: "Mic. amplificador", modelo: "Sennheiser e 609 silver", senales: ["Guitarra"] },
     monitor(0, -0.85, "Monitor guitarra"),
   ] },
   { id: "bajista", nombre: "Bajista", descripcion: "Bajo con músico, cabezote sobre gabinete, caja DI y monitor.", piezas: [
-    { tipo: "bajo", dx: 0, dy: 0, musico: true, etiqueta: "Bajo", modelo: "Yamaha TRBX304" },
+    { tipo: "bajo", dx: 0, dy: 0, musico: true, persona: personas.bajista, ropa: ropa.salvia, etiqueta: "Bajo", modelo: "Yamaha TRBX304" },
     { tipo: "gabineteBajo", dx: 0, dy: 1.05, etiqueta: "Gabinete de bajo" },
     { tipo: "cabezoteBajo", dx: 0, dy: 1.05, z: 1.22, etiqueta: "Cabezote de bajo" },
     { tipo: "di", dx: 0.45, dy: 0.6, etiqueta: "DI bajo", senales: ["Bajo DI"] },
     monitor(0, -0.85, "Monitor bajo"),
   ] },
   { id: "tecladista", nombre: "Tecladista", descripcion: "Teclado con músico, pedal sustain, DI estéreo y monitor.", piezas: [
-    { tipo: "teclado", dx: 0, dy: 0, musico: true, etiqueta: "Teclado" },
+    { tipo: "teclado", dx: 0, dy: 0, musico: true, persona: personas.tecladista, ropa: ropa.lila, etiqueta: "Teclado" },
     { tipo: "pedalSustain", dx: 0.15, dy: 0.15, etiqueta: "Pedal sustain" },
     { tipo: "di", dx: -0.85, dy: 0.25, etiqueta: "DI teclado", senales: ["Teclado L", "Teclado R"] },
     monitor(0, -0.95, "Monitor teclado"),
   ] },
   { id: "baterista", nombre: "Batería con micrófonos", descripcion: "Batería con músico sobre alfombra, micrófonos de bombo, redoblante y aéreos, y monitor.", piezas: [
     { tipo: "alfombra", dx: 0, dy: 0, etiqueta: "Alfombra de batería" },
-    { tipo: "bateria", dx: 0, dy: 0, musico: true, etiqueta: "Batería" },
+    { tipo: "bateria", dx: 0, dy: 0, musico: true, persona: personas.baterista, ropa: ropa.rosa, etiqueta: "Batería" },
     { tipo: "micJirafaCorta", dx: -0.05, dy: -0.95, etiqueta: "Mic. bombo", modelo: "AKG D112 MkII", senales: ["Bombo"] },
     { tipo: "micInstrumento", dx: -0.95, dy: -0.6, giro: 40, etiqueta: "Mic. redoblante", modelo: "Shure SM57", senales: ["Redoblante"] },
     { tipo: "micAereo", dx: -0.85, dy: 0.65, giro: -30, etiqueta: "Aéreo izq.", modelo: "Shure SM81", senales: ["Aéreo L"] },
@@ -61,36 +97,47 @@ export const conjuntos: Conjunto[] = [
     monitor(1.37, 0.2, "Monitor batería"),
   ] },
   { id: "percusion-latina", nombre: "Percusión latina", descripcion: "Congas con músico, timbales y bongó con sus micrófonos y monitor.", piezas: [
-    { tipo: "congas", dx: 0, dy: 0, musico: true, etiqueta: "Congas" },
+    { tipo: "congas", dx: 0, dy: 0, musico: true, persona: personas.conguero, ropa: ropa.crema, etiqueta: "Congas" },
     { tipo: "micInstrumento", dx: 0, dy: -0.75, giro: 0, etiqueta: "Mic. congas", modelo: "Shure SM57", senales: ["Congas"] },
-    { tipo: "timbales", dx: 1.35, dy: 0.1, etiqueta: "Timbales" },
+    { tipo: "timbales", dx: 1.35, dy: 0.1, musico: true, persona: personas.timbalero, ropa: ropa.ladrillo, etiqueta: "Timbales" },
     { tipo: "micInstrumento", dx: 1.35, dy: -0.65, etiqueta: "Mic. timbales", modelo: "Shure SM57", senales: ["Timbales"] },
-    { tipo: "bongo", dx: -1.1, dy: 0.1, etiqueta: "Bongó" },
+    { tipo: "bongo", dx: -1.1, dy: 0.1, musico: true, persona: personas.bongosero, ropa: ropa.celeste, etiqueta: "Bongó" },
     { tipo: "micInstrumento", dx: -1.1, dy: -0.55, etiqueta: "Mic. bongó", modelo: "Shure SM57", senales: ["Bongó"] },
     monitor(0, -1.45, "Monitor percusión"),
   ] },
   { id: "saxofonista", nombre: "Saxofonista", descripcion: "Saxofonista con micrófono de pinza y monitor.", piezas: [
-    { tipo: "saxofonista", dx: 0, dy: 0, etiqueta: "Saxofonista" },
+    { tipo: "saxofonista", dx: 0, dy: 0, persona: personas.saxofonista, ropa: ropa.cielo, etiqueta: "Saxofonista" },
     // Pinza en el borde trasero de la campana del saxo alto; el cuello de ganso queda sobre la boca.
     { tipo: "micPinza", dx: -0.20, dy: -0.36, z: 1.334, etiqueta: "Mic. saxo", modelo: "Shure BETA 98H/C", senales: ["Saxofón"] },
     monitor(0, -0.95, "Monitor saxo"),
   ] },
   { id: "vientos", nombre: "Trompeta y trombón", descripcion: "Trompeta y trombón con músico o atril, micrófonos y monitor compartido.", piezas: [
-    { tipo: "trompeta", dx: -0.5, dy: 0, musico: true, etiqueta: "Trompeta", modelo: "Yamaha YTR-2330" },
-    { tipo: "micInstrumento", dx: -0.5, dy: -0.75, etiqueta: "Mic. trompeta", modelo: "Shure SM57", senales: ["Trompeta"] },
-    { tipo: "trombon", dx: 0.55, dy: 0, etiqueta: "Trombón" },
-    { tipo: "micInstrumento", dx: 0.55, dy: -0.75, etiqueta: "Mic. trombón", modelo: "Shure SM57", senales: ["Trombón"] },
+    { tipo: "trompeta", dx: 0.55, dy: 0, musico: true, persona: personas.trompetista, ropa: ropa.cielo, etiqueta: "Trompeta", modelo: "Yamaha YTR-2330" },
+    { tipo: "micInstrumento", dx: 0.55, dy: -0.75, etiqueta: "Mic. trompeta", modelo: "Shure SM57", senales: ["Trompeta"] },
+    { tipo: "trombon", dx: -0.55, dy: 0, musico: true, persona: personas.trombonista, ropa: ropa.indigo, etiqueta: "Trombón" },
+    { tipo: "micInstrumento", dx: -0.55, dy: -0.75, etiqueta: "Mic. trombón", modelo: "Shure SM57", senales: ["Trombón"] },
     monitor(0, -1.4, "Monitor vientos"),
   ] },
+  { id: "cuarteto-cuerdas", nombre: "Cuarteto de cuerdas", descripcion: "Dos violines, viola y violonchelo en semicírculo, con un micrófono para cada uno y monitor compartido.", piezas: [
+    { tipo: "violin", dx: -1.45, dy: -0.35, giro: 42, musico: true, persona: personas.violinista, ropa: ropa.celeste, etiqueta: "Violín 1" },
+    { tipo: "micInstrumento", dx: -0.85, dy: -1.02, giro: 222, etiqueta: "Mic. violín 1", senales: ["Violín 1"] },
+    { tipo: "violin", dx: -0.55, dy: 0.45, giro: 15, musico: true, persona: personas.violinista2, ropa: ropa.marfil, etiqueta: "Violín 2" },
+    { tipo: "micInstrumento", dx: -0.32, dy: -0.42, giro: 195, etiqueta: "Mic. violín 2", senales: ["Violín 2"] },
+    { tipo: "viola", dx: 0.55, dy: 0.45, giro: -15, musico: true, persona: personas.violista, ropa: ropa.lila, etiqueta: "Viola" },
+    { tipo: "micInstrumento", dx: 0.32, dy: -0.42, giro: 165, etiqueta: "Mic. viola", senales: ["Viola"] },
+    { tipo: "violonchelo", dx: 1.5, dy: -0.25, giro: -38, musico: true, persona: personas.violonchelista, ropa: ropa.olivo, etiqueta: "Violonchelo" },
+    { tipo: "micInstrumento", dx: 0.86, dy: -1.07, giro: 142, etiqueta: "Mic. violonchelo", senales: ["Violonchelo"] },
+    monitor(0, -1.45, "Monitor cuarteto"),
+  ] },
   { id: "acordeonero", nombre: "Acordeonero", descripcion: "Acordeón con músico que canta: micrófono de voz y monitor.", piezas: [
-    { tipo: "acordeon", dx: 0, dy: 0, musico: true, etiqueta: "Acordeón", modelo: "HOHNER Corona III", senales: ["Acordeón"] },
+    { tipo: "acordeon", dx: 0, dy: 0, musico: true, persona: personas.acordeonero, ropa: ropa.celeste, etiqueta: "Acordeón", modelo: "HOHNER Corona III", senales: ["Acordeón"] },
     { tipo: "voz", dx: 0, dy: -0.62, etiqueta: "Voz acordeonero", modelo: "Shure SM58", musico: false, senales: ["Voz acordeonero"] },
     monitor(0, -1.15, "Monitor acordeón"),
   ] },
   { id: "caja-guacharaca", nombre: "Caja y guacharaca", descripcion: "Caja vallenata y guacharaca con sus micrófonos y monitor.", piezas: [
-    { tipo: "cajaVallenata", dx: -0.45, dy: 0, etiqueta: "Caja vallenata" },
+    { tipo: "cajaVallenata", dx: -0.45, dy: 0, musico: true, persona: personas.cajero, ropa: ropa.coral, etiqueta: "Caja vallenata" },
     { tipo: "micJirafaCorta", dx: -0.45, dy: -0.5, etiqueta: "Mic. caja", modelo: "Shure BETA 52A", senales: ["Caja vallenata"] },
-    { tipo: "guacharaca", dx: 0.5, dy: 0, etiqueta: "Guacharaca" },
+    { tipo: "guacharaca", dx: 0.5, dy: 0, musico: true, persona: personas.guacharaquero, ropa: ropa.aguamarina, etiqueta: "Guacharaca" },
     { tipo: "micInstrumento", dx: 0.5, dy: -0.7, etiqueta: "Mic. guacharaca", modelo: "Shure SM57", senales: ["Guacharaca"] },
     monitor(0, -1.35, "Monitor caja y guacharaca"),
   ] },
@@ -148,6 +195,7 @@ export function crearConjunto(conjunto: Conjunto, plano: Plano, x: number, y: nu
     if (p.etiqueta) e.etiqueta = p.etiqueta;
     if (p.modelo) e.modeloComercial = p.modelo;
     if (p.musico !== undefined) e.musico = { visible: p.musico };
+    if (p.ropa) e.musico = { ...(e.musico ?? { visible: true }), apariencia: { ...p.persona, camisa: p.ropa[0], pantalon: p.ropa[1] } };
     e.grupo = grupo;
     for (const senal of p.senales ?? []) {
       const numero = canal();
@@ -210,7 +258,7 @@ export function crearSistemaPA(sistema: SistemaPA, plano: Plano): Elemento[] {
   const y = Math.min(plano.fondo / 2, sub.fondo / 2 + 0.1), piso = afuera ? 0 - plano.alturaEscenario : 0;
   const grupo = nombreDeGrupoLibre(plano, sistema.nombre), tres = (n: number) => Math.round(n * 1000) / 1000;
   const x = tres(afuera ? -(separacion + ancho / 2) : Math.min(plano.ancho / 2, ancho / 2 + 0.1));
-  return ([["izq.", x], ["der.", plano.ancho - x]] as const).flatMap(([lado, px]) => {
+  const equipos = ([["izq.", x], ["der.", plano.ancho - x]] as const).flatMap(([lado, px]) => {
     const comun = { grupo };
     const subs = Array.from({ length: sistema.subs }, (_, i): Elemento => ({ ...elementoNuevo("sub", tres(px), tres(y)), ...sub, ...comun,
       z: tres(piso + i * sub.alto), modeloComercial: sistema.sub, rol: "subs", etiqueta: `Sub ${lado}${sistema.subs > 1 ? " " + (i + 1) : ""}` }));
@@ -223,6 +271,9 @@ export function crearSistemaPA(sistema: SistemaPA, plano: Plano): Elemento[] {
     } else Object.assign(principal, caja, { z: cima });
     return [...subs, principal];
   });
+  const [izquierda, derecha] = equipos.filter(e => e.arreglo);
+  if (izquierda && derecha) Object.assign(izquierda, { parejaDe: derecha.id }), Object.assign(derecha, { parejaDe: izquierda.id });
+  return equipos;
 }
 
 export interface Escenario {
@@ -233,41 +284,45 @@ export interface Escenario {
   fondo: number;
   altura: number;
   notas: string;
-  ubicaciones: { conjunto: string; x: number; y: number; giro?: number }[];
+  ubicaciones: { conjunto: string; x: number; y: number; giro?: number; ropa?: Ropa; persona?: Apariencia }[];
   pa: "sub" | "dbr12";
 }
 
 export const escenarios: Escenario[] = [
-  { id: "vallenato", nombre: "Conjunto vallenato", descripcion: "Acordeón al centro, cantante, caja, guacharaca y bajo. 6 × 4 m.",
+  { id: "vallenato", nombre: "Conjunto vallenato", descripcion: "Acordeón y cantante al frente, caja, guacharaca y bajo. 6 × 4 m.",
     ancho: 6, fondo: 4, altura: 0.6, pa: "sub", notas: "Conjunto vallenato tradicional con bajo. Confirmar si el acordeonero canta.",
     ubicaciones: [
-      { conjunto: "cantante", x: 3, y: 1.3 },
-      { conjunto: "acordeonero", x: 1.75, y: 1.9, giro: -10 },
+      { conjunto: "cantante", x: 2.65, y: 1.3, ropa: ropa.guayaba, persona: personas.cantanteVallenato },
+      { conjunto: "acordeonero", x: 1.5, y: 1.9, giro: -10 },
       { conjunto: "caja-guacharaca", x: 3.6, y: 2.85 },
-      { conjunto: "bajista", x: 4.85, y: 1.95, giro: 12 },
+      { conjunto: "bajista", x: 5.1, y: 1.95, giro: 12 },
     ] },
   { id: "banda-5", nombre: "Banda de cinco", descripcion: "Batería al fondo, bajo, guitarra, teclado y voz al frente. 8 × 5 m.",
     ancho: 8, fondo: 5, altura: 0.65, pa: "sub", notas: "Formato de banda de rock o pop. Ajustar la batería a la tarima disponible.",
     ubicaciones: [
-      { conjunto: "baterista", x: 4, y: 3.7 },
-      { conjunto: "bajista", x: 6.1, y: 2.45, giro: 10 },
-      { conjunto: "guitarrista", x: 1.9, y: 2.45, giro: -10 },
+      { conjunto: "baterista", x: 4.25, y: 3.7 },
+      { conjunto: "bajista", x: 6.25, y: 2.45, giro: 10 },
+      { conjunto: "guitarrista", x: 2.35, y: 2.45, giro: -10 },
       { conjunto: "tecladista", x: 1.05, y: 4.15, giro: -15 },
-      { conjunto: "cantante", x: 4, y: 1.35 },
+      { conjunto: "cantante", x: 3.45, y: 1.35 },
     ] },
   { id: "salsa", nombre: "Orquesta de salsa", descripcion: "Percusión al fondo, bajo y piano, vientos a la derecha y dos voces al frente. 10 × 6 m.",
     ancho: 10, fondo: 6, altura: 0.65, pa: "sub", notas: "Orquesta de salsa base. Sumar trompetas o trombones según la nómina.",
     ubicaciones: [
       { conjunto: "percusion-latina", x: 4.6, y: 4.55 },
-      { conjunto: "bajista", x: 7.6, y: 4.35 },
+      { conjunto: "bajista", x: 7.05, y: 4.45 },
       { conjunto: "tecladista", x: 1.8, y: 4.3, giro: -12 },
-      { conjunto: "vientos", x: 7.9, y: 2.4, giro: 15 },
-      { conjunto: "cantante", x: 3.8, y: 1.35 },
-      { conjunto: "cantante", x: 5.6, y: 1.35 },
+      // A 2,95 m las piernas del trombonista salen de la franja más iluminada de la tarima.
+      { conjunto: "vientos", x: 8.35, y: 2.95, giro: -50 },
+      { conjunto: "cantante", x: 4.05, y: 1.35 },
+      { conjunto: "cantante", x: 5.3, y: 1.35, ropa: ropa.turquesa, persona: personas.cantante2 },
     ] },
   { id: "saxo-pista", nombre: "Saxofonista con pista", descripcion: "Saxofonista al centro con monitor y dos Yamaha DBR12 en paral. 4 × 3 m.",
     ancho: 4, fondo: 3, altura: 0.4, pa: "dbr12", notas: "Pista desde computador o celular por DI estéreo. Confirmar el punto de energía.",
     ubicaciones: [{ conjunto: "saxofonista", x: 2, y: 1.6 }] },
+  { id: "camara", nombre: "Cuarteto de cuerdas", descripcion: "Dos violines, viola y violonchelo en semicírculo. 6 × 4 m.",
+    ancho: 6, fondo: 4, altura: 0.4, pa: "dbr12", notas: "Formato de cámara. Confirmar atriles, sillas y si la sala necesita refuerzo.",
+    ubicaciones: [{ conjunto: "cuarteto-cuerdas", x: 3, y: 2.3 }] },
   { id: "trio-acustico", nombre: "Trío acústico", descripcion: "Guitarra, voz y percusión menor en formato íntimo. 5 × 3 m.",
     ancho: 5, fondo: 3, altura: 0.4, pa: "dbr12", notas: "Formato acústico. La guitarra puede ir por DI en lugar de amplificador.",
     ubicaciones: [
@@ -283,7 +338,8 @@ export function planoDeEscenario(escenario: Escenario): Plano {
     alturaEscenario: escenario.altura, notas: escenario.notas });
   for (const u of escenario.ubicaciones) {
     const conjunto = conjuntoPorId(u.conjunto);
-    if (conjunto) plano.elementos.push(...crearConjunto(conjunto, plano, u.x, u.y, u.giro ?? 0));
+    const piezas = conjunto && u.ropa ? conjunto.piezas.map(p => p.ropa ? { ...p, ropa: u.ropa, persona: u.persona ?? p.persona } : p) : conjunto?.piezas;
+    if (conjunto && piezas) plano.elementos.push(...crearConjunto({ ...conjunto, piezas }, plano, u.x, u.y, u.giro ?? 0));
   }
   plano.elementos.push(...sistemaPA(plano, escenario.pa === "dbr12"));
   return plano;

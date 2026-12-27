@@ -6,7 +6,7 @@ type Material = NonNullable<Pieza["material"]>;
 const muestras = new Map<Material, HTMLCanvasElement>();
 
 // Muestras periódicas y deterministas. La veta no cambia al redibujar el plano.
-function muestra(tipo: Material) {
+export function muestra(tipo: Material) {
   const previa = muestras.get(tipo);
   if (previa) return previa;
   const lienzo = document.createElement("canvas");
@@ -52,6 +52,17 @@ function muestra(tipo: Material) {
   return lienzo;
 }
 
+/** La proyección puede volver oblicua una barra rectangular. El reflejo
+ * debe seguir su arista larga, aun si el extremo corto cae en diagonal. */
+export function ejeDelReflejo(a:Vector,b:Vector,c:Vector,d:Vector):Vector {
+  const [corto,largo]=Math.hypot(b[0]-a[0],b[1]-a[1]) < Math.hypot(d[0]-a[0],d[1]-a[1]) ? [b,d] : [d,b];
+  const dx=(largo[0]-a[0])+(c[0]-corto[0]),dy=(largo[1]-a[1])+(c[1]-corto[1]);
+  const norma=dx*dx+dy*dy;
+  if(norma<1e-9) return corto;
+  const t=((corto[0]-a[0])*dx+(corto[1]-a[1])*dy)/norma;
+  return [corto[0]-dx*t,corto[1]-dy*t,corto[2]];
+}
+
 export function acabadoInstrumento(ctx: CanvasRenderingContext2D, tipo: Material,
     v: Vector[], puntos: (Vector|null)[], rgb: number[], pieza: Pieza): CanvasGradient | CanvasPattern | undefined {
   if (tipo === "cromo" || tipo === "cuerda" || (tipo==="bronce" && v.length===4)) {
@@ -59,7 +70,8 @@ export function acabadoInstrumento(ctx: CanvasRenderingContext2D, tipo: Material
     const a = n ? puntos[0] : v[0], b = v[1], c = v[v.length-1];
     if (!a) return;
     const largo = (q:Vector) => Math.hypot(q[0]-a[0],q[1]-a[1]);
-    const fin = n ? puntos[n/2] : v.length>4 ? v[Math.floor(v.length/2)] : largo(b)<largo(c) ? b : c;
+    const fin = n ? puntos[n/2] : v.length===4 ? ejeDelReflejo(a,b,v[2],c)
+      : v.length>4 ? v[Math.floor(v.length/2)] : largo(b)<largo(c) ? b : c;
     if (!fin || largo(fin)<.7 || Math.max(largo(b),largo(c))<2) return;
     const g = ctx.createLinearGradient(a[0],a[1],fin[0],fin[1]);
     const reflejo = (t:number,luz:number,blanco:number) =>
@@ -105,7 +117,7 @@ export function acabadoInstrumento(ctx: CanvasRenderingContext2D, tipo: Material
 // El patrón es compartido por los paños contiguos para que no haya costuras.
 type Superficie="tela"|"metal"|"pintura";
 const tramas=new Map<Superficie,HTMLCanvasElement>();
-function baldosa(tipo:Superficie){
+export function baldosa(tipo:Superficie){
   const previa=tramas.get(tipo);
   if(previa) return previa;
   const tile=document.createElement("canvas");

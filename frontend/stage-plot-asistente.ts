@@ -33,7 +33,8 @@ const alias: Partial<Record<Tipo, string[]>> = {
   pad: ["pad", "multipad"], bajo: ["bajo eléctrico"], guitarra: ["guitarra eléctrica"], teclado: ["piano", "piano eléctrico"],
   luz: ["luz", "foco"], parLed: ["luz PAR LED", "luz PAR"], beam: ["beam", "luz beam"], wash: ["wash", "luz wash"], monitor: ["monitor de piso", "retorno", "cuña"],
   pa: ["PA", "altavoz", "parlante"], di: ["DI", "caja directa"], sub: ["subwoofer"], inEar: ["in ear", "in ears"],
-  congas: ["conga", "par de congas"], saxofon: ["saxo"], tarima: ["tarima", "riser"], cajon: ["cajón"],
+  violin: ["violín"], violonchelo: ["chelo", "cello"], contrabajo: ["contrabajo acústico"], guitarraClasica: ["guitarra acústica", "guitarra española"],
+  flauta: ["flauta"], congas: ["conga", "par de congas"], saxofon: ["saxo"], tarima: ["tarima", "riser"], cajon: ["cajón"],
   saxofonista: ["músico", "músico de saxo", "músico con saxo"],
   led: ["pantalla"], tom: ["tom"], tomPiso: ["tom de piso"], redoblante: ["caja de batería"], campana: ["campana"],
 };
@@ -136,7 +137,9 @@ function interpretarParte(parte: string, personalizados: string[], rider?: Rider
     baterista: "bateria", acordeonista: "acordeon", conguero: "congas", conguera: "congas", trompetista: "trompeta",
     percusionista: "percusion", timbalero: "timbales", timbalera: "timbales", bongosero: "bongo", bongosera: "bongo",
     cajero: "caja vallenata", cajera: "caja vallenata", tamborero: "tambor alegre", tamborera: "tambor alegre",
-    cajonero: "cajon", cajonera: "cajon", trombonista: "trombon", guacharaquero: "guacharaca", guacharaquera: "guacharaca" };
+    cajonero: "cajon", cajonera: "cajon", trombonista: "trombon", guacharaquero: "guacharaca", guacharaquera: "guacharaca",
+    violinista: "violin", violista: "viola", violonchelista: "violonchelo", chelista: "violonchelo", contrabajista: "contrabajo",
+    clarinetista: "clarinete", flautista: "flauta" };
   const instrumentoDeMusico = nombresDeMusicos[texto.replace(/s$/, "")];
   const conMusico = Boolean(instrumentoDeMusico) || /\s+con\s+(?:un(?:a)?\s+)?music[oa]\s*$/.test(texto);
   if (conMusico) texto = instrumentoDeMusico || texto.replace(/\s+con\s+(?:un(?:a)?\s+)?music[oa]\s*$/, "");

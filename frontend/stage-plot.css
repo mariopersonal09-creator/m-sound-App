@@ -170,7 +170,8 @@ li[data-gravedad="media"] .plot-gravedad { color: var(--aviso); }
 .stage-plot .plot-capas-acciones button { padding: var(--pl-espacio-1) var(--pl-espacio-2); font-size: var(--pl-texto-pequeno); color: var(--pl-tenue); }
 .plot-pista { position: absolute; inset: 0; z-index: 1; display: grid; place-items: center; margin: 0; padding: var(--pl-espacio-4); text-align: center; color: var(--pl-claro); font-size: var(--pl-texto-normal); text-shadow: 0 0 6px var(--pl-sombra-texto), 0 0 10px var(--pl-sombra-texto), 0 0 14px var(--pl-sombra-texto); pointer-events: none; }
 .plot-superficie { position: relative; border: 1px solid var(--pl-borde); overflow: hidden; border-radius: var(--radius); background: var(--pl-sup); }
-.plot-canvas { display: block; width: 100%; height: clamp(370px, 43vw, 620px); touch-action: none; cursor: crosshair; }
+/* Mientras llega el cuadro del tamaño nuevo, el anterior conserva su proporción en vez de estirarse. */
+.plot-canvas { display: block; width: 100%; height: clamp(370px, 43vw, 620px); object-fit: contain; touch-action: none; cursor: crosshair; }
 #lienzo-3d { cursor: grab; }
 #lienzo-3d[data-arrastre] { cursor: grabbing; }
 .plot-canvas:focus-visible { outline: none; }
@@ -214,6 +215,10 @@ li[data-gravedad="media"] .plot-gravedad { color: var(--aviso); }
 .plot-unidad select { width: auto; padding: var(--pl-espacio-1) var(--pl-espacio-2); font-size: var(--pl-texto-pequeno); }
 .plot-opciones-3d { display: flex; gap: var(--pl-espacio-3); }
 /* Rótulos, Rejilla y Fotos: a la vista en todas las vistas, no dentro de «Más opciones». */
+.plot-camaras { display: flex; flex-wrap: wrap; align-items: center; gap: var(--pl-espacio-1); margin-bottom: var(--pl-espacio-2); }
+.plot-camaras .sub { margin-right: var(--pl-espacio-1); font-size: var(--pl-texto-pequeno); }
+.stage-plot .plot-camaras button { padding: var(--pl-espacio-1) var(--pl-espacio-2); font-size: var(--pl-texto-pequeno); }
+.stage-plot .plot-camaras button[aria-pressed="true"] { border-color: var(--pl-borde-activo); background: var(--pl-sup-activa); }
 .plot-mostrar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--pl-espacio-3); }
 .plot-mostrar label { margin: 0; font-size: var(--pl-texto-pequeno); color: var(--color-muted); white-space: nowrap; }
 .plot-opciones-3d label { font-size: var(--pl-texto-pequeno); color: var(--color-muted); }
@@ -240,6 +245,11 @@ li[data-gravedad="media"] .plot-gravedad { color: var(--aviso); }
 .plot-inspector label { margin-bottom: var(--pl-espacio-2); }
 .plot-coordenadas { display: grid; grid-template-columns: 1fr 1fr; gap: var(--pl-espacio-2); }
 .plot-coordenadas input { font-variant-numeric: tabular-nums; }
+.plot-aviso-portico { min-height: 1.3em; }
+.plot-aviso-portico[data-error="true"] { color: var(--color-error); }
+.stage-plot input[aria-invalid="true"] { border-color: var(--color-error); }
+.plot-agregar .plot-coordenadas label { min-width: 0; align-self: end; }
+.plot-agregar .plot-coordenadas input { width: 100%; }
 .plot-origen { margin: -2px 0 var(--pl-espacio-2); font-size: var(--pl-texto-pequeno); }
 .plot-inspector h3 { margin-top: var(--pl-espacio-3); }
 #nota-dimensiones { margin: var(--pl-espacio-1) 0; }
@@ -330,9 +340,23 @@ li[data-gravedad="media"] .plot-gravedad { color: var(--aviso); }
 @media print {
   #asistente-plano { display: none; }
   @page { size: A4 portrait; margin: 10mm; }
-  #dialogo-hoja, #dialogo-hoja::backdrop, #dialogo-nube, #dialogo-nube::backdrop { display: none; }
+  #dialogo-hoja, #dialogo-hoja::backdrop, #dialogo-cliente, #dialogo-cliente::backdrop, #dialogo-guia, #dialogo-guia::backdrop, #dialogo-nube, #dialogo-nube::backdrop { display: none; }
   :root { color-scheme: light; background: white; }
   #plano-impreso .pagina-planta { page: planta; position: relative; height: calc(var(--alto-hoja) - 1mm); break-after: page; }
+  #plano-impreso .pagina-cliente { page: cliente; break-after: page; break-inside: avoid; }
+  #plano-impreso .pagina-cliente:last-child { break-after: auto; }
+  #plano-impreso .pagina-guia { break-after: page; }
+  #plano-impreso .pagina-guia:last-child { break-after: auto; }
+  #plano-impreso .guia-planta { page: guia-planta; }
+  #plano-impreso .guia-elevacion { page: guia-elevacion; }
+  #plano-impreso .guia-lista { page: guia-lista; }
+  #plano-impreso .guia-lista table { width: 100%; font-size: 9pt; }
+  #plano-impreso .guia-lista thead { display: table-header-group; }
+  #plano-impreso .guia-lista h3 { break-after: avoid; }
+  #plano-impreso .guia-lista .guia-cargue { table-layout: fixed; }
+  /* La hoja ocupa todo el papel útil: un milímetro menos de alto evita una página en blanco. */
+  #plano-impreso :is(.guia-planta, .guia-elevacion) { position: relative; height: calc(var(--alto-guia) - 1mm); }
+  #plano-impreso :is(.guia-planta, .guia-elevacion) canvas { position: absolute; top: 0; left: 0; width: var(--ancho-guia); max-width: none; }
   #plano-impreso .pagina-planta:last-child { break-after: auto; }
   #plano-impreso .lamina-planta { position: absolute; top: 0; left: 0; width: var(--ancho-hoja); height: var(--alto-hoja); max-width: none; }
   body.stage-plot { background: white; color: #14273a; color-scheme: light; max-width: none; margin: 0; padding: 0; font: 10pt/1.35 Arial, sans-serif; }
@@ -418,24 +442,44 @@ li[data-gravedad="media"] .plot-gravedad { color: var(--aviso); }
   .stage-plot .plot-lienzo h2 { margin-bottom: var(--pl-espacio-1); }
 }
 
-#dialogo-hoja { color: var(--color-ink); background: var(--color-paper); border: 1px solid var(--color-field); border-radius: var(--radius); width: min(1000px, 96vw); max-height: 92dvh; padding: 0; box-sizing: border-box; }
-#dialogo-hoja::backdrop { background: rgb(from var(--color-paper) r g b / 82%); }
-#dialogo-hoja header { display: flex; justify-content: space-between; align-items: center; padding: 10px 16px; border-bottom: 1px solid var(--color-rule); }
-#dialogo-hoja h2 { margin: 0; font-size: 1.12rem; }
+:is(#dialogo-hoja, #dialogo-cliente, #dialogo-guia) { color: var(--color-ink); background: var(--color-paper); border: 1px solid var(--color-field); border-radius: var(--radius); width: min(1000px, 96vw); max-height: 92dvh; padding: 0; box-sizing: border-box; }
+:is(#dialogo-hoja, #dialogo-cliente, #dialogo-guia)::backdrop { background: rgb(from var(--color-paper) r g b / 82%); }
+:is(#dialogo-hoja, #dialogo-cliente, #dialogo-guia) header { display: flex; justify-content: space-between; align-items: center; padding: 10px 16px; border-bottom: 1px solid var(--color-rule); }
+:is(#dialogo-hoja, #dialogo-cliente, #dialogo-guia) h2 { margin: 0; font-size: 1.12rem; }
 .hoja-columnas { display: grid; grid-template-columns: minmax(180px, 240px) minmax(0, 1fr); }
-#opciones-hoja { padding: 12px; }
-#opciones-hoja fieldset { margin: 0 0 10px; padding: 8px; min-width: 0; border: 1px solid var(--color-rule); }
-#opciones-hoja legend { padding: 0 5px; font-weight: 600; }
-#opciones-hoja label { display: grid; margin-bottom: 5px; }
-#opciones-hoja :is(input, select) { width: 100%; box-sizing: border-box; min-width: 0; }
-#opciones-hoja p { font-size: .84rem; color: var(--color-muted); }
+:is(#opciones-hoja, #opciones-cliente, #opciones-guia) { padding: 12px; }
+:is(#opciones-hoja, #opciones-cliente, #opciones-guia) fieldset { margin: 0 0 10px; padding: 8px; min-width: 0; border: 1px solid var(--color-rule); }
+:is(#opciones-hoja, #opciones-cliente, #opciones-guia) legend { padding: 0 5px; font-weight: 600; }
+:is(#opciones-hoja, #opciones-cliente, #opciones-guia) label { display: grid; margin-bottom: 5px; }
+:is(#opciones-hoja, #opciones-cliente, #opciones-guia) :is(input:not([type="checkbox"]), select) { width: 100%; box-sizing: border-box; min-width: 0; }
+#opciones-cliente .casilla { display: flex; }
+:is(#opciones-hoja, #opciones-cliente, #opciones-guia) p { font-size: .84rem; color: var(--color-muted); }
 .hoja-previa { background: var(--color-paper-3); min-width: 0; padding: 12px; }
+#paginas-cliente canvas { padding: 2%; }
 .hoja-previa canvas { display: block; width: 100%; height: auto; background: white; padding: 3.5%; box-sizing: border-box; margin-bottom: 10px; }
+#paginas-guia canvas { padding: 2%; }
+/* La vista previa de las listas imita el papel, en claro también con el tema oscuro. */
+#paginas-guia .guia-lista { overflow-x: auto; margin-bottom: 10px; padding: 16px; background: white; color: #14273a; font: 13px/1.4 Arial, sans-serif; }
+#paginas-guia .guia-lista :is(h2, h3, p, th, td) { color: inherit; }
+#paginas-guia .guia-lista p { max-width: none; font-size: 12px; }
+#paginas-guia .guia-lista h3 { margin: 12px 0 4px; font-size: 14px; }
+#paginas-guia .guia-lista table { width: 100%; border-collapse: collapse; }
+#paginas-guia .guia-lista :is(th, td) { padding: 3px 6px; border-bottom: 1px solid #c7d2df; text-align: left; vertical-align: top; font-size: 12px; min-width: 0; }
+.guia-lista th { font-weight: 700; }
+.guia-lista .guia-cambios { font-weight: 700; }
+.guia-cargue :is(th, td):nth-child(1) { width: 8%; }
+.guia-cargue :is(th, td):nth-child(2) { width: 30%; }
+.guia-cargue :is(th, td):nth-child(4) { width: 17%; }
+.guia-cargue :is(th, td):nth-child(n+5) { width: 8%; text-align: center; }
+.guia-cargue td:nth-child(1) { font-weight: 700; }
+.guia-pendientes :is(th, td):nth-child(1) { width: 5%; }
+.guia-pendientes :is(th, td):nth-child(2) { width: 13%; }
+.guia-pendientes :is(th, td):nth-child(4) { width: 20%; }
 #aviso-hoja:empty { display: none; }
 @media screen and (max-width: 630px) {
   .hoja-columnas { display: flex; flex-direction: column; }
-  #opciones-hoja fieldset { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 8px; }
-  #dialogo-hoja header { position: sticky; top: 0; background: var(--color-paper); z-index: 1; }
+  :is(#opciones-hoja, #opciones-cliente, #opciones-guia) fieldset { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 8px; }
+  :is(#dialogo-hoja, #dialogo-cliente, #dialogo-guia) header { position: sticky; top: 0; background: var(--color-paper); z-index: 1; }
 }
 
 /* Celular: cabecera y herramientas van en una sola fila que se desliza de lado, para que el escenario quede arriba. */
@@ -481,3 +525,6 @@ li[data-gravedad="media"] .plot-gravedad { color: var(--aviso); }
 .stage-plot .plot-enlace { display: inline; min-height: 0; padding: 0; border: 0; background: none; color: var(--color-accent); font: inherit; text-decoration: underline; cursor: pointer; }
 .plot-sistema-pa { display: grid; gap: var(--pl-espacio-2); }
 .plot-aviso-esquema { border-left: 3px solid var(--color-accent); padding-left: var(--pl-espacio-2); }
+
+.plot-respaldo { position: absolute; inset: var(--pl-espacio-2) var(--pl-espacio-2) auto; z-index: 2; margin: 0; padding: var(--pl-espacio-2); border-left: 3px solid var(--color-accent); border-radius: var(--radius); background: var(--pl-sup); color: var(--pl-claro); font-size: var(--pl-texto-normal); }
+.plot-respaldo[hidden] { display: none; }

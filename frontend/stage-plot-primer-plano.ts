@@ -19,6 +19,11 @@ export function encuadresDetalle(e:Elemento,musicos:boolean){
     tomas.push({nombre,centro,radio,giro:giro*Math.PI/180,altura:altura*Math.PI/180});
   }
   agregar("Completo",piezas,-13,12,1.26);
+  if(e.tipo==="lineArray"){
+    agregar("Marco",piezas.filter(p=>p.detalleArreglo==="marco"),42,34,1.52);
+    agregar("Herrajes",piezas.filter(p=>p.detalleArreglo==="costado").slice(0,8),55,12,1.52);
+    agregar("Puente",piezas.filter(p=>p.detalleArreglo==="puente").slice(0,1),68,6,2.6);
+  }
   if(montaje){
     const teclado=e.tipo==="teclado", tambor=e.tipo==="cajaVallenata" || e.tipo==="congas";
     agregar("Instrumento",montaje.instrumento,-12,teclado ? 38 : tambor ? 27 : 14,1.19);
@@ -31,21 +36,34 @@ export function encuadresDetalle(e:Elemento,musicos:boolean){
       agregar(i ? "Mano derecha" : "Mano izquierda",grupo,giro,teclado ? 50 : tambor ? 42 : 18,1.85);
     }
   }
-  return {piezas,tomas};
+  // Reutilizar la geometría en posición de tocar. Volver a armar el instrumento
+  // sin intérprete lo movería a su soporte y cambiaría el punto de vista.
+  return {piezas,tomas,instrumento:montaje?.instrumento};
 }
 
-export function camaraDetalle(t:Encuadre,ancho:number,alto:number,zoom:number):Camara {
+/** Desplazamiento en fracciones del lienzo. Al cambiar el zoom se mantiene
+ * bajo el puntero la misma cuerda, botón o tecla en ambas proyecciones. */
+export function centrarZoom(previo:number,nuevo:number,centro:[number,number],puntero:[number,number]):[number,number]{
+  if(nuevo<=1) return [0,0];
+  const limite=(nuevo-1)/2;
+  const eje=(c:number,p:number)=>Math.min(limite,Math.max(-limite,p+(c-p)*nuevo/previo));
+  return [eje(centro[0],puntero[0]),eje(centro[1],puntero[1])];
+}
+
+export function camaraDetalle(t:Encuadre,ancho:number,alto:number,zoom:number,desplazamiento:[number,number]=[0,0]):Camara {
   const {giro,altura,centro,radio}=t;
   const frente:Vector=[Math.sin(giro)*Math.cos(altura),-Math.cos(giro)*Math.cos(altura),Math.sin(altura)];
   const derecha:Vector=[Math.cos(giro),Math.sin(giro),0], arriba=cruz(frente,derecha);
   const distancia=Math.max(2.7,radio*6);
   const foco=distancia*Math.min(ancho,alto)*zoom/(2*radio);
   const posicion=sumar(centro,escalar(frente,distancia));
+  const cx=ancho*(.5+desplazamiento[0]),cy=alto*(.5+desplazamiento[1]);
   return {posicion,haciaCamara:frente,
+    lente:{origen:posicion,derecha,arriba,atras:frente,foco,cx,cy},
     proyectar(p){
       const v=restar(p,centro),z=distancia-producto(v,frente);
       if(z<.035) return null;
-      return [ancho/2+producto(v,derecha)*foco/z,alto/2-producto(v,arriba)*foco/z,z];
+      return [cx+producto(v,derecha)*foco/z,cy-producto(v,arriba)*foco/z,z];
     },
     visible:(n,p)=>producto(n,restar(posicion,p))>.0001,
     // La inspección es de solo lectura y no traslada equipos.
@@ -54,7 +72,7 @@ export function camaraDetalle(t:Encuadre,ancho:number,alto:number,zoom:number):C
 }
 
 export function abrirDetalle(e:Elemento,musicos=true){
-  const {piezas,tomas}=encuadresDetalle(e,musicos);
+  const {piezas,tomas,instrumento}=encuadresDetalle(e,musicos);
   if(!tomas.length) return;
   const dialogo=document.createElement("dialog");
   dialogo.className="detalle-modelo";
@@ -70,20 +88,23 @@ export function abrirDetalle(e:Elemento,musicos=true){
       .detalle-modelo button:hover{background:#34475d}
       .detalle-modelo button[aria-pressed=true]{background:#a1e6ff;color:#082034;border-color:#a1e6ff}
       .detalle-modelo button:focus-visible,.detalle-modelo canvas:focus-visible{outline:2px solid #9ae2ff;outline-offset:-2px}
-      .detalle-modelo canvas{width:100%;height:100%;min-width:0;min-height:0;touch-action:none;cursor:grab}
+      .detalle-modelo canvas{object-fit:contain;width:100%;height:100%;min-width:0;min-height:0;touch-action:none;cursor:grab}
       .detalle-modelo canvas:active{cursor:grabbing}
       .detalle-modelo small{font-size:13px;color:#a3b7ca;margin-left:auto}
       @media(max-width:800px){.detalle-modelo small{display:none}.detalle-modelo .barra-detalle{padding:8px}.detalle-modelo button{font-size:13px;padding:6px 8px}}
     </style>
     <div class="barra-detalle"><strong></strong><button aria-label="Alejar">−</button><button aria-label="Acercar">+</button>
-    <button aria-label="Restablecer la cámara">Encuadrar</button><button aria-label="Cerrar detalle">Cerrar</button></div>
+    <button aria-label="Restablecer la cámara">Encuadrar</button>
+    <button aria-pressed="false">Solo instrumento</button><button aria-label="Cerrar detalle">Cerrar</button></div>
     <canvas tabindex="0" aria-label="Modelo 3D. Arrastra o usa las flechas para girar. Usa más y menos para ajustar el zoom."></canvas>
     <div class="barra-detalle"><div class="vistas-detalle" role="group" aria-label="Encuadre"></div><small>Arrastra para girar · Rueda para acercar</small></div>`;
   dialogo.querySelector("strong")!.textContent=etiquetaElemento(e);
   const lienzo=dialogo.querySelector("canvas")!;
-  const [menos,mas,reiniciar,cerrar]=dialogo.querySelectorAll("button");
+  const [menos,mas,reiniciar,aislar,cerrar]=dialogo.querySelectorAll("button");
+  aislar.hidden=!instrumento?.length;
   const grupo=dialogo.querySelector(".vistas-detalle")!;
   let toma={...tomas[0]}, indice=0, zoom=1, cuadro=0;
+  let centro:[number,number]=[0,0],solo=false;
   let espera:ReturnType<typeof setTimeout>|undefined;
   let moviendo=false;
   function pedir(rapido=false){
@@ -100,11 +121,16 @@ export function abrirDetalle(e:Elemento,musicos=true){
       if(lienzo.width!==Math.round(w*d)) lienzo.width=Math.round(w*d);
       if(lienzo.height!==Math.round(h*d)) lienzo.height=Math.round(h*d);
       ctx.setTransform(lienzo.width/w,0,0,lienzo.height/h,0,0);
-      dibujarDetalle(ctx,camaraDetalle(toma,w,h,zoom),piezas,e,w,h,moviendo);
+      dibujarDetalle(ctx,camaraDetalle(toma,w,h,zoom,centro),solo && instrumento ? instrumento : piezas,e,w,h,moviendo);
     });
   }
+  function mostrarSolo(activo:boolean){
+    solo=activo;
+    aislar.setAttribute("aria-pressed",String(solo));
+  }
   function elegir(i:number){
-    indice=i;toma={...tomas[i]};zoom=1;
+    indice=i;toma={...tomas[i]};zoom=1;centro=[0,0];
+    if(toma.nombre!=="Instrumento") mostrarSolo(false);
     Array.from(grupo.children).forEach((b,k)=>b.setAttribute("aria-pressed",String(k===i)));
     pedir();
   }
@@ -112,8 +138,16 @@ export function abrirDetalle(e:Elemento,musicos=true){
     const b=document.createElement("button");
     b.textContent=t.nombre;b.onclick=()=>elegir(i);grupo.append(b);
   });
-  function acercar(factor:number,rapido=false){
-    zoom=Math.max(.55,Math.min(4,zoom*factor));pedir(rapido);
+  aislar.onclick=()=>{
+    if(!instrumento?.length) return;
+    if(toma.nombre!=="Instrumento") elegir(tomas.findIndex(t=>t.nombre==="Instrumento"));
+    mostrarSolo(!solo);
+    pedir();
+  };
+  function acercar(factor:number,puntero?:[number,number]){
+    const nuevo=Math.max(.55,Math.min(6,zoom*factor));
+    centro=centrarZoom(zoom,nuevo,centro,puntero ?? [0,0]);
+    zoom=nuevo;pedir(!!puntero);
   }
   menos.onclick=()=>acercar(.8);mas.onclick=()=>acercar(1.25);
   cerrar.onclick=()=>dialogo.close();reiniciar.onclick=()=>elegir(indice);
@@ -123,7 +157,11 @@ export function abrirDetalle(e:Elemento,musicos=true){
     toma.altura=Math.min(1.52,Math.max(-1.52,toma.altura+dy*.008));
     pedir(true);
   }
-  lienzo.onwheel=ev=>{ev.preventDefault();acercar(Math.exp(-Math.sign(ev.deltaY)*.16),true)};
+  lienzo.onwheel=ev=>{
+    ev.preventDefault();
+    const r=lienzo.getBoundingClientRect();
+    acercar(Math.exp(-Math.sign(ev.deltaY)*.16),[(ev.clientX-r.left)/r.width-.5,(ev.clientY-r.top)/r.height-.5]);
+  };
   lienzo.onpointerdown=ev=>{
     if(ev.button!==0 || !ev.isPrimary) return;
     gesto={id:ev.pointerId,x:ev.clientX,y:ev.clientY};

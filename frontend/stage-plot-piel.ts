@@ -6,7 +6,7 @@ const muestras = new Map<Zona,HTMLCanvasElement>();
 
 // Coordenadas de la piel sobre la circunferencia y a lo largo de las falanges.
 // Las muestras son transparentes para conservar cada tono y su iluminación.
-function muestraPiel(zona:Zona) {
+export function muestraPiel(zona:Zona) {
   const previa=muestras.get(zona);
   if (previa) return previa;
   const lienzo=document.createElement("canvas");

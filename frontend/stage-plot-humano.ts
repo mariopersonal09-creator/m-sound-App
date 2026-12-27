@@ -1,8 +1,9 @@
+import type { Juntas } from "./stage-plot-figura.ts";
 import { cruz, escalar, producto, restar, sumar, unidad, type Vector } from "./stage-plot-espacio.ts";
 import type { Pieza } from "./stage-plot-equipo.ts";
 import { aparienciaCompleta, coloresCabello, tonosPiel, type Apariencia } from "./stage-plot-modelo.ts";
 import { apoyarPierna, inclinarTorso, orientarCabeza, type PosturaEscena } from "./stage-plot-postura.ts";
-import { expresionFacial, facciones, modelarBoca, modelarOjos } from "./stage-plot-rostro.ts";
+import { anchoNariz, expresionFacial, facciones, modelarBoca, modelarOjos } from "./stage-plot-rostro.ts";
 
 type Colores = { piel: string; camisa: string; pantalon: string; cabello: string; zapatos: string };
 function colores(a?: Apariencia): Colores {
@@ -16,7 +17,18 @@ type Brazo = {
   botonPorDedo?: { punto:Vector; boton:string }[];
   apoyoPulgar?:Vector; lineas?: [Vector,Vector][]; pulsaciones?:Vector[]; botones?:Vector[];
   agarre?:Vector; radio?:number; punta?: Vector; mano: Vector; codo: Vector; muñeca?: Vector;
+  /** Un punto exacto por dedo (índice, medio, anular, meñique y pulgar) y cómo llega la palma a ellos. */
+  digitos?: { puntas:[Vector,Vector,Vector,Vector,Vector]; eje:Vector; normal:Vector };
 };
+/** Pierna de alguien sentado, en la talla base: rodilla, pie sobre el piso o el apoyapié, y giro del pie en grados. */
+export interface PiernaSentada { rodilla:Vector; pie:Vector; giro?:number }
+/**
+ * Huesos del brazo para 1,75 m, entre centros de articulación. El brazo gira 3,5 cm por debajo del punto alto del hombro
+ * (143 cm). Colgando, el codo cae a 111 cm y la muñeca a 87: la mano mide 10 % más que la real y el antebrazo cede ese centímetro. Si girara desde arriba, al levantarlo se vería largo.
+ */
+export const HUMERO=.285, ANTEBRAZO=.240, BAJO_ACROMION=.035;
+/** De la muñeca a la punta del dedo medio hay casi un rostro: 18,6 cm. */
+const MANO=1.10;
 export const distanciaHombro = (a?: Apariencia) => a?.silueta === "mujer" ? .164 : .178;
 export interface PoseHumana {
   postura?:PosturaEscena;
@@ -26,12 +38,16 @@ export interface PoseHumana {
   detallePiernas?: boolean;
   conBoquilla?: boolean;
   gesto?: Gesto;
+  /** Músico con cuerpo modelado aparte. */
+  modelo?: "violin";
   /** Metros (en la talla base) que baja la cadera bajo el cojín de 0,549 m, p. ej. al sentarse en un cajón. */
   bajada?: number;
   /** Metros que los pies avanzan hacia el frente cuando está sentado. */
   avancePies?: number;
   /** Altura de las rodillas sentado (talla base); por defecto 0,625 m. */
   alturaRodillas?: number;
+  /** Piernas izquierda y derecha cuando el instrumento pide otra colocación (violonchelo, guitarra clásica). */
+  piernas?: [PiernaSentada, PiernaSentada];
   brazos: [Brazo, Brazo];
   apariencia?: Apariencia;
 }
@@ -333,10 +349,10 @@ export function tramo(a: Vector, b: Vector, r1: number, r2: number, color: strin
 
 export function segmentosDelBrazo(hombro: Vector, codo: Vector, muñeca: Vector, escala: number, c: Colores = colores()) {
   const manga = sumar(codo,escalar(restar(muñeca,codo),.72));
-  const [x,y,z] = codo, r = .047 * escala;
+  const [x,y,z] = codo, r = .038 * escala;
   const articulacion = volumen([[x,y,z-r,r*.35,r*.35],[x,y,z-r*.6,r*.82,r*.82],
     [x,y,z,r,r],[x,y,z+r*.6,r*.82,r*.82],[x,y,z+r,r*.35,r*.35]], c.camisa);
-  return [tramo(hombro,codo,.074*escala,.055*escala,c.camisa), tramo(codo,manga,.055*escala,.041*escala,c.camisa),
+  return [tramo(hombro,codo,.063*escala,.043*escala,c.camisa), tramo(codo,manga,.043*escala,.037*escala,c.camisa),
     tramo(manga,muñeca,.037*escala,.019*escala,c.piel), articulacion];
 }
 
@@ -353,33 +369,34 @@ function modelarMano(brazo: Brazo, lado: number, escala: number, piel: string, g
   const encordado = Boolean(brazo.lineas?.length);
   // La baqueta cruza la palma desde el índice hasta el meñique.
   const vara = brazo.punta && unidad(restar(brazo.punta, brazo.mano));
-  const tubo=brazo.agarre;
+  const tubo=brazo.agarre, digitos=brazo.digitos;
   const inicio = sumar(brazo.codo,escalar(restar(muñeca,brazo.codo),.72));
-  const hacia:Vector=[-lado,-.24,0];
-  let normal:Vector = tubo ? unidad(restar(hacia,escalar(tubo,producto(hacia,tubo)))) : vara ? unidad(restar([0,0,-1],escalar(vara,-vara[2]))) : plana ? [0, 0, -1] : libre ? [-lado, 0, 0] : [0, 1, 0];
-  let eje = tubo ? escalar(cruz(tubo,normal),Math.abs(tubo[2])>.5 ? lado : -1) : vara ? escalar(cruz(normal,vara),lado) : unidad(pistones ? [1,0,0] : plana ? [-lado * .16, -1, 0]
+  const separacion=.018+(brazo.radio??.006);
+  let normal:Vector = digitos ? digitos.normal : plana ? [0, 0, -1] : libre ? [-lado, 0, 0] : [0, 1, 0];
+  let eje = digitos ? digitos.eje : unidad(pistones ? [1,0,0] : plana ? [-lado * .16, -1, 0]
     : libre ? [0, -.55, lado === 1 ? .85 : -1]
     : mastil ? [-.41, 0, .91]
     : gesto === "botones" ? [-lado, 0, -.35]
     : gesto === "cajon" ? [-lado * .45, 0, -1]
     : agarre ? [-lado, 0, .35] : [.36, 0, -1]);
-  // Resolver la orientación alrededor del mango desde la muñeca.
-  // El sentido en que se modeló el tubo no determina el de los dedos.
+  // Con el pulgar hacia un extremo del mango solo queda libre girar alrededor de él. El pulgar va hacia
+  // la punta de la baqueta o hacia arriba en un tubo, y la mano sigue al antebrazo: así la palma cae del
+  // lado que le toca a cada mano y nunca se dibuja una derecha con forma de izquierda.
   if(tubo || vara){
-    const avance=restar(brazo.mano,inicio);
-    if(producto(avance,eje)<0) eje=escalar(eje,-1);
-    const giro=Math.atan2(producto(avance,normal),producto(avance,eje));
-    const rotacion=(giro-.29)*.72;
-    const c=Math.cos(rotacion), s=Math.sin(rotacion);
-    const orientado=sumar(escalar(eje,c),escalar(normal,s));
-    normal=restar(escalar(normal,c),escalar(eje,s));
-    eje=orientado;
+    const largo=vara ?? tubo!, sentido=vara || producto(largo,[-lado*.3,0,1])>=0 ? 1 : -1, haciaPulgar=escalar(largo,lado*sentido);
+    const abajo=cruz(haciaPulgar,[-lado*.35,0,-1]);
+    for(let vuelta=0;vuelta<3;vuelta++){
+      const avance=unidad(restar(sumar(brazo.mano,escalar(normal,vuelta ? -(vara ? .024 : separacion)*escala : 0)),inicio));
+      // Si el antebrazo casi sigue al mango, manda la palma hacia abajo.
+      const libre=sumar(restar(avance,escalar(haciaPulgar,producto(avance,haciaPulgar))),escalar(abajo,vara ? .30 : .08));
+      eje=unidad(restar(libre,escalar(haciaPulgar,producto(libre,haciaPulgar))));
+      normal=cruz(eje,haciaPulgar);
+    }
   }
   const ancho = unidad(cruz(normal, eje));
   // En teclas y botones es la yema la que pulsa, no el centro del dorso.
-  const retiro = pistones ? .015 : gesto === "botones" ? (lado>0 ? .043 : .049) : gesto === "teclas" ? .043
+  const retiro = digitos ? 0 : pistones ? .015 : gesto === "botones" ? (lado>0 ? .043 : .049) : gesto === "teclas" ? .043
     : gesto === "cuerdas" ? .048 : gesto === "parche" ? .04 : 0;
-  const separacion=.018+(brazo.radio??.006);
   const mano = tubo ? sumar(brazo.mano,escalar(normal,-separacion*escala)) : vara ? sumar(brazo.mano,escalar(normal,-.024*escala)) : sumar(brazo.mano, escalar(eje, -retiro * escala));
   const punto = (x: number, largo: number, fondo: number) =>
     sumar(mano, escalar(sumar(escalar(ancho, x), sumar(escalar(eje, largo), escalar(normal, fondo))), escala));
@@ -428,6 +445,7 @@ function modelarMano(brazo: Brazo, lado: number, escala: number, piel: string, g
     anillo(mano,.036,.019),anillo(punto(0,.014,-.002),.036,.016),
     anillo(punto(0,.021,-.001),.033,.012),
     ...(tubo || encordado || vara ? [anillo(punto(0,.025,.002),.029,.009),anillo(punto(0,.027,.004),.022,.006)] : [])],piel,"inicio")];
+  piezas[0].gestoMano = digitos ? "digitos" : tubo ? "tubo" : vara ? "vara" : pistones ? "pistones" : mastil ? "mastil" : gesto === "cuerdas" ? "puente" : gesto === "pistones" ? "agarre" : gesto;
   // Una malla continua por dedo; el anillo de la articulación sigue la
   // bisectriz y la yema termina en una sección pequeña y redondeada.
   const dedo = (a: Vector, b: Vector, c: Vector, radio: number, pulsado = false, distalGuiada?:Vector) => {
@@ -482,7 +500,8 @@ function modelarMano(brazo: Brazo, lado: number, escala: number, piel: string, g
       v[1]=j>=fin ? meta[1] : Math.min(v[1],meta[1]-.0006*escala);
     });
   }
-  const pulgar = encordado || plana || pulsaciones.length ? lado : mastil ? -1 : -lado;
+  // `ancho` es palma × dedos: con esa regla el pulgar cae siempre del lado de su propia mano.
+  const pulgar = lado;
   // La separación inicial del punto de contacto es fija en metros aunque
   // las manos cambien de tamaño con la estatura del intérprete.
   const curvatura = pistones ? .016 / escala : agarre || libre ? .038 : (plana ? .024 : .026) / escala - .002;
@@ -512,6 +531,15 @@ function modelarMano(brazo: Brazo, lado: number, escala: number, piel: string, g
         Math.min(largo,Math.hypot(...tramo)*.49)));
       dedo(nudillo,arco,punta,radio,false,distal);
     };
+    if (digitos) {
+      // El dedo se arquea hacia fuera de la palma lo que le sobra de largo hasta su punto.
+      const punta=digitos.puntas[i], cuerda=restar(punta,nudillo), d=Math.hypot(...cuerda), u=unidad(cuerda);
+      const fuera=sumar(escalar(eje,.8),escalar(normal,-.6)), arco=restar(fuera,escalar(u,producto(fuera,u)));
+      const sobra=Math.sqrt(Math.max(0,(longitud*.92*escala)**2-(d/2)**2));
+      const medio=sumar(interpolar(nudillo,punta,.48),escalar(unidad(arco),Math.min(sobra,.034*escala)));
+      dedo(nudillo,medio,punta,[.0086,.0089,.0082,.0074][i]);
+      continue;
+    }
     if (brazo.botones) {
       // El índice cae sobre el pistón más próximo a la boquilla.
       const meta=brazo.botones[i];
@@ -613,7 +641,10 @@ function modelarMano(brazo: Brazo, lado: number, escala: number, piel: string, g
   // La base sigue al carpo incluso cuando el eje de agarre se invierte.
   const carpo = escalar(dorso.reduce(sumar),1/dorso.length);
   const raiz = sumar(interpolar(mano,carpo,.62),escalar(lateral,.009*escala));
-  if (brazo.soporte && brazo.respaldo) {
+  if (digitos) {
+    const fin=digitos.puntas[4], medio=interpolar(raiz,fin,.5);
+    oponer(raiz,sumar(interpolar(raiz,medio,.7),escalar(lateral,.016*escala)),sumar(interpolar(medio,fin,.45),escalar(lateral,.010*escala)),fin,lateral);
+  } else if (brazo.soporte && brazo.respaldo) {
     const fin=brazo.soporte;
     const fuera:Vector=mastil ? normal : [lado,0,0];
     const nudillo=mastil ? sumar(fin,escalar(sumar(escalar(eje,-.061),sumar(escalar(ancho,.012),escalar(normal,-.016))),escala))
@@ -662,7 +693,10 @@ function modelarMano(brazo: Brazo, lado: number, escala: number, piel: string, g
     // Flexionar la falange distal sin mover el nacimiento de los dedos ni bajar
     // los dos dedos que esperan levantados sobre el teclado.
     const plano = brazo.mano[2] - .024;
-    for (const [i, dedo] of piezas.filter(p => p.yema).entries()) {
+    // Sin desestructurar `dedo`: asignarle propiedades así cierra el modo vigilancia de TypeScript 7.0.2.
+    const dedos = piezas.filter(p => p.yema);
+    for (let i = 0; i < dedos.length; i++) {
+      const dedo = dedos[i];
       const n = dedo.anilloSuave!;
       const punta = dedo.vertices.slice(-2*n);
       const ajuste = plano - Math.min(...punta.map(v => v[2]));
@@ -720,18 +754,22 @@ function cabezaYAccesorios(a: Required<Apariencia>, c: Colores, pose:Omit<PoseHu
     const punta=Math.exp(-((x/.007)**2+((z-base-.010)/.006)**2));
     v[1]-=frente*(.0055*ala+.0036*punta);
     v[2]-=.001*ala+.0014*punta;
-    v[0]*=forma.nariz;
+    // Dorso más angosto que las aletas: sin esa diferencia la nariz se pierde de frente.
+    v[0]*=forma.nariz*anchoNariz[a.nariz]*(1.10-.24*Math.exp(-(((z-base-.024)/.013)**2)));
+    v[1]-=.0030*Math.exp(-((x/.010)**2))*Math.max(0,Math.min(1,(1.650-z)/.020));
   }
   nariz.acabado="nariz";
   nariz.sombraAros=[.87,.91,.95,.99,.98,.96,.97,.99,1,1,1,1];
   piezas.push(nariz,...modelarBoca(a,pose));
   if (a.cabello !== "sin cabello") {
-    const rizado=a.cabello==="rizado" && a.gorro==="ninguno";
+    const afro=a.cabello==="afro", crespo=a.cabello==="rizado" || afro || a.cabello==="rizos definidos", raso=a.cabello==="rapado" || a.cabello==="trenzas";
+    const rizado=crespo && a.gorro==="ninguno";
     const lados=rizado ? 64 : 36;
     const pelo = volumen([[0,.005,1.670,.096,.107],[0,.005,1.674,.096,.107],[0,.006,1.696,.093,.105],
     [0,.009,1.715,.085,.094],[0,.013,1.733,.071,.076],
     [0,.012,1.745,.043,.048],[0,.011,1.75,.009,.012]], c.cabello,lados);
-    if(a.cabello==="rizado" || a.cabello==="ondulado" || a.cabello==="rapado") pelo.texturaCabello=a.cabello;
+    if(crespo) pelo.texturaCabello="rizado";
+    else if(a.cabello==="ondulado" || a.cabello==="rapado") pelo.texturaCabello=a.cabello;
     // Bajar las sienes y dejar una entrada suave a cada lado de la frente.
     for (const v of pelo.vertices.slice(0,2*lados)) {
       const x = v[0]/.094;
@@ -742,7 +780,7 @@ function cabezaYAccesorios(a: Required<Apariencia>, c: Colores, pose:Omit<PoseHu
       const t = (i%lados)*2*Math.PI/lados, fila = Math.floor(i/lados);
       const onda = Math.sin(11*t+.7*fila)+.5*Math.sin(7*t+.32*fila);
       const peso = Math.max(0,1-fila/6);
-      if(a.cabello==="rapado" && a.gorro==="ninguno"){
+      if(raso && a.gorro==="ninguno"){
         v[0]*=.945;
         v[1]=.006+(v[1]-.006)*.95;
         v[2]+=peso*(.01-.031*Math.max(0,Math.sin(t))**2);
@@ -755,10 +793,11 @@ function cabezaYAccesorios(a: Required<Apariencia>, c: Colores, pose:Omit<PoseHu
         const frontal=Math.max(0,-Math.sin(t)), x=Math.cos(t);
         if(rizado || a.cabello==="ondulado"){
           const fase=rizado ? 16*t+1.45*fila : 6*t+1.35*Math.sin(fila*1.3);
-          const volumen=(rizado ? .017+.006*Math.sin(fase)+.003*Math.cos(9*t-fila) :
+          const volumen=(rizado ? (afro ? .040 : a.cabello==="rizado" ? .017 : .024)+.006*Math.sin(fase)+.003*Math.cos(9*t-fila) :
             .008+.006*Math.sin(fase))*Math.sqrt(peso);
           v[0]+=volumen*x;
           v[1]+=volumen*Math.sin(t);
+          if(afro) v[2]+=.042*Math.min(1,fila/4);
           v[2]+=peso*(.005*Math.cos(fase)-frontal*(rizado ? .008 : .012)*(.6+.4*Math.sin(3*t)));
           continue;
         }
@@ -791,8 +830,12 @@ function cabezaYAccesorios(a: Required<Apariencia>, c: Colores, pose:Omit<PoseHu
       patillas.caras.splice(0,2);
       patillas.anilloSuave = undefined;
       patillas.acabado = "pelo";
+      patillas.cueroCabelludo = true;
       piezas.push(patillas);
-    } else piezas.push(pelo);
+    } else {
+      pelo.cueroCabelludo = true;
+      piezas.push(pelo);
+    }
   }
   if (a.cabello === "largo") {
     const melena = volumen([[0,.074,1.482,.067,.030],[0,.074,1.493,.076,.035],
@@ -838,6 +881,7 @@ function cabezaYAccesorios(a: Required<Apariencia>, c: Colores, pose:Omit<PoseHu
     cola.acabado="pelo";
     piezas.push(subdividirPerfil(cola),tramo([0,.085,1.693],[0,.101,1.698],.024,.023,"#30242b"));
   }
+  const desdeTocado = piezas.length;
   const copa = (alto: number, color: string) => volumen([[0,.012,1.672,.097,.105],[0,.012,1.672 + alto*.75,.090,.097],
     [0,.012,1.672 + alto,.062,.068]], color);
   switch (a.gorro) {
@@ -901,30 +945,58 @@ function cabezaYAccesorios(a: Required<Apariencia>, c: Colores, pose:Omit<PoseHu
       break;
   }
   if (a.gafas) {
-    // Dos lentes verticales delante de los ojos, el puente y las patillas hacia las orejas.
-    const montura = "#18191b";
-    for (const lado of [-1,1]) piezas.push(tramo([lado*.036,-.103,1.635],[lado*.036,-.111,1.635],.021,.021,montura),
-      tramo([lado*.056,-.105,1.642],[lado*.089,-.010,1.633],.0035,.0035,montura));
-    piezas.push(tramo([-.016,-.109,1.640],[.016,-.109,1.640],.004,.004,montura));
+    // Dos lentes de esquinas redondas que siguen la curva de la cara, su aro, el puente y las patillas.
+    const montura = "#18191b", n=28;
+    for (const lado of [-1,1]) {
+      const borde=(margen:number,y:number)=>Array.from({length:n},(_,i):Vector=>{
+        const t=i*2*Math.PI/n, c=Math.cos(t), s=Math.sin(t);
+        const x=.0345+(.0225+margen)*Math.sign(c)*Math.abs(c)**.72;
+        const z=1.6385+(.0172+margen)*Math.sign(s)*Math.abs(s)**.78-(s<0 ? .002*c : 0);
+        return [lado*x,y+4.5*x*x,z];
+      });
+      const unir=(filas:Vector[][],color:string,tapas:boolean,material?:Pieza["material"]):Pieza=>{
+        const caras:number[][]=[];
+        for(let k=0;k<filas.length-1;k++) for(let i=0;i<n;i++){
+          const j=(i+1)%n,c=[k*n+i,k*n+j,(k+1)*n+j,(k+1)*n+i];
+          caras.push(lado>0 ? c : c.reverse());
+        }
+        if(tapas){
+          const a=Array.from({length:n},(_,i)=>i),b=a.map(i=>i+(filas.length-1)*n);
+          caras.push(lado>0 ? a.reverse() : a,lado>0 ? b : b.reverse());
+        }
+        return {vertices:filas.flat(),caras,color,material};
+      };
+      piezas.push(unir([borde(0,-.1125),borde(0,-.1140)],"#20252b",true,"laca"),
+        unir([borde(-.0006,-.1115),borde(.0026,-.1115),borde(.0026,-.1158),borde(-.0006,-.1158),borde(-.0006,-.1115)],montura,false),
+        tramo([lado*.0585,-.0985,1.6455],[lado*.0738,.0015,1.6440],.0024,.0018,montura),
+        tramo([lado*.0738,.0015,1.6440],[lado*.0700,.030,1.6300],.0018,.0014,montura));
+    }
+    piezas.push(tramo([-.0125,-.1135,1.6440],[.0125,-.1135,1.6440],.0021,.0021,montura));
   }
+  for (const p of piezas.slice(desdeTocado)) p.tocado = true;
   return piezas;
 }
 
 /** Perfiles del torso (cadera a cuello) y de cada pierna de pie, según la silueta. */
-const torsoHombre: Anillo[] = [[0,.077,.87,.153,.102],[0,.071,.98,.166,.118],
-  [0,.070,1.14,.154,.116],[0,.056,1.31,.184,.131],
-  [0,.059,1.371,.202,.123],[0,.061,1.405,.214,.115],[0,.058,1.43,.208,.105],
-  [0,.054,1.449,.187,.094],[0,.048,1.464,.139,.079],[0,.041,1.48,.080,.067]];
-const torsoMujer: Anillo[] = [[0,.077,.87,.184,.110],[0,.072,.96,.176,.112],
-  [0,.068,1.12,.126,.100],[0,.050,1.27,.160,.138],[0,.056,1.33,.170,.126],
-  [0,.058,1.371,.182,.116],[0,.060,1.405,.188,.108],[0,.058,1.43,.185,.098],
-  [0,.054,1.449,.168,.088],[0,.048,1.464,.126,.074],[0,.041,1.48,.072,.062]];
-const piernaHombre = (lado: number, pie: number, paso: number): Anillo[] => [[pie,paso+.034,.071,.053,.060],[pie,paso+.028,.22,.060,.070],
-  [lado*.111,paso+.010,.50,.068,.080],[lado*.105,.066,.74,.081,.096],
-  [lado*.081,.075,.93,.088,.107],[lado*.075,.080,1.00,.081,.090]];
-const piernaMujer = (lado: number, pie: number, paso: number): Anillo[] => [[pie,paso+.034,.071,.046,.052],[pie,paso+.028,.22,.055,.062],
-  [lado*.106,paso+.010,.50,.060,.072],[lado*.108,.066,.74,.080,.092],
-  [lado*.096,.075,.90,.094,.104],[lado*.088,.080,1.00,.088,.090]];
+const torsoHombre: Anillo[] = [[0,.077,.915,.166,.112],[0,.072,.98,.164,.116],
+  [0,.068,1.10,.149,.108],[0,.058,1.24,.170,.121],[0,.055,1.32,.189,.129],
+  [0,.059,1.390,.201,.123],[0,.060,1.430,.206,.116],[0,.058,1.452,.191,.107],
+  [0,.054,1.467,.160,.095],[0,.048,1.477,.122,.081],[0,.041,1.484,.080,.067]];
+const torsoMujer: Anillo[] = [[0,.077,.915,.179,.112],[0,.073,.97,.172,.112],
+  [0,.068,1.10,.128,.096],[0,.058,1.20,.140,.108],[0,.050,1.28,.160,.134],[0,.056,1.33,.170,.124],
+  [0,.058,1.390,.181,.116],[0,.059,1.430,.182,.109],[0,.058,1.452,.168,.100],
+  [0,.054,1.467,.142,.089],[0,.048,1.477,.109,.076],[0,.041,1.484,.072,.062]];
+/** El trapecio sube por los lados y la nuca: la camisa llega más arriba atrás que bajo el mentón. */
+const alzarTrapecio = ([x,y,z]: Vector): Vector => {
+  const t = Math.min(1,Math.max(0,(z-1.425)/.059)), u = Math.min(1,Math.max(-1,(y-.041)/.066));
+  return [x,y,z+t*t*(3-2*t)*(.022+.020*u)];
+};
+const piernaHombre = (lado: number, pie: number, paso: number): Anillo[] => [[pie,paso+.032,.071,.045,.052],[pie,paso+.032,.29,.056,.065],
+  [lado*.112,paso+.008,.50,.061,.072],[lado*.098,.062,.74,.079,.094],
+  [lado*.084,.074,.90,.086,.106],[lado*.075,.080,1.00,.079,.090]];
+const piernaMujer = (lado: number, pie: number, paso: number): Anillo[] => [[pie,paso+.032,.071,.039,.045],[pie,paso+.032,.29,.050,.058],
+  [lado*.108,paso+.008,.50,.055,.065],[lado*.104,.062,.74,.080,.091],
+  [lado*.095,.074,.90,.092,.105],[lado*.087,.080,1.00,.085,.090]];
 /** Bajo la falda la pierna termina justo en el ruedo: así ninguna tapa interior se asoma por la tela. */
 const piernaBajoFalda = (lado: number, pie: number, paso: number, mujer: boolean): Anillo[] =>
   [...(mujer ? piernaMujer : piernaHombre)(lado, pie, paso).slice(0, 2), [lado*.112,paso+.012,.445,.058,.068]];
@@ -956,11 +1028,16 @@ function piernaSentada(cadera:Vector, rodilla:Vector, tobillo:Vector, falda:bool
   }
   const corte=filas.length-1;
   const pantorrilla=mujer ? .062 : .068;
-  for(const [t,r,f] of [[.35,pantorrilla,pantorrilla*1.12],[.49,pantorrilla*.97,pantorrilla*1.07],
+  // Pierna descubierta: pantorrilla y tobillo reales, los mismos de quien va de pie con falda.
+  for(const [t,r,f] of falda ? [[.33,.054,.062],[.47,.056,.066],[.64,.049,.057],[.80,.038,.046],[.91,.035,.043],[1.03,.035,.043]] : [[.35,pantorrilla,pantorrilla*1.12],[.49,pantorrilla*.97,pantorrilla*1.07],
     [.76,.048,.052],[.91,.045,.047],[.96,.048,.05],[1,.046,.049]]){
     seccion(sumar(rodilla,escalar(restar(tobillo,rodilla),t)),tibia,r,f);
   }
-  if(falda) return [{...pielDeAnillos(filas.slice(0,corte+1),tela),piernaFlexionada:true},pielDeAnillos(filas.slice(corte),color)];
+  if(falda) {
+    // La piel empieza por dentro de la tela, sobre la rodilla: desde abajo no se ve el corte.
+    const dentro=filas.slice(corte-3,corte).map(f=>{ const c=escalar(f.reduce(sumar),1/f.length); return f.map(p=>sumar(escalar(c,.14),escalar(p,.86))); });
+    return [{...pielDeAnillos(filas.slice(0,corte+1),tela),piernaFlexionada:true},pielDeAnillos([...dentro,...filas.slice(corte)],color)];
+  }
   const pierna=pielDeAnillos(filas,color);
   pierna.piernaFlexionada=true;
   pierna.sombraAros=[.78,.91,1,1,1,1,.99,.97,.93,.98,1,.98,.88,1,.83];
@@ -971,6 +1048,7 @@ export function prepararFigura(pose: Omit<PoseHumana,"brazos">) {
   const apariencia = aparienciaCompleta(pose.apariencia), c = colores(pose.apariencia);
   const { piel, camisa } = c;
   const mujer = apariencia.silueta === "mujer", prenda = apariencia.prenda;
+  const piernas: { cadera: Vector; rodilla: Vector; tobillo: Vector }[] = [];
   // Con falda o vestido la tela cubre hasta la rodilla y debajo se ve la pierna.
   const conFalda = prenda !== "pantalón";
   const tela = prenda === "vestido" ? camisa : c.pantalon, pantalon = conFalda ? piel : c.pantalon;
@@ -978,19 +1056,35 @@ export function prepararFigura(pose: Omit<PoseHumana,"brazos">) {
   const piezas: Pieza[] = [];
   for (const lado of [-1,1]) {
     const cajon=pose.gesto==="cajon";
-    const pie = lado * (cajon ? .224 : .137), paso = lado * .043;
+    const pie = lado * (cajon ? .280 : .137), paso = lado * .043;
     const basePie = piezas.length;
-    const zapato=volumen([[pie,paso-.006,0,.061,.13],[pie,paso-.006,.006,.067,.135],
-      [pie,paso-.006,.021,.067,.135],[pie,paso-.006,.024,.064,.132],
-      [pie,paso-.006,.039,.066,.133],[pie,paso,.055,.064,.124],
-      [pie,paso+.022,.080,.057,.096],[pie,paso+.040,.101,.048,.062]],c.zapatos,16);
+    const zapato=volumen([[pie,paso-.006,0,.0482,.13],[pie,paso-.006,.006,.0529,.135],
+      [pie,paso-.006,.021,.0529,.135],[pie,paso-.006,.024,.0506,.132],
+      [pie,paso-.006,.039,.0521,.133],[pie,paso,.055,.0506,.124],
+      [pie,paso+.022,.080,.0450,.096],[pie,paso+.040,.101,.0379,.062]],c.zapatos,16);
     zapato.sombraAros=[.55,.78,.8,.52,1,1,.96,.75];
+    zapato.cuero=true;
     piezas.push(zapato);
+    const propia=pose.sentado ? pose.piernas?.[lado>0 ? 0 : 1] : undefined;
+    if (propia) {
+      const cadera: Vector = [lado*.092,.084,.648 - bajada], a=(propia.giro ?? 0)*lado*Math.PI/180, [px,py,pz]=propia.pie;
+      piezas[basePie].vertices = piezas[basePie].vertices.map(([x,y,z]): Vector => {
+        const u=x-pie, v=y-paso; return [px+u*Math.cos(a)-v*Math.sin(a),py+u*Math.sin(a)+v*Math.cos(a),pz+z];
+      });
+      const tobillo:Vector=[px-.034*Math.sin(a),py+.034*Math.cos(a),pz+.085];
+      piernas.push({cadera,rodilla:propia.rodilla,tobillo});
+      if(pose.detallePiernas) piezas.push(...piernaSentada(cadera,propia.rodilla,tobillo,conFalda,mujer,tela,pantalon));
+      else piezas.push(tramo(cadera,propia.rodilla,conFalda ? .099 : .095,conFalda ? .077 : .072,conFalda ? tela : pantalon),
+        tramo(propia.rodilla,tobillo,mujer ? .062 : .068,.052,pantalon));
+      continue;
+    }
     if (pose.sentado) {
       // El borde inferior del muslo descansa sobre el cojín a 0,549 m.
-      const cadera: Vector = [lado*.092,.084,.648 - bajada], rodilla: Vector = [lado*(cajon ? .228 : .145),-.205,pose.alturaRodillas ?? .625];
+      // En el cajón las rodillas abren para que los antebrazos bajen entre ellas con el codo suelto.
+      const cadera: Vector = [lado*.092,.084,.648 - bajada], rodilla: Vector = [lado*(cajon ? .290 : .145),cajon ? -.170 : -.205,pose.alturaRodillas ?? .625];
       piezas[basePie].vertices = piezas[basePie].vertices.map(v => sumar(v,[0,-.20-avance,0]));
       const tobillo:Vector=[pie,paso-.166-avance,.085];
+      piernas.push({cadera,rodilla,tobillo});
       // Para las colisiones convexas se necesitan dos volúmenes independientes.
       if(pose.detallePiernas) piezas.push(...piernaSentada(cadera,rodilla,tobillo,conFalda,mujer,tela,pantalon));
       else piezas.push(tramo(cadera,rodilla,conFalda ? .099 : .095,conFalda ? .077 : .072,conFalda ? tela : pantalon),
@@ -1031,11 +1125,12 @@ export function prepararFigura(pose: Omit<PoseHumana,"brazos">) {
     ? [[0,.071,1.0, mujer ? .158 : .163, mujer ? .106 : .117], ...torso.filter(a => a[2] > 1.0)] : torso, camisa));
   piezas[piezas.length-1].acabado = "tela";
   piezas.at(-1)!.prenda="camisa";
+  piezas.at(-1)!.vertices=piezas.at(-1)!.vertices.map(alzarTrapecio);
 
   const ribete = "#" + (camisa.slice(1).match(/../g) ?? []).map(hex =>
     Math.round(parseInt(hex, 16) * .68).toString(16).padStart(2, "0")).join("");
   const craneo: Anillo[] = apariencia.cabello === "sin cabello"
-    ? [[0,.010,1.700,.085,.091],[0,.014,1.733,.060,.066]]
+    ? [[0,.008,1.676,.090,.097],[0,.010,1.700,.083,.090],[0,.013,1.722,.068,.075],[0,.015,1.738,.046,.052],[0,.016,1.747,.022,.026],[0,.016,1.749,.004,.005]]
     : [[0,.001,1.651,.090,.099],[0,.003,1.660,.089,.098],[0,.006,1.669,.087,.096],[0,.007,1.676,.084,.094]];
   const menton = pose.conBoquilla ? .007 : 0;
   // Una sola malla desde el cuello hasta la frente. La nuca asciende
@@ -1043,10 +1138,10 @@ export function prepararFigura(pose: Omit<PoseHumana,"brazos">) {
   const perfilCara: Anillo[] = [[0,.036,1.489,.055,.059],[0,.032,1.496,.051,.058],
     [0,.025,1.501,.048,.059],[0,.014,1.505,.047,.068],
     [0,.004+menton,1.511,.048,.084],
-    [0,-.014+menton,1.524,mujer ? .051 : .057,.080],
-    [0,-.009+menton,1.542,mujer ? .066 : .071,.088],
-    [0,-.008+menton,1.563,.078,.091],[0,-.007+menton,1.581,.083,.093],
-    [0,-.006,1.598,.089,.095],[0,-.004,1.610,.090,.096],
+    [0,-.014+menton,1.524,mujer ? .043 : .048,.080],
+    [0,-.009+menton,1.542,mujer ? .054 : .060,.088],
+    [0,-.008+menton,1.563,mujer ? .063 : .067,.091],[0,-.007+menton,1.581,mujer ? .075 : .077,.093],
+    [0,-.006,1.598,.085,.095],[0,-.004,1.610,.088,.096],
     [0,-.003,1.624,.089,.097],[0,-.002,1.642,.091,.100], ...craneo];
   facciones[apariencia.rostro].ancho.forEach((mm,i)=>perfilCara[i+4][3]+=mm/1000);
   const accesorios = cabezaYAccesorios(apariencia,c,pose);
@@ -1058,11 +1153,13 @@ export function prepararFigura(pose: Omit<PoseHumana,"brazos">) {
   // Proyectar los pómulos a ambos lados de la nariz sin mover la embocadura.
   for (const [i,v] of rostro.vertices.entries()) {
     const [x,y,z] = v;
-    const mejilla = Math.exp(-(((Math.abs(x)-.049)/.026)**2+((z-1.604)/.026)**2));
+    const mejilla = Math.exp(-(((Math.abs(x)-.054)/.020)**2+((z-1.613)/.017)**2));
+    // Bajo el pómulo, la mejilla se recoge hacia la quijada.
+    const hondo = Math.exp(-(((Math.abs(x)-.060)/.022)**2+((z-1.574)/.022)**2));
     if (y < 0) {
       const orbita=Math.exp(-(((Math.abs(x)-facciones[apariencia.rostro].ojos)/.021)**2+((z-1.632)/.013)**2));
       const arco=Math.exp(-(((Math.abs(x)-.032)/.029)**2+((z-1.65)/.009)**2));
-      v[1]+=.0016*orbita-.002*arco-(sonrisa ? .007 : .0045)*mejilla;
+      v[1]+=.0016*orbita-.002*arco-(sonrisa ? .0045 : .0030)*mejilla+.0060*hondo;
       if(sonrisa) v[2]+=.0038*mejilla;
       if(concentrado) v[2]-=.0019*arco;
       if(canta) v[2]-=.004*Math.exp(-(((z-1.533)/.02)**2+(x/.052)**2));
@@ -1086,10 +1183,14 @@ export function prepararFigura(pose: Omit<PoseHumana,"brazos">) {
   rostro.acabado = "rostro";
   rostro.sombraAros = [.93,.88,.82,.81,.87,.96,1,1,1,1,1,.97,1,1,1];
   if (apariencia.cabello !== "sin cabello") rostro.caras.splice(1,1);
-  const cuello=volumen([[0,.041,1.48,mujer ? .072 : .080,mujer ? .062 : .067],
-    [0,.04,1.484,.067,.064],[0,.038,1.489,.060,.061],perfilCara[0]],ribete,ladosCara);
+  // Borde levantado: rodea el cuello sin que la piel asome por delante de la tela.
+  const [anchoBorde,fondoBorde]=mujer ? [.064,.064] : [.070,.071];
+  const cuello=volumen([[0,.041,1.484,mujer ? .072 : .080,mujer ? .062 : .067],
+    [0,.040,1.488,anchoBorde+.003,fondoBorde+.002],[0,.038,1.497,anchoBorde,fondoBorde],
+    [0,.038,1.4995,anchoBorde-.003,fondoBorde-.003],[0,.038,1.496,anchoBorde-.007,fondoBorde-.007],perfilCara[0]],ribete,ladosCara);
+  cuello.vertices=cuello.vertices.map(alzarTrapecio);
   cuello.vertices.splice(-ladosCara,ladosCara,...rostro.vertices.slice(0,ladosCara));
-  cuello.sombraAros=[.85,1.02,.98,.77];
+  cuello.sombraAros=[.85,1,1.02,1.04,.70,.60];
   cuello.caras.splice(1,1);
   cuello.unionCuello="fin";
   rostro.caras.shift();
@@ -1120,6 +1221,9 @@ export function prepararFigura(pose: Omit<PoseHumana,"brazos">) {
     rostro.unionSien = "fin";
     pelo.unionSien = "inicio";
   }
+  const abajo=(pose.postura?.descenso ?? 0)>8;
+  rostro.cabeza={apariencia,neutros:rostro.vertices.slice(),gesto:{canta,sonrie:sonrisa,concentrado:!!concentrado,viento:!!pose.conBoquilla,
+    mirada:[pose.gesto==="cuerdas" ? .0006 : 0,abajo ? -.00115 : concentrado ? -.00045 : 0]}};
   piezas.push(rostro,...accesorios);
 
   const postura=pose.postura;
@@ -1175,12 +1279,14 @@ export function prepararFigura(pose: Omit<PoseHumana,"brazos">) {
   const [sx,sy,sz] = pose.escala;
   const transformar = ([x,y,z]: Vector): Vector => [x*sx + pose.origen[0], y*sy + pose.origen[1], z*sz];
   for (const pieza of piezas) pieza.vertices = pieza.vertices.map(transformar);
-  return {piezas,transformar,apariencia,c,bajada,postura,sz,piel,ribete};
+  return {piezas,transformar,apariencia,c,bajada,postura,sz,piel,ribete,zapatos:piezas.filter(p=>p.cuero).slice(0,2).reverse(),piernas:piernas.reverse().map(p=>({cadera:transformar(p.cadera),rodilla:transformar(p.rodilla),tobillo:transformar(p.tobillo)}))};
 }
+
+export const coronillaNeutra:Vector=[0,.011,1.75];
 
 export function figuraHumana(pose: PoseHumana, base=prepararFigura(pose)) {
   const {piezas,transformar,apariencia,c,bajada,postura,sz,piel,ribete}=base;
-  const manos: Pieza[] = [];
+  const manos: Pieza[] = [], porMano: Pieza[][] = [], hombros: Vector[] = [];
   for (const [i,lado] of [1,-1].entries()) {
     const hombro = transformar(puntoHombro(lado,apariencia,pose.sentado,bajada,postura));
     const { mano, codo, muñeca = mano } = pose.brazos[i];
@@ -1197,10 +1303,14 @@ export function figuraHumana(pose: PoseHumana, base=prepararFigura(pose)) {
         const aro = (distancia: number, radio: number, haciaCuello: number) => {
           const p = sumar(hombro,escalar(direccion,distancia*sz));
           p[0] -= lado*haciaCuello*sz;
+          // La copa cubre el punto alto del hombro aunque el brazo suba.
+          p[2] += BAJO_ACROMION*sz*Math.max(0,Math.min(1,(.080-distancia)/.115));
           return inicio.map(v => sumar(p,escalar(restar(v,hombro),radio)));
         };
-        filas.splice(0,1,aro(-.062,.22,.025),aro(-.054,.54,.019),
-          aro(-.036,.82,.012),aro(-.009,.99,.005),aro(.027,1.02,0));
+        // Con el radio completo del brazo la copa queda inflada: se afina, y más en la mujer.
+        const fino = apariencia?.silueta === "mujer" ? .88 : .96;
+        filas.splice(0,1,aro(-.040,.22*fino,.046),aro(-.034,.54*fino,.036),
+          aro(-.020,.80*fino,.024),aro(.004,.95*fino,.012),aro(.038,1.01*fino,.004),aro(.080,.99*fino,0));
       }
       // Pliegues oblicuos que se comprimen en el codo y se suavizan hacia el puño.
       const origen = escalar(inicio.reduce(sumar),.1);
@@ -1212,9 +1322,9 @@ export function figuraHumana(pose: PoseHumana, base=prepararFigura(pose)) {
         const centroFila = sumar(origen,escalar(recorrido,altura));
         return sumar(p,escalar(restar(p,centroFila),relieve*(.72+.28*Math.cos(fase))));
       });
-      if (copa) filas.splice(-1,0,pliegue(.77,.055),pliegue(.825,-.045),pliegue(.88,.065));
+      if (copa) filas.splice(-1,0,pliegue(.77,.02),pliegue(.825,-.045),pliegue(.88,.035));
       else {
-        filas.splice(1,0,pliegue(.09,.08),pliegue(.16,-.035),pliegue(.23,.09));
+        filas.splice(1,0,pliegue(.09,.035),pliegue(.16,-.035),pliegue(.23,.045));
         filas.splice(-1,0,pliegue(.71,.04),pliegue(.78,-.035),pliegue(.85,.065));
       }
       // Redondear el extremo exterior de cada manga alrededor del codo.
@@ -1233,28 +1343,35 @@ export function figuraHumana(pose: PoseHumana, base=prepararFigura(pose)) {
       return tela;
     };
     const puno = sumar(codo,escalar(restar(muñeca,codo),.72));
-    const { antebrazo: pielBrazo, palma } = modelarMano(pose.brazos[i], lado, sz, piel, pose.gesto ?? "agarre");
-    const superior = perfilar(brazo,.4,1.035,true), inferior = perfilar(antebrazo,.34,1.065);
+    const { antebrazo: pielBrazo, palma } = modelarMano(pose.brazos[i], lado, sz*MANO, piel, pose.gesto ?? "agarre");
+    const superior = perfilar(brazo,.52,apariencia?.silueta === "mujer" ? .95 : 1,true), inferior = perfilar(antebrazo,.34,1.065);
     superior.manga = "brazo";
     inferior.manga = "antebrazo";
     piezas.push(superior, codoRedondo, inferior,
-      tramo(sumar(codo,escalar(restar(muñeca,codo),.65)),puno,.043*sz,.041*sz,ribete), pielBrazo);
+      tramo(sumar(codo,escalar(restar(muñeca,codo),.65)),puno,.040*sz,.038*sz,ribete), pielBrazo);
     if (pose.gesto === "teclas" || pose.gesto === "parche") {
       const radio = pose.gesto === "teclas" ? .12 : .16;
       for (const p of palma) p.apoyoMano = radio;
       pielBrazo.apoyoMano = radio;
     }
     manos.push(...palma);
+    porMano.push(palma); hombros.push(hombro);
   }
   const referencia=(p:Vector)=>{
     const v=postura ? orientarCabeza(p,postura) : p;
     return transformar([v[0],v[1],v[2]-(pose.sentado ? .39+bajada : 0)]);
   };
-  return { cuerpo: piezas, manos, boca: referencia([0,-.098,1.575]),coronilla:referencia([0,.011,1.75]) };
+  const boca = referencia([0,-.098,1.575]), coronilla = referencia(coronillaNeutra);
+  // La persona modelada toma de aquí la postura: solo lee articulaciones y contactos.
+  const eje: Vector = [0,.054,.93], cintura = postura ? inclinarTorso(eje,postura) : eje;
+  const juntas: Juntas = { s: sz, sentado: Boolean(pose.sentado), apariencia: pose.apariencia, gesto: pose.gesto ?? "agarre", conBoquilla: Boolean(pose.conBoquilla), modelo: pose.modelo, postura,
+    zapatos: base.zapatos, piernas: base.piernas, hombros, codos: pose.brazos.map(b => [...b.codo] as Vector), muñecas: pose.brazos.map(b => [...(b.muñeca ?? b.mano)] as Vector), manos: porMano,
+    boca: [...boca], coronilla: [...coronilla], frente: referencia([0,-.198,1.575]), pelvis: transformar([cintura[0],cintura[1],cintura[2]-(pose.sentado ? .39+bajada : 0)]) };
+  return { cuerpo: piezas, manos, boca, coronilla, juntas };
 }
 
 export function puntoHombro(lado:number,apariencia:Apariencia|undefined,sentado=false,bajada=0,postura?:PosturaEscena):Vector{
-  const base:Vector=[lado*distanciaHombro(apariencia),.054,1.4];
+  const base:Vector=[lado*distanciaHombro(apariencia),.054,1.430-BAJO_ACROMION];
   const v=postura ? inclinarTorso(base,postura) : base;
   return [v[0],v[1],v[2]-(sentado ? .39+bajada : 0)];
 }
@@ -1303,8 +1420,8 @@ function vestirPrenda(p:Pieza,alturaBorde?:number,cintura?:string):Pieza {
       if(i<3*n){
         const cb=centro(b);
         const perfil=i===0 ? [[.09,.08],[.19,-.06],[.31,.10],[.46,-.04],[.68,.045]]
-          : i===n ? [[.27,.105],[.53,.08],[.79,-.035],[.89,.055],[.95,-.035]]
-          : [[.075,.055],[.16,-.035],[.36,.03],[.72,.025]];
+          : i===n ? [[.28,.045],[.52,.05],[.78,.012]]
+          : [[.10,-.012],[.36,.012],[.72,.016]];
         for(const [t,relieve] of perfil){
           filas.push(a.map((v,j)=>{
             const angulo=2*Math.PI*j/n;
@@ -1324,7 +1441,7 @@ function vestirPrenda(p:Pieza,alturaBorde?:number,cintura?:string):Pieza {
     if(!b.length || i>=3*n) continue;
     const ca=centro(a), cb=centro(b);
     if(Math.hypot(...restar(cb,ca))<.04) continue;
-    for(const [t,r] of [[.17,.018],[.31,.045],[.43,-.032],[.58,.026],[.82,0]]){
+    for(const [t,r] of [[.17,.010],[.31,.022],[.43,-.016],[.58,.012],[.82,0]]){
       filas.push(a.map((v,j)=>{
         const angulo=j*2*Math.PI/n;
         const onda=Math.sin(2*angulo+i/n*.9);

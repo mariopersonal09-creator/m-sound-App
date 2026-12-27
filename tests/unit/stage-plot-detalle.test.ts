@@ -1,8 +1,9 @@
 import { expect, it } from "vitest";
 import { elementoNuevo, planoNuevo } from "../../frontend/stage-plot-modelo.ts";
 import { montajeEnEscena, fueraDelLienzo, franjasVisibles, mallaEnMovimiento } from "../../frontend/stage-plot-detalle.ts";
-import { camaraDetalle, encuadresDetalle } from "../../frontend/stage-plot-primer-plano.ts";
+import { camaraDetalle, centrarZoom, encuadresDetalle } from "../../frontend/stage-plot-primer-plano.ts";
 import { bandasTapa, proyectarCuerda } from "../../frontend/stage-plot-luteria.ts";
+import { ejeDelReflejo } from "../../frontend/stage-plot-materiales.ts";
 import { equipo } from "../../frontend/stage-plot-equipo.ts";
 import { recortarManga, refinarContorno, unirMangas } from "../../frontend/stage-plot-humano.ts";
 import { focosDelPlano, luzEscenica, sombraEntreDedos } from "../../frontend/stage-plot-3d.ts";
@@ -91,7 +92,10 @@ it.each(["acordeon","guitarra","guacharaca","cajaVallenata","teclado","bajo"] as
   "inspecciona %s sin editar el montaje ni la posición del equipo",tipo=>{
     const e={...elementoNuevo(tipo,4,5),giro:32,z:.15,musico:{visible:true}};
     const original=structuredClone(e);
-    const {piezas,tomas}=encuadresDetalle(e,true);
+    const {piezas,tomas,instrumento}=encuadresDetalle(e,true);
+    expect(instrumento?.length).toBeGreaterThan(0);
+    const conjunto=new Set(piezas);
+    expect(instrumento!.every(p=>conjunto.has(p) && !p.yema && p.acabado!=="rostro")).toBe(true);
     expect(tomas.map(t=>t.nombre)).toEqual(["Completo","Instrumento","Rostro","Mano izquierda","Mano derecha"]);
     for(const toma of tomas){
       const cam=camaraDetalle(toma,1080,720,1);
@@ -105,13 +109,36 @@ it.each(["acordeon","guitarra","guacharaca","cajaVallenata","teclado","bajo"] as
       expect(caras.every(f=>f.every(i=>i>=0 && i<p.vertices.length))).toBe(true);
       expect(caras.length).toBeLessThanOrEqual(p.caras.length);
     }
-    expect(encuadresDetalle(e,false).tomas).toHaveLength(1);
+    const oculto=encuadresDetalle(e,false);
+    expect(oculto.tomas).toHaveLength(1);
+    expect(oculto.instrumento).toBeUndefined();
     expect(e).toEqual(original);
   });
+
+it("la rueda conserva la proyección de un punto del instrumento y vuelve al centro al alejar",()=>{
+  const {instrumento,tomas}=encuadresDetalle({...elementoNuevo("acordeon",1,1),musico:{visible:true}},true);
+  const v=instrumento![0].vertices[0], toma=tomas[1];
+  const [x,y]=camaraDetalle(toma,960,620,1).proyectar(v)!;
+  const cursor:[number,number]=[x/960-.5,y/620-.5];
+  const centro=centrarZoom(1,3,[0,0],cursor);
+  const cam=camaraDetalle(toma,960,620,3,centro);
+  const nuevo=cam.proyectar(v)!;
+  expect(nuevo[0]).toBeCloseTo(x,8);
+  expect(nuevo[1]).toBeCloseTo(y,8);
+  expect(cam.proyectar(toma.centro)?.slice(0,2)).toEqual([cam.lente!.cx,cam.lente!.cy]);
+  expect(centrarZoom(3,.55,centro,cursor)).toEqual([0,0]);
+});
 
 it("las juntas del panel LED cubren las sesenta posiciones una sola vez",()=>{
   const modulos=equipo(elementoNuevo("led",3,3),false,true).filter(q=>q.moduloLed!==undefined);
   expect(modulos.map(p=>p.moduloLed).sort((a,b)=>a!-b!)).toEqual(Array.from({length:60},(_,i)=>i));
+});
+
+it("mantiene la veta de luz paralela al traste en ambos sentidos de proyección",()=>{
+  const fin=ejeDelReflejo([10,20,2],[110,70,2],[116,80,2],[16,30,2]);
+  expect((fin[0]-10)*100+(fin[1]-20)*50).toBeCloseTo(0,8);
+  expect(fin).toEqual(ejeDelReflejo([10,20,2],[16,30,2],[116,80,2],[110,70,2]));
+  expect(Math.hypot(fin[0]-10,fin[1]-20)).toBeGreaterThan(5);
 });
 
 it("acorta las bandas de barniz sin huecos en una vista oblicua",()=>{

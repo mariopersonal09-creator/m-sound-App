@@ -15,6 +15,13 @@ for (const nombre of await readdir(fotos)) {
   imagenes[nombre] = "data:image/" + tipo + ";base64," + await readFile(fotos + "/" + nombre, "base64");
 }
 const recursos = JSON.stringify({ catalogo, imagenes }).replaceAll("<", "\\u003c");
+// Los músicos 3D: modelos comprimidos y sus láminas, dentro de la página para abrirla sin servidor.
+const personas = {};
+for (const nombre of await readdir("frontend/personas")) {
+  const tipo = { webp: "image/webp", json: "application/json", bin: "application/octet-stream" }[nombre.split(".").pop()];
+  if (tipo) personas[nombre] = "data:" + tipo + ";base64," + await readFile("frontend/personas/" + nombre, "base64");
+}
+const musicos = JSON.stringify({ archivos: personas });
 const procesador = await readFile("frontend/dist/frontend/captura_worklet.js", "utf8");
 await cp("escenarios", salida + "/escenarios", { recursive: true });
 for (const archivo of archivos) {
@@ -33,6 +40,7 @@ for (const archivo of archivos) {
     let extra = "";
     if (nombre.startsWith("stage-plot") || nombre === "banco3d.js") {
       extra = '<script type="application/json" id="fotos-portatiles">' + recursos + '</script>';
+      if (nombre === "stage-plot.js") extra += '<script type="application/json" id="personas-portatiles">' + musicos + '</script>';
     }
     if (nombre === "medicion.js") {
       extra = '<script type="text/plain" id="audio-portatil">' + procesador + '</script>';
@@ -47,9 +55,9 @@ console.log("M Sound sin conexión listo en portatil/index.html");
 // Solo se guardan recursos de la aplicación. Los proyectos y la API quedan fuera.
 const rutas = archivos.filter(nombre => /\.(html|css)$/.test(nombre));
 rutas.push("msound.webmanifest", "msound.svg");
-for (const carpeta of ["dist/frontend", "dist/compartido", "dist/compartido/core", "dist/compartido/servicios", "dist/escenarios", "fotos-equipo"]) {
+for (const carpeta of ["dist/frontend", "dist/compartido", "dist/compartido/core", "dist/compartido/servicios", "dist/escenarios", "fotos-equipo", "personas"]) {
   for (const nombre of await readdir("frontend/" + carpeta)) {
-    if (/\.(js|jpg|png|json)$/.test(nombre)) rutas.push(carpeta + "/" + nombre);
+    if (/\.(js|jpg|png|json|webp|bin)$/.test(nombre)) rutas.push(carpeta + "/" + nombre);
   }
 }
 const worker = await readFile("scripts/sin-conexion.js", "utf8");

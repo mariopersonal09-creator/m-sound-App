@@ -110,6 +110,7 @@ export function laminasPlanta(completo: Plano, conFotos = true, encimados: reado
     const notas = [dimensionesDelPlano(plano, true)];
     if (plano.areaImpresion) notas.push(`${doc("areaDesde")} (${conUnidad(plano.areaImpresion.x)}, ${conUnidad(plano.areaImpresion.y)})`);
     if (separados && !pagina) notas.push(doc("posicionReal"));
+    if (plano.elementos.some(e => e.z)) notas.push(doc("baseZ"));
     if (plano.elementos.some(esSistemaPA)) notas.push(doc("esquemaPACorto"));
     texto(notas.join(" · "), 0, d.alto - 5.1, 2.8, d.ancho - 60);
     if (plano.capas) texto(doc("capasVisibles") + " · " + (plano.capas.map(c => traducirNombre(gruposEquipo[c])).join(" · ") || doc("ninguna")), 0, d.alto - 1, 2.7, d.ancho - 55);

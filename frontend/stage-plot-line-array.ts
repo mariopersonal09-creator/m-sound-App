@@ -32,6 +32,9 @@ export const MIN_CAJAS_ARREGLO = 1;
 export const MAX_CAJAS_ARREGLO = 24;
 export const MAX_ANGULO_ENTRE_CAJAS = 15;
 export const MAX_INCLINACION = 20;
+/** Alto del marco de colgar (bumper) dibujado sobre la primera caja; no hace parte del alto del arreglo. */
+export const altoDelMarco = (caja: Pick<MedidasCaja, "alto">) => Math.min(0.06, caja.alto * 0.2);
+
 /** Borde superior de un arreglo volado nuevo, sobre el piso de la tarima. */
 export const ALTURA_COLGADO_INICIAL = 6;
 /** Caja genérica de 2 × 10″: medidas típicas, no de un modelo. */
@@ -207,6 +210,10 @@ export const palabrasDeBusqueda: Partial<Record<string, string>> = {
   sub: "subwoofer subs subgraves bajos sistema PA",
   monitor: "cuña wedge side fill drum fill monitoreo",
   inEar: "in ear IEM monitoreo personal",
+  violin: "cuerdas orquesta violinista cuarteto arco", viola: "cuerdas orquesta violista cuarteto arco",
+  violonchelo: "chelo cello cuerdas orquesta violonchelista cuarteto arco", contrabajo: "cuerdas orquesta contrabajista bajo acústico arco pizzicato",
+  guitarraClasica: "guitarra acústica española nylon cuerdas", clarinete: "vientos madera orquesta banda clarinetista",
+  flauta: "vientos madera orquesta flautista traversa",
 };
 
 /** Equipos de PA que llevan la nota de esquema en la lámina y en la hoja. */
@@ -216,6 +223,15 @@ export const rolesPAEnIngles: Record<RolPA, string> = {
   principal: "Main PA", subs: "Subwoofers", frontFill: "Front fill", outFill: "Out fill", delay: "Delay",
   sideFill: "Side fill", drumFill: "Drum fill", cuna: "Wedge", inEar: "In-ear",
 };
+
+/** Cómo se reparten las cajas de un modelo en el inventario: «2 arreglos (6 + 4 cajas) · 2 marcos de colgar». */
+export function repartoDeCajas(arreglos: readonly ArregloLineal[], idioma: "es" | "en" = "es"): string {
+  if (!arreglos.length) return "";
+  const es = idioma === "es", cajas = arreglos.reduce((suma, a) => suma + a.cajas, 0), marcos = arreglos.filter(a => a.montaje === "volado").length;
+  const plural = (n: number, uno: string, varios: string) => `${n} ${n === 1 ? uno : varios}`;
+  return [`${plural(arreglos.length, es ? "arreglo" : "array", es ? "arreglos" : "arrays")} (${arreglos.map(a => a.cajas).join(" + ")} ${es ? (cajas === 1 ? "caja" : "cajas") : (cajas === 1 ? "box" : "boxes")})`,
+    marcos ? plural(marcos, es ? "marco de colgar" : "flying frame", es ? "marcos de colgar" : "flying frames") : ""].filter(Boolean).join(" · ");
+}
 
 /** Una línea de texto con las cajas, el montaje, la altura y los ángulos del arreglo, para la hoja y la impresión. */
 export function detalleArreglo(arreglo: ArregloLineal, z: number, alto: number, idioma: "es" | "en",

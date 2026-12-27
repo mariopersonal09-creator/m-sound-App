@@ -3,7 +3,7 @@ import type { Vector } from "./stage-plot-espacio.ts";
 // Un contenido de prueba continuo para los 12 × 5 módulos de la pantalla.
 // Se genera una vez en el equipo, sin cargar fotos ni fuentes externas.
 const fondos=new Map<boolean,HTMLCanvasElement>();
-function imagen(encendida:boolean){
+export function imagen(encendida:boolean){
   const previa=fondos.get(encendida);
   if(previa) return previa;
   const lienzo=document.createElement("canvas");
@@ -50,7 +50,7 @@ function imagen(encendida:boolean){
   return lienzo;
 }
 
-export function proyectarModulo(ctx:CanvasRenderingContext2D,v:Vector[],indice:number,encendida:boolean){
+export function proyectarModulo(ctx:CanvasRenderingContext2D,v:Vector[],indice:number,encendida:boolean,zona?:[number,number,number,number]){
   if(typeof document==="undefined") return;
   const [der,izq,inf,fin]=v;
   const ux=der[0]-izq[0],uy=der[1]-izq[1],vx=inf[0]-izq[0],vy=inf[1]-izq[1];
@@ -65,7 +65,8 @@ export function proyectarModulo(ctx:CanvasRenderingContext2D,v:Vector[],indice:n
   ctx.closePath();
   ctx.clip();
   ctx.transform(ux,uy,vx,vy,izq[0],izq[1]);
-  ctx.drawImage(fondo,x*120,y*120,120,120,-.012,-.012,1.024,1.024);
+  if(zona) ctx.drawImage(fondo,zona[0]*1440,zona[1]*600,(zona[2]-zona[0])*1440,(zona[3]-zona[1])*600,-.012,-.012,1.024,1.024);
+  else ctx.drawImage(fondo,x*120,y*120,120,120,-.012,-.012,1.024,1.024);
   if(Math.hypot(ux,uy)>85){
     ctx.lineWidth=.006;
     ctx.strokeStyle="#060e1b4d";

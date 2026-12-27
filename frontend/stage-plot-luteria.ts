@@ -63,8 +63,9 @@ export function pintarCuerda(ctx:CanvasRenderingContext2D,puntos:Vector[],grosor
 
 // Las coordenadas de la tapa viajan con el instrumento, incluso al tocar de pie.
 const tapas=new Map<string,HTMLCanvasElement>();
-function barniz(bajo:boolean,laca:boolean,color:string){
-  const clave=String(bajo)+laca+color;
+/** `reflejo` pinta la luz del barniz: solo para el dibujo por caras, que no la calcula. */
+export function barniz(bajo:boolean,laca:boolean,color:string,reflejo=true){
+  const clave=String(bajo)+laca+color+reflejo;
   const previa=tapas.get(clave);
   if(previa) return previa;
   const lienzo=document.createElement("canvas");
@@ -105,7 +106,7 @@ function barniz(bajo:boolean,laca:boolean,color:string){
   c.fillStyle=borde;c.fillRect(-.25,.05,.5,.5);
   const luz=c.createLinearGradient(-.18,.24,.17,.12);
   for(const [x,color] of [[0,"#f9fcff06"],[.18,"#fffaf330"],[.206,"#fffaf34a"],[.22,"#ffffff08"],[.42,"#ffffff00"],[.79,"#0207161e"],[.84,"#ddf0ff16"],[1,"#ddf0ff00"]] as const) luz.addColorStop(x,color);
-  c.fillStyle=luz;c.fillRect(-.25,.05,.5,.5);
+  if(reflejo){c.fillStyle=luz;c.fillRect(-.25,.05,.5,.5);}
   if(!bajo){
     // Golpeador de tres capas y tornillos avellanados.
     c.beginPath();c.moveTo(-.038,.363);c.lineTo(.035,.331);

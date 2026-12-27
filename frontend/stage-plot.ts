@@ -4,23 +4,35 @@ import {
   esFotoLocal, esRiderBackline, etiquetaElemento, gruposEquipo, inventarioPlano, leerPlano, listaCanales, numeroDisponible, planoDemostracion3d,
   AREA_MINIMA, areaValida, girarGrupo, planoNuevo, planoVisible, recortarPlano, salidaNueva, esTipoSalida, tipos, tiposSalida, type Elemento, type Entrada, type GrupoEquipo, type Plano, type Tipo,
   estaturaInicial, posturaDeMusico, tieneMusico, zDeApoyo, nombreReferencia,
-  aparienciaCompleta, aparienciaInicial, aparienciasRapidas, coloresCabello, coloresZapatos, disenosMusico, estilosCabello, expresiones, formasRostro, gorros, prendas, siluetas, tonosPiel,
+  aparienciaCompleta, aparienciaInicial, aparienciasRapidas, barbas, coloresCabello, coloresZapatos, disenosMusico, estilosCabello, expresiones, formasLabios, formasOjos, formasRostro, cortes, gorros, narices, prendas, siluetas, telas, tonosPiel,
   type Apariencia, type PuntoEscucha, enEscenario, densidadDePublico, densidades, espacioQueTapaPublico, esTipoPublico, formaDePublico, formasConAncho, formasConLado, formasPublico, type Zonas, recortarTexto,
 } from "./stage-plot-modelo.ts";
 import { coordenadasEscenario, conUnidad as medidaConUnidad, dibujarPlano, distanciaEntre, type Medicion, elementoEnPunto, elementosEnRectangulo, dimensionesDelPlano, manijaGiro, textoAforo, metros, usarUnidad, vistaPlano } from "./stage-plot-lienzo.ts";
 import { acercarCamara, aplicarCamara, camaraEncuadrada, centroYDistancia, factorDeRueda, limitarCamara, rectanguloEntre, zoomMaximo, zoomMinimo, type Punto2d } from "./stage-plot-camara-2d.ts";
-import { agruparSeleccion, bloqueDeSeleccion, duplicarSeleccion, eliminarSeleccion, moverSeleccion, ordenarSeleccion, unidadesDeSeleccion, type Alineacion, type Eje } from "./stage-plot-seleccion.ts";
+import { agruparSeleccion, bloqueDeSeleccion, copiarEnEspejo, duplicarSeleccion, eliminarSeleccion, moverSeleccion, ordenarSeleccion, unidadesDeSeleccion, type Alineacion, type Eje } from "./stage-plot-seleccion.ts";
 import { ajustesCableado, filasDePatch, MAX_PUERTO, puertoDisponible, soltarPatchSinCaja } from "./stage-plot-cableado.ts";
 import { cotaValida, longitudCota, MAX_COTAS } from "./stage-plot-cotas.ts";
 import { canalesDeHoja, distribuirHoja, leerHoja, referenciasHoja } from "./stage-plot-hoja.ts";
+import { cargueCsv, construirGuia, identificarGuia, listaDeCargue, reconocerVersion, revisionAnterior } from "./stage-plot-guia.ts";
 import { avisoEscala, laminasPlanta } from "./stage-plot-lamina.ts";
 import { dibujar3d } from "./stage-plot-3d.ts";
+import { glDisponible, rehacerMallas, usarGl } from "./stage-plot-gl.ts";
+import { cargarPersonas } from "./stage-plot-personas.ts";
 import { doc, pantalla, idiomaActual, etiquetaDocumento, nombreEnListaDeCanales, tipoDeSalida, traducirNombre, usarIdioma, type Idioma } from "./stage-plot-idioma.ts";
 import { vistaInicial, type Vista3d } from "./stage-plot-espacio.ts";
+import { cajaDeElementos, camaraDe, clavesCamara, copiarVista, nombresCamara, type ClaveCamara } from "./stage-plot-camaras.ts";
+import { juntarLaminas, laminaCliente, orientacionPresentacion, type Opcion } from "./stage-plot-presentacion.ts";
 import { CLAVE_VERSIONES, MAX_VERSIONES, compararPlanos, crearVersion, esEstadoVersion, estadosVersion, leerVersiones, type Version } from "./stage-plot-versiones.ts";
 import { calcularRetardos, esCaja, crearSerieDeAltavoces, formasDeSerie, nombreDeGrupoLibre, tiposDeSerie, type FormaDeSerie, type TipoDeSerie } from "./stage-plot-colocacion.ts";
 import { apoyarEnTarimas, arrastrarEn3d, capturarPosturas, editarTarima, girarConCarga, moverEnGrupo, redimensionar, restaurarPosturas, type Postura } from "./stage-plot-movimiento.ts";
 import { ajustesDeEnergia, cargasPorCircuito, vatiosTotales } from "./stage-plot-energia.ts";
+import { medioTramo, acomodarMovidos, colgadosDe, colgar, colgarConLugar, conColgados, enEjesDe, esSoporte, huecoLibre, puedeColgar, repartirColgados, soporteCercano, soporteDe } from "./stage-plot-colgado.ts";
+import { aplicarPantalla, moduloInicial, pantallaPara, repartoDeModulos, type PantallaLed } from "./stage-plot-modulos.ts";
+import { cambiarPantalla, cantidadDeLuces, esLuz, lucesDe, lucesIguales, nombreDePantalla, pantallaDeCatalogo, repartirLuces } from "./stage-plot-sitio.ts";
+import { cambiarArreglo, editarArreglos, editarLados, ladosDe, parejaDe, separarPareja, unirPareja } from "./stage-plot-pareja.ts";
+import { crearPortico, desnivelDeTorres, editarPortico, errorDePortico, medidasDePortico, medidasInicialesPortico, piezasDe, porticoDe, porticosDe, rangosPortico, separarPortico, type CampoPortico, type ErrorPortico, type PedidoPortico } from "./stage-plot-portico.ts";
+import { analizarPlano } from "./banco3d-analisis.ts";
+import { repartirPersonas } from "./stage-plot-reparto.ts";
 import { Historial } from "./stage-plot-historial.ts";
 import { VisorStage3d } from "./stage-plot-visor.ts";
 import { cargarFotos, cargarFotosPropias, creditosDeFotos, fotoDeEquipo, type CreditoFoto } from "./stage-plot-simbolos.ts";
@@ -31,7 +43,7 @@ import { LIMITE_FICHA, leerFicha, proponerFicha, type FichaMusico } from "./stag
 import { EquipoSinCatalogo, prepararAdiciones } from "./stage-plot-asistente.ts";
 import { encajeDeMezcla, esHallazgoDeCanales, paresEncimados, resumenRevision, revisarPlano, type Gravedad, type Hallazgo, type ParEncimado } from "./stage-plot-revision.ts";
 import { conectarNube } from "./stage-plot-nube.ts";
-import { detalleArreglo, esSistemaPA, rolesPAEnIngles, ALTURA_COLGADO_INICIAL, AVISO_ESQUEMA_PA, MAX_CAJAS_ARREGLO, aplicarArreglo, arregloInicial, clonarArreglo, conCajas, esRolPA, etiquetaConRol, geometriaArreglo, leerAngulos, palabrasDeBusqueda, rolesDe, rolesPA, textoAngulos, tieneRoles } from "./stage-plot-line-array.ts";
+import { detalleArreglo, repartoDeCajas, esSistemaPA, rolesPAEnIngles, ALTURA_COLGADO_INICIAL, AVISO_ESQUEMA_PA, MAX_CAJAS_ARREGLO, arregloInicial, clonarArreglo, conCajas, esRolPA, etiquetaConRol, geometriaArreglo, leerAngulos, palabrasDeBusqueda, rolesDe, rolesPA, textoAngulos, tieneRoles } from "./stage-plot-line-array.ts";
 
 function control<T extends HTMLElement>(id: string): T {
   const nodo = document.getElementById(id);
@@ -140,11 +152,32 @@ let poniendoCota = false;
 let inicioCota: Punto2d | undefined;
 let cursorCota: Punto2d | undefined;
 let posturas3d: Postura[] | undefined;
+/** Pórtico en vista previa: se dibuja con el montaje, pero no entra al plano, al historial ni a los documentos. */
+let previaPortico: Elemento[] = [];
+/** Centro del pórtico en previa cuando empezó el arrastre. */
+let anclaPrevia: { x: number; y: number } | undefined;
+const esPrevia = (id: string) => previaPortico.some(e => e.id === id);
+const planoEnPantalla = () => {
+  const visible = planoVisible(plano);
+  return previaPortico.length ? { ...visible, elementos: [...visible.elementos, ...previaPortico] } : visible;
+};
+/** La previa, el pórtico completo del equipo elegido o la estructura a la que se engancharía el equipo que se arrastra. */
+function piezasResaltadas(): Set<string> {
+  if (previaPortico.length) return new Set(previaPortico.map(e => e.id));
+  const elemento = elementoActual(), portico = porticoDe(plano, elemento);
+  const imantado = elemento && posturas3d?.length === 1 ? soporteCercano(plano, elemento) : undefined;
+  return new Set([...(portico ? piezasDe(portico) : []), ...(imantado ? [imantado] : [])].map(e => e.id));
+}
 const visor = new VisorStage3d(lienzo3d, {
-  plano: () => planoVisible(plano),
+  plano: planoEnPantalla,
   seleccionado: () => idSeleccionado,
-  seleccionar,
+  resaltados: piezasResaltadas,
+  seleccionar: id => { if (!id || !esPrevia(id)) seleccionar(id); },
   mover(elemento, destino) {
+    if (anclaPrevia || esPrevia(elemento.id)) {
+      moverPrevia(destino[0] - elemento.x, destino[1] - elemento.y);
+      return;
+    }
     posturas3d ??= capturarPosturas(plano, elemento);
     const zInicial = posturas3d.find(postura => postura.id === elemento.id)?.z ?? elemento.z;
     arrastrarEn3d(plano, elemento, destino, zInicial);
@@ -152,13 +185,18 @@ const visor = new VisorStage3d(lienzo3d, {
     visor.renderizar();
   },
   finalizar(elemento, [px, py, pz], cancelar) {
+    if (anclaPrevia) {
+      if (cancelar) moverPrevia(0, 0);
+      anclaPrevia = undefined;
+      return;
+    }
     const antes = posturas3d;
     posturas3d = undefined;
     if (cancelar) {
       if (antes) restaurarPosturas(plano, antes);
       mostrarPosicion(elemento);
       repintar();
-    } else if (elemento.x !== px || elemento.y !== py || elemento.z !== pz) persistir();
+    } else if (elemento.x !== px || elemento.y !== py || elemento.z !== pz) persistir(acomodarTrasMover((antes ?? []).map(postura => postura.id)));
   },
 });
 
@@ -166,6 +204,8 @@ const visor = new VisorStage3d(lienzo3d, {
 let cambioEnOtraPestana = false;
 /** Versión con la que se está comparando el plano en «Qué cambió». */
 let versionComparada: Version | undefined;
+/** Cámara de presentación que se está viendo, a la que se guardaría la vista. */
+let camaraActiva: ClaveCamara | undefined;
 
 function persistir(mensaje = "Borrador guardado en este navegador.") {
   plano.elementos = soltarPatchSinCaja(plano.elementos);
@@ -191,7 +231,8 @@ function elementoActual() {
 }
 
 function repintar() {
-  control("pista-vacia").hidden = plano.elementos.length > 0;
+  control("pista-vacia").hidden = plano.elementos.length + previaPortico.length > 0;
+  control("lectura-portico").textContent = previaPortico.length ? `Vista previa · ${control("aviso-portico").textContent}` : "";
   if (!lienzo3d.hidden) {
     visor.renderizar();
     return;
@@ -209,8 +250,8 @@ function repintar() {
   const seleccion = marcados.size ? bloqueDeSeleccion(plano, marcados) : [];
   const arrastre = gestoPlanta?.tipo === "equipo" && gestoPlanta.movido && control<HTMLInputElement>("guias-planta").checked
     ? new Set(gestoPlanta.antes.map(postura => postura.id)) : undefined;
-  dibujarPlano(ctx, planoVisible(plano), width, height, idSeleccionado, false, visor.fotos, medicion, rectanguloDeArea(), {
-    camara: camaraPlanta, seleccion: new Set(seleccion.map(equipo => equipo.id)), mostrarGiro: !marcados.size && !modoMultiple,
+  dibujarPlano(ctx, planoEnPantalla(), width, height, idSeleccionado, false, visor.fotos, medicion, rectanguloDeArea(), {
+    camara: camaraPlanta, seleccion: new Set([...seleccion.map(equipo => equipo.id), ...piezasResaltadas()]), mostrarGiro: !marcados.size && !modoMultiple,
     rectangulo: gestoPlanta?.tipo === "seleccion" && gestoPlanta.movido ? rectanguloEntre(gestoPlanta.inicio, gestoPlanta.ultimo) : undefined,
     arrastrados: arrastre, inicioCota, rotulos: visor.etiquetas, rejilla: visor.guias,
     cotaPrevia: inicioCota && cursorCota && distanciaEntre(inicioCota, cursorCota) > 0 ? { a: inicioCota, b: cursorCota } : undefined,
@@ -390,6 +431,8 @@ function actualizarGrupos(elemento: Elemento) {
   const nombres = [...new Set(plano.elementos.flatMap(otro => (otro.grupo ? [otro.grupo] : [])))].sort((a, b) => a.localeCompare(b, "es"));
   selectorGrupo.replaceChildren(new Option("Sin grupo", ""), ...nombres.map(nombre => new Option(nombre, nombre)), new Option("Nuevo grupo…", "\u0000nuevo"));
   selectorGrupo.value = elemento.grupo ?? "";
+  selectorGrupo.disabled = Boolean(porticoDe(plano, elemento));
+  selectorGrupo.title = selectorGrupo.disabled ? "Las piezas del pórtico van juntas. Usa «Separar piezas» para soltarlas." : "";
 }
 
 selectorGrupo.addEventListener("change", () => {
@@ -427,6 +470,7 @@ control("volver-escenario").addEventListener("click", () => {
 });
 
 function mostrarInspector() {
+  mostrarCamaras();
   actualizarSelector();
   const elemento = elementoActual();
   const varios = !lienzo.hidden && marcados.size > 0;
@@ -492,6 +536,7 @@ function mostrarInspector() {
   nota.textContent = referencia?.notaMedidas ?? (referencia?.casco ? "Cotas de catálogo o del rider. Puedes ajustar el modelo." : "");
   nota.hidden = !nota.textContent;
   mostrarSistemaPA(elemento);
+  mostrarEstructura(elemento);
   actualizarEntradas(elemento);
 }
 
@@ -844,7 +889,7 @@ function actualizarVersiones() {
     nombre.textContent = version.nombre;
     const fecha = document.createElement("span");
     fecha.className = "sub";
-    fecha.textContent = formatoFecha.format(new Date(version.fecha));
+    fecha.textContent = `Revisión ${version.numero} · ${formatoFecha.format(new Date(version.fecha))}`;
     const estadoVersion = document.createElement("select");
     estadoVersion.setAttribute("aria-label", `Estado de «${version.nombre}»`);
     for (const [clave, texto] of Object.entries(estadosVersion)) estadoVersion.add(new Option(texto, clave));
@@ -888,7 +933,7 @@ for (const [clave, texto] of Object.entries(estadosVersion)) selectorEstadoVersi
 control("guardar-version").addEventListener("click", () => {
   const campoNombre = control<HTMLInputElement>("nombre-version");
   const estadoElegido = esEstadoVersion(selectorEstadoVersion.value) ? selectorEstadoVersion.value : "borrador";
-  const version = crearVersion(plano, campoNombre.value || plano.nombre || `Versión ${versiones.length + 1}`, estadoElegido);
+  const version = crearVersion(plano, campoNombre.value || plano.nombre || `Versión ${versiones.length + 1}`, estadoElegido, new Date(), versiones);
   if (!guardarVersiones([version, ...versiones].slice(0, MAX_VERSIONES), `Versión «${version.nombre}» guardada como ${estadosVersion[version.estado].toLowerCase()}.`)) return;
   campoNombre.value = "";
   actualizarVersiones();
@@ -919,6 +964,392 @@ control<HTMLFormElement>("formulario-serie").addEventListener("submit", evento =
     persistir(`${cajas.length} cajas colocadas en «${grupo}». Se mueven y giran juntas.`);
   } catch (error) {
     avisar(error instanceof Error ? error.message : "No se pudo colocar la serie.", true);
+  }
+});
+
+// Pórtico por medidas: los mismos campos sirven para crearlo y para editarlo después.
+const camposDePortico: [CampoPortico, string][] = [["anchoExterior", "Ancho exterior (m)"], ["alturaLibre", "Altura libre (m)"],
+  ["profundidad", "Profundidad del truss (m)"], ["seccion", "Alto de la sección (m)"], ["torreAncho", "Ancho de la torre (m)"], ["torreFondo", "Fondo de la torre (m)"]];
+const camposDeSitio: [CampoPortico, string][] = [["x", "Centro X (m)"], ["y", "Centro Y (m)"], ["giro", "Giro (°)"]];
+function crearCamposDePortico(contenedor: string, prefijo: string, lista: [CampoPortico, string][]) {
+  const campos = new Map<CampoPortico, HTMLInputElement>();
+  for (const [clave, rotulo] of lista) {
+    const campo = document.createElement("input");
+    campo.type = "number";
+    campo.id = prefijo + clave;
+    campo.step = "any";
+    if (Object.hasOwn(rangosPortico, clave)) [campo.min, campo.max] = rangosPortico[clave as keyof typeof rangosPortico].slice(0, 2).map(String);
+    control(contenedor).append(campoEntrada(rotulo, campo));
+    campos.set(clave, campo);
+  }
+  return campos;
+}
+const camposCrear = crearCamposDePortico("campos-portico", "portico-", [...camposDePortico, ...camposDeSitio]);
+const camposEditar = crearCamposDePortico("campos-editar-portico", "editar-portico-", camposDePortico);
+
+function mostrarErrorPortico(campos: Map<CampoPortico, HTMLInputElement>, aviso: string, error?: ErrorPortico) {
+  for (const [clave, campo] of campos) {
+    if (clave === error?.campo) { campo.setAttribute("aria-invalid", "true"); campo.setAttribute("aria-describedby", aviso); }
+    else { campo.removeAttribute("aria-invalid"); campo.removeAttribute("aria-describedby"); }
+  }
+  const nota = control(aviso);
+  nota.dataset.error = String(Boolean(error));
+  nota.textContent = error?.mensaje ?? "";
+}
+const leerPedidoPortico = () => Object.fromEntries([...camposCrear].map(([clave, campo]) => [clave, campo.valueAsNumber])) as unknown as PedidoPortico;
+function ponerPedidoPortico(pedido: Partial<PedidoPortico>) {
+  for (const [clave, valor] of Object.entries(pedido)) camposCrear.get(clave as CampoPortico)!.value = String(valor);
+}
+const medidasDelPlano = () => `${plano.ancho} × ${plano.fondo}`;
+/** Plano para el que se eligió el sitio de los campos: con otro ancho o fondo, se vuelve a sugerir. */
+let planoDelSitio = "";
+function sugerirSitioPortico() {
+  planoDelSitio = medidasDelPlano();
+  ponerPedidoPortico({ x: plano.ancho / 2, y: Math.max(plano.fondo / 2, Math.round((plano.fondo - 0.5) * 100) / 100), giro: 0 });
+}
+function sugerirPortico() {
+  const anchoExterior = Math.max(1, Math.min(medidasInicialesPortico.anchoExterior, Math.floor(plano.ancho * 2) / 2));
+  ponerPedidoPortico({ ...medidasInicialesPortico, anchoExterior });
+  sugerirSitioPortico();
+}
+
+let choquesPendientes: ReturnType<typeof setTimeout> | undefined;
+/** Rehace la previa con lo que dicen los campos. Si no se puede armar, conserva la última válida y explica qué corregir. */
+function actualizarPreviaPortico() {
+  const pedido = leerPedidoPortico(), error = errorDePortico(plano, pedido);
+  mostrarErrorPortico(camposCrear, "aviso-portico", error);
+  clearTimeout(choquesPendientes);
+  if (!error) {
+    try {
+      previaPortico = crearPortico(plano, pedido);
+      const alto = pedido.alturaLibre + pedido.seccion, paso = pedido.anchoExterior - 2 * pedido.torreAncho;
+      control("aviso-portico").textContent = `Paso libre entre torres: ${metros(paso)} m. Alto total: ${metros(alto)} m.`;
+      choquesPendientes = setTimeout(avisarChoquesDePrevia, 150);
+    } catch (fallo) {
+      const nota = control("aviso-portico");
+      nota.dataset.error = "true";
+      nota.textContent = fallo instanceof Error ? fallo.message : "No se pudo armar el pórtico.";
+    }
+  }
+  repintar();
+}
+function avisarChoquesDePrevia() {
+  if (!previaPortico.length) return;
+  // Solo se miran los equipos cercanos: revisar todo el montaje en cada cambio se notaría en un equipo lento.
+  const radio = (e: Elemento) => Math.hypot(e.ancho, e.fondo) / 2 + 1;
+  const cerca = plano.elementos.filter(e => previaPortico.some(p => Math.hypot(e.x - p.x, e.y - p.y) <= radio(e) + radio(p)));
+  const cruces = analizarPlano({ ...plano, elementos: [...cerca, ...previaPortico] }).cruces;
+  const nombres = [...new Set(cruces.flatMap(({ a, b }) => esPrevia(a) === esPrevia(b) ? [] : [esPrevia(a) ? b : a]))]
+    .map(id => etiquetaElemento(cerca.find(e => e.id === id)!));
+  if (nombres.length) control("aviso-portico").textContent += ` Se cruza con ${nombres.slice(0, 3).join(", ")}${nombres.length > 3 ? ` y ${nombres.length - 3} más` : ""}.`;
+  control("lectura-portico").textContent = `Vista previa · ${control("aviso-portico").textContent}`;
+}
+function moverPrevia(dx: number, dy: number) {
+  const pedido = leerPedidoPortico();
+  anclaPrevia ??= { x: pedido.x, y: pedido.y };
+  const { x0, x1, y0, y1 } = limitesPlano(plano);
+  ponerPedidoPortico(dx || dy ? { x: coordenada(anclaPrevia.x + dx, x1, plano.rejilla, x0), y: coordenada(anclaPrevia.y + dy, y1, plano.rejilla, y0) } : anclaPrevia);
+  actualizarPreviaPortico();
+}
+function mostrarAccionesPortico(conPrevia: boolean) {
+  control("ver-portico").hidden = conPrevia;
+  control("acciones-portico").hidden = !conPrevia;
+  control("barra-portico").hidden = !conPrevia;
+}
+function cerrarPrevia() {
+  clearTimeout(choquesPendientes);
+  const habia = previaPortico.length > 0;
+  previaPortico = [];
+  anclaPrevia = undefined;
+  mostrarAccionesPortico(false);
+  mostrarErrorPortico(camposCrear, "aviso-portico");
+  if (habia) repintar();
+}
+sugerirPortico();
+control("ver-portico").addEventListener("click", () => {
+  if (planoDelSitio !== medidasDelPlano()) sugerirSitioPortico();
+  actualizarPreviaPortico();
+  if (!previaPortico.length) { [...camposCrear.values()].find(campo => campo.ariaInvalid === "true")?.focus(); return; }
+  mostrarAccionesPortico(true);
+  control("titulo-escenario").closest("section")?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  avisar("Vista previa del pórtico. Arrástralo para ubicarlo; nada cambia en el plano hasta que lo crees.");
+});
+for (const [clave, campo] of camposCrear) campo.addEventListener("input", () => {
+  if (clave === "x" || clave === "y" || clave === "giro") planoDelSitio = medidasDelPlano();
+  if (previaPortico.length) actualizarPreviaPortico();
+  else if (control("aviso-portico").dataset.error === "true") mostrarErrorPortico(camposCrear, "aviso-portico", errorDePortico(plano, leerPedidoPortico()));
+});
+for (const id of ["cancelar-portico", "cancelar-portico-aqui"]) control(id).addEventListener("click", () => {
+  cerrarPrevia();
+  avisar("Vista previa cancelada. El plano no cambió.");
+});
+window.addEventListener("keydown", evento => {
+  if (evento.key !== "Escape" || !previaPortico.length || anclaPrevia || document.querySelector("dialog[open]")) return;
+  evento.preventDefault();
+  cerrarPrevia();
+  avisar("Vista previa cancelada. El plano no cambió.");
+});
+control<HTMLFormElement>("formulario-portico").addEventListener("submit", evento => {
+  evento.preventDefault();
+  // Entrar en un campo sin vista previa la abre; se crea solo lo que ya se vio.
+  if (!previaPortico.length) { control("ver-portico").click(); return; }
+  const pedido = leerPedidoPortico(), error = errorDePortico(plano, pedido);
+  mostrarErrorPortico(camposCrear, "aviso-portico", error);
+  if (error) { camposCrear.get(error.campo)?.focus(); return; }
+  try {
+    const piezas = crearPortico(plano, pedido);
+    cerrarPrevia();
+    insertarVarios(piezas, `«${piezas[0].grupo}» creado. Elige una luz, un line array o una pantalla en el catálogo para colgarlo de él.`);
+    sugerirPortico();
+  } catch (fallo) {
+    avisar(fallo instanceof Error ? fallo.message : "No se pudo crear el pórtico.", true);
+  }
+});
+
+const nombreDeSoporte = (soporte: Elemento) => soporte.grupo ? `«${soporte.grupo}»` : etiquetaElemento(soporte);
+/** Las piezas que se quitan con esta: un pórtico sale completo. */
+function piezasJuntas(id: string): string[] {
+  const portico = porticoDe(plano, plano.elementos.find(e => e.id === id));
+  return portico ? piezasDe(portico).map(e => e.id) : [id];
+}
+
+/** Pórtico, estructura de la que cuelga y equipos colgados del elemento seleccionado. */
+function mostrarEstructura(elemento: Elemento) {
+  const portico = porticoDe(plano, elemento), soporte = soporteDe(plano, elemento);
+  control("editar-portico").hidden = !portico;
+  mostrarPareja(elemento);
+  mostrarErrorPortico(camposEditar, "aviso-editar-portico");
+  if (portico) {
+    const medidas = medidasDePortico(portico);
+    for (const [clave, campo] of camposEditar) campo.value = String(medidas[clave]);
+  }
+  const motivo = portico ? "Sale de las medidas del pórtico." : "";
+  for (const [campo, eje] of propiedades3d) {
+    const deSoporte = eje === "z" && soporte ? "La altura la da la estructura de la que cuelga." : "";
+    const deModulos = elemento.pantalla && (eje === "ancho" || eje === "alto") ? "Sale de los módulos de la pantalla." : "";
+    if (campo.readOnly && elemento.arreglo && eje !== "z") continue;
+    campo.readOnly = Boolean(motivo || deSoporte || deModulos);
+    campo.title = motivo || deSoporte || deModulos;
+  }
+  const borde = control<HTMLInputElement>("colgado-arreglo");
+  borde.readOnly = Boolean(soporte);
+  borde.title = soporte ? "La altura la da la estructura de la que cuelga." : "";
+
+  const soportes = plano.elementos.filter(esSoporte);
+  control("campo-colgado").hidden = !puedeColgar(elemento) || (!soportes.length && !elemento.colgadoDe);
+  const selector = control<HTMLSelectElement>("colgado-de");
+  selector.replaceChildren(new Option("Nada (suelto)", ""), ...soportes.map(s => new Option(s.grupo ? `${etiquetaElemento(s)} · ${s.grupo}` : etiquetaElemento(s), s.id)),
+    ...(elemento.colgadoDe && !soporte ? [new Option("Estructura que ya no está", elemento.colgadoDe)] : []));
+  selector.value = elemento.colgadoDe ?? "";
+  const base = portico?.travesano ?? (esSoporte(elemento) ? elemento : soporte), colgados = base ? colgadosDe(plano, base).length : 0;
+  control("campo-colgados").hidden = !colgados;
+  if (base) control("conteo-colgados").textContent = `${colgados === 1 ? "Cuelga 1 equipo" : `Cuelgan ${colgados} equipos`} de ${nombreDeSoporte(base)}.`;
+  control<HTMLButtonElement>("repartir-colgados").disabled = colgados < 2;
+  const luces = base ? lucesDe(plano, base).length : 0;
+  control("repartir-luces").hidden = !luces || luces === colgados;
+  control("campo-cantidad-luces").hidden = !soporte || !esLuz(elemento);
+  if (soporte && esLuz(elemento)) control<HTMLInputElement>("cantidad-luces").value = String(lucesIguales(plano, soporte, elemento).length);
+  mostrarPantalla(elemento);
+}
+
+const camposPantalla = { columnas: control<HTMLInputElement>("columnas-pantalla"), filas: control<HTMLInputElement>("filas-pantalla"),
+  ancho: control<HTMLInputElement>("ancho-modulo"), alto: control<HTMLInputElement>("alto-modulo") };
+function mostrarPantalla(elemento: Elemento) {
+  control("panel-pantalla").hidden = elemento.tipo !== "led";
+  if (elemento.tipo !== "led") return;
+  const { pantalla } = elemento;
+  control("campos-pantalla").hidden = !pantalla;
+  control("aviso-pantalla").textContent = "";
+  control("alternar-modulos").textContent = pantalla ? "Usar medidas libres" : "Armar por módulos";
+  if (pantalla) {
+    camposPantalla.columnas.value = String(pantalla.columnas);
+    camposPantalla.filas.value = String(pantalla.filas);
+    camposPantalla.ancho.value = String(pantalla.modulo.ancho);
+    camposPantalla.alto.value = String(pantalla.modulo.alto);
+    control("resumen-pantalla").textContent = `${nombreDePantalla(pantalla)}. Escribe la medida del módulo que vas a usar; peso y consumo no se calculan.`;
+  } else {
+    const propuesta = pantallaPara(elemento.ancho, elemento.alto);
+    control("resumen-pantalla").textContent = `Hoy mide ${metros(elemento.ancho)} × ${metros(elemento.alto)} m sin módulos. Por módulos de ${metros(moduloInicial.ancho)} × ${metros(moduloInicial.alto)} m quedaría de ${propuesta.columnas} × ${propuesta.filas}: ${nombreDePantalla(propuesta)}.`;
+  }
+}
+function ponerPantalla(pantalla: PantallaLed) {
+  const elemento = elementoActual();
+  if (elemento?.tipo !== "led") return;
+  let avisos: string[];
+  try {
+    avisos = cambiarPantalla(plano, elemento, pantalla);
+  } catch (fallo) {
+    const motivo = fallo instanceof Error ? fallo.message : "Revisa los módulos de la pantalla.";
+    mostrarInspector();
+    control("aviso-pantalla").textContent = `${motivo} La pantalla no cambió.`;
+    avisar(motivo, true);
+    return;
+  }
+  mostrarInspector();
+  control("aviso-pantalla").textContent = avisos.join(" ");
+  actualizarInventario();
+  repintar();
+  persistir([`Pantalla de ${pantalla.columnas} × ${pantalla.filas}: ${nombreDePantalla(pantalla)}.`, avisos[0] ?? "", avisos.length > 1 ? `Hay ${avisos.length} avisos de espacio en el panel.` : ""].filter(Boolean).join(" "));
+}
+for (const campo of Object.values(camposPantalla)) campo.addEventListener("change", () => {
+  const actual = elementoActual()?.pantalla;
+  if (!actual) return;
+  ponerPantalla({ columnas: camposPantalla.columnas.valueAsNumber, filas: camposPantalla.filas.valueAsNumber,
+    modulo: { ancho: camposPantalla.ancho.valueAsNumber, alto: camposPantalla.alto.valueAsNumber } });
+});
+control("alternar-modulos").addEventListener("click", () => {
+  const elemento = elementoActual();
+  if (elemento?.tipo !== "led") return;
+  if (!elemento.pantalla) { ponerPantalla(pantallaPara(elemento.ancho, elemento.alto)); return; }
+  delete elemento.pantalla;
+  mostrarInspector();
+  actualizarInventario();
+  repintar();
+  persistir("La pantalla conserva su tamaño y ya no se cuenta por módulos.");
+});
+/** Una pantalla del catálogo nace por módulos y, si va a una estructura, con las columnas que quepan. */
+function armarPantallaNueva(elemento: Elemento, soporte?: Elemento) {
+  if (elemento.tipo !== "led" || elemento.modeloComercial || elemento.pantalla) return;
+  elemento.pantalla = pantallaDeCatalogo(soporte && 2 * medioTramo(plano, soporte));
+  aplicarPantalla(elemento);
+}
+
+for (const [clave, campo] of camposEditar) campo.addEventListener("change", () => {
+  const portico = porticoDe(plano, elementoActual());
+  if (!portico) return;
+  const error = conColgados(plano, () => editarPortico(plano, portico, { [clave]: campo.valueAsNumber }));
+  if (error) {
+    mostrarErrorPortico(camposEditar, "aviso-editar-portico", { campo: camposEditar.has(error.campo) ? error.campo : clave, mensaje: error.mensaje });
+    return;
+  }
+  mostrarInspector();
+  actualizarInventario();
+  repintar();
+  persistir(`«${portico.grupo}» actualizado.`);
+});
+control("separar-portico").addEventListener("click", () => {
+  const portico = porticoDe(plano, elementoActual());
+  if (!portico) return;
+  plano.elementos = separarPortico(plano, portico);
+  recargarFotosPropias();
+  mostrarInspector();
+  actualizarLista();
+  repintar();
+  persistir(`«${portico.grupo}» quedó en tres piezas sueltas, en el mismo sitio.`);
+});
+control<HTMLSelectElement>("colgado-de").addEventListener("change", evento => {
+  const elemento = elementoActual(), id = (evento.currentTarget as HTMLSelectElement).value;
+  if (!elemento) return;
+  const soporte = plano.elementos.find(e => e.id === id && esSoporte(e));
+  let mensaje: string;
+  if (soporte) {
+    // Al colgarlo de otra estructura se busca un sitio libre; en la misma conserva el suyo.
+    const [largo, costado] = enEjesDe(soporte, elemento.x, elemento.y), debajo = Math.abs(costado) <= 0.5 && Math.abs(largo) <= soporte.ancho / 2;
+    const prueba = debajo ? elemento : { ...elemento, x: soporte.x, y: soporte.y, giro: soporte.giro };
+    const destino = huecoLibre({ ...plano, elementos: plano.elementos.filter(e => e !== elemento) }, soporte, prueba);
+    const giro = elemento.giro;
+    if (!debajo) elemento.giro = soporte.giro;
+    const motivo = destino === undefined ? "No queda espacio libre en esa estructura." : colgar(plano, elemento, soporte, destino);
+    if (motivo) { elemento.giro = giro; mostrarInspector(); avisar(motivo, true); return; }
+    mensaje = `${etiquetaElemento(elemento)} quedó colgado de ${nombreDeSoporte(soporte)}.`;
+  } else {
+    delete elemento.colgadoDe;
+    mensaje = `${etiquetaElemento(elemento)} quedó suelto, a la misma altura.`;
+  }
+  mostrarInspector();
+  repintar();
+  persistir(mensaje);
+});
+control("repartir-colgados").addEventListener("click", () => {
+  const elemento = elementoActual();
+  const soporte = elemento && (porticoDe(plano, elemento)?.travesano ?? (esSoporte(elemento) ? elemento : soporteDe(plano, elemento)));
+  if (!soporte) return;
+  const motivo = repartirColgados(plano, soporte);
+  if (motivo) { avisar(motivo, true); return; }
+  mostrarInspector();
+  repintar();
+  persistir("Equipos repartidos con el mismo espacio entre ellos.");
+});
+
+control("repartir-luces").addEventListener("click", () => {
+  const elemento = elementoActual();
+  const soporte = elemento && (porticoDe(plano, elemento)?.travesano ?? (esSoporte(elemento) ? elemento : soporteDe(plano, elemento)));
+  if (!soporte) return;
+  const motivo = repartirLuces(plano, soporte);
+  if (motivo) { avisar(motivo, true); return; }
+  mostrarInspector();
+  repintar();
+  persistir("Luces repartidas en el espacio libre. Lo demás quedó en su sitio.");
+});
+control<HTMLInputElement>("cantidad-luces").addEventListener("change", evento => {
+  const elemento = elementoActual(), soporte = elemento && soporteDe(plano, elemento);
+  if (!elemento || !soporte) return;
+  try {
+    const { nuevas, quitadas } = cantidadDeLuces(plano, soporte, elemento, (evento.currentTarget as HTMLInputElement).valueAsNumber);
+    recargarFotosPropias();
+    mostrarInspector();
+    actualizarLista();
+    actualizarInventario();
+    mostrarCreditos();
+    repintar();
+    persistir(nuevas.length ? `Se agregaron ${nuevas.length} y las luces quedaron repartidas.` : quitadas.length ? `Se quitaron ${quitadas.length} y las demás quedaron repartidas.` : "Luces repartidas.");
+  } catch (fallo) {
+    mostrarInspector();
+    avisar(fallo instanceof Error ? fallo.message : "No se pudo cambiar la cantidad de luces.", true);
+  }
+});
+
+/** Después de mover: lo colgado se reacomoda en su estructura o se suelta, y un equipo solo se engancha a la que tenga encima. */
+function acomodarTrasMover(ids: string[]): string | undefined {
+  const pasos = acomodarMovidos(plano, plano.elementos.filter(e => ids.includes(e.id)));
+  if (pasos.length) { mostrarInspector(); repintar(); }
+  const enElAire = porticosDe(plano).filter(portico => ids.includes(portico.travesano.id) && desnivelDeTorres(plano, portico) > 0.001);
+  return [...pasos.map(({ e, paso }) => paso === "colgado" ? `${etiquetaElemento(e)} se enganchó a ${nombreDeSoporte(soporteDe(plano, e)!)}.`
+    : `${etiquetaElemento(e)} se soltó de la estructura y conserva su altura.`),
+  ...enElAire.map(({ grupo }) => `Las torres de «${grupo}» quedaron en pisos distintos. Muévelo para que las dos apoyen al mismo nivel.`)].join(" ") || undefined;
+}
+/** Un equipo colgado que cambió de tamaño sigue pegado a su estructura; si ya no cabe, se suelta y se explica. */
+function reengancharTrasMedir(elemento: Elemento): string | undefined {
+  const soporte = soporteDe(plano, elemento), motivo = soporte && colgar(plano, elemento, soporte);
+  if (!motivo) return;
+  delete elemento.colgadoDe;
+  return `${motivo} Quedó suelto.`;
+}
+
+/** Duplica el pórtico completo, o lo que esté unido al elemento, con lo que cuelga. */
+function duplicarConjunto(elemento: Elemento) {
+  const equipos = bloqueDeSeleccion(plano, new Set([elemento.id]));
+  const copias = duplicarSeleccion(plano, equipos, equipos.map(() => uuid()));
+  if (!copias) { avisar(`El conjunto no se puede duplicar dentro del espacio del plano o supera el límite de ${MAX_ELEMENTOS} equipos.`, true); return; }
+  agregarCopias(copias, copias[equipos.indexOf(elemento)], `Se duplicaron ${copias.length} equipos.`);
+}
+function agregarCopias(copias: Elemento[], elegida: Elemento, mensaje: string) {
+  plano.elementos.push(...copias);
+  seleccionar(elegida.id);
+  actualizarLista();
+  actualizarInventario();
+  mostrarCreditos();
+  persistir(mensaje);
+  if (copias.some(equipo => equipo.foto || equipo.fotoPlanta)) void refrescarFotos();
+}
+control("duplicar-espejo").addEventListener("click", () => {
+  const elemento = elementoActual();
+  if (!elemento) return;
+  // Un equipo colgado se copia solo; una pieza de un conjunto o una estructura llevan lo que tienen unido.
+  const soporte = soporteDe(plano, elemento), conjunto = bloqueDeSeleccion(plano, new Set([(soporte ?? elemento).id]));
+  const copiar = (equipos: Elemento[], mensaje?: string) => {
+    const copias = copiarEnEspejo(plano, equipos);
+    agregarCopias(copias, copias[equipos.indexOf(elemento)], mensaje ?? (copias.length === 1 ? "Copia creada al lado opuesto." : `Se copiaron ${copias.length} equipos al lado opuesto.`));
+  };
+  try {
+    copiar(soporte ? [elemento] : conjunto);
+  } catch (fallo) {
+    // Sin estructura al otro lado, se copia la propia con todo lo que cuelga. Si tampoco cabe, vale el primer motivo.
+    if (soporte && conjunto.includes(elemento)) try {
+      copiar(conjunto, `Al otro lado no había estructura: se copió ${nombreDeSoporte(soporte)} con lo que cuelga.`);
+      return;
+    } catch { /* se explica abajo */ }
+    avisar(fallo instanceof Error ? fallo.message : "No se pudo copiar al lado opuesto.", true);
   }
 });
 
@@ -974,11 +1405,11 @@ function actualizarInventario() {
       const nombreModelo = document.createElement("span");
       nombreModelo.textContent = conParal(modelo.nombre, modelo.elementos[0], "es");
       const unidades = document.createElement("b");
-      unidades.textContent = `×${modelo.elementos.length}`;
-      unidades.setAttribute("aria-label", `${modelo.elementos.length} ${modelo.elementos.length === 1 ? "unidad" : "unidades"}`);
+      unidades.textContent = `×${modelo.unidades}`;
+      unidades.setAttribute("aria-label", modelo.pantallas.length ? `${modelo.unidades} ${modelo.unidades === 1 ? "módulo" : "módulos"}` : modelo.arreglos.length ? `${modelo.unidades} ${modelo.unidades === 1 ? "caja" : "cajas"}` : `${modelo.unidades} ${modelo.unidades === 1 ? "unidad" : "unidades"}`);
       fila.append(nombreModelo, unidades);
       item.append(fila);
-      const nombres = nombresPersonalizados(modelo);
+      const nombres = [repartoDeCajas(modelo.arreglos), repartoDeModulos(modelo.pantallas), ...nombresPersonalizados(modelo)].filter(Boolean);
       if (nombres.length) {
         const detalle = document.createElement("p");
         detalle.className = "plot-inventario-nombres";
@@ -998,6 +1429,7 @@ function actualizarInventario() {
 }
 
 function refrescarPlano() {
+  cerrarPrevia();
   actualizarRetardos();
   actualizarEnergia();
   descartarFicha();
@@ -1057,6 +1489,7 @@ function reemplazar(nuevo: Plano, mensaje: string, desdeArchivo = false): boolea
   activarCota(false);
   camaraPlanta = camaraEncuadrada;
   actualizarZoomPlanta();
+  soltarCamara();
   visor.encuadrar();
   refrescarPlano();
   persistir(mensaje);
@@ -1262,7 +1695,7 @@ function actualizarAccionesSeleccion() {
   const cantidad = bloqueDeSeleccion(plano, ids, false).length;
   const transportados = bloqueDeSeleccion(plano, ids).length - cantidad;
   const unidades = unidadesDeSeleccion(plano, ids).length;
-  control("conteo-seleccion").textContent = `${cantidad} ${cantidad === 1 ? "seleccionado" : "seleccionados"}${transportados ? ` · ${transportados} en tarima` : ""}`;
+  control("conteo-seleccion").textContent = `${cantidad} ${cantidad === 1 ? "seleccionado" : "seleccionados"}${transportados ? ` · ${transportados} que los acompañan` : ""}`;
   control<HTMLButtonElement>("agrupar-seleccion").disabled = unidades < 2 && cantidad < 2;
   control<HTMLButtonElement>("duplicar-seleccion").disabled = !cantidad;
   control<HTMLButtonElement>("eliminar-seleccion").disabled = !cantidad;
@@ -1459,7 +1892,7 @@ function posicionInicial() {
   return mejor;
 }
 
-function insertarVarios(elementos: Elemento[]) {
+function insertarVarios(elementos: Elemento[], mensaje?: string) {
   if (plano.elementos.length + elementos.length > MAX_ELEMENTOS) {
     avisar(`El plano admite hasta ${MAX_ELEMENTOS} elementos.`, true);
     return;
@@ -1469,17 +1902,38 @@ function insertarVarios(elementos: Elemento[]) {
     if (plano.capas && !capaVisible(plano, grupo)) plano.capas.push(grupo);
   }
   actualizarCapas();
+  repartirPersonas(plano.elementos, elementos);
   plano.elementos.push(...elementos);
-  // Lo que cae sobre una tarima queda apoyado en ella; una altura propia se respeta.
-  for (const elemento of elementos) if (elemento.tipo !== "tarima") apoyarEnTarimas(plano, elemento);
+  // Lo que cae sobre una tarima queda apoyado en ella; una altura propia o una estructura se respetan.
+  for (const elemento of elementos) if (elemento.tipo !== "tarima" && !elemento.colgadoDe) apoyarEnTarimas(plano, elemento);
   seleccionar(elementos[elementos.length - 1].id);
   actualizarLista();
   actualizarInventario();
   mostrarCreditos();
-  persistir();
+  persistir(mensaje);
 }
 
-function insertar(elemento: Elemento) { insertarVarios([elemento]); }
+function insertar(elemento: Elemento, mensaje?: string) { insertarVarios([elemento], mensaje); }
+
+/** Un equipo del catálogo que se puede colgar va a la estructura elegida (o a la del equipo elegido), en el sitio libre más cercano al centro. */
+function insertarDelCatalogo(elemento: Elemento) {
+  const elegido = elementoActual(), portico = porticoDe(plano, elegido);
+  const soporte = portico?.travesano ?? (elegido && (esSoporte(elegido) ? elegido : soporteDe(plano, elegido)));
+  armarPantallaNueva(elemento, soporte);
+  if (soporte && puedeColgar(elemento)) {
+    Object.assign(elemento, { x: soporte.x, y: soporte.y, giro: soporte.giro });
+    const { motivo, repartidos } = plano.elementos.length < MAX_ELEMENTOS ? colgarConLugar(plano, soporte, elemento) : {};
+    if (!motivo) {
+      insertar(elemento, `${etiquetaElemento(elemento)} quedó colgado de ${nombreDeSoporte(soporte)}.${repartidos ? " Los demás equipos se repartieron para hacerle lugar." : ""}`);
+      return;
+    }
+    const posicion = posicionInicial();
+    Object.assign(elemento, posicion, { giro: 0 });
+    insertar(elemento, `${motivo} ${etiquetaElemento(elemento)} se agregó en el escenario.`);
+    return;
+  }
+  insertar(elemento);
+}
 
 const asistente = control<HTMLFormElement>("asistente-plano");
 const pedidoAsistente = control<HTMLTextAreaElement>("pedido-asistente");
@@ -1494,7 +1948,7 @@ function aplicarPedido(admitirPersonalizados = false) {
   personalizadosAsistente.hidden = true;
   try {
     const { elementos, resumen } = prepararAdiciones(pedidoAsistente.value, plano, admitirPersonalizados);
-    for (const elemento of elementos) aplicarMedidasDelModelo(elemento);
+    for (const elemento of elementos) { aplicarMedidasDelModelo(elemento); armarPantallaNueva(elemento); }
     capasAntesDelPedido = plano.capas?.slice();
     insertarVarios(elementos);
     capasDespuesDelPedido = JSON.stringify(plano.capas);
@@ -1742,7 +2196,7 @@ for (const [grupo, titulo] of Object.entries(gruposEquipo)) {
     boton.append(iconoDeTipo(tipo as Tipo), ficha.nombre);
     boton.addEventListener("click", () => {
       const posicion = posicionInicial();
-      insertar(elementoNuevo(tipo as Tipo, posicion.x, posicion.y));
+      insertarDelCatalogo(elementoNuevo(tipo as Tipo, posicion.x, posicion.y));
     });
     panel.append(boton);
   }
@@ -1762,7 +2216,7 @@ for (const [grupo, titulo] of Object.entries(gruposEquipo)) {
       const elemento = elementoNuevo(ficha.tipo, posicion.x, posicion.y);
       elemento.modeloComercial = nombre;
       aplicarMedidasDelModelo(elemento);
-      insertar(elemento);
+      insertarDelCatalogo(elemento);
     });
     panel.append(boton);
   }
@@ -1911,6 +2365,7 @@ for (const conjunto of conjuntos) {
   control("lista-conjuntos").append(tarjeta(conjunto.nombre, conjunto.descripcion, miniatura(() => planoDeMuestra(conjunto)), () => {
     const posicion = posicionInicial();
     const nuevos = crearConjunto(conjunto, plano, posicion.x, posicion.y);
+    repartirPersonas(plano.elementos, nuevos, true);
     insertarVarios(nuevos);
     if (plano.elementos.includes(nuevos[0])) {
       const canales = nuevos.flatMap(e => e.entradas.map(x => x.canal));
@@ -2218,20 +2673,8 @@ function aplicarMedidasDelModelo(elemento: Elemento) {
   if (esDBR12(elemento)) Object.assign(elemento, medidasDBR12, { alturaSoporte: alturaParalInicial });
   const medidas = elemento.modeloComercial ? medidasDeFabricante[elemento.modeloComercial] : undefined;
   if (!medidas) return;
-  if (elemento.arreglo) cambiarArreglo(elemento, arregloDeModelo(elemento.arreglo, elemento.modeloComercial!));
+  if (elemento.arreglo) cambiarArreglo(plano, elemento, arregloDeModelo(elemento.arreglo, elemento.modeloComercial!));
   else Object.assign(elemento, medidas);
-}
-
-/** Cambia el arreglo de un line array y recalcula su huella. Un volado conserva la altura de su borde superior; si no cabe, sube y devuelve el aviso. */
-function cambiarArreglo(elemento: Elemento, arreglo: NonNullable<Elemento["arreglo"]>): string | undefined {
-  const borde = elemento.z + elemento.alto;
-  const volado = elemento.arreglo?.montaje === "volado" && arreglo.montaje === "volado";
-  elemento.arreglo = arreglo;
-  aplicarArreglo(elemento);
-  if (!volado) return;
-  const z = Math.round((borde - elemento.alto) * 1000) / 1000, piso = pisoEn(plano, elemento.x, elemento.y);
-  elemento.z = Math.max(piso, z);
-  if (z < piso) return `El arreglo mide ${metros(elemento.alto)} m y tocaba el piso: su borde superior subió a ${metros(piso + elemento.alto)} m.`;
 }
 
 const nombresDeRol = Object.values(rolesPA) as string[];
@@ -2307,22 +2750,54 @@ control<HTMLSelectElement>("mezcla-pa").addEventListener("change", evento => {
   persistir();
 });
 
-function editarArreglo(cambio: (arreglo: NonNullable<Elemento["arreglo"]>) => NonNullable<Elemento["arreglo"]>) {
+const alcanceArreglo = control<HTMLSelectElement>("alcance-arreglo");
+/** Los lados que cambian con el panel: el elegido o, si tiene pareja y así se pidió, los dos. */
+const ladosElegidos = (elemento: Elemento) => ladosDe(plano, elemento, alcanceArreglo.value === "ambos");
+const nombreDeLado = (e: Elemento) => e.etiqueta.trim() || etiquetaElemento(e);
+const conLados = (lados: Elemento[], aviso?: string) =>
+  lados.length > 1 ? [`Cambio aplicado a los dos lados${new Set(lados.map(nombreDeLado)).size > 1 ? `: ${lados.map(nombreDeLado).join(" y ")}` : ""}.`, aviso].filter(Boolean).join(" ") : aviso;
+function editarPanelArreglo(aplicar: (lados: Elemento[]) => string | undefined) {
   const elemento = elementoActual();
   if (!elemento?.arreglo) return;
+  const lados = ladosElegidos(elemento);
   let aviso: string | undefined;
   try {
-    aviso = cambiarArreglo(elemento, cambio(clonarArreglo(elemento.arreglo)));
+    aviso = aplicar(lados);
   } catch (error) {
     avisar(error instanceof Error ? error.message : "Revisa los datos del line array.", true);
     mostrarInspector();
     return;
   }
   mostrarInspector();
+  actualizarLista();
   actualizarInventario();
   repintar();
-  persistir(aviso);
+  persistir(conLados(lados, aviso));
 }
+const editarArreglo = (cambio: (arreglo: NonNullable<Elemento["arreglo"]>) => NonNullable<Elemento["arreglo"]>) =>
+  editarPanelArreglo(lados => editarArreglos(plano, lados, cambio));
+
+function mostrarPareja(elemento: Elemento) {
+  const otros = plano.elementos.filter(e => e.arreglo && e !== elemento), pareja = parejaDe(plano, elemento);
+  control("campo-pareja").hidden = !elemento.arreglo || !otros.length;
+  const selector = control<HTMLSelectElement>("pareja-arreglo");
+  selector.replaceChildren(new Option("Ninguno", ""), ...otros.map(e => new Option(e.grupo ? `${etiquetaElemento(e)} · ${e.grupo}` : etiquetaElemento(e), e.id)));
+  selector.value = pareja?.id ?? "";
+  control("campo-alcance-arreglo").hidden = !pareja;
+  const nota = control("nota-pareja");
+  const distintos = pareja && (pareja.arreglo!.cajas !== elemento.arreglo!.cajas || pareja.arreglo!.montaje !== elemento.arreglo!.montaje || pareja.modeloComercial !== elemento.modeloComercial);
+  nota.hidden = !distintos;
+  if (distintos) nota.textContent = `Los lados son distintos: aquí hay ${elemento.arreglo!.cajas} caja${elemento.arreglo!.cajas === 1 ? "" : "s"} y en ${nombreDeLado(pareja)}, ${pareja.arreglo!.cajas}.`;
+}
+control<HTMLSelectElement>("pareja-arreglo").addEventListener("change", evento => {
+  const elemento = elementoActual(), id = (evento.currentTarget as HTMLSelectElement).value;
+  if (!elemento?.arreglo) return;
+  const otro = plano.elementos.find(e => e.id === id && e.arreglo);
+  if (otro) unirPareja(plano, elemento, otro);
+  else separarPareja(plano, elemento);
+  mostrarInspector();
+  persistir(otro ? `${nombreDeLado(elemento)} y ${nombreDeLado(otro)} son los dos lados del PA. Sus medidas no cambiaron.` : `${nombreDeLado(elemento)} se edita solo.`);
+});
 
 const campoDelArreglo = (id: string, aplicar: (valor: number, arreglo: NonNullable<Elemento["arreglo"]>) => NonNullable<Elemento["arreglo"]>, rango: string) => {
   const campo = control<HTMLInputElement>(id);
@@ -2341,28 +2816,26 @@ control<HTMLSelectElement>("montaje-arreglo").addEventListener("change", evento 
   if (!elemento?.arreglo) return;
   const montaje = (evento.currentTarget as HTMLSelectElement).value === "apilado" ? "apilado" : "volado";
   // Al cambiar de montaje se reparten de nuevo los ángulos y la altura: apilado va al piso, volado cuelga con el borde a 6 m.
-  cambiarArreglo(elemento, { ...arregloInicial(montaje, elemento.arreglo.cajas, elemento.arreglo.caja) });
-  const piso = zDeApoyo(plano, elemento);
-  elemento.z = montaje === "apilado" ? piso : Math.max(piso, Math.round((ALTURA_COLGADO_INICIAL - elemento.alto) * 1000) / 1000);
-  mostrarInspector();
-  actualizarInventario();
-  repintar();
-  persistir();
+  editarPanelArreglo(lados => editarLados(lados, lado => {
+    if (lado.arreglo!.montaje === montaje) return undefined;
+    cambiarArreglo(plano, lado, { ...arregloInicial(montaje, lado.arreglo!.cajas, lado.arreglo!.caja) });
+    const piso = zDeApoyo(plano, lado);
+    delete lado.colgadoDe;
+    lado.z = montaje === "apilado" ? piso : Math.max(piso, Math.round((ALTURA_COLGADO_INICIAL - lado.alto) * 1000) / 1000);
+    return undefined;
+  }));
 });
 control<HTMLInputElement>("colgado-arreglo").addEventListener("change", evento => {
   const campo = evento.currentTarget as HTMLInputElement;
-  const elemento = elementoActual();
-  if (!elemento?.arreglo) return;
-  const z = Math.round((campo.valueAsNumber - elemento.alto) * 1000) / 1000, piso = pisoEn(plano, elemento.x, elemento.y);
-  if (!campo.validity.valid || z < piso) {
-    avisar(`El borde superior va de ${metros(piso + elemento.alto)} a 40 m, medidos desde el piso de la tarima. El arreglo mide ${metros(elemento.alto)} m de alto.`, true);
-    mostrarInspector();
-    return;
-  }
-  elemento.z = z;
-  mostrarInspector();
-  repintar();
-  persistir();
+  editarPanelArreglo(lados => editarLados(lados, lado => {
+    // Al otro lado, lo que cuelga de una estructura o va apilado conserva su altura.
+    if (soporteDe(plano, lado) || lado.arreglo!.montaje !== "volado") return undefined;
+    const z = Math.round((campo.valueAsNumber - lado.alto) * 1000) / 1000, piso = pisoEn(plano, lado.x, lado.y);
+    if (!campo.validity.valid || z < piso)
+      throw new Error(`El borde superior va de ${metros(piso + lado.alto)} a 40 m, medidos desde el piso de la tarima. El arreglo mide ${metros(lado.alto)} m de alto.`);
+    lado.z = z;
+    return undefined;
+  }));
 });
 control<HTMLInputElement>("angulos-arreglo").addEventListener("change", evento => {
   const texto = (evento.currentTarget as HTMLInputElement).value;
@@ -2384,6 +2857,7 @@ for (const [id, otro, visible] of [["con-musico", "sin-musico", true], ["sin-mus
     const e = elementoActual();
     if (!e || !visor.musicos || !posturaDeMusico(e.tipo) || tieneMusico(e) === visible) return;
     e.musico = { ...e.musico, visible };
+    repartirPersonas(plano.elementos, [e]);
     mostrarInspector();
     mostrarCreditos();
     repintar();
@@ -2416,15 +2890,15 @@ estaturaMusico.addEventListener("change", () => {
   repintar();
   persistir();
 });
-const camposApariencia = [["silueta-musico", "silueta"], ["prenda-musico", "prenda"], ["piel-musico", "piel"],
+const camposApariencia = [["silueta-musico", "silueta"], ["prenda-musico", "prenda"], ["corte-musico", "corte"], ["tela-musico", "tela"], ["piel-musico", "piel"],
   ["expresion-musico", "expresion"],
-  ["rostro-musico", "rostro"],
+  ["rostro-musico", "rostro"], ["nariz-musico", "nariz"], ["labios-musico", "labios"], ["ojos-musico", "ojos"], ["barba-musico", "barba"],
   ["cabello-musico", "cabello"], ["color-cabello-musico", "colorCabello"], ["gorro-musico", "gorro"],
   ["camisa-musico", "camisa"], ["pantalon-musico", "pantalon"], ["zapatos-musico", "zapatos"]] as const;
 const mayuscula = (t: string) => t[0].toUpperCase() + t.slice(1);
-for (const [id, opciones] of [["silueta-musico", siluetas], ["prenda-musico", prendas], ["piel-musico", Object.keys(tonosPiel)],
+for (const [id, opciones] of [["silueta-musico", siluetas], ["prenda-musico", prendas], ["corte-musico", cortes], ["tela-musico", telas], ["piel-musico", Object.keys(tonosPiel)],
   ["expresion-musico", expresiones],
-  ["rostro-musico", formasRostro],
+  ["rostro-musico", formasRostro], ["nariz-musico", narices], ["labios-musico", formasLabios], ["ojos-musico", formasOjos], ["barba-musico", barbas],
   ["cabello-musico", estilosCabello], ["color-cabello-musico", Object.keys(coloresCabello)], ["gorro-musico", gorros]] as const)
   for (const valor of opciones) control<HTMLSelectElement>(id).add(new Option(mayuscula(valor), valor));
 for (const [nombre, color] of Object.entries(coloresZapatos)) control<HTMLSelectElement>("zapatos-musico").add(new Option(mayuscula(nombre), color));
@@ -2485,15 +2959,19 @@ control<HTMLSelectElement>("modelo-comercial").addEventListener("change", evento
   const elemento = elementoActual();
   if (!elemento || elemento.referencia) return;
   const nuevo = (evento.currentTarget as HTMLSelectElement).value;
-  if (esDBR12(elemento)) delete elemento.alturaSoporte;
-  if (nuevo) elemento.modeloComercial = nuevo;
-  else delete elemento.modeloComercial;
-  aplicarMedidasDelModelo(elemento);
+  const lados = ladosElegidos(elemento);
+  const sueltos = lados.flatMap(lado => {
+    if (esDBR12(lado)) delete lado.alturaSoporte;
+    if (nuevo) lado.modeloComercial = nuevo;
+    else delete lado.modeloComercial;
+    aplicarMedidasDelModelo(lado);
+    return reengancharTrasMedir(lado) ?? [];
+  });
   mostrarInspector();
   actualizarLista();
   actualizarInventario();
   repintar();
-  persistir();
+  persistir(conLados(lados, sueltos.join(" ") || undefined));
 });
 etiqueta.addEventListener("input", () => {
   const elemento = elementoActual();
@@ -2579,16 +3057,27 @@ for (const [campo, eje] of [[x, "x"], [y, "y"], ...propiedades3d] as const) {
       return;
     }
     const [x0, y0] = [elemento.x, elemento.y];
+    const juntos = bloqueDeSeleccion(plano, new Set([elemento.id])).map(e => e.id);
     if (elemento.tipo === "tarima" && eje !== "x" && eje !== "y") {
       if (!editarTarima(plano, elemento, eje, campo.valueAsNumber)) {
         campo.value = String(elemento[eje]);
         avisar(`La carga superaría la altura máxima de ${MAX_Z} m.`, true);
         return;
       }
-    } else elemento[eje] = campo.valueAsNumber;
-    if (eje === "x" || eje === "y") { moverEnGrupo(plano, elemento, x0, y0); apoyarEnTarimas(plano, elemento); mostrarPosicion(elemento); }
+    } else if (eje === "x" || eje === "y") elemento[eje] = campo.valueAsNumber;
+    else conColgados(plano, () => { elemento[eje] = campo.valueAsNumber; });
+    let mensaje: string | undefined;
+    if (eje === "x" || eje === "y") {
+      moverEnGrupo(plano, elemento, x0, y0);
+      apoyarEnTarimas(plano, elemento);
+      mensaje = acomodarTrasMover(juntos);
+      mostrarPosicion(elemento);
+    } else if (elemento.colgadoDe) {
+      mensaje = reengancharTrasMedir(elemento);
+      mostrarPosicion(elemento);
+    }
     repintar();
-    persistir();
+    persistir(mensaje);
   });
 }
 
@@ -2630,10 +3119,25 @@ botonAgregarEntrada.addEventListener("click", () => {
 control("duplicar-elemento").addEventListener("click", () => {
   const elemento = elementoActual();
   if (!elemento) return;
+  if (porticoDe(plano, elemento)) { duplicarConjunto(elemento); return; }
+  const soporte = soporteDe(plano, elemento), largo = soporte && huecoLibre(plano, soporte, elemento);
+  if (soporte && largo !== undefined) {
+    const copia: Elemento = { ...elemento, id: uuid(), entradas: [], ...(elemento.arreglo ? { arreglo: clonarArreglo(elemento.arreglo) } : {}) };
+    delete copia.parejaDe;
+    if (!colgar(plano, copia, soporte, largo)) {
+      insertar(copia, `La copia quedó colgada de ${nombreDeSoporte(soporte)}.`);
+      if (copia.foto || copia.fotoPlanta) void refrescarFotos();
+      return;
+    }
+  }
   const posicion = posicionInicial();
   // La copia aparece sobre el escenario aunque el original esté en el piso de alrededor.
   const copia: Elemento = { ...elemento, ...posicion, z: Math.max(pisoEn(plano, posicion.x, posicion.y), elemento.z), id: uuid(), entradas: [],
     ...(elemento.arreglo ? { arreglo: clonarArreglo(elemento.arreglo) } : {}) };
+  // Una copia suelta no hereda el pórtico ni la estructura de la que colgaba el original.
+  if (copia.estructura) { delete copia.estructura; delete copia.grupo; }
+  delete copia.colgadoDe;
+  delete copia.parejaDe;
   insertar(copia);
   if (copia.foto || copia.fotoPlanta) void refrescarFotos();
 });
@@ -2642,9 +3146,11 @@ function quitarSeleccion() {
   cancelarGestoPlanta();
   const varios = !lienzo.hidden && (marcados.size > 0 || modoMultiple);
   const ids = varios ? bloqueDeSeleccion(plano, idsSeleccionados(), false).map(equipo => equipo.id)
-    : idSeleccionado ? [idSeleccionado] : [];
+    : idSeleccionado ? piezasJuntas(idSeleccionado) : [];
   if (!ids.length) return;
-  const mensaje = ids.length === 1 ? "Se quitó el equipo del escenario." : 'Se quitaron ' + ids.length + ' equipos del escenario.';
+  const huerfanos = plano.elementos.filter(e => !ids.includes(e.id) && e.colgadoDe && ids.includes(e.colgadoDe)).length;
+  const mensaje = (ids.length === 1 ? "Se quitó el equipo del escenario." : 'Se quitaron ' + ids.length + ' equipos del escenario.')
+    + (huerfanos ? ` ${huerfanos === 1 ? "Queda 1 equipo que colgaba" : `Quedan ${huerfanos} equipos que colgaban`} de ahí, sin soporte: mira la revisión del plano.` : "");
   plano.elementos = eliminarSeleccion(plano, new Set(ids));
   recargarFotosPropias();
   seleccionar();
@@ -2858,6 +3364,7 @@ type GestoPlanta = InicioGesto & (
   | { tipo: "fondo"; camara: typeof camaraPlanta }
   | { tipo: "seleccion"; equipo?: Elemento }
   | { tipo: "giro"; equipo: Elemento; antes: Postura[]; anguloInicial: number; giroInicial: number }
+  | { tipo: "previa"; ancla: { x: number; y: number } }
   | { tipo: "equipo"; equipo: Elemento; antes: Postura[]; ids: ReadonlySet<string>; ancla: { x: number; y: number }; alternar: boolean }
 );
 
@@ -2894,6 +3401,7 @@ function cancelarGestoPlanta() {
   gestoPlanta = undefined;
   pellizco = undefined;
   if (!gesto) return;
+  if (gesto.tipo === "previa") { moverPrevia(0, 0); anclaPrevia = undefined; }
   if (gesto.tipo === "equipo" || gesto.tipo === "giro") {
     restaurarPosturas(plano, gesto.antes);
     const elemento = elementoActual();
@@ -2963,7 +3471,12 @@ lienzo.addEventListener("pointerdown", evento => {
     return;
   }
   const seleccionado = elementoActual();
-  const equipo = elementoEnPunto(planoVisible(plano), vista, ...inicio, idSeleccionado, visor.fotos);
+  const equipo = elementoEnPunto(planoEnPantalla(), vista, ...inicio, idSeleccionado, visor.fotos);
+  if (equipo && esPrevia(equipo.id)) {
+    gestoPlanta = { ...gesto, tipo: "previa", ancla: coordenadasEscenario(vista, ...inicio) };
+    lienzo.style.cursor = "grabbing";
+    return;
+  }
   if (seleccionado && !marcados.size && !modoMultiple && !evento.shiftKey) {
     const m = manijaGiro(vista, seleccionado);
     // Sobre el símbolo de otro equipo, la manija solo gana dentro de su círculo dibujado (7 px):
@@ -3021,6 +3534,11 @@ function avanzarGesto(gesto: GestoPlanta, punto: Punto2d, marco: ReturnType<type
     case "equipo":
       cambiarPosicionSeleccion(gesto, marco.vista);
       return;
+    case "previa": {
+      const destino = coordenadasEscenario(marco.vista, ...punto);
+      moverPrevia(destino.x - gesto.ancla.x, destino.y - gesto.ancla.y);
+      return;
+    }
     case "medir":
     case "cota":
     case "seleccion":
@@ -3102,7 +3620,10 @@ function finalizarGesto(evento: PointerEvent, cancelar = false) {
     case "equipo":
       if (!gesto.movido && gesto.alternar) alternarSeleccion(gesto.equipo);
       else if (!gesto.movido || gesto.ids !== marcados) seleccionar(gesto.equipo.id);
-      if (!coincidenPosturas(gesto.antes)) persistir();
+      if (!coincidenPosturas(gesto.antes)) persistir(acomodarTrasMover(gesto.antes.map(postura => postura.id)));
+      break;
+    case "previa":
+      anclaPrevia = undefined;
       break;
     case "giro":
       if (!coincidenPosturas(gesto.antes)) persistir();
@@ -3154,9 +3675,10 @@ lienzo.addEventListener("keydown", evento => {
   const cambios = moverSeleccion(plano, idsSeleccionados(), [direccion[0] * paso, direccion[1] * paso]);
   if (!cambios.length) return;
   restaurarPosturas(plano, cambios);
+  const mensaje = acomodarTrasMover(cambios.map(cambio => cambio.id));
   mostrarPosicion(elementoActual()!);
   repintar();
-  persistir();
+  persistir(mensaje);
 });
 
 function nombreArchivo() {
@@ -3309,6 +3831,137 @@ function abrirHoja() {
   actualizarPrevia();
 }
 
+const dialogoCliente = control<HTMLDialogElement>("dialogo-cliente");
+const opcionA = control<HTMLSelectElement>("cliente-a"), opcionB = control<HTMLSelectElement>("cliente-b");
+const camarasCliente = [...document.querySelectorAll<HTMLInputElement>("[data-camara-cliente]")];
+let laminasCliente: HTMLCanvasElement[] = [];
+let turnoCliente = 0;
+
+function opcionesCliente(): [Opcion, ...Opcion[]] {
+  const abrir = (id: string): Opcion => {
+    const version = versiones.find(v => v.id === id);
+    return version ? { plano: leerPlano(version.contenido), version } : { plano };
+  };
+  return opcionB.value === "" ? [abrir(opcionA.value)] : [abrir(opcionA.value), abrir(opcionB.value)];
+}
+/** Dibuja una página por vez para que la ventana responda; un cambio nuevo cancela lo que faltaba. */
+async function actualizarCliente() {
+  const turno = ++turnoCliente, aviso = control("aviso-cliente"), paginas = control("paginas-cliente");
+  const botones = ["imprimir-cliente", "png-cliente"].map(id => control<HTMLButtonElement>(id));
+  for (const boton of botones) boton.disabled = true;
+  laminasCliente = [];
+  paginas.replaceChildren();
+  const claves = clavesCamara.filter(clave => camarasCliente.some(c => c.checked && c.dataset.camaraCliente === clave));
+  if (!claves.length) { control("origen-camaras").textContent = ""; aviso.textContent = "Elige al menos una cámara."; return; }
+  try {
+    const opciones = opcionesCliente(), listas: HTMLCanvasElement[] = [];
+    const dueno = (clave: ClaveCamara) => opciones.findIndex(o => o.plano.camaras?.[clave]);
+    control("origen-camaras").textContent = claves.map(clave => {
+      const i = dueno(clave);
+      return `${nombresCamara[clave]}: ${i < 0 ? "vista sugerida" : opciones.length > 1 ? `guardada en la opción ${"AB"[i]}` : "guardada"}.`;
+    }).join(" ") + (opciones.length > 1 ? " Las dos opciones usan la misma cámara." : "");
+    for (const [i, clave] of claves.entries()) {
+      aviso.textContent = `Preparando ${i + 1} de ${claves.length}…`;
+      await new Promise(listo => setTimeout(listo, 30));
+      if (turno !== turnoCliente || !dialogoCliente.open) return;
+      const lamina = laminaCliente(opciones, clave, visor.haces, plano.hoja?.papel);
+      lamina.setAttribute("role", "img");
+      lamina.setAttribute("aria-label", `Cámara ${nombresCamara[clave]}`);
+      listas.push(lamina);
+      paginas.append(lamina);
+    }
+    laminasCliente = listas;
+    aviso.textContent = "";
+    for (const boton of botones) boton.disabled = false;
+  } catch (error) {
+    if (turno === turnoCliente) aviso.textContent = error instanceof Error ? error.message : "No se pudo preparar la presentación.";
+  }
+}
+function imprimirCliente(impresion: HTMLElement) {
+  paginaEstilo.textContent = `@page cliente { size: ${plano.hoja?.papel === "carta" ? "letter" : "A4"} ${orientacionPresentacion(opcionB.value === "" ? 1 : 2)}; margin: 10mm; }`;
+  impresion.replaceChildren(...laminasCliente.map(lamina => {
+    const copia = document.createElement("canvas"), pagina = document.createElement("section");
+    copia.width = lamina.width; copia.height = lamina.height;
+    copia.getContext("2d")?.drawImage(lamina, 0, 0);
+    copia.setAttribute("role", "img");
+    copia.setAttribute("aria-label", lamina.getAttribute("aria-label") ?? "");
+    pagina.className = "pagina-cliente";
+    pagina.append(copia);
+    return pagina;
+  }));
+  if (!laminasCliente.length) impresion.textContent = "La presentación todavía se está preparando. Espera a ver las imágenes y vuelve a imprimir.";
+}
+control("abrir-cliente").addEventListener("click", () => {
+  const antes = [opcionA.value, opcionB.value];
+  const listar = (campo: HTMLSelectElement, primera: HTMLOptionElement) => campo.replaceChildren(primera, ...versiones.map(v => new Option(`Rev. ${v.numero} · ${v.nombre}`, v.id)));
+  listar(opcionA, new Option("Plano actual", "actual"));
+  listar(opcionB, new Option("Sin comparar", ""));
+  for (const [i, campo] of [opcionA, opcionB].entries()) if ([...campo.options].some(o => o.value === antes[i])) campo.value = antes[i];
+  if (!dialogoCliente.open) dialogoCliente.showModal();
+  void actualizarCliente();
+});
+for (const campo of [opcionA, opcionB, ...camarasCliente]) campo.addEventListener("change", () => void actualizarCliente());
+control("cerrar-cliente").addEventListener("click", () => dialogoCliente.close());
+dialogoCliente.addEventListener("close", () => { turnoCliente++; laminasCliente = []; control("paginas-cliente").replaceChildren(); });
+dialogoCliente.addEventListener("keydown", evento => evento.stopPropagation());
+control("opciones-cliente").addEventListener("submit", evento => evento.preventDefault());
+control("imprimir-cliente").addEventListener("click", () => window.print());
+control("png-cliente").addEventListener("click", () => juntarLaminas(laminasCliente).toBlob(imagen => {
+  if (!imagen) { control("aviso-cliente").textContent = "No se pudo exportar la presentación."; return; }
+  descargar(imagen, `${nombreArchivo()}-cliente.png`);
+  avisar("Descarga de la presentación iniciada.");
+}, "image/png"));
+
+const dialogoGuia = control<HTMLDialogElement>("dialogo-guia"), versionGuia = control<HTMLSelectElement>("version-guia");
+function opcionGuia(): Opcion {
+  const version = versiones.find(v => v.id === versionGuia.value);
+  return version ? { plano: leerPlano(version.contenido), version } : reconocerVersion(plano, versiones);
+}
+function actualizarGuia() {
+  const paginas = control("paginas-guia"), aviso = control("aviso-guia"), botones = ["imprimir-guia", "csv-guia"].map(id => control<HTMLButtonElement>(id));
+  try {
+    const opcion = opcionGuia();
+    paginas.replaceChildren(...construirGuia(opcion, revisionAnterior(opcion.version, versiones)).paginas);
+    control("estado-guia").textContent = opcion.version ? `Sale como revisión ${opcion.version.numero}.`
+      : "Este plano todavía no es una versión guardada. Guárdalo en «Versiones del plano» para que la guía lleve número de revisión.";
+    aviso.textContent = "";
+    for (const boton of botones) boton.disabled = false;
+  } catch (error) {
+    paginas.replaceChildren();
+    aviso.textContent = error instanceof Error ? error.message : "No se pudo preparar la guía.";
+    for (const boton of botones) boton.disabled = true;
+  }
+}
+function imprimirGuia(impresion: HTMLElement) {
+  const opcion = opcionGuia(), papel = plano.hoja?.papel === "carta" ? "letter" : "A4";
+  const { paginas, orientacionPlanta, pie } = construirGuia(opcion, revisionAnterior(opcion.version, versiones));
+  // El pie va dentro de una regla de estilo: las comillas y los saltos se escriben como código.
+  const texto = pie.replace(/["\\\n\r<]/g, letra => `\\${letra.charCodeAt(0).toString(16)} `);
+  const pies = `@bottom-left { content: "${texto}"; font: 8pt Arial, sans-serif; } @bottom-right { content: "${doc("pagina")} " counter(page) " / " counter(pages); font: 8pt Arial, sans-serif; }`;
+  paginaEstilo.textContent = `@page guia-planta { size: ${papel} ${orientacionPlanta}; margin: 10mm; ${pies} }
+    @page guia-elevacion { size: ${papel} landscape; margin: 10mm; ${pies} }
+    @page guia-lista { size: ${papel} portrait; margin: 10mm 10mm 14mm; ${pies} }`;
+  impresion.replaceChildren(...paginas);
+}
+control("abrir-guia").addEventListener("click", () => {
+  // Siempre abre con el plano actual, para no imprimir por descuido una revisión vieja.
+  versionGuia.replaceChildren(new Option("Plano actual", "actual"), ...versiones.map(v => new Option(`Rev. ${v.numero} · ${v.nombre}`, v.id)));
+  if (!dialogoGuia.open) dialogoGuia.showModal();
+  actualizarGuia();
+});
+versionGuia.addEventListener("change", actualizarGuia);
+control("cerrar-guia").addEventListener("click", () => dialogoGuia.close());
+dialogoGuia.addEventListener("close", () => control("paginas-guia").replaceChildren());
+dialogoGuia.addEventListener("keydown", evento => evento.stopPropagation());
+control("opciones-guia").addEventListener("submit", evento => evento.preventDefault());
+control("imprimir-guia").addEventListener("click", () => window.print());
+control("csv-guia").addEventListener("click", () => {
+  const opcion = opcionGuia(), revision = opcion.version ? `rev-${opcion.version.numero}` : "sin-version";
+  const csv = cargueCsv(listaDeCargue(opcion.plano), opcion.plano.nombre.trim() || doc("montaje"), identificarGuia(opcion));
+  descargar(new Blob([csv], { type: "text/csv;charset=utf-8" }), `${nombreArchivo()}-cargue-${revision}.csv`);
+  avisar("Descarga de la lista de cargue iniciada.");
+});
+
 control("configurar-hoja").addEventListener("click", abrirHoja);
 control("cerrar-hoja").addEventListener("click", () => dialogoHoja.close());
 dialogoHoja.addEventListener("keydown", evento => evento.stopPropagation());
@@ -3373,8 +4026,8 @@ function hojaCompletaPng() {
     bloques.push({ texto: tituloDeAnexo("inventario"), titulo: true });
     for (const grupo of inventario) {
       const equipos = grupo.modelos.map(modelo => {
-        const nombres = nombresPersonalizados(modelo);
-        return `${conParal(traducirNombre(modelo.nombre), modelo.elementos[0], idiomaActual())} ×${modelo.elementos.length}${nombres.length ? ` (${nombres.join(", ")})` : ""}`;
+        const nombres = [repartoDeCajas(modelo.arreglos, idiomaActual()), repartoDeModulos(modelo.pantallas, idiomaActual()), ...nombresPersonalizados(modelo)].filter(Boolean);
+        return `${conParal(traducirNombre(modelo.nombre), modelo.elementos[0], idiomaActual())} ×${modelo.unidades}${nombres.length ? ` (${nombres.join(", ")})` : ""}`;
       });
       bloques.push({ texto: `${traducirNombre(grupo.nombre)}. ${equipos.join(" · ")}` });
     }
@@ -3521,6 +4174,8 @@ function tituloDeAnexo(clave: "inventario" | "canales") {
 
 function prepararImpresion() {
   const impresion = control("plano-impreso");
+  if (dialogoCliente.open) { imprimirCliente(impresion); return; }
+  if (dialogoGuia.open) { imprimirGuia(impresion); return; }
   const desdeConfiguracion = imprimirDesdeHoja || dialogoHoja.open;
   const hoja = !desdeConfiguracion && modoExportar.value === "hoja";
   const d = (hoja || desdeConfiguracion || lienzo3d.hidden) ? distribuirHoja(recortarPlano(planoVisible(plano))) : undefined;
@@ -3571,8 +4226,8 @@ function prepararImpresion() {
       const encabezado = document.createElement("strong");
       encabezado.textContent = `${traducirNombre(grupo.nombre)}. `;
       const equipos = grupo.modelos.map(modelo => {
-        const nombres = nombresPersonalizados(modelo);
-        return `${conParal(traducirNombre(modelo.nombre), modelo.elementos[0], idiomaActual())} ×${modelo.elementos.length}${nombres.length ? ` (${nombres.join(", ")})` : ""}`;
+        const nombres = [repartoDeCajas(modelo.arreglos, idiomaActual()), repartoDeModulos(modelo.pantallas, idiomaActual()), ...nombresPersonalizados(modelo)].filter(Boolean);
+        return `${conParal(traducirNombre(modelo.nombre), modelo.elementos[0], idiomaActual())} ×${modelo.unidades}${nombres.length ? ` (${nombres.join(", ")})` : ""}`;
       });
       fila.append(encabezado, equipos.join(" · "));
       inventario.append(fila);
@@ -3743,13 +4398,16 @@ for (const [id, modo] of vistas) control(id).addEventListener("click", () => {
   }
   if (!planta && modo !== visor.vista.modo) {
     visor.vista.modo = modo;
+    soltarCamara();
     visor.encuadrar();
   }
+  control("camaras-plano").hidden = planta;
   lienzo.hidden = !planta;
   lienzo3d.hidden = planta;
   lienzo3d.setAttribute("aria-label", modo === "frente" ? "Vista frontal del montaje tridimensional." : "Perspectiva tridimensional del escenario. Usa las flechas para girar la cámara.");
   control("ayuda-plano").hidden = !planta;
   control("ayuda-3d").hidden = planta;
+  avisarRespaldo(planta);
   control("ayuda-3d").textContent = (modo === "frente" ? "Arrastra un equipo para cambiar su posición lateral o su altura." : "Arrastra el fondo para girar o un equipo para moverlo.") + " Doble clic en un equipo o Enter sobre la selección para ver el detalle 3D.";
   botonMultiple.hidden = !planta;
   botonCota.hidden = !planta;
@@ -3765,12 +4423,60 @@ for (const [id, modo] of vistas) control(id).addEventListener("click", () => {
 control("acercar-plano").addEventListener("click", () => lienzo.hidden ? visor.zoom(1.22) : zoomDePlanta(1.22));
 control("alejar-plano").addEventListener("click", () => lienzo.hidden ? visor.zoom(1 / 1.22) : zoomDePlanta(1 / 1.22));
 control("encuadrar-plano").addEventListener("click", () => {
-  if (lienzo.hidden) { visor.encuadrar(); return; }
+  if (lienzo.hidden) { soltarCamara(); visor.encuadrar(); return; }
   cancelarGestoPlanta();
   camaraPlanta = camaraEncuadrada;
   actualizarZoomPlanta();
   repintar();
 });
+// Cámaras de presentación: las guardadas van dentro del plano, así que cada versión conserva las suyas.
+function soltarCamara() { camaraActiva = undefined; mostrarCamaras(); }
+function mostrarCamaras() {
+  for (const boton of document.querySelectorAll<HTMLButtonElement>("[data-camara]")) {
+    const clave = boton.dataset.camara as ClaveCamara;
+    boton.setAttribute("aria-pressed", String(clave === camaraActiva));
+    boton.title = plano.camaras?.[clave] ? "Cámara guardada en este plano" : "Vista sugerida: acomódala y guárdala";
+  }
+  control("guardar-camara").hidden = !camaraActiva;
+  if (camaraActiva) control("guardar-camara").textContent = `Guardar vista en ${nombresCamara[camaraActiva]}`;
+  control("restablecer-camara").hidden = !camaraActiva || !plano.camaras?.[camaraActiva];
+  control("enfocar-seleccion").hidden = !elementoActual();
+}
+function verCamara(clave: ClaveCamara) {
+  const vista = camaraDe(plano, clave), boton = control(vista.modo === "frente" ? "vista-frente" : "vista-3d");
+  if (visor.vista.modo !== vista.modo) boton.click();
+  camaraActiva = clave;
+  visor.mirar(vista);
+  mostrarCamaras();
+}
+for (const boton of document.querySelectorAll<HTMLButtonElement>("[data-camara]")) boton.addEventListener("click", () => {
+  const clave = boton.dataset.camara as ClaveCamara;
+  verCamara(clave);
+  avisar(plano.camaras?.[clave] ? `Cámara ${nombresCamara[clave]}.` : `Cámara ${nombresCamara[clave]} sugerida. Acomoda la vista y pulsa Guardar.`);
+});
+control("guardar-camara").addEventListener("click", () => {
+  if (!camaraActiva) return;
+  plano.camaras = { ...plano.camaras, [camaraActiva]: copiarVista(visor.vista) };
+  persistir(`Cámara ${nombresCamara[camaraActiva]} guardada en el plano.`);
+  mostrarCamaras();
+});
+control("restablecer-camara").addEventListener("click", () => {
+  if (!camaraActiva || !plano.camaras) return;
+  const { [camaraActiva]: _quitada, ...resto } = plano.camaras;
+  if (Object.keys(resto).length) plano.camaras = resto; else delete plano.camaras;
+  persistir(`La cámara ${nombresCamara[camaraActiva]} volvió a la sugerida.`);
+  verCamara(camaraActiva);
+});
+control("enfocar-seleccion").addEventListener("click", () => {
+  const elemento = elementoActual();
+  if (!elemento) return;
+  // Un pórtico se mira completo; lo demás, con el grupo al que pertenece.
+  const juntos = elemento.grupo ? plano.elementos.filter(e => e.grupo === elemento.grupo) : [elemento];
+  visor.mirar({ ...visor.vista, zoom: 1, enfoque: cajaDeElementos(juntos, visor.musicos) });
+  if (!camaraActiva) camaraActiva = "detalle";
+  mostrarCamaras();
+});
+mostrarCamaras();
 // Rótulos, Rejilla y Fotos valen para 3D, Frente y Planta 2D, y se recuerdan en este navegador.
 const CLAVE_MOSTRAR = "msound:stage-plot:mostrar";
 let preferenciasMostrar: Record<string, boolean> = {};
@@ -3795,6 +4501,28 @@ for (const [id, propiedad] of [["rotulos-3d", "etiquetas"], ["guias-3d", "guias"
     if (propiedad === "fotos") void refrescarFotos();
   });
 }
+const casillaRealista = control<HTMLInputElement>("realista-3d");
+/** Sin tarjeta gráfica los músicos salen en su versión sencilla: se dice por qué y cómo arreglarlo. */
+function avisarRespaldo(planta: boolean) {
+  const puede = glDisponible(), encendida = control<HTMLInputElement>("realista-3d").checked;
+  control("aviso-respaldo").hidden = planta || puede && encendida;
+  control("activar-realista").hidden = !puede;
+  control("texto-respaldo").textContent = puede ? "Estás viendo el dibujo sencillo: la casilla «Realista» está apagada."
+    : "Estás viendo el dibujo sencillo: este navegador no está usando la tarjeta gráfica. Activa la aceleración gráfica en la configuración del navegador y vuelve a abrir M-Sound.";
+}
+control("activar-realista").addEventListener("click", () => { casillaRealista.checked = true; casillaRealista.dispatchEvent(new Event("change")); });
+casillaRealista.checked = preferenciasMostrar.realista !== false;
+usarGl(casillaRealista.checked);
+casillaRealista.addEventListener("change", () => {
+  usarGl(casillaRealista.checked);
+  preferenciasMostrar.realista = casillaRealista.checked;
+  try { localStorage.setItem(CLAVE_MOSTRAR, JSON.stringify(preferenciasMostrar)); } catch { /* La preferencia queda en memoria. */ }
+  avisarRespaldo(false);
+  repintar();
+});
+avisarRespaldo(lienzo3d.hidden === true);
+// Los músicos modelados llegan después de la página: mientras tanto se ve el dibujo anterior y al llegar se cambian solos.
+if (glDisponible()) void cargarPersonas().then(listos => { if (listos) { rehacerMallas(); repintar(); } });
 if (!visor.fotos || !visor.etiquetas || !visor.guias) { mostrarCreditos(); repintar(); }
 const interruptorMusicos = control<HTMLInputElement>("musicos-escenario");
 function sincronizarMusicos() {
@@ -3833,7 +4561,9 @@ window.addEventListener("keydown", evento => {
       cambioDeMusicos("Músicos ocultos en todo el plano.");
     } else {
       plano.mostrarMusicos = true;
+      const nuevos = instrumentos.filter(e => !tieneMusico(e));
       for (const e of instrumentos) e.musico = { ...e.musico, visible: true };
+      repartirPersonas(plano.elementos, nuevos);
       cambioDeMusicos(`Músico puesto en ${instrumentos.length === 1 ? "el instrumento" : `los ${instrumentos.length} instrumentos`} que lo admiten.`);
     }
     return;
@@ -3845,6 +4575,7 @@ window.addEventListener("keydown", evento => {
   if (tecla === "i") {
     if (!visor.musicos) plano.mostrarMusicos = true;
     e.musico = { ...e.musico, visible: !visible };
+    if (!visible) repartirPersonas(plano.elementos, [e]);
     cambioDeMusicos(visible ? `Músico quitado de ${etiquetaElemento(e)}.` : `Músico puesto en ${etiquetaElemento(e)}.`);
     return;
   }

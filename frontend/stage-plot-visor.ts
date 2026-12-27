@@ -1,11 +1,13 @@
 import { dibujar3d } from "./stage-plot-3d.ts";
 import { abrirDetalle } from "./stage-plot-primer-plano.ts";
+import { ELEVACION_MAXIMA, ELEVACION_MINIMA, ZOOM_MAXIMO, ZOOM_MINIMO, copiarVista } from "./stage-plot-camaras.ts";
 import { vistaInicial, type Camara, type Pantalla, type Vector, type Vista3d } from "./stage-plot-espacio.ts";
 import type { Elemento, Plano } from "./stage-plot-modelo.ts";
 
 interface Acciones {
   plano: () => Plano;
   seleccionado: () => string;
+  resaltados: () => ReadonlySet<string>;
   seleccionar: (id?: string) => void;
   mover: (elemento: Elemento, destino: Vector) => void;
   finalizar: (elemento: Elemento, origen: Vector, cancelar: boolean) => void;
@@ -27,7 +29,7 @@ const limitar = (n: number, minimo: number, maximo: number) => Math.max(minimo, 
 const teclas = new Map<string, Pantalla>([["ArrowLeft", [-1, 0]], ["ArrowRight", [1, 0]], ["ArrowDown", [0, -1]], ["ArrowUp", [0, 1]]]);
 
 export class VisorStage3d {
-  vista = { ...vistaInicial };
+  vista: Vista3d = { ...vistaInicial };
   etiquetas = true;
   guias = true;
   haces = false;
@@ -78,7 +80,7 @@ export class VisorStage3d {
 
   zoom(factor: number) {
     if (this.gesto) return;
-    this.vista.zoom = limitar(this.vista.zoom * factor, 0.56, 2.75);
+    this.vista.zoom = limitar(this.vista.zoom * factor, ZOOM_MINIMO, ZOOM_MAXIMO);
     this.navegar();
   }
 
@@ -101,6 +103,12 @@ export class VisorStage3d {
 
   encuadrar() {
     this.vista = { ...vistaInicial, modo: this.vista.modo };
+    this.refinar();
+  }
+
+  /** Coloca una cámara guardada o sugerida. */
+  mirar(vista: Vista3d) {
+    this.vista = copiarVista(vista);
     this.refinar();
   }
 
@@ -138,9 +146,11 @@ export class VisorStage3d {
       ctx.setTransform(w / ancho, 0, 0, h / alto, 0, 0);
       this.escena = dibujar3d(ctx, this.acciones.plano(), this.vista, {
         ancho, alto, etiquetas: this.etiquetas, guias: this.guias, haces: this.haces, fotos: this.fotos, musicos: this.musicos, seleccionado: this.acciones.seleccionado(),
+        resaltados: this.acciones.resaltados(),
         camaraFija: this.gesto?.arrastre?.camara,
-        movimiento:this.navegando,
+        movimiento:this.navegando, porPartes:true,
       });
+      if (this.escena.pendiente) this.pedirCuadro();
       this.duracion = performance.now() - inicio;
     });
   }
@@ -169,7 +179,7 @@ export class VisorStage3d {
 
   private orbitar(vista: Vista3d, dx: number, dy: number) {
     this.vista.azimut = (vista.azimut - dx * 0.007) % (2 * Math.PI);
-    this.vista.elevacion = limitar(vista.elevacion + dy * 0.006, 0.13, 1.48);
+    this.vista.elevacion = limitar(vista.elevacion + dy * 0.006, ELEVACION_MINIMA, ELEVACION_MAXIMA);
     this.navegar();
   }
 

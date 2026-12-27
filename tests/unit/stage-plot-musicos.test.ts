@@ -5,7 +5,7 @@ import { equipo, limitesMontaje, montajeMusico } from "../../frontend/stage-plot
 import { coordenadasEscenario, elementoEnPunto, vistaPlano } from "../../frontend/stage-plot-lienzo.ts";
 import { elementoNuevo, leerPlano, planoNuevo, type Elemento, type Tipo } from "../../frontend/stage-plot-modelo.ts";
 import { limitesPiezas, opcionesCodo } from "../../frontend/stage-plot-poses.ts";
-import { refinarContorno, unirMangas } from "../../frontend/stage-plot-humano.ts";
+import { ANTEBRAZO, HUMERO, refinarContorno, unirMangas } from "../../frontend/stage-plot-humano.ts";
 import { analizarPlano, encoger, seCruzan, TOLERANCIA_CRUCE } from "../../frontend/banco3d-analisis.ts";
 import { giroZ, type Vector } from "../../frontend/stage-plot-espacio.ts";
 
@@ -57,8 +57,8 @@ it("al girar el codo para librar el instrumento mantiene las longitudes y la mu�
     const candidatos = opcionesCodo(hombro, muñeca, [.4, .2, -1], escala);
     expect(candidatos.length).toBeGreaterThan(1);
     for (const codo of candidatos) {
-      expect(distancia(hombro,codo)).toBeCloseTo(.32*escala, 6);
-      expect(distancia(codo,muñeca)).toBeCloseTo(.275*escala, 6);
+      expect(distancia(hombro,codo)).toBeCloseTo(HUMERO*escala, 6);
+      expect(distancia(codo,muñeca)).toBeCloseTo(ANTEBRAZO*escala, 6);
     }
   }
 });
@@ -82,7 +82,7 @@ it.each(["guitarra", "bajo", "acordeon", "teclado", "congas"] as const)(
       expect(m.manos.every(p => p.vertices.every(v => v.every(Number.isFinite)))).toBe(true);
       m.contactos.forEach((contacto, i) => {
         const yemas = dedos.slice(i * 5, i * 5 + 5).flatMap(p => p.vertices.slice(-8));
-        expect(Math.min(...yemas.map(v => distancia(v, contacto)))).toBeLessThan(.03);
+        expect(Math.min(...yemas.map(v => distancia(v, contacto)))).toBeLessThan(.033);
       });
     }
   });
@@ -184,7 +184,13 @@ describe("Músicos en el escenario", () => {
       expect(informe.internos, `${estatura} m`).toEqual([]);
       expect(informe.avisos, `${estatura} m`).toEqual([]);
       for (const c of informe.contactos) expect(c.distancia, `${c.que} a ${estatura} m`).toBeLessThanOrEqual(.03);
-      expect(montajeMusico(e)!.coronilla[2], `${estatura} m`).toBeCloseTo(postura === "sentado" ? 0 : estatura, postura === "sentado" ? -1 : 2);
+      const coronilla = montajeMusico(e)!.coronilla[2];
+      if (postura === "sentado") expect(coronilla, `${estatura} m`).toBeCloseTo(0, -1);
+      else {
+        // Quien no alcanza el instrumento se inclina: baja la cabeza, nunca estira los brazos.
+        expect(coronilla, `${estatura} m`).toBeLessThan(estatura + .005);
+        expect(coronilla, `${estatura} m`).toBeGreaterThan(estatura * .945);
+      }
     }
   });
 

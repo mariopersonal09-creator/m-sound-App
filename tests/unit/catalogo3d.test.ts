@@ -26,33 +26,41 @@ type Desviacion = { medidas: Partial<Record<Eje, number>>; motivo: string };
 // Medidas de la malla detallada del visor a giro cero, en metros. Las dimensiones del catálogo siguen
 // describiendo el instrumento. Se registra cada eje que supera el 10 %.
 const conocidos: Partial<Record<`${Tipo}:${Pose}`, Desviacion>> = {
-  "voz:pie": { medidas: { ancho: 0.6195, fondo: 0.8141 }, motivo: "El vocalista añade el ancho de los brazos y el espacio detrás del micrófono." },
+  "voz:pie": { medidas: { ancho: 0.9123, fondo: 0.8174 }, motivo: "El pie del micrófono va a un costado del vocalista, que se ubica detrás." },
   "bateria:sentado": { medidas: { fondo: 2.0132 }, motivo: "El banco y el baterista se extienden por detrás del kit." },
   "bateriaCompacta:sentado": { medidas: { fondo: 1.5712 }, motivo: "El banco y el baterista se extienden por detrás del rack." },
   "bateriaMalla:sentado": { medidas: { fondo: 1.8071 }, motivo: "El banco y el baterista se extienden por detrás del rack." },
-  "guitarra:pie": { medidas: { ancho: 1.0378, alto: 1.7458 }, motivo: "El codo derecho y el mástil amplían la huella del guitarrista de pie." },
-  "bajo:pie": { medidas: { ancho: 1.1211, alto: 1.7485 }, motivo: "El codo derecho y el mástil amplían la huella del bajista." },
-  "teclado:pie": { medidas: { fondo: 1.0413, alto: 1.7565 }, motivo: "El tecladista añade fondo al quedar detrás de las teclas y altura sobre el teclado." },
-  "acordeon:pie": { medidas: { ancho: 0.983, fondo: 0.5596, alto: 1.7498 }, motivo: "Los codos y la altura amplían la caja. El dedo medio derecho arqueado delimita el frente." },
-  "congas:pie": { medidas: { fondo: 0.8015, alto: 1.7548 }, motivo: "El percusionista se ubica detrás de los parches." },
-  "congas:sentado": { medidas: { fondo: 1.0419, alto: 1.3657 }, motivo: "El banco y la figura agregan fondo y superan la altura de los parches." },
-  "trompeta:pie": { medidas: { ancho: 0.5748, fondo: 0.8382, alto: 1.7501 }, motivo: "La figura sostiene la campana hacia el público con los brazos fuera del ancho del instrumento." },
-  "percusion:pie": { medidas: { fondo: 0.8507, alto: 1.7548 }, motivo: "El percusionista se ubica detrás de los parches." },
-  "percusion:sentado": { medidas: { fondo: 1.0911, alto: 1.3657 }, motivo: "El banco y la figura agregan fondo y superan la altura de los parches." },
-  "congasTres:pie": { medidas: { fondo: 1.1388, alto: 1.7548 }, motivo: "El conguero se ubica detrás de los tres parches." },
-  "congasTres:sentado": { medidas: { fondo: 1.3792, alto: 1.3657 }, motivo: "El banco y la figura agregan fondo detrás de las congas." },
-  "bongo:pie": { medidas: { fondo: 0.7555, alto: 1.7548 }, motivo: "El bongosero se ubica detrás del bongó." },
-  "bongo:sentado": { medidas: { fondo: 0.9960, alto: 1.3657 }, motivo: "El banco y la figura agregan fondo detrás del bongó." },
-  "timbales:pie": { medidas: { fondo: 0.9265, alto: 1.7548 }, motivo: "El timbalero se ubica detrás de los timbales." },
-  "pad:pie": { medidas: { fondo: 0.8811, alto: 1.7548 }, motivo: "El percusionista se ubica detrás del multipad." },
-  "cajaVallenata:sentado": { medidas: { ancho: 0.5071, fondo: 1.0047, alto: 1.3657 }, motivo: "El cajero sentado detrás de la caja ocupa más que el tambor." },
-  "tamborAlegre:sentado": { medidas: { ancho: 0.5484, fondo: 0.9747, alto: 1.3657 }, motivo: "El tamborero sentado detrás del tambor ocupa más que el tambor." },
-  "cajon:sentado": { medidas: { ancho: 0.5922, fondo: 0.7743, alto: 1.3092 }, motivo: "Las rodillas abiertas del cajonero dejan pasar los antebrazos hacia la tapa." },
-  "trombon:pie": { medidas: { ancho: 0.5030, fondo: 1.3640, alto: 1.7502 }, motivo: "El trombonista queda detrás de la vara, que se extiende hacia el público." },
-  "saxofon:pie": { medidas: { ancho: 0.5631, fondo: 0.6826, alto: 1.7502 }, motivo: "El saxofón suelto se muestra con la figura del saxofonista." },
-  "guacharaca:pie": { medidas: { ancho: 0.8208, fondo: 0.6349, alto: 1.7548 }, motivo: "La guacharaca va en las manos, cruzada frente al vientre del músico." },
-  "campana:pie": { medidas: { ancho: 0.6555, fondo: 0.6279, alto: 1.7548 }, motivo: "La campana va en la mano, frente al pecho del músico." },
-  "toys:pie": { medidas: { ancho: 0.6422, fondo: 0.5671, alto: 1.7548 }, motivo: "El codo se recoge para librar la percusión menor frente al pecho." },
+  "guitarra:pie": { medidas: { ancho: 0.9997, alto: 1.7428 }, motivo: "El codo derecho y el mástil amplían la huella del guitarrista de pie." },
+  "bajo:pie": { medidas: { ancho: 1.0852, alto: 1.7463 }, motivo: "El codo derecho y el mástil amplían la huella del bajista." },
+  "teclado:pie": { medidas: { fondo: 1.0403, alto: 1.7464 }, motivo: "El tecladista añade fondo al quedar detrás de las teclas y altura sobre el teclado." },
+  "acordeon:pie": { medidas: { ancho: 0.7031, fondo: 0.5680, alto: 1.7488 }, motivo: "Los codos van junto a la caja y apenas la amplían. El dedo medio derecho arqueado delimita el frente." },
+  "congas:pie": { medidas: { fondo: 0.8021, alto: 1.7494 }, motivo: "El percusionista se ubica detrás de los parches." },
+  "congas:sentado": { medidas: { fondo: 1.0419, alto: 1.3590 }, motivo: "El banco y la figura agregan fondo y superan la altura de los parches." },
+  "trompeta:pie": { medidas: { ancho: 0.4812, fondo: 0.8452, alto: 1.7501 }, motivo: "La figura sostiene la campana hacia el público con los brazos fuera del ancho del instrumento." },
+  "percusion:pie": { medidas: { fondo: 0.8513, alto: 1.7494 }, motivo: "El percusionista se ubica detrás de los parches." },
+  "percusion:sentado": { medidas: { fondo: 1.0911, alto: 1.3590 }, motivo: "El banco y la figura agregan fondo y superan la altura de los parches." },
+  "congasTres:pie": { medidas: { fondo: 1.1394, alto: 1.7494 }, motivo: "El conguero se ubica detrás de los tres parches." },
+  "congasTres:sentado": { medidas: { fondo: 1.3792, alto: 1.3511 }, motivo: "El banco y la figura agregan fondo detrás de las congas." },
+  "bongo:pie": { medidas: { fondo: 0.7587, alto: 1.7494 }, motivo: "El bongosero se ubica detrás del bongó." },
+  "bongo:sentado": { medidas: { fondo: 0.9977, alto: 1.3511 }, motivo: "El banco y la figura agregan fondo detrás del bongó." },
+  "timbales:pie": { medidas: { fondo: 0.9272, alto: 1.7494 }, motivo: "El timbalero se ubica detrás de los timbales." },
+  "pad:pie": { medidas: { ancho: 0.786, fondo: 0.8817, alto: 1.7494 }, motivo: "El percusionista se ubica detrás del multipad; las manos van por fuera de las baquetas." },
+  "teclado:sentado": { medidas: { fondo: 1.1166, alto: 1.3620 }, motivo: "La banqueta y el tecladista se extienden por detrás de las teclas." },
+  "violin:pie": { medidas: { ancho: 0.7992, fondo: 0.659, alto: 1.8186 }, motivo: "El catálogo mide el violín en su soporte; en las manos va en diagonal con el arco." },
+  "viola:pie": { medidas: { ancho: 0.8027, fondo: 0.8231, alto: 1.7467 }, motivo: "El catálogo mide la viola en su soporte; en las manos va en diagonal con el arco." },
+  "violonchelo:sentado": { medidas: { ancho: 0.8401, fondo: 1.1894 }, motivo: "El arco sobresale a un lado; la silla queda detrás y la pica, adelante." },
+  "contrabajo:pie": { medidas: { ancho: 0.8564, fondo: 0.8017 }, motivo: "El contrabajista abraza el instrumento desde un costado y por detrás." },
+  "guitarraClasica:sentado": { medidas: { ancho: 0.9088, fondo: 0.7860, alto: 1.3906 }, motivo: "El guitarrista va en silla, con el mástil en diagonal y el banquito al frente." },
+  "clarinete:pie": { medidas: { ancho: 0.4899, fondo: 0.7162, alto: 1.7617 }, motivo: "El catálogo mide el clarinete en su soporte; en las manos apunta adelante y abajo." },
+  "flauta:pie": { medidas: { ancho: 0.7105, fondo: 0.395, alto: 1.7578 }, motivo: "El catálogo mide la flauta en su soporte; en las manos va atravesada." },
+  "cajaVallenata:sentado": { medidas: { ancho: 0.7008, fondo: 0.7647, alto: 1.359 }, motivo: "El cajero sostiene la caja entre los muslos: las rodillas abiertas ocupan más que el tambor." },
+  "tamborAlegre:sentado": { medidas: { ancho: 0.4794, fondo: 0.9747, alto: 1.3590 }, motivo: "El tamborero sentado detrás del tambor ocupa más que el tambor." },
+  "cajon:sentado": { medidas: { ancho: 0.7126, fondo: 0.7743, alto: 1.2957 }, motivo: "Las rodillas abiertas del cajonero dejan pasar los antebrazos hacia la tapa." },
+  "trombon:pie": { medidas: { ancho: 0.4565, fondo: 1.3594, alto: 1.7502 }, motivo: "El trombonista queda detrás de la vara, que se extiende hacia el público." },
+  "saxofon:pie": { medidas: { ancho: 0.5601, fondo: 0.6512, alto: 1.7502 }, motivo: "El saxofón suelto se muestra con la figura del saxofonista." },
+  "guacharaca:pie": { medidas: { ancho: 0.6864, fondo: 0.6383, alto: 1.7494 }, motivo: "La guacharaca va en las manos, en diagonal frente al pecho del músico." },
+  "campana:pie": { medidas: { ancho: 0.6459, fondo: 0.6229, alto: 1.7494 }, motivo: "La campana va en la mano, frente al pecho del músico." },
+  "toys:pie": { medidas: { ancho: 0.7072, fondo: 0.5546, alto: 1.7494 }, motivo: "El catálogo mide el juego en reposo; en las manos la pandereta y la maraca se abren a los lados." },
 };
 
 function casosPorTipo(tipo: Tipo): Caso[] {
@@ -112,7 +120,7 @@ describe("Banco 3D · catálogo completo", () => {
     expect(manos.map(m => m.que)).toEqual(caso.pose === "sin músico" || caso.tipo === "voz" ? [] : ["mano 1 → contacto", "mano 2 → contacto"]);
     for (const mano of manos) expect(mano.distancia, mano.que).toBeLessThanOrEqual(0.03);
     const boquillas = informe.contactos.filter(c => c.que === "boquilla");
-    expect(boquillas).toHaveLength(caso.pose !== "sin músico" && ["trompeta", "trombon", "saxofonista", "saxofon"].includes(caso.tipo) ? 1 : 0);
+    expect(boquillas).toHaveLength(caso.pose !== "sin músico" && ["trompeta", "trombon", "saxofonista", "saxofon", "clarinete", "flauta"].includes(caso.tipo) ? 1 : 0);
     for (const boquilla of boquillas) expect(boquilla.distancia).toBeLessThanOrEqual(0.03);
   });
 });

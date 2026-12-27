@@ -23,11 +23,14 @@ export interface PosturaEscena {
 }
 
 export function posturaEscena(tipo:Tipo,sentado=false):PosturaEscena {
+  if(tipo==="violonchelo") return {cadera:0,separacion:0,paso:0,pecho:.004,avance:.040,hombros:0,giro:-4,mirada:-14,descenso:14,ladeo:-7};
+  if(tipo==="guitarraClasica") return {cadera:0,separacion:0,paso:0,pecho:.006,avance:.070,hombros:2,giro:5,mirada:24,descenso:20,ladeo:3};
+  if(tipo==="teclado" && sentado) return {cadera:0,separacion:0,paso:0,pecho:.004,avance:.060,hombros:0,giro:-3,mirada:-10,descenso:20,ladeo:-2};
   if(sentado){
     const cajon=tipo==="cajon", bateria=tipo.startsWith("bateria");
     return {cadera:0,separacion:0,paso:0,pecho:bateria ? -.026 : .013,
-      avance:cajon ? .099 : bateria ? .064 : .078,hombros:cajon ? 0 : -3,giro:bateria ? -5 : 2,
-      mirada:bateria ? -13 : 5,descenso:cajon ? 23 : 15,ladeo:2};
+      avance:cajon ? .118 : bateria ? .064 : .078,hombros:cajon ? 0 : -3,giro:bateria ? -5 : 2,
+      mirada:bateria ? -13 : 5,descenso:cajon ? 18 : 15,ladeo:2};
   }
   switch(tipo){
     case "guitarra": return {cadera:.063,separacion:.051,paso:-.102,pecho:.028,avance:.058,
@@ -36,18 +39,30 @@ export function posturaEscena(tipo:Tipo,sentado=false):PosturaEscena {
     case "bajo": return {cadera:-.073,separacion:.108,paso:.081,pecho:-.021,avance:.045,
       apoyo:{pelvis:7,pies:[14,22],rodillas:[.054,.108]},
       hombros:-2,giro:5,alcanceHombros:[.018,.025],mirada:22,descenso:18,ladeo:-2};
-    case "voz": return {cadera:.063,separacion:.027,paso:.092,pecho:.012,avance:.047,
+    case "voz": return {cadera:.063,separacion:.012,paso:.084,pecho:.012,avance:.047,
+      apoyo:{pelvis:-6,pies:[9,20],rodillas:[.018,.062]},
       hombros:5,giro:-7,mirada:-6,descenso:-5,ladeo:-5,bocaFija:true};
     case "acordeon": return {cadera:-.058,separacion:.044,paso:-.063,pecho:-.012,avance:.031,
       apoyo:{pelvis:-5,pies:[8,15],rodillas:[.032,.072]},
       hombros:-1.5,giro:-3,alcanceHombros:[.031,.024],mirada:-9,descenso:8,ladeo:-3};
-    case "teclado": return {cadera:.037,separacion:.02,paso:.061,pecho:-.014,avance:.083,
+    case "teclado": return {cadera:.037,separacion:.012,paso:.061,pecho:-.014,avance:.083,
+      apoyo:{pelvis:-4,pies:[8,16],rodillas:[.018,.046]},
       hombros:2,giro:-4,mirada:-10,descenso:23,ladeo:-3};
+    // La quijada baja hacia la mentonera; el peso cae en la pierna izquierda.
+    case "violin": case "viola": return {cadera:.045,separacion:.030,paso:.055,pecho:.006,avance:.022,
+      apoyo:{pelvis:-4,pies:[10,20],rodillas:[.018,.050]},hombros:-2,giro:6,mirada:tipo==="violin" ? 40 : 34,descenso:tipo==="violin" ? 15 : 13,ladeo:tipo==="violin" ? 9 : 9};
+    case "contrabajo": return {cadera:-.035,separacion:.050,paso:.050,pecho:.014,avance:.040,
+      apoyo:{pelvis:5,pies:[10,18],rodillas:[.022,.060]},hombros:2,giro:8,mirada:10,descenso:12,ladeo:-4};
+    case "clarinete": case "flauta": return {cadera:tipo==="flauta" ? .046 : -.046,separacion:.022,paso:.060,
+      apoyo:{pelvis:4,pies:[10,20],rodillas:[.018,.052]},pecho:0,avance:0,hombros:tipo==="flauta" ? 3 : 0,giro:tipo==="flauta" ? 6 : 2,
+      mirada:tipo==="flauta" ? 8 : 0,descenso:tipo==="flauta" ? 4 : 6,ladeo:tipo==="flauta" ? -4 : 0,bocaFija:true};
     case "trompeta": case "trombon": case "saxofon": case "saxofonista":
-      return {cadera:tipo==="trompeta" ? -.053 : .05,separacion:.031,paso:tipo==="trombon" ? -.087 : .063,
+      return {cadera:tipo==="trompeta" ? -.053 : .05,separacion:.018,paso:tipo==="trombon" ? -.087 : .063,
+        apoyo:{pelvis:tipo==="trompeta" ? 5 : -5,pies:[10,20],rodillas:[.018,.055]},
         pecho:0,avance:0,hombros:tipo==="trompeta" ? -4 : 3,giro:2,mirada:0,descenso:0,
         ladeo:tipo==="trompeta" ? -5 : 4,bocaFija:true};
-    default: return {cadera:-.04,separacion:.037,paso:.062,pecho:.016,avance:.044,
+    default: return {cadera:-.04,separacion:.020,paso:.062,pecho:.016,avance:.044,
+      apoyo:{pelvis:5,pies:[10,20],rodillas:[.018,.056]},
       hombros:-3,giro:3,mirada:8,descenso:12,ladeo:3};
   }
 }
@@ -82,7 +97,7 @@ export function orientarCabeza(v:Vector,p:PosturaEscena,mezcla=1):Vector {
   const fondo=y*Math.cos(a)-z*Math.sin(a), alto=y*Math.sin(a)+z*Math.cos(a);
   const lateral=x*Math.cos(b)+alto*Math.sin(b);
   // Al asentir, el cráneo rueda sobre la articulación superior del cuello.
-  const elevacion=p.bocaFija ? 0 : (p.alcanceHombros ? .037 : .071)*Math.sin(a);
+  const elevacion=p.bocaFija ? 0 : (p.alcanceHombros ? .030 : .045)*Math.sin(a);
   const cabeza:Vector=[ancla[0]+lateral*Math.cos(c)-fondo*Math.sin(c),
     ancla[1]+lateral*Math.sin(c)+fondo*Math.cos(c),ancla[2]+elevacion+alto*Math.cos(b)-x*Math.sin(b)];
   if(mezcla===1) return cabeza;

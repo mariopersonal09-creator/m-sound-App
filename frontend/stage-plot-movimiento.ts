@@ -1,4 +1,6 @@
 import { cabeEnPlano, cimaDe, coordenada, enEscenario, girarGrupo, limitesPlano, MAX_Z, MIN_Z_ESCUCHA, PASO_REJILLA, pisoEn, sobreTablero, tieneZonas, zDeApoyo, zSobreTarima, type Elemento, type Plano } from "./stage-plot-modelo.ts";
+import { colgadosDe, conColgados, soporteDe } from "./stage-plot-colgado.ts";
+import { asentarPorticos, piezasDe, porticoDe, porticosDe } from "./stage-plot-portico.ts";
 
 /** Posición y giro de un elemento en un momento dado, para poder deshacer un arrastre cancelado. */
 export interface Postura {
@@ -32,6 +34,9 @@ export function nivelDeTarima(plano: Plano, tarima: Elemento, carga: readonly El
 
 /** Capturar antes del cambio para no confundir la carga con alturas manuales. */
 export function editarTarima(plano: Plano, t: Elemento, eje: "z" | "ancho" | "fondo" | "alto" | "giro", valor: number): boolean {
+  return conColgados(plano, () => editarTarimaSola(plano, t, eje, valor));
+}
+function editarTarimaSola(plano: Plano, t: Elemento, eje: "z" | "ancho" | "fondo" | "alto" | "giro", valor: number): boolean {
   const carga = cargaDeTarima(plano, t);
   const anterior = t[eje];
   t[eje] = valor;
@@ -42,13 +47,16 @@ export function editarTarima(plano: Plano, t: Elemento, eje: "z" | "ancho" | "fo
   }
   // Al subir o bajar, la carga va con su tarima aunque esté justo en el filo. Al angostarla o girarla, lo que deja de estar encima baja.
   for (const e of carga) e.z = eje === "z" ? Math.max(zDeApoyo(plano, e), cimaDe(t)) : zDeApoyo(plano, e);
+  asentarPorticos(plano, carga);
   return true;
 }
 
-/** El grupo del elemento más lo que cargan las tarimas que haya en él, sin repetir. */
+/** El grupo del elemento, lo que cargan sus tarimas y lo que cuelga de sus estructuras, sin repetir. Un pórtico va siempre completo. */
 const arrastradosPor = (plano: Plano, elemento: Elemento) => {
   const miembros = miembrosDe(plano, elemento);
-  return [...new Set([...miembros, ...miembros.flatMap(miembro => cargaDeTarima(plano, miembro))])];
+  const base = new Set([...miembros, ...miembros.flatMap(miembro => cargaDeTarima(plano, miembro))]);
+  for (const portico of porticosDe(plano, [...base])) for (const pieza of piezasDe(portico)) base.add(pieza);
+  return [...new Set([...base, ...[...base].flatMap(pieza => colgadosDe(plano, pieza))])];
 };
 
 /**
@@ -119,14 +127,19 @@ export function moverEnGrupo(plano: Plano, elemento: Elemento, x0: number, y0: n
 
 /** Al mover un equipo sobre una tarima auxiliar se apoya en su cima; al sacarlo vuelve al piso del lugar. Una tarima lleva su carga al cambiar de piso. */
 export function apoyarEnTarimas(plano: Plano, elemento: Elemento, miembros = miembrosDe(plano, elemento)): void {
+  conColgados(plano, () => apoyarMiembros(plano, miembros));
+}
+function apoyarMiembros(plano: Plano, miembros: Elemento[]): void {
   for (const tarima of miembros) if (tarima.tipo === "tarima") {
     const z = nivelDeTarima(plano, tarima, cargaDeTarima(plano, tarima), zSobreTarima(plano, tarima) ?? tarima.z);
     if (z !== tarima.z) editarTarima(plano, tarima, "z", z);
   }
   for (const miembro of miembros) {
+    if (porticoDe(plano, miembro) || soporteDe(plano, miembro)) continue;
     const z = miembro.tipo === "tarima" ? undefined : zSobreTarima(plano, miembro);
     if (z !== undefined) miembro.z = z;
   }
+  asentarPorticos(plano, miembros);
 }
 
 /**
@@ -134,11 +147,24 @@ export function apoyarEnTarimas(plano: Plano, elemento: Elemento, miembros = mie
  * y lo que cambia de piso (o pisaba uno que cambió de altura) vuelve a quedar apoyado. Devuelve cuántos equipos movió al borde.
  */
 export function redimensionar(plano: Plano, cambiar: () => void): number {
+  return conColgados(plano, () => redimensionarPiezas(plano, cambiar));
+}
+function redimensionarPiezas(plano: Plano, cambiar: () => void): number {
   const alturaPrevia = plano.alturaEscenario;
   const previos = plano.elementos.map(e => ({ e, dentro: enEscenario(plano, e.x, e.y), apoyado: Math.abs(zDeApoyo(plano, e) - e.z) < 1e-6 }));
   cambiar();
   const { x0, x1, y0, y1 } = limitesPlano(plano);
   let movidos = 0;
+  // Un pórtico pasa entero al borde, con el mismo desplazamiento para sus tres piezas.
+  for (const portico of porticosDe(plano)) {
+    const piezas = piezasDe(portico);
+    const paso = (valores: number[], minimo: number, maximo: number) =>
+      Math.max(0, minimo - Math.min(...valores)) || Math.min(0, maximo - Math.max(...valores));
+    const dx = paso(piezas.map(e => e.x), x0, x1), dy = paso(piezas.map(e => e.y), y0, y1);
+    if (!dx && !dy) continue;
+    if (piezas.every(e => cabeEnPlano(plano, e.x + dx, e.y + dy))) movidos += 3;
+    for (const e of piezas) { e.x = Math.round((e.x + dx) * 1e6) / 1e6; e.y = Math.round((e.y + dy) * 1e6) / 1e6; }
+  }
   for (const { e } of previos) {
     if (!cabeEnPlano(plano, e.x, e.y)) movidos++;
     e.x = Math.max(x0, Math.min(x1, e.x));
@@ -154,7 +180,7 @@ export function redimensionar(plano: Plano, cambiar: () => void): number {
   let tarimaMovida = false;
   // Las tarimas van primero: de ellas depende la altura de lo que cargan.
   for (const esTarima of [true, false]) for (const { e, dentro, apoyado } of previos) {
-    if ((e.tipo === "tarima") !== esTarima) continue;
+    if ((e.tipo === "tarima") !== esTarima || porticoDe(plano, e) || soporteDe(plano, e)) continue;
     const ahora = enEscenario(plano, e.x, e.y), piso = pisoEn(plano, e.x, e.y);
     const cambia = dentro !== ahora || (cambioAltura && !ahora) || (tarimaMovida && !esTarima);
     const z = apoyado && cambia ? zDeApoyo(plano, e) : Math.max(piso, e.z);
@@ -162,6 +188,7 @@ export function redimensionar(plano: Plano, cambiar: () => void): number {
     e.z = z;
     if (esTarima) tarimaMovida = true;
   }
+  asentarPorticos(plano);
   return movidos;
 }
 
@@ -173,11 +200,19 @@ export const IMAN_TARIMA = 0.2;
  * Si el puntero no cambia la altura (arrastre horizontal), la Z la deciden las tarimas; si la cambia (vista de frente), manda el puntero.
  */
 export function arrastrarEn3d(plano: Plano, elemento: Elemento, [px, py, pz]: readonly [number, number, number], zInicial: number): void {
+  conColgados(plano, () => arrastrarPiezas(plano, elemento, [px, py, pz], zInicial));
+}
+function arrastrarPiezas(plano: Plano, elemento: Elemento, [px, py, pz]: readonly [number, number, number], zInicial: number): void {
   const [x0, y0] = [elemento.x, elemento.y];
   const { x0: izquierda, x1, y0: frente, y1 } = limitesPlano(plano);
   if (Math.abs(px - elemento.x) > 1e-8) elemento.x = coordenada(px, x1, plano.rejilla, izquierda);
   if (Math.abs(py - elemento.y) > 1e-8) elemento.y = coordenada(py, y1, plano.rejilla, frente);
   moverEnGrupo(plano, elemento, x0, y0);
+  // La altura de un pórtico la dan sus apoyos y sus medidas: el arrastre solo lo desplaza.
+  if (porticoDe(plano, elemento)) {
+    apoyarEnTarimas(plano, elemento);
+    return;
+  }
   // Un temblor vertical menor que medio paso de rejilla no cuenta como cambio de altura.
   const tolerancia = plano.rejilla ? PASO_REJILLA / 2 : 0.01;
   const piso = pisoEn(plano, elemento.x, elemento.y);

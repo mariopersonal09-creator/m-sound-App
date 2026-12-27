@@ -1,9 +1,11 @@
 import { uuid } from "./huella.ts";
 import { esDBR12, fichaComercial } from "./stage-plot-marcas.ts";
+import { leerCamaras, type CamarasPlano } from "./stage-plot-camaras.ts";
 import { leerHoja, type AjustesHoja } from "./stage-plot-hoja.ts";
 import { MAX_VATIOS, type AjustesEnergia } from "./stage-plot-energia.ts";
 import { MAX_MARGEN_CABLE, MAX_PUERTO, soltarPatchSinCaja, type AjustesCableado, type AsignacionPatch } from "./stage-plot-cableado.ts";
 import { MAX_COTAS, MIN_COTA, cotasEnArea, longitudCota, type CotaPlanta } from "./stage-plot-cotas.ts";
+import { aplicarPantalla, leerPantalla, type PantallaLed } from "./stage-plot-modulos.ts";
 import { ALTURA_COLGADO_INICIAL, aplicarArreglo, arregloInicial, esRolPA, leerArreglo, rolesDe, type ArregloLineal, type RolPA } from "./stage-plot-line-array.ts";
 
 export const tipos = {
@@ -28,6 +30,13 @@ export const tipos = {
   trombon: { nombre: "Trombón", grupo: "backline", sigla: "TBN", color: "#f7c46b" },
   saxofon: { nombre: "Saxofón", grupo: "backline", sigla: "SAX", color: "#f7c46b" },
   saxofonista: { nombre: "Saxofonista", grupo: "backline", sigla: "MUS", color: "#f7c46b" },
+  violin: { nombre: "Violín", grupo: "backline", sigla: "VLN", color: "#f7c46b" },
+  viola: { nombre: "Viola", grupo: "backline", sigla: "VLA", color: "#f7c46b" },
+  violonchelo: { nombre: "Violonchelo", grupo: "backline", sigla: "VC", color: "#f7c46b" },
+  contrabajo: { nombre: "Contrabajo", grupo: "backline", sigla: "CB", color: "#f7c46b" },
+  guitarraClasica: { nombre: "Guitarra clásica", grupo: "backline", sigla: "GCL", color: "#f7c46b" },
+  clarinete: { nombre: "Clarinete", grupo: "backline", sigla: "CL", color: "#f7c46b" },
+  flauta: { nombre: "Flauta traversa", grupo: "backline", sigla: "FL", color: "#f7c46b" },
   monitor: { nombre: "Monitor", grupo: "audio", sigla: "MON", color: "#64d1ff" },
   pa: { nombre: "Caja PA", grupo: "audio", sigla: "PA", color: "#64d1ff" },
   lineArray: { nombre: "Line array", grupo: "audio", sigla: "LA", color: "#64d1ff" },
@@ -94,11 +103,13 @@ const dimensiones: Record<Tipo, readonly [number, number, number]> = {
   di: [0.23, 0.30, 0.09], caja: [0.46, 0.37, 0.21], energia: [0.46, 0.25, 0.13], otro: [0.74, 0.68, 0.65],
   sub: [0.78, 0.65, 0.48], tarima: [2.5, 1.8, 0.30], led: [4.25, 0.18, 1.60], truss: [4.65, 0.33, 0.33], luz: [0.32, 0.32, 0.34],
   bateriaCompacta: [1.45, 1.25, 1.27], bateriaMalla: [1.95, 1.55, 1.55], pad: [0.69, 0.52, 1.11],
-  congas: [0.88, 0.48, 1.1], congasTres: [1.14, 0.86, 1.1], timbales: [1.16, 0.63, 1.43], bongo: [0.62, 0.48, 0.84],
+  congas: [0.88, 0.48, 1.1], congasTres: [1.14, 0.86, 1.1], timbales: [1.16, 0.63, 1.43], bongo: [0.62, 0.48, 1.0],
   campana: [0.19, 0.28, 0.15], cajaVallenata: [0.36, 0.36, 0.43],
   acordeon: [0.53, 0.24, 0.41], guacharaca: [0.13, 0.12, 0.57], trompeta: [0.31, 0.34, 0.63], trombon: [0.27, 1.08, 0.40],
   saxofon: [0.31, 0.25, 0.71], inEar: [0.31, 0.31, 0.25], micInstrumento: [0.48, 0.83, 1.05],
   saxofonista: [0.62, 0.74, 1.75],
+  violin: [0.24, 0.28, 0.71], viola: [0.27, 0.30, 0.80], violonchelo: [0.46, 0.46, 1.32], contrabajo: [0.69, 0.62, 1.90],
+  guitarraClasica: [0.38, 0.34, 1.04], clarinete: [0.12, 0.12, 0.70], flauta: [0.12, 0.12, 0.71],
   micJirafaCorta: [0.36, 0.62, 0.57], micAereo: [0.56, 0.96, 2.05],
   micPinza: [0.10, 0.14, 0.19], micInalambrico: [0.055, 0.055, 0.25],
   parLed: [0.29, 0.31, 0.36], beam: [0.43, 0.36, 0.55], wash: [0.45, 0.36, 0.48], blinder: [0.67, 0.25, 0.41], barraLed: [0.98, 0.15, 0.13],
@@ -136,53 +147,75 @@ export interface Musico {
 
 /** Rasgos del músico. Lo que falta usa el valor inicial, que reproduce la figura de siempre. */
 export const tonosPiel = { clara: "#e3c2a5", trigueña: "#c99c7a", media: "#b59a84", morena: "#8a5c40", oscura: "#5a3a28" } as const;
-export const coloresCabello = { negro: "#1e1b1a", castaño: "#433e3b", "castaño claro": "#7a5636", rubio: "#c6a05e", canoso: "#b8b5ae", rojizo: "#86391f" } as const;
-export const estilosCabello = ["corto", "rapado", "ondulado", "rizado", "largo", "recogido", "cola alta", "sin cabello"] as const;
+export const coloresCabello = { negro: "#1e1b1a", castaño: "#4a3428", "castaño claro": "#7a5636", rubio: "#c6a05e", canoso: "#b8b5ae", rojizo: "#86391f" } as const;
+export const estilosCabello = ["corto", "rapado", "ondulado", "rizado", "rizos definidos", "afro", "trenzas", "largo", "recogido", "cola alta", "sin cabello"] as const;
 export const expresiones = ["automática", "serena", "concentrada", "sonriente"] as const;
 export const formasRostro = ["ovalado", "redondo", "cuadrado", "fino"] as const;
+/** Rasgos del rostro. El primero de cada lista es el de siempre. */
+export const narices = ["romana", "fina", "ancha", "aguileña", "respingada"] as const;
+/** Pelo de la cara. Solo se dibuja en la silueta de hombre. */
+export const barbas = ["sin barba", "bigote", "candado", "barba corta"] as const;
+export const formasLabios = ["medios", "finos", "gruesos"] as const;
+export const formasOjos = ["almendrados", "redondos", "rasgados", "caídos"] as const;
 export const gorros = ["ninguno", "gorra", "sombrero vueltiao", "sombrero de ala", "boina"] as const;
 export const siluetas = ["hombre", "mujer"] as const;
 /** Paleta fija de zapatos. */
 export const coloresZapatos = { negro: "#141516", grafito: "#26292d", café: "#5b3a24", miel: "#9a6a3a", blanco: "#e6e3dc", crema: "#efe9dc", dorado: "#c9a34a", rojo: "#8e1f24" } as const;
 /** Falda: la parte de abajo toma el color del pantalón. Vestido: toda la prenda toma el color de la camisa. */
 export const prendas = ["pantalón", "falda", "vestido"] as const;
+/** Corte de la parte de arriba: camisa remangada por fuera, camiseta, camisa de manga larga por dentro, guayabera, chaleco sobre camisa o chaqueta abierta sobre camiseta. */
+export const cortes = ["camisa", "camiseta", "elegante", "guayabera", "chaleco", "chaqueta"] as const;
+/** Dibujo de la tela de arriba. */
+export const telas = ["lisa", "rayas", "cuadros", "flores"] as const;
+export type Corte = typeof cortes[number];
 export type Apariencia = {
   silueta?: typeof siluetas[number];
   piel?: keyof typeof tonosPiel;
   cabello?: typeof estilosCabello[number];
   expresion?: typeof expresiones[number];
   rostro?: typeof formasRostro[number];
+  nariz?: typeof narices[number];
+  labios?: typeof formasLabios[number];
+  ojos?: typeof formasOjos[number];
+  barba?: typeof barbas[number];
   colorCabello?: keyof typeof coloresCabello;
   gorro?: typeof gorros[number];
   gafas?: boolean;
   prenda?: typeof prendas[number];
+  corte?: Corte;
+  tela?: typeof telas[number];
   camisa?: string;
   pantalon?: string;
   zapatos?: string;
 };
 export const aparienciaInicial: Required<Apariencia> = {
-  expresion: "automática", rostro: "ovalado",
+  expresion: "automática", rostro: "ovalado", nariz: "romana", labios: "medios", ojos: "almendrados", barba: "sin barba",
   silueta: "hombre", piel: "media", cabello: "corto", colorCabello: "castaño", gorro: "ninguno", gafas: false,
-  prenda: "pantalón", camisa: "#485359", pantalon: "#373a40", zapatos: "#26292d",
+  // Tonos claros: se separan del fondo y de la tarima, que son oscuros.
+  prenda: "pantalón", corte: "camisa", tela: "lisa", camisa: "#8ea3b0", pantalon: "#8d8577", zapatos: "#26292d",
 };
 /** Diseños listos: elegir uno llena todos los campos y después se puede cambiar cualquiera. */
-const vestuarios: { nombre: string; apariencia: Omit<Required<Apariencia>,"expresion"|"rostro"> }[] = [
-  { nombre: "Vallenato", apariencia: { silueta: "hombre", piel: "trigueña", cabello: "corto", colorCabello: "negro", gorro: "sombrero vueltiao", gafas: false, prenda: "pantalón", camisa: "#f2f0ea", pantalon: "#2b2e33", zapatos: "#5b3a24" } },
-  { nombre: "Jazz", apariencia: { silueta: "hombre", piel: "oscura", cabello: "sin cabello", colorCabello: "negro", gorro: "boina", gafas: true, prenda: "pantalón", camisa: "#2c2f33", pantalon: "#1d1f22", zapatos: "#141516" } },
-  { nombre: "Rock", apariencia: { silueta: "hombre", piel: "clara", cabello: "largo", colorCabello: "castaño", gorro: "ninguno", gafas: false, prenda: "pantalón", camisa: "#1b1c1e", pantalon: "#2f4a6b", zapatos: "#141516" } },
-  { nombre: "Salsa", apariencia: { silueta: "hombre", piel: "morena", cabello: "corto", colorCabello: "negro", gorro: "sombrero de ala", gafas: false, prenda: "pantalón", camisa: "#a3262e", pantalon: "#efe9dc", zapatos: "#efe9dc" } },
-  { nombre: "Gala", apariencia: { silueta: "hombre", piel: "media", cabello: "corto", colorCabello: "canoso", gorro: "ninguno", gafas: true, prenda: "pantalón", camisa: "#17191c", pantalon: "#17191c", zapatos: "#141516" } },
-  { nombre: "Casual", apariencia: { silueta: "hombre", piel: "trigueña", cabello: "corto", colorCabello: "castaño claro", gorro: "gorra", gafas: false, prenda: "pantalón", camisa: "#3f6b4f", pantalon: "#4a5d7a", zapatos: "#e6e3dc" } },
-  { nombre: "Vallenato (mujer)", apariencia: { silueta: "mujer", piel: "trigueña", cabello: "largo", colorCabello: "negro", gorro: "sombrero vueltiao", gafas: false, prenda: "falda", camisa: "#f2f0ea", pantalon: "#b0322f", zapatos: "#5b3a24" } },
-  { nombre: "Jazz (mujer)", apariencia: { silueta: "mujer", piel: "oscura", cabello: "recogido", colorCabello: "negro", gorro: "ninguno", gafas: true, prenda: "vestido", camisa: "#5a1f3a", pantalon: "#1d1f22", zapatos: "#141516" } },
-  { nombre: "Rock (mujer)", apariencia: { silueta: "mujer", piel: "clara", cabello: "largo", colorCabello: "rojizo", gorro: "ninguno", gafas: false, prenda: "pantalón", camisa: "#1b1c1e", pantalon: "#2a2c30", zapatos: "#141516" } },
-  { nombre: "Salsa (mujer)", apariencia: { silueta: "mujer", piel: "morena", cabello: "recogido", colorCabello: "castaño", gorro: "ninguno", gafas: false, prenda: "vestido", camisa: "#c2402c", pantalon: "#1d1f22", zapatos: "#c9a34a" } },
-  { nombre: "Gala (mujer)", apariencia: { silueta: "mujer", piel: "media", cabello: "recogido", colorCabello: "castaño", gorro: "ninguno", gafas: false, prenda: "vestido", camisa: "#141618", pantalon: "#141618", zapatos: "#141516" } },
-  { nombre: "Casual (mujer)", apariencia: { silueta: "mujer", piel: "clara", cabello: "largo", colorCabello: "rubio", gorro: "gorra", gafas: true, prenda: "pantalón", camisa: "#e0a526", pantalon: "#4a5d7a", zapatos: "#e6e3dc" } },
+type Vestuario = { nombre: string; apariencia: Apariencia };
+/** Ninguno va de negro: con el fondo y la tarima oscuros, camisa y pantalón necesitan contrastar al menos 2 a 1. */
+const vestuarios: Vestuario[] = [
+  { nombre: "Vallenato", apariencia: { corte: "guayabera", silueta: "hombre", piel: "trigueña", cabello: "corto", colorCabello: "negro", barba: "bigote", gorro: "sombrero vueltiao", gafas: false, prenda: "pantalón", camisa: "#f2f0ea", pantalon: "#b8a98a", zapatos: "#9a6a3a" } },
+  { nombre: "Jazz", apariencia: { corte: "chaleco", silueta: "hombre", piel: "oscura", cabello: "sin cabello", colorCabello: "negro", barba: "candado", labios: "gruesos", gorro: "boina", gafas: true, prenda: "pantalón", camisa: "#dcd6c8", pantalon: "#929dac", zapatos: "#5b3a24" } },
+  { nombre: "Rock", apariencia: { corte: "chaqueta", silueta: "hombre", piel: "clara", cabello: "ondulado", colorCabello: "castaño", rostro: "fino", barba: "barba corta", gorro: "ninguno", gafas: false, prenda: "pantalón", camisa: "#ada189", pantalon: "#8395ad", zapatos: "#e6e3dc" } },
+  { nombre: "Salsa", apariencia: { corte: "elegante", silueta: "hombre", piel: "morena", cabello: "corto", colorCabello: "negro", rostro: "redondo", gorro: "sombrero de ala", gafas: false, prenda: "pantalón", camisa: "#c0483f", pantalon: "#efe9dc", zapatos: "#efe9dc" } },
+  { nombre: "Gala", apariencia: { corte: "chaleco", silueta: "hombre", piel: "media", cabello: "corto", colorCabello: "canoso", rostro: "cuadrado", gorro: "ninguno", gafas: true, prenda: "pantalón", camisa: "#f2f0ea", pantalon: "#8c8fa0", zapatos: "#26292d" } },
+  { nombre: "Casual", apariencia: { corte: "camiseta", tela: "rayas", silueta: "hombre", piel: "trigueña", cabello: "corto", colorCabello: "castaño claro", gorro: "gorra", gafas: false, prenda: "pantalón", camisa: "#7a9a86", pantalon: "#8597ad", zapatos: "#e6e3dc" } },
+  { nombre: "Vallenato (mujer)", apariencia: { corte: "guayabera", silueta: "mujer", piel: "trigueña", cabello: "largo", colorCabello: "negro", gorro: "sombrero vueltiao", gafas: false, prenda: "falda", camisa: "#f2f0ea", pantalon: "#d9584d", zapatos: "#9a6a3a" } },
+  { nombre: "Jazz (mujer)", apariencia: { corte: "elegante", silueta: "mujer", piel: "oscura", cabello: "recogido", colorCabello: "negro", labios: "gruesos", gorro: "ninguno", gafas: true, prenda: "vestido", camisa: "#96608a", pantalon: "#8d8577", zapatos: "#efe9dc" } },
+  { nombre: "Rock (mujer)", apariencia: { corte: "chaqueta", silueta: "mujer", piel: "clara", cabello: "largo", colorCabello: "rojizo", rostro: "fino", gorro: "ninguno", gafas: false, prenda: "pantalón", camisa: "#bb9184", pantalon: "#8395ad", zapatos: "#e6e3dc" } },
+  { nombre: "Salsa (mujer)", apariencia: { corte: "elegante", tela: "flores", silueta: "mujer", piel: "morena", cabello: "rizos definidos", colorCabello: "castaño", gorro: "ninguno", gafas: false, prenda: "vestido", camisa: "#d0563f", pantalon: "#8d8577", zapatos: "#c9a34a" } },
+  { nombre: "Gala (mujer)", apariencia: { corte: "elegante", silueta: "mujer", piel: "media", cabello: "recogido", colorCabello: "castaño", gorro: "ninguno", gafas: false, prenda: "vestido", camisa: "#6386a6", pantalon: "#8d8577", zapatos: "#c9a34a" } },
+  { nombre: "Casual (mujer)", apariencia: { corte: "camiseta", silueta: "mujer", piel: "clara", cabello: "cola alta", colorCabello: "rubio", rostro: "redondo", gorro: "ninguno", gafas: true, prenda: "pantalón", camisa: "#c7963a", pantalon: "#8597ad", zapatos: "#e6e3dc" } },
 ];
 export const disenosMusico = vestuarios.map(({nombre,apariencia})=>({nombre,apariencia:{...aparienciaInicial,...apariencia}}));
 /** Combinaciones que recorre la tecla U, en orden: la inicial y los diseños listos. */
 export const aparienciasRapidas: Required<Apariencia>[] = [aparienciaInicial, ...disenosMusico.map(d => d.apariencia)];
+/** El vestido es de una pieza: va sin botones ni cuello de camisa. */
+export const corteDe = (a: Apariencia): Corte => a.prenda === "vestido" ? "camiseta" : a.corte ?? "camisa";
 export const aparienciaCompleta = (a?: Apariencia): Required<Apariencia> => ({ ...aparienciaInicial, ...a });
 const colorHex = /^#[0-9a-f]{6}$/i;
 
@@ -191,10 +224,12 @@ export const esBateria = (tipo: Tipo) => tipo === "bateria" || tipo === "bateria
 
 export function posturaDeMusico(tipo: Tipo): "pie" | "sentado" | "ambas" | undefined {
   switch (tipo) {
-    case "bateria": case "bateriaMalla": case "bateriaCompacta": case "cajaVallenata": case "tamborAlegre": case "cajon": return "sentado";
-    case "congas": case "congasTres": case "percusion": case "bongo": return "ambas";
-    case "guitarra": case "bajo": case "teclado": case "acordeon": case "trompeta": case "saxofonista": case "voz":
-    case "trombon": case "saxofon": case "guacharaca": case "campana": case "toys": case "timbales": case "pad": return "pie";
+    case "bateria": case "bateriaMalla": case "bateriaCompacta": case "cajaVallenata": case "tamborAlegre": case "cajon":
+    case "violonchelo": case "guitarraClasica": return "sentado";
+    case "congas": case "congasTres": case "percusion": case "bongo": case "teclado": return "ambas";
+    case "guitarra": case "bajo": case "acordeon": case "trompeta": case "saxofonista": case "voz":
+    case "trombon": case "saxofon": case "guacharaca": case "campana": case "toys": case "timbales": case "pad":
+    case "violin": case "viola": case "contrabajo": case "clarinete": case "flauta": return "pie";
   }
 }
 
@@ -208,9 +243,17 @@ export function musicoVisible(e: Elemento, mostrarMusicos = true): boolean {
   return mostrarMusicos && tieneMusico(e);
 }
 
+/** Instrumentos de `stage-plot-orquesta.ts`: cuerdas, guitarra clásica y maderas. */
+export const instrumentosOrquesta = ["violin", "viola", "violonchelo", "contrabajo", "guitarraClasica", "clarinete", "flauta"] as const satisfies readonly Tipo[];
+export type InstrumentoOrquesta = typeof instrumentosOrquesta[number];
+export const esDeOrquesta = (tipo: Tipo): tipo is InstrumentoOrquesta => (instrumentosOrquesta as readonly Tipo[]).includes(tipo);
+
 export const estaturaInicial = 1.75;
 export const estaturaMinima = 1.2;
 export const estaturaMaxima = 2.2;
+
+export const piezasPortico = ["torreIzquierda", "torreDerecha", "travesano"] as const;
+export type PiezaPortico = typeof piezasPortico[number];
 
 export interface Elemento extends MedidasElemento {
   id: string;
@@ -233,6 +276,14 @@ export interface Elemento extends MedidasElemento {
   rol?: RolPA;
   /** Cajas y ángulos de un line array. Su huella y su alto salen de aquí. */
   arreglo?: ArregloLineal;
+  /** Módulos de una pantalla LED. Su ancho y su alto salen de aquí; sin este campo, las medidas son libres. */
+  pantalla?: PantallaLed;
+  /** Pieza de un pórtico hecho por medidas: las tres comparten el mismo `id`. Solo en un truss. */
+  estructura?: { id: string; pieza: PiezaPortico };
+  /** ID del truss o travesaño del que cuelga. La posición sigue siendo absoluta. */
+  colgadoDe?: string;
+  /** ID del line array del otro lado. Vale solo si el otro también apunta a este. */
+  parejaDe?: string;
   x: number;
   y: number;
   notas: string;
@@ -332,6 +383,8 @@ export interface PuntoEscucha {
 
 export interface Plano {
   hoja?: AjustesHoja;
+  /** Vistas guardadas para presentar el montaje. Sin este campo se usan las sugeridas. */
+  camaras?: CamarasPlano;
   formato: "msound-stage-plot";
   version: 3;
   nombre: string;
@@ -758,24 +811,32 @@ export function listaCanales(plano: Plano) {
     .sort((a, b) => a.entrada.canal - b.entrada.canal);
 }
 
+export const NOMBRE_MODULO_LED = "Módulo de pantalla LED";
+
 export function inventarioPlano(plano: Plano) {
   const porTipo = new Map<string, Elemento[]>();
   for (const elemento of plano.elementos) {
-    const clave = [elemento.tipo, elemento.modeloComercial || elemento.referencia || "", esDBR12(elemento) ? elemento.alturaSoporte : "", elemento.arreglo?.cajas ?? ""].join("|");
+    const clave = [elemento.tipo, elemento.modeloComercial || elemento.referencia || "", esDBR12(elemento) ? elemento.alturaSoporte : "",
+      // Sin modelo, dos cajas de distinto tamaño no son la misma referencia.
+      elemento.arreglo && !elemento.modeloComercial ? Object.values(elemento.arreglo.caja).join("×") : "",
+      elemento.pantalla ? Object.values(elemento.pantalla.modulo).join("×") : ""].join("|");
     const lista = porTipo.get(clave);
     if (lista) lista.push(elemento);
     else porTipo.set(clave, [elemento]);
   }
   const modelos = [...porTipo.values()].map(elementos => {
     const { tipo } = elementos[0];
-    const cajas = elementos[0].arreglo?.cajas;
-    const nombre = (nombreReferencia(elementos[0]) || tipos[tipo].nombre) + (cajas ? ` · ${cajas} caja${cajas === 1 ? "" : "s"}` : "");
-    return { tipo, ...tipos[tipo], nombre, elementos };
+    // Un line array se carga por cajas y una pantalla por módulos: el conjunto no se cuenta además de sus piezas.
+    const arreglos = elementos.flatMap(e => e.arreglo ? [e.arreglo] : []), pantallas = elementos.flatMap(e => e.pantalla ? [e.pantalla] : []);
+    const nombre = nombreReferencia(elementos[0]) || (pantallas.length ? NOMBRE_MODULO_LED : tipos[tipo].nombre);
+    const unidades = arreglos.length ? arreglos.reduce((suma, a) => suma + a.cajas, 0)
+      : pantallas.length ? pantallas.reduce((suma, p) => suma + p.columnas * p.filas, 0) : elementos.length;
+    return { tipo, ...tipos[tipo], nombre, elementos, unidades, arreglos, pantallas };
   });
   modelos.sort((a, b) => a.nombre.localeCompare(b.nombre, "es-CO"));
   return (Object.entries(gruposEquipo) as [GrupoEquipo, string][]).flatMap(([grupo, nombre]) => {
     const elementos = modelos.filter(modelo => modelo.grupo === grupo);
-    return elementos.length ? [{ grupo, nombre, modelos: elementos, cantidad: elementos.reduce((suma, modelo) => suma + modelo.elementos.length, 0) }] : [];
+    return elementos.length ? [{ grupo, nombre, modelos: elementos, cantidad: elementos.reduce((suma, modelo) => suma + modelo.unidades, 0) }] : [];
   });
 }
 
@@ -800,10 +861,16 @@ function leerApariencia(valor: unknown, campo: string): Apariencia {
   lista("cabello", estilosCabello, "cabello");
   lista("expresion", expresiones, "expresión");
   lista("rostro", formasRostro, "rostro");
+  lista("nariz", narices, "nariz");
+  lista("labios", formasLabios, "labios");
+  lista("ojos", formasOjos, "ojos");
+  lista("barba", barbas, "barba");
   lista("colorCabello", Object.keys(coloresCabello), "color de cabello");
   lista("gorro", gorros, "gorro");
   lista("silueta", siluetas, "silueta");
   lista("prenda", prendas, "prenda");
+  lista("corte", cortes, "corte de la camisa");
+  lista("tela", telas, "tela");
   if (dato.gafas !== undefined) {
     if (typeof dato.gafas !== "boolean") throw new Error(`${campo}: gafas del músico no válidas.`);
     salida.gafas = dato.gafas;
@@ -938,6 +1005,16 @@ export function leerPlano(contenido: string): Plano {
     const arreglo = tipo === "lineArray" ? leerArreglo(item.arreglo, campo) : undefined;
     if (item.arreglo !== undefined && !arreglo) throw new Error(`${campo}: solo un line array lleva cajas y ángulos.`);
     if (arreglo) aplicarArreglo(Object.assign(medidas, { arreglo }));
+    if (item.pantalla !== undefined && tipo !== "led") throw new Error(`${campo}: solo una pantalla LED lleva módulos.`);
+    const pantalla = item.pantalla === undefined ? undefined : leerPantalla(item.pantalla, campo);
+    if (pantalla) aplicarPantalla(Object.assign(medidas, { pantalla }));
+    let estructura: Elemento["estructura"];
+    if (item.estructura !== undefined) {
+      const dato = registro(item.estructura, `${campo}: el pórtico`);
+      const pieza = piezasPortico.find(nombre => nombre === dato.pieza);
+      if (tipo !== "truss" || !pieza) throw new Error(`${campo}: la pieza del pórtico no es válida.`);
+      estructura = { id: texto(dato.id, `${campo}: el ID del pórtico`, 80), pieza };
+    }
     if (item.foto !== undefined && !esFotoLocal(item.foto)) throw new Error(`${campo}: la foto debe ser un JPEG local de hasta ${MAX_FOTO} caracteres.`);
     if (item.fotoPlanta !== undefined && !esFotoLocal(item.fotoPlanta)) throw new Error(`${campo}: la foto de planta debe ser un JPEG local de hasta ${MAX_FOTO} caracteres.`);
     return {
@@ -955,6 +1032,9 @@ export function leerPlano(contenido: string): Plano {
       ...(item.vatios === undefined ? {} : { vatios: numero(item.vatios, `${campo}: el consumo`, 0, MAX_VATIOS) }),
       ...(typeof item.circuito === "string" && item.circuito.trim() ? { circuito: texto(item.circuito.trim(), `${campo}: el circuito`, 20) } : {}),
       ...(typeof item.grupo === "string" && item.grupo.trim() ? { grupo: texto(item.grupo.trim(), `${campo}: el grupo`, 40) } : {}),
+      ...(estructura?.id.trim() ? { estructura } : {}),
+      ...(typeof item.colgadoDe === "string" && item.colgadoDe.trim() ? { colgadoDe: texto(item.colgadoDe, `${campo}: la estructura de la que cuelga`, 80) } : {}),
+      ...(arreglo && typeof item.parejaDe === "string" && item.parejaDe.trim() ? { parejaDe: texto(item.parejaDe, `${campo}: el line array del otro lado`, 80) } : {}),
       ...(item.alturaSoporte === undefined ? {} : { alturaSoporte: numero(item.alturaSoporte, `${campo}: la altura del soporte`, 0.05, 3) }),
       x, y,
       notas: texto(item.notas, `${campo}: las notas`, 240),
@@ -1049,6 +1129,7 @@ export function leerPlano(contenido: string): Plano {
   return {
     formato: base.formato, version: 3, nombre: texto(base.nombre, "El nombre", 120),
     ...(base.hoja === undefined ? {} : { hoja: leerHoja(base.hoja) }),
+    ...(base.camaras === undefined ? {} : { camaras: leerCamaras(base.camaras) }),
     alturaEscenario,
     ancho, fondo, ...zonas, rejilla: base.rejilla, notas: texto(base.notas, "Las notas", 2500), elementos: conPatchVigente,
     ...(esRiderBackline(base.rider) ? { rider: base.rider } : {}),

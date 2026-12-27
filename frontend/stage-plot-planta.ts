@@ -22,6 +22,7 @@ const familias: Partial<Record<Tipo, Familia>> = {
   ampliGuitarra: "amplificador", gabineteBajo: "amplificador", cabezoteBajo: "amplificador",
   luz: "luz", parLed: "luz", beam: "luz", wash: "luz", blinder: "barraLuz", barraLed: "barraLuz",
   tarima: "tarima", alfombra: "tarima", led: "pantalla", truss: "truss", energia: "energia", acordeon: "acordeon",
+  violin: "guitarra", viola: "guitarra", violonchelo: "guitarra", contrabajo: "guitarra", guitarraClasica: "guitarra", clarinete: "viento", flauta: "viento",
   trompeta: "viento", trombon: "viento", saxofon: "viento", saxofonista: "musico",
   campana: "percusionMenor", guacharaca: "percusionMenor", toys: "percusionMenor", percusion: "percusionMenor", pad: "percusionMenor",
   basePlatillo: "soporte", baseRedoblante: "soporte", soporteTom: "soporte", pataTom: "soporte", baseHiHat: "soporte",
@@ -370,7 +371,12 @@ export function dibujarSimbolo(ctx: CanvasRenderingContext2D, elemento: Elemento
       if (!alfombra) raya(-w, h, w, h);
       break;
     }
-    case "pantalla": caja(-w, -h, ancho, alto, 1, "#4f565c"); for (let x = -w + 14; x < w; x += 14) raya(x, -h, x, h); break;
+    case "pantalla": caja(-w, -h, ancho, alto, 1, "#4f565c"); {
+      // Con módulos, las rayas son sus uniones.
+      const paso = elemento.pantalla ? ancho / elemento.pantalla.columnas : 14;
+      if (paso >= 3) for (let x = -w + paso; x < w - 1; x += paso) raya(x, -h, x, h);
+      break;
+    }
     case "truss": {
       ctx.strokeStyle = impreso ? "#879397" : "#526168";
       caja(-w, -h, ancho, alto, 1, impreso ? "#b0b8bd36" : "#75828b26");

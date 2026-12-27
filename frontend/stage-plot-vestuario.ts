@@ -5,7 +5,7 @@ import { mapaPiel } from "./stage-plot-piel.ts";
 // Muestra transparente de la pechera. La tela y el color de la prenda
 // pertenecen a la malla, los pespuntes y los botones se apoyan sobre ella.
 let pechera: HTMLCanvasElement | undefined;
-function confeccionar() {
+export function confeccionar() {
   if (pechera) return pechera;
   const lienzo=document.createElement("canvas");
   lienzo.width=1024; lienzo.height=768;

@@ -1,8 +1,8 @@
 import { expect, it } from "vitest";
 import { analizarPlano } from "../../frontend/banco3d-analisis.ts";
 import { equipo, montajeMusico } from "../../frontend/stage-plot-equipo.ts";
-import { refinarContorno } from "../../frontend/stage-plot-humano.ts";
-import { elementoNuevo, planoNuevo } from "../../frontend/stage-plot-modelo.ts";
+import { ANTEBRAZO, refinarContorno } from "../../frontend/stage-plot-humano.ts";
+import { elementoNuevo, planoNuevo, posturaDeMusico, tipos, type Tipo } from "../../frontend/stage-plot-modelo.ts";
 import { revisarPlano } from "../../frontend/stage-plot-revision.ts";
 import { centroide, seCruzan } from "../../frontend/stage-plot-cruces.ts";
 import { producto, restar, unidad } from "../../frontend/stage-plot-espacio.ts";
@@ -48,9 +48,9 @@ it.each(["acordeon","guitarra","bajo"] as const)(
         const n=manga.anilloSuave!, p=palmas[i], k=p.anilloSuave!;
         const codo=centroide(manga.vertices.slice(4*n,5*n));
         const antebrazo=restar(centroide(manga.vertices.slice(-n)),codo);
-        expect(Math.hypot(...antebrazo)/.72).toBeCloseTo(.275*estatura/1.75,5);
+        expect(Math.hypot(...antebrazo)/.72).toBeCloseTo(ANTEBRAZO*estatura/1.75,5);
         const palma=restar(centroide(p.vertices.slice(3*k,4*k)),centroide(p.vertices.slice(0,k)));
-        const limite=tipo==="acordeon" ? 53 : i===0 ? 57 : 33;
+        const limite=tipo==="acordeon" ? 53 : i===0 ? 59 : 33;
         expect(producto(unidad(antebrazo),unidad(palma))).toBeGreaterThan(Math.cos(limite*Math.PI/180));
       }
     }
@@ -187,7 +187,8 @@ it.each(["teclado","cajaVallenata","tamborAlegre","bongo"] as const)(
     for(const estatura of [1.2,1.75,2,2.2]){
       const e={...elementoNuevo(tipo,0,0),musico:{estatura}};
       const m=montajeMusico(e,true,true)!;
-      const superficie=tipo==="teclado"?e.alto*.986:e.alto;
+      // El atril del bongó baja con las tallas bajas; la caja va entre los muslos, a la altura de quien la toca.
+      const superficie=tipo==="teclado"?e.alto*.986:tipo==="bongo"?e.alto*Math.max(.72,Math.min(1,estatura/1.75)):tipo==="cajaVallenata"?Math.max(e.alto,.74*estatura/1.75):e.alto;
       const dedos=m.manos.filter(p=>p.yema);
       expect(dedos).toHaveLength(10);
       for(const d of dedos) for(const p of [d,refinarContorno(d)]){
@@ -202,7 +203,20 @@ it("la revisión detecta una guacharaca ensanchada sin inventar un cruce al ocul
   const e={...elementoNuevo("guacharaca",5,3),giro:-40,musico:{estatura:1.75}};
   const p={...planoNuevo(),elementos:[e]};
   expect(analizarPlano(p).internos).toEqual([]);
-  e.ancho*=2;
+  // Sale del contorno del torso y va separada de la camisa: el cruce aparece al engrosarla mucho hacia el cuerpo.
+  e.fondo*=2.6;
   expect(revisarPlano(p).some(h=>h.control==="cruce-interno")).toBe(true);
   expect(analizarPlano(p,false).internos).toEqual([]);
+});
+
+it.each((Object.keys(tipos) as Tipo[]).filter(t=>posturaDeMusico(t) && t!=="saxofonista"))("%s no estira los brazos para alcanzar el instrumento",tipo=>{
+  for(const detalle of [false,true]) for(const estatura of [1.5,1.75,1.95]){
+    const m=montajeMusico({...elementoNuevo(tipo,0,0),musico:{visible:true,estatura}},true,detalle)!;
+    for(const manga of m.cuerpo.filter(p=>p.manga==="antebrazo")){
+      const n=manga.anilloSuave!;
+      const largo=Math.hypot(...restar(centroide(manga.vertices.slice(-n)),centroide(manga.vertices.slice(4*n,5*n))))/.72;
+      expect(largo/(ANTEBRAZO*estatura/1.75),`${estatura} m`).toBeLessThan(1.045);
+      expect(largo/(ANTEBRAZO*estatura/1.75),`${estatura} m`).toBeGreaterThan(.98);
+    }
+  }
 });

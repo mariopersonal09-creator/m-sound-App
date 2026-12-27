@@ -88,6 +88,15 @@
               <label class="casilla" title="Fotos de los equipos en lugar de símbolos"><input id="fotos-escenario" type="checkbox" checked> Fotos</label>
             </div>
           </div>
+          <div class="plot-camaras" id="camaras-plano" role="group" aria-label="Cámaras de presentación">
+            <span class="sub">Cámaras</span>
+            <button type="button" data-camara="publico" aria-pressed="false">Público</button>
+            <button type="button" data-camara="lateral" aria-pressed="false">Lateral</button>
+            <button type="button" data-camara="detalle" aria-pressed="false">Detalle</button>
+            <button id="enfocar-seleccion" type="button" title="Acerca la cámara a los equipos elegidos" hidden>Acercar a la selección</button>
+            <button id="guardar-camara" type="button" hidden></button>
+            <button id="restablecer-camara" type="button" hidden>Volver a la sugerida</button>
+          </div>
           <details class="plot-capas" id="mas-opciones">
             <summary>Más opciones <span id="resumen-capas"></span></summary>
             <div class="plot-opciones-fila">
@@ -101,6 +110,7 @@
             </label>
             <div id="opciones-3d" class="plot-opciones-3d">
               <label class="casilla" title="Vista aproximada de la dirección de las luminarias"><input id="haces-3d" type="checkbox"> Haces</label>
+              <label class="casilla" title="Luz, sombras y materiales calculados en la tarjeta gráfica. Desactívalo si el visor va lento en este equipo."><input id="realista-3d" type="checkbox" checked> Realista</label>
             </div>
             <div id="opciones-planta" class="plot-opciones-planta" hidden>
               <label class="casilla"><input id="guias-planta" type="checkbox" checked> Guías al arrastrar</label>
@@ -121,8 +131,14 @@
           </details>
           <div class="plot-superficie">
             <p id="pista-vacia" class="plot-pista" hidden>Escenario vacío. Elige un equipo en la Biblioteca o descríbelo en el Asistente.</p>
+            <p id="aviso-respaldo" class="plot-respaldo" role="status" hidden><span id="texto-respaldo"></span> <button id="activar-realista" type="button">Activar dibujo realista</button></p>
             <canvas id="lienzo-3d" class="plot-canvas" tabindex="0" aria-label="Escenario tridimensional. Usa las flechas para girar la cámara en perspectiva." aria-describedby="ayuda-3d ayuda-teclado"></canvas>
             <canvas id="lienzo-plano" class="plot-canvas" tabindex="0" aria-label="Plano del escenario. Usa las flechas para mover la selección." aria-describedby="ayuda-plano ayuda-teclado" hidden></canvas>
+          </div>
+          <div id="barra-portico" class="plot-seleccion" role="group" aria-label="Vista previa del pórtico" hidden>
+            <output id="lectura-portico" aria-live="polite"></output>
+            <button id="crear-portico-aqui" type="submit" form="formulario-portico">Crear pórtico</button>
+            <button id="cancelar-portico-aqui" type="button">Cancelar</button>
           </div>
           <button id="editar-seleccionado" class="plot-ir-inspector" type="button" hidden></button>
           <div id="acciones-seleccion" class="plot-seleccion" role="group" aria-label="Acciones de selección" hidden>
@@ -228,6 +244,20 @@
           <p id="ficha-propuesta" role="status"></p>
           <button id="ficha-confirmar" type="button" hidden>Agregar propuesta</button>
         </details>
+        <details class="plot-agregar" id="panel-portico">
+          <summary>Pórtico por medidas</summary>
+          <form id="formulario-portico" novalidate>
+            <div id="campos-portico" class="plot-coordenadas"></div>
+            <p id="aviso-portico" class="sub plot-aviso-portico" role="status"></p>
+            <button id="ver-portico" class="plot-anadir" type="button">Ver vista previa</button>
+            <div id="acciones-portico" class="plot-acciones" hidden>
+              <button id="crear-portico" type="submit">Crear pórtico</button>
+              <button id="cancelar-portico" type="button">Cancelar</button>
+            </div>
+          </form>
+          <p class="sub">Dos torres y un travesaño que se mueven y giran juntos. La vista previa no cambia el plano: arrástrala en el escenario para ubicarla. M-Sound comprueba medidas y espacio; las cargas, los anclajes y la estabilidad los define quien arma la estructura.</p>
+        </details>
+
         <details class="plot-agregar" id="panel-serie">
           <summary>Altavoces en serie</summary>
           <form id="formulario-serie">
@@ -282,13 +312,19 @@
             <div class="plot-coordenadas">
               <label>Silueta<select id="silueta-musico"></select></label>
               <label>Prenda<select id="prenda-musico"></select></label>
+              <label>Corte de la camisa<select id="corte-musico"></select></label>
+              <label>Tela<select id="tela-musico"></select></label>
               <label>Piel<select id="piel-musico"></select></label>
               <label>Rostro<select id="rostro-musico"></select></label>
+              <label>Nariz<select id="nariz-musico"></select></label>
+              <label>Labios<select id="labios-musico"></select></label>
+              <label>Ojos<select id="ojos-musico"></select></label>
+              <label>Barba<select id="barba-musico"></select></label>
               <label>Expresión<select id="expresion-musico"></select></label>
               <label>Cabello<select id="cabello-musico"></select></label>
               <label>Color del cabello<select id="color-cabello-musico"></select></label>
               <label>Gorro o sombrero<select id="gorro-musico"></select></label>
-              <label>Camisa<input id="camisa-musico" type="color"></label>
+              <label>Color de la camisa<input id="camisa-musico" type="color"></label>
               <label>Pantalón o falda<input id="pantalon-musico" type="color"></label>
               <label>Zapatos<select id="zapatos-musico"></select></label>
               <label class="casilla"><input id="gafas-musico" type="checkbox"> Gafas</label>
@@ -304,6 +340,11 @@
           </div>
           <details id="panel-line-array" class="plot-dimensiones plot-line-array" open hidden>
             <summary>Line array</summary>
+            <div id="campo-pareja" class="plot-sistema-pa" hidden>
+              <label>Line array del otro lado<select id="pareja-arreglo"></select></label>
+              <label id="campo-alcance-arreglo">Los cambios se aplican a<select id="alcance-arreglo"><option value="ambos">Los dos lados</option><option value="uno">Solo este lado</option></select></label>
+              <p id="nota-pareja" class="sub plot-origen" hidden></p>
+            </div>
             <div class="plot-coordenadas">
               <label>Montaje<select id="montaje-arreglo"><option value="volado">Volado (colgado)</option><option value="apilado">Apilado</option></select></label>
               <label>Cajas<input id="cajas-arreglo" type="number" min="1" max="24" step="1" required></label>
@@ -317,6 +358,32 @@
             <p id="resumen-arreglo" class="sub plot-origen" role="status"></p>
             <p class="sub plot-origen plot-aviso-esquema" id="aviso-esquema-pa"></p>
           </details>
+          <details id="editar-portico" class="plot-dimensiones" open hidden>
+            <summary>Pórtico</summary>
+            <div id="campos-editar-portico" class="plot-coordenadas"></div>
+            <p id="aviso-editar-portico" class="sub plot-aviso-portico" role="status"></p>
+            <div class="plot-acciones"><button id="separar-portico" type="button" title="Deja las tres piezas sueltas donde están">Separar piezas</button></div>
+          </details>
+          <details id="panel-pantalla" class="plot-dimensiones" open hidden>
+            <summary>Pantalla por módulos</summary>
+            <div id="campos-pantalla" class="plot-coordenadas">
+              <label>Columnas<input id="columnas-pantalla" type="number" min="1" max="40" step="1" required></label>
+              <label>Filas<input id="filas-pantalla" type="number" min="1" max="40" step="1" required></label>
+              <label>Ancho del módulo (m)<input id="ancho-modulo" type="number" min="0.1" max="2" step="any" required></label>
+              <label>Alto del módulo (m)<input id="alto-modulo" type="number" min="0.1" max="2" step="any" required></label>
+            </div>
+            <p id="resumen-pantalla" class="sub plot-origen" role="status"></p>
+            <p id="aviso-pantalla" class="sub plot-aviso-portico" role="status" data-error="true"></p>
+            <div class="plot-acciones"><button id="alternar-modulos" type="button"></button></div>
+          </details>
+          <div id="campo-colgado" hidden>
+            <label>Colgado de<select id="colgado-de"></select></label>
+          </div>
+          <div id="campo-colgados" hidden>
+            <p id="conteo-colgados" class="sub"></p>
+            <label id="campo-cantidad-luces" hidden>Luces como esta en la estructura<input id="cantidad-luces" type="number" min="1" max="60" step="1" required title="Agrega o quita copias y las reparte en el espacio libre"></label>
+            <div class="plot-acciones"><button id="repartir-colgados" type="button">Repartir por igual</button><button id="repartir-luces" type="button" title="La pantalla y el PA se quedan donde están">Repartir solo las luces</button></div>
+          </div>
           <h3>Posición y giro</h3>
           <div class="plot-coordenadas">
             <label>X (m)<input id="x-elemento" type="number" min="0" step="any" required></label>
@@ -367,6 +434,7 @@
           </div>
           <div class="plot-acciones plot-editar">
             <button id="duplicar-elemento" type="button">Duplicar</button>
+            <button id="duplicar-espejo" type="button" title="Copia el equipo o su conjunto en espejo respecto al centro del escenario">Duplicar al lado opuesto</button>
             <button id="quitar-elemento" type="button" aria-keyshortcuts="Backspace Delete" title="Quitar el elemento seleccionado (Retroceso o Supr)" disabled>Quitar del escenario</button>
           </div>
         </div>
@@ -488,6 +556,10 @@
           <button id="quitar-area" type="button" hidden>Quitar área</button>
           <button id="configurar-hoja" type="button">Hoja en planta</button>
         </div>
+        <div class="plot-acciones">
+          <button id="abrir-cliente" type="button">Presentación para el cliente</button>
+          <button id="abrir-guia" type="button">Guía técnica y cargue</button>
+        </div>
         <label>Qué incluye
           <select id="modo-exportar" aria-label="Qué incluye la exportación">
             <option value="vista">Vista actual</option>
@@ -521,6 +593,42 @@
         <button type="button" id="imprimir-hoja">Imprimir planta / PDF</button>
       </form>
       <section class="hoja-previa" aria-label="Vista previa de la planta"><p id="aviso-hoja" role="status"></p><div id="paginas-hoja"></div></section>
+    </div>
+  </dialog>
+  <dialog id="dialogo-cliente" aria-labelledby="titulo-cliente">
+    <header><h2 id="titulo-cliente">Presentación para el cliente</h2><button id="cerrar-cliente" type="button">Cerrar</button></header>
+    <div class="hoja-columnas">
+      <form id="opciones-cliente">
+        <fieldset><legend>Opciones</legend>
+          <label>Opción A<select id="cliente-a"></select></label>
+          <label>Opción B<select id="cliente-b"></select></label>
+        </fieldset>
+        <fieldset><legend>Cámaras</legend>
+          <label class="casilla"><input type="checkbox" data-camara-cliente="publico" checked> Público</label>
+          <label class="casilla"><input type="checkbox" data-camara-cliente="lateral" checked> Lateral</label>
+          <label class="casilla"><input type="checkbox" data-camara-cliente="detalle" checked> Detalle</label>
+        </fieldset>
+        <p id="origen-camaras"></p>
+        <p>Muestra el montaje sin rejilla, rótulos, cables, canales ni notas. Para comparar dos opciones, guarda cada una en «Versiones del plano».</p>
+        <button type="button" id="imprimir-cliente" class="plot-primario">Imprimir / PDF</button>
+        <button type="button" id="png-cliente">Exportar PNG</button>
+      </form>
+      <section class="hoja-previa" aria-label="Vista previa de la presentación"><p id="aviso-cliente" role="status"></p><div id="paginas-cliente"></div></section>
+    </div>
+  </dialog>
+  <dialog id="dialogo-guia" aria-labelledby="titulo-guia">
+    <header><h2 id="titulo-guia">Guía técnica y cargue</h2><button id="cerrar-guia" type="button">Cerrar</button></header>
+    <div class="hoja-columnas">
+      <form id="opciones-guia">
+        <fieldset><legend>Versión</legend>
+          <label>Plano<select id="version-guia"></select></label>
+        </fieldset>
+        <p id="estado-guia" role="status"></p>
+        <p>Trae la planta con medidas, las elevaciones, la ubicación de cada equipo, la lista de cargue y lo que falta confirmar. Cada página lleva su revisión.</p>
+        <button type="button" id="imprimir-guia" class="plot-primario">Imprimir / PDF</button>
+        <button type="button" id="csv-guia">Lista de cargue para Excel (CSV)</button>
+      </form>
+      <section class="hoja-previa" aria-label="Vista previa de la guía técnica"><p id="aviso-guia" role="status"></p><div id="paginas-guia"></div></section>
     </div>
   </dialog>
   <dialog id="dialogo-nube" aria-labelledby="titulo-nube">

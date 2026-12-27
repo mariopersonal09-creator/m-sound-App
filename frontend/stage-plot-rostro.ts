@@ -25,11 +25,18 @@ function franjaFacial(color:string, perfil:(t:number,i:number)=>[Vector,Vector],
 // del cabello y la superficie de apoyo de los labios son comunes.
 export const facciones = {
   ovalado:  {ancho:[0,0,0,0,0,0,0,0],ojos:.033,nariz:1,ceja:1,labio:1},
-  redondo:  {ancho:[2,5,9,9,8,5,3,1],ojos:.035,nariz:1.09,ceja:.85,labio:1.04},
-  cuadrado: {ancho:[5,13,14,7,2,1,0,0],ojos:.034,nariz:1.13,ceja:1.22,labio:1.08},
-  fino:     {ancho:[-2,-5,-7,-7,-5,-3,-2,-1],ojos:.031,nariz:.86,ceja:.84,labio:.92},
+  redondo:  {ancho:[1,3,5,5,5,4,2,1],ojos:.035,nariz:1.09,ceja:.85,labio:1.04},
+  cuadrado: {ancho:[3,8,9,5,2,1,0,0],ojos:.034,nariz:1.13,ceja:1.22,labio:1.08},
+  fino:     {ancho:[-1,-3,-4,-4,-4,-3,-2,-1],ojos:.031,nariz:.86,ceja:.84,labio:.92},
 };
 
+// Los rasgos elegidos, en la versión sencilla de este dibujo.
+export const anchoNariz = {romana:1,fina:.84,ancha:1.4,"aguileña":1.02,respingada:.95};
+const grosorLabios = {medios:1,finos:.66,gruesos:1.45};
+const aberturaOjos = {
+  almendrados:{alto:1,ancho:1,inclina:0}, redondos:{alto:1.2,ancho:.97,inclina:-.0002},
+  rasgados:{alto:.78,ancho:1.05,inclina:.0009}, "caídos":{alto:.96,ancho:1,inclina:-.0022},
+};
 
 type Aspecto = Required<Apariencia>;
 type PoseRostro=Pick<PoseHumana,"gesto"|"conBoquilla"|"postura">;
@@ -54,30 +61,30 @@ export function modelarOjos(a:Aspecto,pose:PoseRostro):Pieza[] {
   const piezas:Pieza[]=[];
   const {canta,sonrie,concentrado}=expresionFacial(a,pose);
   const forma=facciones[a.rostro], piel=tonosPiel[a.piel];
-  const ceja=mezclar(mezclar(coloresCabello[a.colorCabello],"#291d1b",.55),piel,.18);
-  const pliegue=mezclar(piel,"#68332c",.27);
+  const ceja=mezclar(mezclar(coloresCabello[a.colorCabello],"#291d1b",.55),piel,.25);
+  const pliegue=mezclar(piel,"#7a4034",.18);
   const cerca=(pose.postura?.descenso ?? 0)>8;
   for(const lado of [-1,1]){
-    const capa=(p:Pieza,n:number)=>piezas.push({...p,ladoOjo:lado,capaOjo:a.gafas ? undefined : n});
+    const capa=(p:Pieza,n:number,superficieOcular=true)=>piezas.push({...p,ladoOjo:lado,capaOjo:a.gafas ? undefined : n,superficieOcular});
     const x=lado*forma.ojos;
-    const ancho=.0145;
-    const iris=x-lado*(cerca ? .0012 : .00055)+(pose.gesto==="cuerdas" ? .0021 : canta ? -.0006 : 0);
-    const mirada=1.6345+(cerca ? -.0014 : canta ? .0007 : concentrado ? -.0006 : 0);
-    const apertura=(concentrado ? .0045 : sonrie ? .00485 : .0053)+lado*(canta ? .00032 : .0001);
+    const ojo=aberturaOjos[a.ojos], ancho=.0145*ojo.ancho;
+    const iris=x-lado*(cerca ? .00075 : .00045)+(pose.gesto==="cuerdas" ? .0008 : canta ? -.00025 : 0);
+    const mirada=1.63445+(cerca ? -.00115 : canta ? .00012 : concentrado ? -.00045 : 0);
+    const apertura=((concentrado ? .0047 : sonrie ? .0049 : .0051)+lado*.0001)*ojo.alto;
     // El párpado superior alcanza su punto más alto hacia el lagrimal.
     // Al sonreír, la mejilla empuja principalmente el párpado inferior.
     const abertura=(px:number)=>{
       const t=lado*(px-x)/ancho, arco=Math.max(.001,1-t*t)**.84;
-      const z=1.6338+.00065*t;
+      const z=1.6338+(.00042+ojo.inclina)*t;
       const y=-.0975+x*(px-x)*12+.00325*t*t;
-      const abajo=z-arco*(apertura*(.84+.18*t)-(sonrie ? .0013 : 0));
-      const arriba=z+arco*apertura*(1.14-.22*t);
+      const abajo=z-arco*(apertura*(.74+.14*t)-(sonrie ? .00095 : 0));
+      const arriba=z+arco*apertura*(1.07-.17*t);
       return {y,abajo,arriba,arco};
     };
-    capa(franjaFacial("#f5e8dd",t=>{
+    capa(franjaFacial(mezclar(piel,"#f6eae0",.68),t=>{
       const px=x+ancho*t,{y,abajo,arriba}=abertura(px);
       return [[px,y,abajo],[px,y,arriba]];
-    },28,t=>[1.08-.45*t*t,.69-.24*t*t]),1);
+    },36,t=>[.98-.33*t*t,.68-.29*t*t]),1);
     // El lagrimal se recoge en el extremo interno. Sigue el borde de la
     // esclerótica incluso cuando sube el párpado inferior al sonreír.
     capa(franjaFacial(mezclar(piel,"#ad6159",.56),t=>{
@@ -101,10 +108,10 @@ export function modelarOjos(a:Aspecto,pose:PoseRostro):Pieza[] {
       if(n===5) malla.brillo=.36;
       capa(malla,n);
     };
-    disco(iris,mirada,.0057,"#312123",2);
-    disco(iris,mirada,.00517,"#895634",3);
-    disco(iris,mirada,.00276,"#160f12",4);
-    disco(iris-.00165,mirada+.00155,.00067,"#fff6e7",5);
+    disco(iris,mirada,.0071,"#46302a",2);
+    disco(iris,mirada,.0065,"#7a5236",3);
+    disco(iris,mirada,.0034,"#160f12",4);
+    disco(iris-.00165,mirada+.00132,.00073,"#fff6e7",5);
     disco(iris+.00255,mirada-.0014,.00032,"#b19880",5);
 
     // Volumen de los párpados y sombra bajo las pestañas. Las superficies
@@ -120,17 +127,17 @@ export function modelarOjos(a:Aspecto,pose:PoseRostro):Pieza[] {
     };
     const filas=Array.from({length:25},(_,i)=>bordes(i/12-1));
     for(const [j,color,inicio,fin] of [
-      [0,piel,.87,1.13],[1,pliegue,1.42,1.2],[3,"#432821",.68,1.04],
+      [0,piel,.87,1.13],[1,pliegue,1.42,1.2],[3,mezclar(piel,"#3a241e",.72),.75,1.04],
       [4,piel,1.06,.73],[5,pliegue,.87,1.02]
     ] as const){
-      capa(franjaFacial(color,(_,i)=>[filas[i][j],filas[i][j+1]],24,()=>[inicio,fin]),6);
+      capa(franjaFacial(color,(_,i)=>[filas[i][j],filas[i][j+1]],24,()=>[inicio,fin]),6,false);
     }
-    const altura=(concentrado ? 1.648 : sonrie ? 1.650 : canta ? 1.653 : 1.649)+lado*(canta ? .0013 : .00055);
+    const altura=(concentrado ? 1.6496 : sonrie ? 1.6502 : canta ? 1.651 : 1.6500)+lado*.00043;
     capa(franjaFacial(ceja,t=>{
       const u=(1+lado*t)/2;
-      const dx=lado*(.039*u-.018-(concentrado ? .002*(1-u) : 0));
-      const z=altura+(concentrado ? -.0036 : canta ? .003 : 0)*(1-u)
-        +(sonrie ? .005 : concentrado ? .0024 : .004)*Math.sin(Math.PI*u**1.36)-.002*u*u;
+      const dx=lado*(.039*u-.018-(concentrado ? .0004*(1-u) : 0));
+      const z=altura+.001*(1-u)
+        +(sonrie ? .004 : .00335)*Math.sin(Math.PI*u**1.28)-.0023*u**3;
       const y=-.098+x*dx*12+6*dx*dx;
       const r=forma.ceja*(.00009+.00214*(1-u**2)*Math.min(1,.02+5*u)**.65);
       // Fibras de longitud desigual orientadas hacia la sien.
@@ -139,7 +146,7 @@ export function modelarOjos(a:Aspecto,pose:PoseRostro):Pieza[] {
     },44,t=>{
       const pelo=.23*Math.sin(51*t+lado)+.1*Math.cos(87*t);
       return [.9+.48*t*t+pelo*.44,1.27+.42*t*t+pelo];
-    }),2);
+    }),2,false);
   }
   return piezas;
 }
@@ -148,21 +155,22 @@ export function modelarOjos(a:Aspecto,pose:PoseRostro):Pieza[] {
 export function modelarBoca(a:Aspecto,pose:PoseRostro):Pieza[] {
   const {canta,sonrie,concentrado}=expresionFacial(a,pose);
   const viento=pose.conBoquilla, piel=tonosPiel[a.piel];
-  const inferior=mezclar(piel,"#a54848",.48), superior=mezclar(piel,"#803536",.53);
+  const inferior=mezclar(piel,"#b05650",.32), superior=mezclar(piel,"#964642",.34);
+  const sonrisaAbierta=sonrie && a.expresion==="sonriente";
   const ancho=facciones[a.rostro].labio*(viento ? .021 : canta ? .022 : sonrie ? .026 : concentrado ? .021 : .023);
-  const curva=viento ? -.0015 : canta ? (sonrie ? .006 : .002) : sonrie ? .0059 : concentrado ? -.00075 : .0018;
-  const grosor=viento ? .005 : concentrado ? .00365 : .00515;
+  const curva=viento ? -.0015 : canta ? (sonrie ? .006 : .002) : sonrie ? .0041 : concentrado ? .0021 : .0027;
+  const grosor=(viento ? .005 : concentrado ? .00365 : .00515)*grosorLabios[a.labios];
   const perfil=(t:number):Vector[]=>{
     const x=t*ancho, f=Math.max(0,1-t*t), volumen=f**.77;
     const arco=Math.exp(-(((Math.abs(t)-.26)/.2)**2));
     const z=(viento ? 1.575 : canta ? 1.565 : 1.566)+curva*t*t
       +(viento ? 0 : sonrie ? .0011 : canta ? -.00075 : .00042)*t+.00065*arco;
     const y=(viento ? -.101 : -.104)+6*x*x;
-    const hueco=canta ? .012*f**.63 : (viento ? .0004 : sonrie ? .0032 : .00048)*volumen;
+    const hueco=canta ? .0094*f**.74 : (viento ? .0004 : sonrisaAbierta ? .0021 : .00042)*volumen;
     const alto=z+hueco, bajo=z-hueco;
     const arcoSuperior=grosor*(.77+.31*arco)*volumen;
     const labioInferior=grosor*1.21*volumen;
-    const dientes=(viento ? 0 : canta ? .0054 : sonrie ? .0031 : 0)*Math.max(0,1-(t/.84)**2)**.78
+    const dientes=(viento ? 0 : canta ? .00435 : sonrisaAbierta ? .0024 : 0)*Math.max(0,1-(t/.84)**2)**.78
       *(1-.09*Math.max(0,Math.cos(t*ancho*790))**4);
     const lengua=canta ? .0044*f**2 : 0;
     const relieve=viento ? .0015 : .00235;
@@ -179,7 +187,7 @@ export function modelarBoca(a:Aspecto,pose:PoseRostro):Pieza[] {
   const filas=Array.from({length:pasos+1},(_,i)=>perfil(2*i/pasos-1));
   const piezas:Pieza[]=[];
   bandas.forEach(([color,inicio,fin],j)=>{
-    if((j===3 && !canta) || (j===5 && (viento || (!canta && !sonrie)))) return;
+    if((j===3 && !canta) || (j===5 && (viento || (!canta && !sonrisaAbierta)))) return;
     piezas.push(franjaFacial(color,(_,i)=>[filas[i][j],filas[i][j+1]],filas.length-1,
       t=>{
         const borde=1-.27*t*t;

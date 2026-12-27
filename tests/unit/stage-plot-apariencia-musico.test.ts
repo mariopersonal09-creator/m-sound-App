@@ -195,6 +195,19 @@ describe("silueta, prenda, gafas y zapatos", () => {
     const xs = cuerpo(e).flatMap(p => p.vertices).filter(v => v[2] >= z0 && v[2] <= z1).map(v => v[0]);
     return Math.max(...xs) - Math.min(...xs);
   };
+  it.each(["hombre","mujer"] as const)("%s: los hombros caen desde el cuello y el codo no es más ancho que el brazo", silueta => {
+    const piezas=cuerpo(conApariencia("voz",{silueta}));
+    const camisa=piezas.find(p=>p.prenda==="camisa")!, cumbre=Math.max(...camisa.vertices.map(v=>v[2]));
+    for(const brazo of piezas.filter(p=>p.manga==="brazo")){
+      const n=brazo.anilloSuave!, aros=Array.from({length:brazo.vertices.length/n},(_,i)=>brazo.vertices.slice(i*n,(i+1)*n));
+      // La copa queda 38 mm por debajo del borde del cuello. Con 16 mm se veía inflada.
+      expect(cumbre-Math.max(...brazo.vertices.map(v=>v[2]))).toBeGreaterThan(.030);
+      const radio=(a:number[][])=>{const c=[0,1,2].map(k=>a.reduce((s,v)=>s+v[k],0)/n);return a.reduce((s,v)=>s+Math.hypot(v[0]-c[0],v[1]-c[1],v[2]-c[2]),0)/n;};
+      const radios=aros.map(radio), alto=Math.max(...radios.slice(0,7)), codo=Math.max(...radios.slice(7));
+      expect(codo).toBeLessThan(alto*.95);
+    }
+  });
+
   it("la mujer tiene proporciones propias: hombros más estrechos, cintura marcada y cadera más ancha", () => {
     const hombre = conApariencia("voz", { silueta: "hombre" }), mujer = conApariencia("voz", { silueta: "mujer" });
     const cintura = (e: Elemento) => {
@@ -226,7 +239,8 @@ describe("silueta, prenda, gafas y zapatos", () => {
   it("gafas delante de los ojos y zapatos del color elegido", () => {
     const sin = cuerpo(conApariencia("voz", { gafas: false })).length;
     const con = cuerpo(conApariencia("voz", { gafas: true }));
-    expect(con.length - sin).toBe(5);
+    // Por lado: lente, aro y dos tramos de patilla. En el centro, el puente.
+    expect(con.length - sin).toBe(9);
     expect(con.filter(p => p.color === "#18191b").every(p => p.vertices.every(v => v[2] > 1.6 && v[2] < 1.7))).toBe(true);
     const zapatos = cuerpo(conApariencia("voz", { zapatos: "#8e1f24" })).filter(p => p.color === "#8e1f24");
     expect(zapatos).toHaveLength(2);

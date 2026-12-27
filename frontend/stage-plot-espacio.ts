@@ -4,11 +4,16 @@ export type Vector = [number, number, number];
 export type Pantalla = [number, number];
 export type ModoCamara = "perspectiva" | "frente";
 
+/** Extremos de una zona del montaje, en metros. */
+export interface Caja3d { min: Vector; max: Vector }
+
 export interface Vista3d {
   modo: ModoCamara;
   azimut: number;
   elevacion: number;
   zoom: number;
+  /** Zona que se encuadra. Sin ella, la cámara abarca el montaje completo. */
+  enfoque?: Caja3d;
 }
 
 export const vistaInicial: Vista3d = { modo: "perspectiva", azimut: 0.47, elevacion: 0.57, zoom: 1 };
@@ -19,7 +24,11 @@ export const producto = (a: Vector, b: Vector) => a[0] * b[0] + a[1] * b[1] + a[
 export const cruz = (a: Vector, b: Vector): Vector => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 export const unidad = (a: Vector) => escalar(a, 1 / Math.hypot(a[0], a[1], a[2]));
 
+/** Los datos de la proyección, para que la tarjeta gráfica repita la misma cámara. `distancia` solo existe sin perspectiva. */
+export interface Lente { origen: Vector; derecha: Vector; arriba: Vector; atras: Vector; foco: number; cx: number; cy: number; distancia?: number }
+
 export interface Camara {
+  lente?: Lente;
   posicion?: Vector;
   haciaCamara?: Vector;
   proyectar: (punto: Vector) => Vector | null;
@@ -53,11 +62,11 @@ export function detrasDeTarima(plano: Plano, camara: Pick<Camara, "posicion" | "
  * Puntos que la cámara debe abarcar. En planta se quedan dentro del encuadre (tarima, espacio alrededor, una franja del público
  * y los equipos): un público de 20 m o una escucha lejana no achican la tarima. La altura de cada cosa sí cuenta entera.
  */
-function extremosEscena(plano: Plano, volumenes: Vector[] = []) {
+export function extremosEscena(plano: Plano, volumenes: Vector[] = [], conZonas = true) {
   const extremos: Vector[] = [];
   for (const x of [0, plano.ancho]) for (const y of [0, plano.fondo]) for (const z of [-plano.alturaEscenario, 0]) extremos.push([x, y, z]);
   const cuadro = limitesEncuadre(plano);
-  if (tieneZonas(plano)) for (const x of [cuadro.x0, cuadro.x1]) for (const y of [cuadro.y0, cuadro.y1]) extremos.push([x, y, -plano.alturaEscenario]);
+  if (conZonas && tieneZonas(plano)) for (const x of [cuadro.x0, cuadro.x1]) for (const y of [cuadro.y0, cuadro.y1]) extremos.push([x, y, -plano.alturaEscenario]);
   const escucha = plano.retardos?.escucha;
   if (escucha) extremos.push([escucha.x, escucha.y, escucha.z]);
   extremos.push(...volumenes);
@@ -71,8 +80,16 @@ function extremosEscena(plano: Plano, volumenes: Vector[] = []) {
 }
 
 export function crearCamara(plano: Plano, vista: Vista3d, ancho: number, alto: number, volumenes: Vector[] = []): Camara {
+  const { enfoque } = vista;
+  const extremos = enfoque
+    ? [enfoque.min[0], enfoque.max[0]].flatMap(x => [enfoque.min[1], enfoque.max[1]].flatMap(y => [enfoque.min[2], enfoque.max[2]].map((z): Vector => [x, y, z])))
+    : extremosEscena(plano, volumenes);
+  return camaraSobre(extremos, vista, ancho, alto);
+}
+
+/** Cámara que abarca unos puntos dados. */
+export function camaraSobre(extremos: Vector[], vista: Vista3d, ancho: number, alto: number): Camara {
   const perspectiva = vista.modo === "perspectiva";
-  const extremos = extremosEscena(plano, volumenes);
   const centro: Vector = [0, 1, 2].map(i => {
     const valores = extremos.map(p => p[i]);
     return (Math.min(...valores) + Math.max(...valores)) / 2;
@@ -95,12 +112,36 @@ export function crearCamara(plano: Plano, vista: Vista3d, ancho: number, alto: n
     distanciaAjustada = Math.max(distanciaAjustada, escala * foco + (perspectiva ? proximo : 0));
   }
 
+  // La perspectiva agranda lo cercano: centrar lo proyectado, no la caja, permite acercar la cámara.
+  let corridoX = 0, corridoY = 0;
+  if (perspectiva) {
+    const vistos = extremos.map(p => { const d = restar(p, centro); return [producto(d, derecha), producto(d, arriba), producto(d, atras)]; });
+    const marco = (distancia: number) => {
+      let izq = Infinity, der = -Infinity, abajo = Infinity, tope = -Infinity;
+      for (const [x, y, z] of vistos) {
+        const k = foco / (distancia - z);
+        izq = Math.min(izq, x * k); der = Math.max(der, x * k); abajo = Math.min(abajo, y * k); tope = Math.max(tope, y * k);
+      }
+      return { izq, der, abajo, tope };
+    };
+    let cerca = caraMasCercana + .3, lejos = Math.max(distanciaAjustada, cerca);
+    for (let i = 0; i < 30; i++) {
+      const media = (cerca + lejos) / 2, m = marco(media);
+      if (m.der - m.izq <= 2 * mitadX && m.tope - m.abajo <= 2 * mitadY) lejos = media; else cerca = media;
+    }
+    distanciaAjustada = lejos;
+    const m = marco(lejos);
+    corridoX = -(m.izq + m.der) / 2;
+    corridoY = (m.abajo + m.tope) / 2;
+  }
+
   // En perspectiva la cámara permanece fuera del montaje aun con el zoom al máximo.
   const distancia = perspectiva ? caraMasCercana + (distanciaAjustada - caraMasCercana) / vista.zoom : distanciaAjustada / vista.zoom;
   const origen = sumar(centro, escalar(atras, perspectiva ? distancia : caraMasCercana + 1));
-  const cx = ancho / 2;
-  const cy = alto * 0.46;
+  const cx = ancho / 2 + corridoX;
+  const cy = alto * 0.46 + corridoY;
   return {
+    lente: { origen, derecha, arriba, atras, foco, cx, cy, distancia: perspectiva ? undefined : distancia },
     posicion: perspectiva ? origen : undefined,
     haciaCamara: atras,
     proyectar(punto) {

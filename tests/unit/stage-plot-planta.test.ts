@@ -44,7 +44,7 @@ describe("símbolos de la planta", () => {
   it.each([false, true])("traza símbolos distintos a la misma escala en cada paleta (tinta: %s)", impreso => {
     const especialidades = (Object.keys(tipos) as Tipo[]).filter(tipo =>
       ["viento", "percusionMenor", "soporte", "conexion", "microfono"].includes(familiaDe(tipo)));
-    expect(especialidades).toHaveLength(30);
+    expect(especialidades).toHaveLength(32);
     const trazos = especialidades.map(tipo => {
       const operaciones = registrarDibujo(tipo, impreso);
       expect(operaciones.filter(op => op[0] === "stroke").length).toBeGreaterThan(1);

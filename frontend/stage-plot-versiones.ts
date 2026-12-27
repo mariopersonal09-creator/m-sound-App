@@ -14,14 +14,17 @@ export interface Version {
   estado: EstadoVersion;
   fecha: string;
   contenido: string;
+  /** Número de revisión con el que se identifica ante el cliente. Se asigna al guardar y no cambia. */
+  numero: number;
 }
 
 export function esEstadoVersion(valor: unknown): valor is EstadoVersion {
   return typeof valor === "string" && Object.hasOwn(estadosVersion, valor);
 }
 
-export function crearVersion(plano: Plano, nombre: string, estado: EstadoVersion = "borrador", ahora = new Date()): Version {
-  return { id: uuid(), nombre: nombre.trim().slice(0, 60) || "Sin nombre", estado, fecha: ahora.toISOString(), contenido: JSON.stringify(plano) };
+export function crearVersion(plano: Plano, nombre: string, estado: EstadoVersion = "borrador", ahora = new Date(), anteriores: readonly Version[] = []): Version {
+  return { id: uuid(), nombre: nombre.trim().slice(0, 60) || "Sin nombre", estado, fecha: ahora.toISOString(), contenido: JSON.stringify(plano),
+    numero: Math.max(0, ...anteriores.map(v => v.numero)) + 1 };
 }
 
 /** Lee la lista guardada. Ignora lo que no sea una versión válida y lo que ya no se pueda abrir como plano. */
@@ -30,16 +33,22 @@ export function leerVersiones(texto: string | null): Version[] {
   let datos: unknown;
   try { datos = JSON.parse(texto); } catch { return []; }
   if (!Array.isArray(datos)) return [];
-  const versiones: Version[] = [];
+  const versiones: (Omit<Version, "numero"> & { numero?: number })[] = [];
   for (const dato of datos.slice(0, MAX_VERSIONES)) {
     if (typeof dato !== "object" || dato === null) continue;
-    const { id, nombre, estado, fecha, contenido } = dato as Record<string, unknown>;
+    const { id, nombre, estado, fecha, contenido, numero } = dato as Record<string, unknown>;
     if (typeof id !== "string" || typeof nombre !== "string" || !esEstadoVersion(estado) || typeof fecha !== "string" || typeof contenido !== "string") continue;
     if (Number.isNaN(Date.parse(fecha))) continue;
     try { leerPlano(contenido); } catch { continue; }
-    versiones.push({ id, nombre: nombre.slice(0, 60), estado, fecha, contenido });
+    versiones.push({ id, nombre: nombre.slice(0, 60), estado, fecha, contenido, ...(Number.isInteger(numero) && (numero as number) > 0 ? { numero: numero as number } : {}) });
   }
-  return versiones;
+  // Las guardadas antes de numerar las revisiones toman su número según la fecha.
+  let ultimo = 0;
+  for (const version of [...versiones].sort((a, b) => Date.parse(a.fecha) - Date.parse(b.fecha))) {
+    version.numero ??= ultimo + 1;
+    ultimo = Math.max(ultimo, version.numero);
+  }
+  return versiones as Version[];
 }
 
 const numeros = new Intl.NumberFormat("es-CO", { maximumFractionDigits: 2 });
@@ -54,10 +63,11 @@ const igual = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.str
 /** Nombre legible de los campos que no tienen una frase propia, para que ningún cambio pase como «Sin cambios». */
 const camposElemento: Record<string, string> = {
   tipo: "tipo de equipo", referencia: "referencia del catálogo", saxo: "tipo de saxofón", foto: "foto", fotoPlanta: "foto desde arriba",
+  estructura: "unión del pórtico", colgadoDe: "estructura de la que cuelga", parejaDe: "line array del otro lado", pantalla: "módulos de la pantalla",
 };
 const camposPlano: Record<string, string> = {
   rejilla: "ajuste a la rejilla", hoja: "hoja de impresión", capas: "capas visibles", areaImpresion: "área de impresión",
-  cotas: "cotas", ocultarCotas: "visibilidad de las cotas", cableado: "cableado y stage box",
+  camaras: "cámaras de presentación", cotas: "cotas", ocultarCotas: "visibilidad de las cotas", cableado: "cableado y stage box",
 };
 const tratadosElemento = new Set(["id", "x", "y", "z", "giro", "ancho", "fondo", "alto", "etiqueta", "modeloComercial", "entradas", "grupo", "vatios", "circuito", "notas", "musico", "alturaSoporte"]);
 const tratadosPlano = new Set(["formato", "version", "nombre", "ancho", "fondo", "alturaEscenario", "publico", "formaPublico", "ladoPublico", "anchoPublico", "tipoPublico", "densidadPublico", "pasilloPublico", "preferencial", "ladoIzquierdo", "ladoDerecho", "atras", "adelante", "elementos", "salidas", "energia", "retardos", "notas", "rider", "mostrarMusicos"]);

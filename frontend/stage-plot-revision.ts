@@ -6,11 +6,16 @@
 
 import { analizarPlano, nombreDe } from "./banco3d-analisis.ts";
 import { filasDePatch } from "./stage-plot-cableado.ts";
+import { altoColgado, colgar, enEjesDe, excesoDelTramo, soporteDe } from "./stage-plot-colgado.ts";
+import { esLuz, lucesDe, lucesQueSeTocan, porDondeChoca, repartirLuces, textoDeLado } from "./stage-plot-sitio.ts";
+import { desnivelDeTorres, editarPortico, estaArmado, porticoDe, porticosDe } from "./stage-plot-portico.ts";
 import { cargasPorCircuito } from "./stage-plot-energia.ts";
-import { montajeMusico } from "./stage-plot-equipo.ts";
+import { montajeMusico, piezasLocales } from "./stage-plot-equipo.ts";
+import { ubicacionMusico } from "./stage-plot-poses.ts";
+import { coronillaNeutra } from "./stage-plot-humano.ts";
 import { giroZ, type Vector } from "./stage-plot-espacio.ts";
 import type { RolPA } from "./stage-plot-line-array.ts";
-import { espacioQueTapaPublico, formaDePublico, MAX_CANAL, MAX_PUBLICO, pisoEn, posturaDeMusico, sobreTablero, tipos, tiposSalida, type Elemento, type Plano, type Salida, type Tipo, type TipoSalida } from "./stage-plot-modelo.ts";
+import { esBateria, espacioQueTapaPublico, formaDePublico, MAX_CANAL, MAX_PUBLICO, pisoEn, posturaDeMusico, sobreTablero, tipos, tiposSalida, zDeApoyo, type Elemento, type Plano, type Salida, type Tipo, type TipoSalida } from "./stage-plot-modelo.ts";
 
 export type Gravedad = "alta" | "media" | "baja";
 
@@ -54,7 +59,8 @@ const microfonos = new Set<Tipo>(["voz", "micInstrumento", "micJirafaCorta", "mi
 const voces = new Set<Tipo>(["voz", "micInalambrico"]);
 /** Instrumentos que alguien toca aunque el plano no dibuje su figura. */
 const tocados = new Set<Tipo>(["cajaVallenata", "guacharaca", "timbales", "bongo", "congasTres", "trombon", "cajon",
-  "tamborAlegre", "percusion", "pad", "saxofon", "timbalSolo"]);
+  "tamborAlegre", "percusion", "pad", "saxofon", "timbalSolo", "violin", "viola", "violonchelo", "contrabajo", "guitarraClasica",
+  "clarinete", "flauta"]);
 
 const vuelta = (g: number) => ((g % 360) + 360) % 360;
 const distancia = (a: [number, number], b: [number, number]) => Math.hypot(a[0] - b[0], a[1] - b[1]);
@@ -77,6 +83,13 @@ interface Persona { elemento: Elemento; punto: [number, number] }
 function personaDe(e: Elemento): Persona | undefined {
   if (voces.has(e.tipo)) return { elemento: e, punto: [e.x, e.y] };
   if (posturaDeMusico(e.tipo)) {
+    // Para orientar una cuña importa la coronilla en postura neutra.
+    // Evitar reconstruir el rostro, las manos y los brazos para hallar ese punto.
+    if(e.tipo!=="saxofon" && e.tipo!=="saxofonista" && !esBateria(e.tipo)){
+      const {s,y}=ubicacionMusico(e,()=>piezasLocales(e,false,false));
+      const [dx,dy]=giroZ([coronillaNeutra[0]*s,y+coronillaNeutra[1]*s,0],e.giro);
+      return {elemento:e,punto:[e.x+dx,e.y+dy]};
+    }
     const montaje = montajeMusico({ ...e, musico: { ...e.musico, visible: true } });
     if (montaje?.coronilla) {
       const [x, y] = giroZ(montaje.coronilla as Vector, e.giro);
@@ -132,7 +145,7 @@ const queEsperaLaMezcla: Record<TipoSalida, string> = {
 export function encajeDeMezcla(tipo: TipoSalida, e: Elemento): "altavoz" | "musico" | undefined {
   const permitidos = altavocesDeMezcla[tipo];
   if (permitidos ? permitidos.has(e.tipo) : tipos[e.tipo].grupo === "audio") return "altavoz";
-  if (personaDe(e)) return "musico";
+  if (voces.has(e.tipo) || posturaDeMusico(e.tipo) || tocados.has(e.tipo)) return "musico";
   return undefined;
 }
 
@@ -237,6 +250,13 @@ function revisarMonitores(plano: Plano): Hallazgo[] {
   return hallazgos;
 }
 
+/** Para la pantalla y las luces: por qué lado se cruzan y cuánto. */
+function dondeSeCruzan(a: Elemento, b: Elemento): string {
+  const base = [a, b].find(e => e.tipo === "led") ?? [a, b].find(esLuz), otro = base === a ? b : a;
+  const choque = base && porDondeChoca(base, otro);
+  return choque ? ` ${nombre(otro)} entra ${choque.metros.toLocaleString("es-CO", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} m ${textoDeLado(choque.lado)} en ${nombre(base)}.` : "";
+}
+
 function revisarEspacio(plano: Plano): Hallazgo[] {
   const informe = analizarPlano(plano);
   const porId = new Map(plano.elementos.map(e => [e.id, e]));
@@ -260,7 +280,7 @@ function revisarEspacio(plano: Plano): Hallazgo[] {
     // Un micrófono de pinza va sujeto a su instrumento a propósito.
     if (a.tipo === "micPinza" || b.tipo === "micPinza") continue;
     if (a.tipo === "alfombra" || b.tipo === "alfombra") continue;
-    hallazgos.push({ control: "equipos-encimados", gravedad: "alta", mensaje: `${nombre(a)} y ${nombre(b)} ocupan el mismo espacio.`, elementos: [a.id, b.id] });
+    hallazgos.push({ control: "equipos-encimados", gravedad: "alta", mensaje: `${nombre(a)} y ${nombre(b)} ocupan el mismo espacio.${dondeSeCruzan(a, b)}`, elementos: [a.id, b.id] });
   }
   for (const aviso of informe.avisos) {
     const e = porId.get(aviso.elemento)!;
@@ -272,6 +292,9 @@ function revisarEspacio(plano: Plano): Hallazgo[] {
   }
   return hallazgos;
 }
+
+const soloDeUnLado = (cajas: Elemento[], lado: string): Hallazgo => ({ control: "pa-asimetrico", gravedad: "media",
+  mensaje: `El PA está solo ${lado}: ${cajas.map(nombre).join(", ")}. Si faltó el otro lado, usa «Duplicar al lado opuesto».`, elementos: cajas.map(e => e.id) });
 
 function revisarPA(plano: Plano): Hallazgo[] {
   const hallazgos: Hallazgo[] = [];
@@ -287,7 +310,8 @@ function revisarPA(plano: Plano): Hallazgo[] {
     const [ladoA, ladoB] = lateral ? ["hacia el frente", "hacia el fondo"] : ["a la izquierda", "a la derecha"];
     const orden = (a: Elemento, b: Elemento) => hacia(b) - hacia(a);
     const primeros = principal.filter(e => ancho(e) < largo / 2).sort(orden), segundos = principal.filter(e => ancho(e) > largo / 2).sort(orden);
-    if (primeros.length !== segundos.length) {
+    if (!primeros.length !== !segundos.length) hallazgos.push(soloDeUnLado(principal, primeros.length ? ladoA : ladoB));
+    else if (primeros.length !== segundos.length) {
       hallazgos.push({ control: "pa-asimetrico", gravedad: "baja", mensaje: `El PA tiene ${primeros.length} caja(s) ${ladoA} y ${segundos.length} ${ladoB}.`, elementos: principal.map(e => e.id) });
     } else {
       const espejo = (a: Elemento, b: Elemento) => a.tipo === b.tipo && Math.abs(ancho(a) - (largo - ancho(b))) <= LIMITES.simetriaPA && Math.abs(hacia(a) - hacia(b)) <= LIMITES.simetriaPA;
@@ -300,6 +324,9 @@ function revisarPA(plano: Plano): Hallazgo[] {
       sinPar.forEach((a, i) => hallazgos.push({ control: "pa-asimetrico", gravedad: "baja", mensaje: `${nombre(a)} y ${nombre(libres[i])} no quedan en posiciones espejo.`, elementos: [a.id, libres[i].id] }));
     }
   }
+  // Una sola caja en el centro es válida; corrida hacia un costado suele ser un lado que faltó copiar.
+  if (principal.length === 1 && !["alrededor", "esquina", "dosCostados"].includes(forma) && Math.abs(ancho(principal[0]) - largo / 2) > largo / 4)
+    hallazgos.push(soloDeUnLado(principal, ancho(principal[0]) < largo / 2 ? (lateral ? "hacia el frente" : "a la izquierda") : lateral ? "hacia el fondo" : "a la derecha"));
   for (const mic of plano.elementos.filter(e => voces.has(e.tipo))) {
     // Delante es hacia donde mira la caja, no siempre el frente de la tarima: el PA de un público lateral va girado.
     const caja = pa.find(c => {
@@ -307,6 +334,69 @@ function revisarPA(plano: Plano): Hallazgo[] {
       return dx * mx + dy * my > c.fondo / 2 + LIMITES.delanteDelPA && Math.abs(dx * my - dy * mx) <= LIMITES.ladoDelPA;
     });
     if (caja) hallazgos.push({ control: "voz-delante-del-pa", gravedad: "alta", mensaje: `${nombre(mic)} está delante de ${nombre(caja)}: riesgo de realimentación.`, elementos: [mic.id, caja.id] });
+  }
+  return hallazgos;
+}
+
+/** Pórticos y equipos colgados: posición y uniones. No dice nada sobre cargas ni estabilidad. */
+function revisarEstructuras(plano: Plano): Hallazgo[] {
+  const hallazgos: Hallazgo[] = [];
+  const cm = (m: number) => `${Math.max(1, Math.round(m * 100))} cm`;
+  const incompletos = new Set<string>();
+  for (const e of plano.elementos) {
+    const id = e.estructura?.id;
+    if (!id || incompletos.has(id) || porticoDe(plano, e)) continue;
+    incompletos.add(id);
+    hallazgos.push({ control: "portico-incompleto", gravedad: "media",
+      mensaje: `${nombre(e)} es de un pórtico al que le faltan piezas o que quedó repartido en varios grupos.`,
+      elementos: plano.elementos.filter(o => o.estructura?.id === id).map(o => o.id),
+      correccion: { texto: "Dejar sus piezas sueltas", aplicar: p => { for (const o of p.elementos) if (o.estructura?.id === id) delete o.estructura; } } });
+  }
+  for (const portico of porticosDe(plano)) {
+    const elementos = [portico.travesano.id, portico.izquierda.id, portico.derecha.id];
+    if (!estaArmado(portico)) {
+      const cabe = !editarPortico(structuredClone(plano), structuredClone(portico), {});
+      hallazgos.push({ control: "portico-desarmado", gravedad: "media", mensaje: `Las piezas de «${portico.grupo}» no coinciden: el travesaño no queda sobre las dos torres.`, elementos,
+        ...(cabe ? { correccion: { texto: "Volver a armarlo con las medidas del travesaño", aplicar: (p: Plano) => {
+          const vigente = porticoDe(p, p.elementos.find(e => e.id === portico.travesano.id));
+          if (vigente) editarPortico(p, vigente, {});
+        } } } : {}) });
+    }
+    const desnivel = desnivelDeTorres(plano, portico);
+    if (desnivel > 0.001) hallazgos.push({ control: "portico-desnivel", gravedad: "alta",
+      mensaje: `«${portico.grupo}» no apoya parejo: bajo sus torres hay ${cm(desnivel)} de diferencia de nivel. Muévelo para que las dos queden completas en el mismo piso.`, elementos });
+  }
+  for (const { a, b, soporte, metros } of lucesQueSeTocan(plano)) {
+    const cabe = !repartirLuces(structuredClone(plano), soporte);
+    hallazgos.push({ control: "luces-se-tocan", gravedad: "media", elementos: [a.id, b.id, soporte.id],
+      mensaje: metros > 0.01 ? `${nombre(a)} y ${nombre(b)} se pisan ${cm(metros)} en ${nombre(soporte)}.` : `${nombre(a)} y ${nombre(b)} se tocan en ${nombre(soporte)}.`,
+      ...(cabe ? { correccion: { texto: `Repartir las ${lucesDe(plano, soporte).length} luces`, aplicar: (p: Plano) => {
+        const base = p.elementos.find(e => e.id === soporte.id);
+        if (base) repartirLuces(p, base);
+      } } } : {}) });
+  }
+  for (const e of plano.elementos) {
+    if (!e.colgadoDe) continue;
+    const soporte = soporteDe(plano, e);
+    if (!soporte) {
+      hallazgos.push({ control: "colgado-sin-soporte", gravedad: "alta", mensaje: `${nombre(e)} estaba colgado de una estructura que ya no está en el plano o que quedó de pie.`, elementos: [e.id],
+        correccion: { texto: "Quitar la unión y apoyarlo en el piso", aplicar: p => {
+          const equipo = p.elementos.find(o => o.id === e.id);
+          if (equipo) { delete equipo.colgadoDe; equipo.z = zDeApoyo(p, equipo); }
+        } } });
+      continue;
+    }
+    const cabe = !colgar(plano, { ...e }, soporte);
+    const volver = (texto: string) => cabe ? { correccion: { texto, aplicar: (p: Plano) => {
+      const equipo = p.elementos.find(o => o.id === e.id), base = equipo && soporteDe(p, equipo);
+      if (equipo && base) colgar(p, equipo, base);
+    } } } : {};
+    const exceso = excesoDelTramo(plano, soporte, e);
+    const separado = Math.max(Math.abs(soporte.z - e.z - altoColgado(e)), Math.abs(enEjesDe(soporte, e.x, e.y)[1]));
+    if (exceso > 0.01) hallazgos.push({ control: "colgado-fuera-del-tramo", gravedad: "media",
+      mensaje: `${nombre(e)} se sale ${cm(exceso)} del tramo libre de ${nombre(soporte)}.`, elementos: [e.id, soporte.id], ...volver("Meterlo en el tramo libre") });
+    else if (separado > 0.01) hallazgos.push({ control: "colgado-separado", gravedad: "media",
+      mensaje: `${nombre(e)} quedó a ${cm(separado)} de ${nombre(soporte)}, de donde cuelga.`, elementos: [e.id, soporte.id], ...volver("Volver a pegarlo a la estructura") });
   }
   return hallazgos;
 }
@@ -346,7 +436,7 @@ export const paresEncimados = (hallazgos: readonly Hallazgo[]): ParEncimado[] =>
 
 /** Revisa el plano completo. No lo modifica. */
 export function revisarPlano(plano: Plano): Hallazgo[] {
-  return [...revisarCanales(plano), ...revisarEspacio(plano), ...revisarMonitores(plano), ...revisarMezclas(plano), ...revisarPA(plano), ...revisarPublico(plano), ...revisarCableYEnergia(plano)]
+  return [...revisarCanales(plano), ...revisarEspacio(plano), ...revisarEstructuras(plano), ...revisarMonitores(plano), ...revisarMezclas(plano), ...revisarPA(plano), ...revisarPublico(plano), ...revisarCableYEnergia(plano)]
     .sort((a, b) => orden[a.gravedad] - orden[b.gravedad]);
 }
 
