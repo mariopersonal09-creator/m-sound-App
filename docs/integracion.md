@@ -39,6 +39,10 @@ Fecha: 2026-12-20. Responsable: coordinación.
 - **Vínculo por cuenta.** El vínculo guarda la huella SHA-256 del usuario con el que se guardó o abrió el plano, nunca el nombre. Cuando se guarda con otra cuenta, el vínculo de la anterior se aparta (hasta 5 cuentas). Al volver a ella se sigue usando su plano sin preguntar ni duplicar. «Nuevo plano», abrir otro plano o un archivo borran esos vínculos apartados. Los vínculos antiguos, sin huella, se intentan como antes. Si el plano es de esta cuenta, el guardado funciona y el vínculo queda marcado. Si no, el 404 lleva a la pregunta. Cerrar sesión no necesita borrar el vínculo.
 - **Límites.** En Escenario, editar entre el fallo y el reintento todavía muestra un conflicto. Al abrir la app por http desde otro equipo, el navegador no calcula huellas y se guarda como antes. No hubo cambios de tablas ni migración.
 
+## Decisión: máximo de 500 documentos por cuenta
+
+Fecha: 2026-12-27. FastAPI acepta hasta 500 planos y 500 escenarios por cuenta, igual que Node. Al pasar del máximo responde 409 con «Tienes el máximo de 500 planos. Borra alguno para guardar otro.», también en `PUT /api/v1/proyectos?revision=0`. En un equipo cuenta el espacio del titular. Con la cuenta llena se puede abrir, cambiar, borrar y reenviar un alta ya guardada. El valor está en `MAX_DOCUMENTOS` (`backend/web.py`) y en `maxDocumentos` (`backend/config.ts`): cámbialo en los dos.
+
 ## Límites que conviene revisar juntos
 
 - La sincronización es manual. Al volver la conexión, regresa a la pestaña de Escenario para detectar el servicio y pulsa Guardar. Ante un conflicto descarga tu trabajo y compara las dos versiones. Un archivo exportado no conserva la revisión del servidor.

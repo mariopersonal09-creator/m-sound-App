@@ -62,7 +62,7 @@ Con la base configurada, arranca FastAPI y abre **Sincronizar proyectos**. Para 
 | PUT /api/v1/proyectos?revision=0 | Crea un escenario del propietario |
 | PUT /api/v1/proyectos?revision=N | Actualiza si la revisión actual es N |
 
-Las operaciones de proyecto requieren `Authorization: Bearer <clave>`. El estado 401 indica credenciales pendientes, 403 una restricción de escritura o de vigencia y 409 una revisión en conflicto. Los servicios locales de cálculo permanecen disponibles sin cuenta. El piloto escucha exclusivamente en la interfaz local. Compartir entre equipos mediante un servicio alojado requiere definir y configurar ese destino.
+Las operaciones de proyecto requieren `Authorization: Bearer <clave>`. El estado 401 indica credenciales pendientes, 403 una restricción de escritura o de vigencia y 409 una revisión en conflicto o el máximo de 500 escenarios. Los servicios locales de cálculo permanecen disponibles sin cuenta. El piloto escucha exclusivamente en la interfaz local. Compartir entre equipos mediante un servicio alojado requiere definir y configurar ese destino.
 
 ## Verificación y alcance
 

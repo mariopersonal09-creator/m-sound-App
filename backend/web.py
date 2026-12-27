@@ -22,10 +22,24 @@ from .correo import configurado, enviar
 Tipo = Literal["planos", "escenarios"]
 MAXIMO_FALLOS = 7
 BLOQUEO = 15  # minutos
+MAX_DOCUMENTOS = 500  # por cuenta y tipo, igual que maxDocumentos en config.ts
 
 
 def derivar(clave, sal):
     return hashlib.scrypt(clave.encode(), salt=sal, n=16384, r=8, p=1, dklen=64)
+
+
+def apartar_alta(db, propietario):
+    """Las altas de una misma cuenta van de una en una: dos a la vez no pueden pasar del máximo."""
+    db.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s,0))", (str(propietario),))
+
+
+def exigir_cupo(db, propietario, tipo):
+    """Se llama tras insertar. Así, reenviar un alta ya guardada se confirma aunque la cuenta esté llena."""
+    tabla = {"planos": "msound_planos", "escenarios": "msound_proyectos"}[tipo]
+    if db.execute(f"SELECT count(*) FROM {tabla} WHERE propietario=%s", (propietario,)).fetchone()[0] > MAX_DOCUMENTOS:
+        db.rollback()
+        raise HTTPException(409, f"Tienes el máximo de {MAX_DOCUMENTOS} {tipo}. Borra alguno para guardar otro.")
 
 
 def enviar_recuperacion(dsn, correo, sitio):
@@ -298,6 +312,7 @@ def instalar(api, sesion, leer_json, respaldar):
         if not editor:
             raise HTTPException(403, "Solo lectura.")
         contenido = datos.get("contenido")
+        apartar_alta(db, propietario)
         if tipo == "planos":
             nombre = validar_plano(datos)
             id = id_de_plano(datos)
@@ -317,7 +332,9 @@ def instalar(api, sesion, leer_json, respaldar):
             nuevo = db.execute("""INSERT INTO msound_proyectos (propietario,escenario_id,contenido,revision)
                 VALUES (%s,%s,%s,1) ON CONFLICT DO NOTHING""", (propietario, id, Jsonb(escenario))).rowcount
             aviso = "Ese escenario ya existe. Ábrelo desde Sincronizar proyectos."
-        if not nuevo:
+        if nuevo:
+            exigir_cupo(db, propietario, tipo)
+        else:
             if not repetido(tipo, acceso, id, nombre, contenido):
                 raise HTTPException(409, aviso)
             response.status_code = 200

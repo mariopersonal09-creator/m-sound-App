@@ -310,6 +310,57 @@ class Pruebas(unittest.TestCase):
             self.assertEqual(sorted(r.status_code for r in distintas), [201] + [409] * 5)
 
     @unittest.skipUnless(os.getenv("MSOUND_TEST_DATABASE_URL"), "Requiere PostgreSQL de prueba")
+    def test_maximo_de_documentos(self):
+        from concurrent.futures import ThreadPoolExecutor
+        from unittest.mock import patch
+        dsn = os.environ["MSOUND_TEST_DATABASE_URL"]
+        with psycopg.connect(dsn) as db, patch.dict(os.environ, MSOUND_DATABASE_URL=dsn), \
+                patch("backend.web.MAX_DOCUMENTOS", 3):
+            db.execute((RAIZ / "backend/esquema.sql").read_text("utf8"))
+
+            def acceso():
+                clave = secrets.token_urlsafe(32)
+                db.execute("INSERT INTO msound_usuarios VALUES (%s,%s,true,'infinity')",
+                           (uuid4(), sha256(clave.encode()).digest()))
+                db.commit()
+                return {"Authorization": "Bearer " + clave}
+
+            llena, otra = acceso(), acceso()
+            contenido = {"formato": "msound-stage-plot", "version": 2}
+            plano = lambda quien, **campos: self.cliente.post("/api/planos", headers=quien, json={"contenido": contenido} | campos)
+            planos = lambda quien: self.cliente.get("/api/planos", headers=quien).json()["documentos"]
+            # Ocho altas a la vez: entran tres y ninguna más.
+            ids = [str(uuid4()) for _ in range(8)]
+            with ThreadPoolExecutor(8) as hilos:
+                altas = list(hilos.map(lambda id: plano(llena, id=id), ids))
+            self.assertEqual(sorted(r.status_code for r in altas), [201] * 3 + [409] * 5)
+            self.assertEqual(len(planos(llena)), 3)
+            self.assertEqual({r.json()["error"] for r in altas if r.status_code == 409},
+                             {"Tienes el máximo de 3 planos. Borra alguno para guardar otro."})
+            # Con la cuenta llena se puede reenviar un alta, cambiar y borrar. Otra cuenta no se afecta.
+            guardado = next(r.json()["documento"] for r in altas if r.status_code == 201)
+            ruta, r = "/api/planos/" + guardado["id"], guardado["revision"]
+            self.assertEqual(plano(llena, id=guardado["id"]).status_code, 200)
+            cambio = self.cliente.put(ruta, headers=llena, json={"contenido": contenido, "nombre": "Otro", "revision": r})
+            self.assertEqual(cambio.status_code, 200)
+            self.assertEqual(plano(otra).status_code, 201)
+            self.assertEqual(self.cliente.delete(f"{ruta}?revision={r + 1}", headers=llena).status_code, 200)
+            self.assertEqual(plano(llena).status_code, 201)
+            self.assertEqual(plano(llena).status_code, 409)
+
+            # Los escenarios llevan su propia cuenta y sus dos rutas de alta comparten el máximo.
+            e = ejemplo("10m-frente-a-13-43m")
+            por_v1 = lambda id, revision=0: self.cliente.put(
+                "/api/v1/proyectos", params={"revision": revision}, headers=llena, json=e | {"id": id})
+            por_web = lambda id: self.cliente.post("/api/escenarios", headers=llena, json={"contenido": e | {"id": id}})
+            self.assertEqual([por_v1("a").status_code, por_web("b").status_code, por_v1("c").status_code], [200, 201, 200])
+            for rechazo in (por_v1("d"), por_web("d")):
+                self.assertEqual((rechazo.status_code, rechazo.json()["error"]),
+                                 (409, "Tienes el máximo de 3 escenarios. Borra alguno para guardar otro."))
+            self.assertEqual([por_v1("a").status_code, por_v1("a", 1).status_code, por_web("b").status_code], [200] * 3)
+            self.assertEqual(len(self.cliente.get("/api/v1/proyectos", headers=llena).json()["proyectos"]), 3)
+
+    @unittest.skipUnless(os.getenv("MSOUND_TEST_DATABASE_URL"), "Requiere PostgreSQL de prueba")
     def test_plano_borrado(self):
         from unittest.mock import patch
         dsn = os.environ["MSOUND_TEST_DATABASE_URL"]

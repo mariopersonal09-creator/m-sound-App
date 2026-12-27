@@ -22,7 +22,7 @@ from motor_acustico import (
 from .calculos import instalar_calculos
 from .correo import configurado
 from .respaldo import crear
-from .web import instalar
+from .web import apartar_alta, exigir_cupo, instalar
 
 turno = Lock()
 
@@ -188,11 +188,14 @@ def guardar(revision: int, acceso=Depends(sesion), datos=Depends(entrada)):
     if len(escenario["id"]) > 200:
         raise HTTPException(422, "El ID del proyecto supera 200 caracteres.")
     if revision == 0:
+        apartar_alta(db, propietario)
         fila = db.execute(
             """INSERT INTO msound_proyectos (propietario, escenario_id, revision, contenido)
                VALUES (%s,%s,1,%s) ON CONFLICT DO NOTHING RETURNING revision""",
             (propietario, escenario["id"], Jsonb(escenario)),
         ).fetchone()
+        if fila:
+            exigir_cupo(db, propietario, "escenarios")
     else:
         fila = db.execute(
             """UPDATE msound_proyectos SET contenido=%s, revision=revision+1, actualizado=now()
