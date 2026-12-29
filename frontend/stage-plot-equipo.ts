@@ -15,7 +15,7 @@ import { capsulaDeVoz, limitesPiezas, montarMusico } from "./stage-plot-poses.ts
 import { alFrenteDelTubo, figuraSaxofonista, giroDelPabellon } from "./stage-plot-saxofonista.ts";
 import { esDBR12, piesParal } from "./stage-plot-marcas.ts";
 import { cruz, escalar, giroZ, restar, sumar, unidad, type Vector } from "./stage-plot-espacio.ts";
-import { cascosBateria, referenciaDeEquipo } from "./stage-plot-backline.ts";
+import { cascosBateria, medidasKit, referenciaDeEquipo } from "./stage-plot-backline.ts";
 import { zonaDeImagen } from "./stage-plot-modulos.ts";
 import { piezasLineArray } from "./stage-plot-line-array-3d.ts";
 
@@ -401,8 +401,23 @@ function yamahaDBR12({ ancho, fondo, alto, alturaSoporte }: Elemento): Pieza[] {
 const CAJA_BATERIA: Vector = [2, 1.6, 1.65];
 const BOMBO_BATERIA = { x: -.14, atras: -.24, fondo: .457, r: .28, z: .285 };
 
+interface KitAcustico {
+  cascos: string;
+  redoblante: string;
+  /** Profundidad de redoblante, toms de 10 y 12″ y tom de piso. */
+  altos: readonly [number, number, number, number];
+  /** Además de hi-hat, crash de 16″ y ride: crash y china de 18″ y splash de 10″. */
+  platillosDeMas?: boolean;
+}
+
 function bateria(detalle = false, conBanco = true): Pieza[] {
-  const cascos = "#9a4733", parches = "#e0cab1", oscuro = "#20252b", goma = "#202427";
+  return setAcustico(detalle, conBanco, { cascos: "#9a4733", redoblante: "#a9adb0", altos: [.14, .203, .229, .406] })
+    .map(p => ({ ...p, vertices: p.vertices.map(([x, y, z]): Vector => [x / CAJA_BATERIA[0], (y + .04) / CAJA_BATERIA[1], z / CAJA_BATERIA[2]]) }));
+}
+
+/** El set en metros, con el cuero de cada tambor a la misma altura aunque cambie la profundidad del casco. */
+function setAcustico(detalle: boolean, conBanco: boolean, kit: KitAcustico): Pieza[] {
+  const { cascos } = kit, parches = "#e0cab1", oscuro = "#20252b", goma = "#202427";
   const piezas: Pieza[] = [];
   const { x: bx, atras, fondo, r: br, z: bz } = BOMBO_BATERIA, frente = atras - fondo;
   const tripie = (x: number, y: number, radio: number, giro: number, alto = .24) => {
@@ -441,10 +456,10 @@ function bateria(detalle = false, conBanco = true): Pieza[] {
     cilindro([bx, -.190, .305], .024, .024, .040, parches, true));
 
   // Redoblante, tom de 10″, tom de 12″ y tom de piso.
-  const tambores: [number, number, number, number, number][] = [[.085, -.085, .575, .178, .14], [.030, -.405, .625, .127, .203],
-    [-.300, -.405, .605, .1525, .229], [-.515, -.030, .245, .203, .406]];
+  const tambores: [number, number, number, number, number][] = ([[.085, -.085, .715, .178], [.030, -.405, .828, .127],
+    [-.300, -.405, .834, .1525], [-.515, -.030, .651, .203]] as const).map(([x, y, techo, r], i) => [x, y, techo - kit.altos[i], r, kit.altos[i]]);
   for (const [i, [x, y, z, r, h]] of tambores.entries()) {
-    const tono = i ? cascos : "#a9adb0";
+    const tono = i ? cascos : kit.redoblante;
     piezas.push(cilindro([x, y, z], r * .965, r * .965, h - .004, tono), cilindro([x, y, z], r, r, .012, metal),
       cilindro([x, y, z + h - .016], r, r, .016, metal), superficieDeGolpe(cilindro([x, y, z + h - .010], r * .93, r * .93, .012, parches)));
     if (detalle) for (let j = 0, n = i === 0 || i === 3 ? 8 : 6; j < n; j++) {
@@ -485,8 +500,22 @@ function bateria(detalle = false, conBanco = true): Pieza[] {
     piezas.push(cilindro([x, y, .16], .013, .013, z * .55, metal), cilindro([x, y, .16 + z * .55], .008, .008, z * .45 - .16, metal));
     tripie(x, y, .21, giro, .30);
   }
+  if (kit.platillosDeMas) {
+    // Bases con jirafa: el pie queda en el piso libre y el brazo lleva el platillo sobre el set.
+    const jirafa = (px: number, py: number, codo: number, [x, y, z]: Vector, giro: number, pie: number) => {
+      piezas.push(cilindro([px, py, .14], .013, .013, codo - .14, metal), barra([px, py, codo], [x, y, z], .014, metal));
+      tripie(px, py, pie, giro, .26);
+    };
+    platillo(-.350, -.620, 1.080, .229, .10); jirafa(-.620, -.780, .900, [-.350, -.620, 1.080], .5, .17);
+    platillo(.000, -.650, 1.000, .127, .10); jirafa(.250, -.770, .860, [.000, -.650, 1.000], -.5, .15);
+    // China: plana al centro y con el borde vuelto hacia arriba.
+    const [cx, cy, cz] = [-.765, -.110, 1.060];
+    piezas.push(superficieDeGolpe(cilindro([cx, cy, cz], .172, .172, .024, dorado, false, 1.33, .95)),
+      cilindro([cx, cy, cz + .024], .050, .046, .018, "#ddbd79", false, .8));
+    jirafa(cx - .03, cy, .800, [cx, cy, cz], 2.1, .18);
+  }
   if (conBanco) piezas.push(cilindro([0, .36, .44], .165, .165, .085, negro), cilindro([0, .36, .10], .016, .016, .34, metal)), tripie(0, .36, .19, Math.PI / 2, .22);
-  return piezas.map(p => ({ ...p, vertices: p.vertices.map(([x, y, z]): Vector => [x / CAJA_BATERIA[0], (y + .04) / CAJA_BATERIA[1], z / CAJA_BATERIA[2]]) }));
+  return piezas;
 }
 
 // Poste, arandela, eje y palomilla. Los perfiles están en coordenadas
@@ -1352,20 +1381,20 @@ function patasTom(x: number, y: number, radio: number, soporte: number): Pieza[]
   });
 }
 
-/** Kits de rider con cascos de catálogo, montados para diestro: el redoblante a la
- * izquierda del baterista (+x) y el tom de piso a su derecha (−x). */
-function kitMedido(modelo: keyof typeof cascosBateria, elemento: Elemento): Pieza[] {
-  const [[bombo, fondo], [tom1, h1], [tom2, h2], [floor, hf], [redoblante, hr]] = cascosBateria[modelo];
-  const acabado = modelo === "yamaha" ? "#604134" : "#273b51";
-  const piezas = [
-    ...bomboMedido(-0.055, -0.13, 0.015, bombo, fondo, acabado),
-    ...tamborMedido(0.115, -0.165, 0.63, tom1, h1, acabado), ...tamborMedido(-0.205, -0.16, 0.64, tom2, h2, acabado),
-    ...tamborMedido(-0.43, 0.28, 0.24, floor, hf, acabado), ...patasTom(-0.43, 0.28, floor / 2, 0.24),
-    ...tamborMedido(0.42, 0.245, 0.58, redoblante, hr, acabado),
-    ...tripodeMedido(0.40, 0.43, 0.58).map(pieza => ({ ...pieza, vertices: pieza.vertices.map(p => sumar(p, [0.42, 0.245, 0])) })),
-    barra([-0.055, -0.13, 0.557], [0.115, -0.165, 0.65], 0.027), barra([-0.055, -0.13, 0.557], [-0.205, -0.16, 0.65], 0.027),
-  ];
-  return piezas.map(pieza => ({ ...pieza, vertices: pieza.vertices.map(([x, y, z]): Vector => [x * elemento.ancho / 1.30, y * elemento.fondo / 1.16, z * elemento.alto / (0.64 + h2)]) }));
+/** Baterías de los riders: el set acústico real con los cascos y platillos que pide cada uno.
+ * Los planos guardados con la huella anterior, sin platillos, también se dibujan a tamaño real. */
+function kitDeRider(modelo: keyof typeof cascosBateria, elemento: Elemento, detalle: boolean): Pieza[] {
+  const [, [, h1], [, h2], [, hf], [, hr]] = cascosBateria[modelo], [ancho, fondo, alto] = medidasKit[modelo];
+  const anterior = elemento.ancho === 1.30 && elemento.fondo === 1.16;
+  const [kx, ky, kz] = anterior ? [1, 1, 1] : [elemento.ancho / ancho, elemento.fondo / fondo, elemento.alto / alto];
+  return setAcustico(detalle, false, { cascos: modelo === "yamaha" ? "#604134" : "#273b51", redoblante: modelo === "yamaha" ? "#604134" : "#273b51",
+    altos: [hr, h1, h2, hf], platillosDeMas: modelo === "yamaha" })
+    .map((p, i) => {
+      // En la planta se ven el bombo, los parches, los platillos y las patas que llegan al piso.
+      const zs = p.vertices.map(v => v[2]), bajo = Math.min(...zs), pata = p.vertices.length === 8 && bajo < .02 && Math.max(...zs) > .1;
+      const pieza = i === 0 || p.golpe ? visibleEnPlanta(p) : pata ? visibleEnPlanta(p, "soporte") : p;
+      return { ...pieza, vertices: p.vertices.map(([x, y, z]): Vector => [x * kx, (y + .04) * ky, z * kz]) };
+    });
 }
 
 function platilloMedido(elemento: Elemento, diametro: number): Pieza[] {
@@ -1823,13 +1852,13 @@ function saxofonEnParal(tenor: boolean, detalle = false): Pieza[] {
   ];
 }
 
-function modeloMedido(elemento: Elemento): Pieza[] | undefined {
+function modeloMedido(elemento: Elemento, detalle = false): Pieza[] | undefined {
   if (elemento.tipo === "saxofonista") return saxofonEnParal(elemento.saxo === "tenor");
   if (esDBR12(elemento)) return yamahaDBR12(elemento);
   if (elemento.tipo === "lineArray" && elemento.arreglo) return piezasLineArray(elemento.arreglo);
   const referencia = referenciaDeEquipo(elemento);
   const modelo = referencia?.modelo;
-  if (modelo === "yamaha" || modelo === "dw") return kitMedido(modelo, elemento);
+  if (modelo === "yamaha" || modelo === "dw") return kitDeRider(modelo, elemento, detalle);
   if (modelo === "montage") return tecladoMontage(elemento);
   if (modelo === "lp290b") return congasLP(elemento);
   const { tipo, ancho, fondo, alto, alturaSoporte } = elemento;
@@ -1936,7 +1965,7 @@ function modeloLocal(original: Elemento, mostrarMusicos = true, detalle = false)
       return registro;
     }
     const medido = detalle && tipo === "lineArray" && elemento.arreglo ? piezasLineArray(elemento.arreglo, true)
-      : tipo === "saxofonista" ? saxofonEnParal(elemento.saxo === "tenor", detalle) : modeloMedido(elemento);
+      : tipo === "saxofonista" ? saxofonEnParal(elemento.saxo === "tenor", detalle) : modeloMedido(elemento, detalle);
     let formasBase = () => formas(elemento);
     if (detalle && tipo === "truss") formasBase = () => truss(elemento, true);
     if (detalle && tipo === "saxofon") formasBase = () => saxofon(false, true);
@@ -1996,7 +2025,7 @@ function modeloLocal(original: Elemento, mostrarMusicos = true, detalle = false)
       ...pieza, vertices: pieza.vertices.map(([x, y, z]): Vector => [-x, -y, z]),
     }));
     const montaje = tipo !== "saxofonista" && (visible || (musico && esBateria(tipo)))
-      ? montarMusico(elemento, instrumento, Boolean(medido), detalle) : undefined;
+      ? montarMusico(elemento, instrumento, Boolean(medido) && tipo !== "bateria", detalle) : undefined;
     // Resolver la profundidad del mango entre los dedos sin modificar las cotas de la baqueta.
     const baquetas = montaje?.baquetas.map(p=>{
       if (!detalle || !p.anilloSuave) return p;

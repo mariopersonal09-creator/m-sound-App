@@ -11,10 +11,38 @@ const rider = (id: "pipe" | "country"): Elemento => elementoBackline(id, listasB
 
 describe("las baterías están montadas para diestro", () => {
   it.each(["pipe", "country"] as const)("rider %s: redoblante a la izquierda del baterista, tom de piso a su derecha y tom agudo a la izquierda", id => {
-    const [tom1, tom2, piso, redoblante] = equipo(rider(id), false, true).filter(p => p.golpe).map(centro);
-    expect(redoblante[0]).toBeGreaterThan(.3);
+    const [redoblante, tom1, tom2, piso, hiHat] = equipo(rider(id), false, true).filter(p => p.golpe).map(centro);
+    expect(redoblante[0]).toBeGreaterThan(.05); expect(hiHat[0]).toBeGreaterThan(redoblante[0] + .2);
     expect(piso[0]).toBeLessThan(-.3); expect(piso[2]).toBeGreaterThan(redoblante[2]);
     expect(tom1[0]).toBeGreaterThan(tom2[0]); expect(tom1[2]).toBeLessThan(tom2[2]);
+  });
+
+  it.each([["pipe", [10, 14, 16, 18, 18, 20]], ["country", [14, 16, 20]]] as const)("rider %s: trae pedal, hi-hat y los platillos del rider, dentro de su huella", (id, pulgadas) => {
+    const e = rider(id), piezas = equipo(e, false, true), { min, max } = limitesPiezas(piezas);
+    expect(piezas.filter(p => p.pedalBombo)).toHaveLength(1);
+    const platos = piezas.filter(p => p.golpe).slice(4).map(p => Math.round(centro(p)[2] / .0254)).sort((a, b) => a - b);
+    expect(platos).toEqual(pulgadas);
+    expect(Math.max(-min[0], max[0])).toBeLessThanOrEqual(e.ancho / 2); expect(Math.max(-min[1], max[1])).toBeLessThanOrEqual(e.fondo / 2);
+    expect(max[2]).toBeLessThanOrEqual(e.alto); expect(min[2]).toBeGreaterThanOrEqual(-.001);
+    // Un plano guardado con la huella anterior dibuja el mismo set, sin deformarlo.
+    const { min: a, max: b } = limitesPiezas(equipo({ ...e, ancho: 1.30, fondo: 1.16, alto: .84 }, false, true));
+    for (const i of [0, 1, 2]) { expect(a[i]).toBeCloseTo(min[i], 6); expect(b[i]).toBeCloseTo(max[i], 6); }
+  });
+
+  it.each([1.5, 1.75, 1.95])("riders: con %s m, los dos pies quedan sobre los pedales", estatura => {
+    for (const id of ["pipe", "country"] as const) {
+      const m = montajeMusico({ ...rider(id), musico: { estatura } }, true, true)!;
+      // En tallas bajas la pierna izquierda no abre más y pisa el borde interior, igual que en la batería acústica.
+      // Las dos tablas miden 8,8 cm de ancho; la del bombo es la que lleva la marca.
+      const tablas = m.instrumento.filter(p => { const { min, max } = limitesPiezas([p]); return Math.abs(max[0] - min[0] - .088) < 1e-6 && max[2] < .03; });
+      expect(tablas).toHaveLength(2);
+      for (const tabla of tablas) {
+        const pedal = limitesPiezas([tabla]), pie = limitesPiezas([m.juntas!.zapatos[tabla.pedalBombo ? 1 : 0]]);
+        expect(Math.min(pie.max[0], pedal.max[0]) - Math.max(pie.min[0], pedal.min[0])).toBeGreaterThan(estatura < 1.6 ? .035 : .05);
+        expect(Math.min(pie.max[1], pedal.max[1]) - Math.max(pie.min[1], pedal.min[1])).toBeGreaterThan(.10);
+        expect(Math.abs(pie.min[2] - pedal.max[2])).toBeLessThan(.015);
+      }
+    }
   });
 
   it.each([["bateriaMalla", "Roland TD-17KVX2"], ["bateriaMalla", undefined], ["bateriaCompacta", undefined]] as const)("%s %s: caja, hi-hat y módulo a la izquierda del baterista", (tipo, modeloComercial) => {

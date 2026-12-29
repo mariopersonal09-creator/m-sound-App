@@ -65,7 +65,11 @@ describe("capas y backline real", () => {
     expect(lista.find(e => e.nombre === 'Soporte para redoblante')).toMatchObject({ colocados: 1, rider: 2 });
     expect(lista.find(e => e.nombre === 'Soporte doble en X para teclado')?.colocados).toBe(1);
     expect(lista.find(e => e.nombre === 'Pedal sustain')?.colocados).toBe(1);
-    expect(equipo(kit).filter(pieza => pieza.planta === "equipo")).toHaveLength(5);
+    expect(lista.find(e => e.nombre === 'Pedal DW para bombo')).toMatchObject({ colocados: 1, rider: 2 });
+    expect(lista.find(e => e.nombre === 'Sabian AAX China 18″')).toMatchObject({ colocados: 1, rider: 1 });
+    expect(lista.find(e => e.nombre === 'Soporte para platillo')).toMatchObject({ colocados: 5, rider: 6 });
+    // Cinco tambores, el hi-hat y cinco platillos.
+    expect(equipo(kit).filter(pieza => pieza.planta === "equipo")).toHaveLength(11);
     expect(abierto.elementos).toHaveLength(2);
   });
 

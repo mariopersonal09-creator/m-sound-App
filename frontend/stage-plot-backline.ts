@@ -26,6 +26,9 @@ export const cascosBateria = {
   dw: [casco(22, 18), ...tomsDW, casco(14, 5.5)],
 } as const;
 
+/** Huella y altura de cada kit completo, con pedal, hi-hat y platillos. */
+export const medidasKit = { yamaha: [2.05, 1.85, 1.15], dw: [2, 1.6, 1.05] } as const;
+
 const platillo = (nombre: string, diametro: number, hiHat = false) => item(nombre, hiHat ? "hiHat" : "platillo", 1, {
   casco: casco(diametro, 0), alturaSoporte: hiHat ? 0.95 : 1.25,
   incluye: [[hiHat ? "Soporte de hi-hat con clutch" : "Soporte para platillo", 1]],
@@ -33,6 +36,7 @@ const platillo = (nombre: string, diametro: number, hiHat = false) => item(nombr
 });
 
 const piezasPipe = ['Bombo de batería 22″', 'Rack tom 10″', 'Rack tom 12″', 'Floor tom 16″', 'Redoblante 14″'] as const;
+const platillosPipe = ['Sabian AAX Ride 20″', 'Sabian AAX Crash 18″', 'Sabian AAX Crash 16″', 'Sabian AAX Hi-hats 14″', 'Sabian AAX China 18″', 'Sabian AAX Splash 10″'] as const;
 const piezasCountry = ['Bombo DW Design 22 × 18″', 'Tom DW Design 10″', 'Tom DW Design 12″', 'Floor tom DW Design 16″', 'Redoblante DW Design 14 × 5,5″'] as const;
 
 export const listasBackline = {
@@ -40,8 +44,9 @@ export const listasBackline = {
     nombre: "Pipe Bueno",
     equipos: [
       item("Yamaha Live Custom Oak · 5 piezas", "bateria", 1, {
-        modelo: "yamaha", medidas: [1.30, 1.16, 0.64 + tomsYamaha[1][1]],
-        incluye: [...piezasPipe.map(nombre => [nombre, 1] as const), ["Soporte para redoblante", 1], ["Tom holder para rack tom", 2], ["Pata para floor tom", 3]],
+        modelo: "yamaha", medidas: medidasKit.yamaha,
+        incluye: [...piezasPipe.map(nombre => [nombre, 1] as const), ["Soporte para redoblante", 1], ["Tom holder para rack tom", 2], ["Pata para floor tom", 3],
+          ["Pedal DW para bombo", 1], ["Soporte de hi-hat con clutch", 1], ["Soporte para platillo", 5], ...platillosPipe.map(nombre => [nombre, 1] as const)],
         notaMedidas: "Cascos según catálogo Yamaha Live Custom. Bombo ilustrado de 22 × 18″. Huella del kit aproximada.",
       }),
       item(piezasPipe[0], "bombo", 1, { casco: cascosBateria.yamaha[0], notaMedidas: "Rider de 22″. Profundidad de 18″ usada como referencia de catálogo." }),
@@ -85,9 +90,10 @@ export const listasBackline = {
     nombre: "Combarranquilla Country · Lil Silvio / Chatella",
     equipos: [
       item("Batería DW Design Series", "bateria", 1, {
-        modelo: "dw", medidas: [1.30, 1.16, 0.64 + tomsDW[1][1]],
-        incluye: [...piezasCountry.map(nombre => [nombre, 1] as const), ["Soporte de redoblante", 1]],
-        notaMedidas: "Bombo y redoblante según el rider. Profundidad de toms según DW. Huella del kit aproximada.",
+        modelo: "dw", medidas: medidasKit.dw,
+        incluye: [...piezasCountry.map(nombre => [nombre, 1] as const), ["Soporte de redoblante", 1],
+          ["Pedal de bombo", 1], ["Soporte de hi-hat", 1], ["Soporte boom para platillos", 2], ["Set de platillos Sabian B8", 1]],
+        notaMedidas: "Bombo y redoblante según el rider. Profundidad de toms según DW. Platillos de 14, 16 y 20″, porque el rider no da medidas. Huella del kit aproximada.",
       }),
       item(piezasCountry[0], "bombo", 1, { casco: cascosBateria.dw[0] }), item(piezasCountry[1], "tom", 1, { casco: tomsDW[0] }),
       item(piezasCountry[2], "tom", 1, { casco: tomsDW[1] }), item(piezasCountry[3], "tomPiso", 1, { casco: tomsDW[2], alturaSoporte: 0.27 }),
