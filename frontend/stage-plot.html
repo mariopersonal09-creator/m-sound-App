@@ -66,7 +66,7 @@
           </div>
           <div class="plot-camara" aria-label="Controles de la vista">
             <div class="plot-vistas" role="group" aria-label="Vista del escenario">
-              <button id="vista-3d" type="button" aria-pressed="true">Perspectiva 3D</button>
+              <button id="vista-3d" type="button" aria-pressed="true">3D</button>
               <button id="vista-frente" type="button" aria-pressed="false">Frente</button>
               <button id="vista-planta" type="button" aria-pressed="false">Planta 2D</button>
             </div>
@@ -110,6 +110,7 @@
             </label>
             <div id="opciones-3d" class="plot-opciones-3d">
               <label class="casilla" title="Vista aproximada de la dirección de las luminarias"><input id="haces-3d" type="checkbox"> Haces</label>
+              <label class="casilla" title="Gente en la zona de público, según su tipo y densidad. Solo en la vista 3D."><input id="gente-3d" type="checkbox" checked> Gente del público</label>
               <label class="casilla" title="Luz, sombras y materiales calculados en la tarjeta gráfica. Desactívalo si el visor va lento en este equipo."><input id="realista-3d" type="checkbox" checked> Realista</label>
             </div>
             <div id="opciones-planta" class="plot-opciones-planta" hidden>
@@ -135,7 +136,7 @@
             <canvas id="lienzo-3d" class="plot-canvas" tabindex="0" aria-label="Escenario tridimensional. Usa las flechas para girar la cámara en perspectiva." aria-describedby="ayuda-3d ayuda-teclado"></canvas>
             <canvas id="lienzo-plano" class="plot-canvas" tabindex="0" aria-label="Plano del escenario. Usa las flechas para mover la selección." aria-describedby="ayuda-plano ayuda-teclado" hidden></canvas>
           </div>
-          <div id="barra-portico" class="plot-seleccion" role="group" aria-label="Vista previa del pórtico" hidden>
+          <div id="barra-portico" class="plot-seleccion" role="group" aria-label="Vista previa de la estructura" hidden>
             <output id="lectura-portico" aria-live="polite"></output>
             <button id="crear-portico-aqui" type="submit" form="formulario-portico">Crear pórtico</button>
             <button id="cancelar-portico-aqui" type="button">Cancelar</button>
@@ -245,8 +246,9 @@
           <button id="ficha-confirmar" type="button" hidden>Agregar propuesta</button>
         </details>
         <details class="plot-agregar" id="panel-portico">
-          <summary>Pórtico por medidas</summary>
+          <summary>Pórtico o cubo por medidas</summary>
           <form id="formulario-portico" novalidate>
+            <label>Forma<select id="forma-portico"><option value="portico">Pórtico (2 torres)</option><option value="cubo">Cubo (4 torres)</option></select></label>
             <div id="campos-portico" class="plot-coordenadas"></div>
             <p id="aviso-portico" class="sub plot-aviso-portico" role="status"></p>
             <button id="ver-portico" class="plot-anadir" type="button">Ver vista previa</button>
@@ -255,7 +257,7 @@
               <button id="cancelar-portico" type="button">Cancelar</button>
             </div>
           </form>
-          <p class="sub">Dos torres y un travesaño que se mueven y giran juntos. La vista previa no cambia el plano: arrástrala en el escenario para ubicarla. M-Sound comprueba medidas y espacio; las cargas, los anclajes y la estabilidad los define quien arma la estructura.</p>
+          <p class="sub">Las piezas se mueven y giran juntas. La vista previa no cambia el plano: arrástrala en el escenario para ubicarla. M-Sound comprueba medidas y espacio; las cargas, los anclajes y la estabilidad los define quien arma la estructura.</p>
         </details>
 
         <details class="plot-agregar" id="panel-serie">
@@ -359,10 +361,10 @@
             <p class="sub plot-origen plot-aviso-esquema" id="aviso-esquema-pa"></p>
           </details>
           <details id="editar-portico" class="plot-dimensiones" open hidden>
-            <summary>Pórtico</summary>
+            <summary id="titulo-editar-portico">Pórtico</summary>
             <div id="campos-editar-portico" class="plot-coordenadas"></div>
             <p id="aviso-editar-portico" class="sub plot-aviso-portico" role="status"></p>
-            <div class="plot-acciones"><button id="separar-portico" type="button" title="Deja las tres piezas sueltas donde están">Separar piezas</button></div>
+            <div class="plot-acciones"><button id="separar-portico" type="button" title="Deja las piezas sueltas donde están">Separar piezas</button></div>
           </details>
           <details id="panel-pantalla" class="plot-dimensiones" open hidden>
             <summary>Pantalla por módulos</summary>

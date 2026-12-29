@@ -1,4 +1,4 @@
-import type { Elemento, Plano } from "./stage-plot-modelo.ts";
+import { tipos, type Elemento, type Plano, type Tipo } from "./stage-plot-modelo.ts";
 
 /** Ajustes con los que se estima la carga de cada circuito. */
 export interface AjustesEnergia {
@@ -44,5 +44,11 @@ export function cargasPorCircuito(plano: Plano): CargaDeCircuito[] {
       return { circuito, equipos, vatios, amperios, uso, estado };
     });
 }
+
+const conConsumo = new Set<Tipo>(["pa", "lineArray", "sub", "monitor", "led", "cabezoteBajo", "ampliGuitarra"]);
+
+/** Equipos que suelen ir a la corriente y no tienen su consumo anotado. */
+export const equiposSinConsumo = (plano: Plano) =>
+  plano.elementos.filter(e => !e.vatios && (conConsumo.has(e.tipo) || tipos[e.tipo].grupo === "iluminacion"));
 
 export const vatiosTotales = (plano: Plano) => plano.elementos.reduce((suma, elemento) => suma + (elemento.vatios ?? 0), 0);

@@ -88,8 +88,8 @@ El navegador ejecuta los servicios TypeScript de campo sin red. FastAPI permite 
 
 Abre **Stage Plot Designer** desde la página principal. Define el ancho, el fondo y la altura
 de la tarima en metros y añade equipos de audio, backline o estructuras desde la biblioteca.
-**Perspectiva 3D**, **Frente** y **Planta 2D** muestran el mismo montaje. Arrastra un espacio
-libre para orbitar en perspectiva. Arrastra los equipos para moverlos, o edita sus coordenadas,
+**3D**, **Frente** y **Planta 2D** muestran el mismo montaje. Arrastra un espacio
+libre para orbitar en 3D. Arrastra los equipos para moverlos, o edita sus coordenadas,
 giro y dimensiones desde el inspector. **Cargar ejemplo** abre el montaje de banda de demostración.
 La biblioteca se puede filtrar por categoría o por nombre. Incluye baterías electrónicas,
 instrumentos vallenatos, micrófonos y luminarias. En la vista 3D, **Haces** permite revisar

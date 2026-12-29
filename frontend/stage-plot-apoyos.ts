@@ -1,6 +1,6 @@
 import type { Vector } from "./stage-plot-espacio.ts";
 import type { Pieza } from "./stage-plot-equipo.ts";
-import { enEscenario, pisoEn, sobreTablero, tieneZonas, type Elemento, type Plano } from "./stage-plot-modelo.ts";
+import { sePisa, enEscenario, pisoEn, sobreTablero, tieneZonas, type Elemento, type Plano } from "./stage-plot-modelo.ts";
 
 // Mapa disperso compartido por todos los canales del fotograma.
 const paso=.035;
@@ -22,7 +22,7 @@ export function mapaApoyos(objetos:{elemento:Elemento;piezas:Pieza[]}[],pisoExte
   const ocupadas=new Set<number>();
   const niveles=[0,pisoExterior,...objetos.filter(o=>o.elemento.tipo==="tarima").map(o=>o.elemento.z+o.elemento.alto)];
   for(const {elemento:e,piezas} of objetos){
-    if(e.tipo==="tarima" || e.tipo==="alfombra" || !niveles.some(z=>Math.abs(z-e.z)<.04)) continue;
+    if(e.tipo==="tarima" || sePisa(e.tipo) || !niveles.some(z=>Math.abs(z-e.z)<.04)) continue;
     for(const {vertices,caras} of piezas){
       // Cortar a ras del piso para dejar libre el espacio bajo los brazos del trípode.
       const techo=e.z+.055;

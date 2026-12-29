@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import { elementoNuevo, leerPlano, planoNuevo, type Plano } from "../../frontend/stage-plot-modelo.ts";
 import { apoyarEnTarimas, arrastrarEn3d, capturarPosturas, editarTarima, restaurarPosturas } from "../../frontend/stage-plot-movimiento.ts";
-import { revisarPlano } from "../../frontend/stage-plot-revision.ts";
+import { esDatoFaltante, revisarPlano } from "../../frontend/stage-plot-revision.ts";
 import { equipo } from "../../frontend/stage-plot-equipo.ts";
 
 function caso(x=5, giro=0) {
@@ -9,7 +9,7 @@ function caso(x=5, giro=0) {
   const e = elementoNuevo("sub",x,3);
   const p = {...planoNuevo(),rejilla:false,elementos:[t,e]};
   apoyarEnTarimas(p,e);
-  return {t,e,p,controles:()=>revisarPlano(p).map(h=>h.control)};
+  return {t,e,p,controles:()=>revisarPlano(p).filter(h=>!esDatoFaltante(h)).map(h=>h.control)};
 }
 
 it("recalcula la cima al editar y conserva alturas independientes",()=>{
@@ -58,7 +58,7 @@ it("distingue penetración lateral, separación y equipo elevado",()=>{
 it("usa el codo visible en el borde y ante un obstáculo",()=>{
   const e={...elementoNuevo("guacharaca",.14,3),musico:{visible:true,estatura:1.75}};
   const p: Plano={...planoNuevo(),elementos:[e]};
-  const controles=()=>revisarPlano(p).map(h=>h.control);
+  const controles=()=>revisarPlano(p).filter(h=>!esDatoFaltante(h)).map(h=>h.control);
   expect(controles()).toContain("fuera-de-tarima");
   e.x=.5;
   expect(controles()).not.toContain("fuera-de-tarima");

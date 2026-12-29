@@ -21,8 +21,9 @@ import { contiene, crearCamara, cruz, detrasDeTarima, escalar, giroZ, producto, 
 import { fotoEnRotulo, iluminarCara, luzPrincipal, rotuloVisible, ubicarRotulo, type CajaRotulo } from "./stage-plot-acabado-3d.ts";
 import { pintarSombras, texturaTarima } from "./stage-plot-sombras.ts";
 import { acabadoTablero, vestirTarima } from "./stage-plot-faldon.ts";
-import { musicoVisible, etiquetaElemento, limitesEncuadre, pisoEn, enEscenario, tieneZonas, tipos, type Elemento, type Plano } from "./stage-plot-modelo.ts";
-import { dibujarZonas3d } from "./stage-plot-zonas-3d.ts";
+import { sePisa, musicoVisible, etiquetaElemento, limitesEncuadre, pisoEn, enEscenario, tieneZonas, tipos, type Elemento, type Plano } from "./stage-plot-modelo.ts";
+import { dibujarGente, genteDelPlano } from "./stage-plot-gente.ts";
+import { dibujarZonas3d, rotularPublico } from "./stage-plot-zonas-3d.ts";
 import { doc, etiquetaDocumento, texto } from "./stage-plot-idioma.ts";
 import { colorDeGrupo, conUnidad, dibujarEscucha, dimensionesDelPlano, letraDibujo, rotuloFrente } from "./stage-plot-lienzo.ts";
 import { escenaGl, glActivo } from "./stage-plot-gl.ts";
@@ -67,6 +68,8 @@ interface Opciones {
   etiquetas: boolean;
   guias: boolean;
   haces?: boolean;
+  /** Gente en la zona de público, solo en perspectiva. */
+  gente?: boolean;
   fotos?: boolean;
   musicos?: boolean;
   /** Repartir la primera carga de los modelos entre varios cuadros. La exportación no lo usa. */
@@ -1193,7 +1196,7 @@ function etiquetas(ctx: CanvasRenderingContext2D, camara: Camara, objetos: {elem
 
 function zonaDeObjeto(caras: readonly Pick<Cara, "elemento" | "contorno">[]): CajaRotulo[] {
   const tipo = caras[0]?.elemento?.tipo;
-  if (!tipo || tipo === "tarima" || tipo === "alfombra" || tipo === "led" || tipo === "truss") return [];
+  if (!tipo || tipo === "tarima" || sePisa(tipo) || tipo === "led" || tipo === "truss") return [];
   let izq = Infinity, arriba = Infinity, der = -Infinity, abajo = -Infinity;
   for (const cara of caras) for (let i = 0; i < cara.contorno.length; i++) {
     const x = cara.contorno[i][0], y = cara.contorno[i][1];
@@ -1313,11 +1316,15 @@ function escribirTitulo(ctx: CanvasRenderingContext2D, plano: Plano, titulo: str
   ctx.fillText(`M-Sound · ${dimensionesDelPlano(plano, true)}`, 26, 58);
 }
 
+/** De frente la gente taparía el montaje, así que solo sale en perspectiva. */
+const seVeLaGente = (plano: Plano, vista: Vista3d, opciones: Opciones) => !!opciones.gente && !!plano.publico && vista.modo === "perspectiva";
+
 /** La misma escena con luz, sombras y materiales calculados en la tarjeta gráfica. */
 function dibujarRealista(ctx: CanvasRenderingContext2D, camara: Camara, plano: Plano, vista: Vista3d, opciones: Opciones, musicos: boolean) {
   const { ancho, alto, titulo } = opciones;
   const escena = prepararEscena(plano, musicos);
   const enDocumento = opciones.documento ?? titulo !== undefined, tonos = TONOS[enDocumento ? "documento" : "pantalla"];
+  const conGente = seVeLaGente(plano, vista, opciones);
   pintarFondo(ctx, ancho, alto, tonos);
   const rotuloZonas = pisoDelRecinto(ctx, camara, plano, opciones.guias, [], tonos, opciones.limpia);
   const reservadas = opciones.limpia ? [] : rotulosDelFrente(ctx, camara, plano, opciones, enDocumento);
@@ -1326,8 +1333,10 @@ function dibujarRealista(ctx: CanvasRenderingContext2D, camara: Camara, plano: P
     cables: escena.cables, paneles: escena.paneles, focos: opciones.haces ? focosDelPlano(plano) : [], clave: escena.clave,
     colores: { losa: tonos.losa, piso: "#2b2f36", frente: tonos.frente },
     guias: opciones.guias, haces: !!opciones.haces, seleccionado: opciones.seleccionado, resaltados: opciones.resaltados, detalle: 90, porPartes: opciones.porPartes, movimiento: opciones.movimiento,
+    gente: conGente ? genteDelPlano(plano).mallas() : undefined,
   });
   if (!imagen) return;
+  if (conGente && !opciones.limpia) rotularPublico(ctx, camara, plano, -plano.alturaEscenario - 0.002, enDocumento);
   marcarEscucha(ctx, camara, plano, titulo !== undefined, enDocumento);
   const siluetas = opciones.etiquetas || opciones.seleccionado ? imagen.siluetas().flatMap(({ elemento, contorno }) => zonaDeObjeto([{ elemento, contorno }])) : [];
   const placas = etiquetas(ctx, camara, escena.objetos, { ...opciones, musicos }, vista.modo === "frente", [...siluetas, ...(enDocumento ? [] : reservadas), ...(rotuloZonas ? [rotuloZonas] : [])]);
@@ -1370,7 +1379,7 @@ export function dibujar3d(ctx: CanvasRenderingContext2D, plano: Plano, vista: Vi
   if (plano.alturaEscenario > 0) apoyosFuera.push(caja(plano.ancho/2, plano.fondo/2,
     -plano.alturaEscenario, plano.ancho, plano.fondo, plano.alturaEscenario, "#000000"));
   for (const { elemento, piezas } of objetos) {
-    if (elemento.tipo === "alfombra") continue;
+    if (sePisa(elemento.tipo)) continue;
     const destino = enEscenario(plano, elemento.x, elemento.y) ? apoyos : apoyosFuera;
     for (const pieza of piezas) destino.push(pieza);
   }
@@ -1403,6 +1412,9 @@ export function dibujar3d(ctx: CanvasRenderingContext2D, plano: Plano, vista: Vi
     lucesTapadas.sort((a, b) => b.profundidad - a.profundidad);
     luces.sort((a, b) => b.profundidad - a.profundidad);
   }
+  const gente = seVeLaGente(plano, vista, opciones) ? genteDelPlano(plano) : undefined, pisoGente = -plano.alturaEscenario;
+  const trasLaTarima = (x: number, y: number) => detrasDeTarima(plano, camara, [x - .25, y - .25, pisoGente], [x + .25, y + .25, pisoGente + 1.75]);
+  if (gente) dibujarGente(ctx, camara, gente, pisoGente, trasLaTarima);
   const carasTapadas = juntarCaras(porObjeto, tapados, true);
   pintarCaras(ctx, carasTapadas, lucesTapadas);
   const marcados=new Set([...(opciones.resaltados ?? []), ...(opciones.seleccionado ? [opciones.seleccionado] : [])]);
@@ -1413,6 +1425,10 @@ export function dibujar3d(ctx: CanvasRenderingContext2D, plano: Plano, vista: Vi
   for (const charco of charcos) if (!charco.fuera) charco.pintar();
   const carasVisibles = juntarCaras(porObjeto, tapados, false);
   pintarCaras(ctx, carasVisibles, luces);
+  if (gente) {
+    dibujarGente(ctx, camara, gente, pisoGente, (x, y) => !trasLaTarima(x, y));
+    if (!opciones.limpia) rotularPublico(ctx, camara, plano, pisoGente - 0.002, enDocumento);
+  }
   for(const id of marcados) resaltarSeleccion(ctx,carasVisibles,id,ancho,alto);
   // El último en pintarse es el primero que se toca.
   const caras = [...carasTapadas, ...carasVisibles];

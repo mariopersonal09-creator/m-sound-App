@@ -105,6 +105,12 @@ export function dibujarZonas3d(ctx: CanvasRenderingContext2D, camara: Camara, pl
   return bloques.length && camara.posicion ? rotulo3d(ctx, camara, plano, bloques[0], z, documento) : undefined;
 }
 
+/** Vuelve a escribir el rótulo del público cuando la gente ya está dibujada y lo taparía. */
+export function rotularPublico(ctx: CanvasRenderingContext2D, camara: Camara, plano: Plano, z: number, documento: boolean) {
+  const [bloque] = rectangulosPublico(plano);
+  if (bloque && camara.posicion) rotulo3d(ctx, camara, plano, bloque, z, documento);
+}
+
 /**
  * Rótulo del público sobre su bloque principal, cerca del borde del encuadre: lejos del rótulo FRENTE y de los equipos,
  * y todavía dentro del cuadro aunque el público siga más allá.

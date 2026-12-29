@@ -155,14 +155,14 @@ function redimensionarPiezas(plano: Plano, cambiar: () => void): number {
   cambiar();
   const { x0, x1, y0, y1 } = limitesPlano(plano);
   let movidos = 0;
-  // Un pórtico pasa entero al borde, con el mismo desplazamiento para sus tres piezas.
+  // Un pórtico pasa entero al borde, con el mismo desplazamiento para todas sus piezas.
   for (const portico of porticosDe(plano)) {
     const piezas = piezasDe(portico);
     const paso = (valores: number[], minimo: number, maximo: number) =>
       Math.max(0, minimo - Math.min(...valores)) || Math.min(0, maximo - Math.max(...valores));
     const dx = paso(piezas.map(e => e.x), x0, x1), dy = paso(piezas.map(e => e.y), y0, y1);
     if (!dx && !dy) continue;
-    if (piezas.every(e => cabeEnPlano(plano, e.x + dx, e.y + dy))) movidos += 3;
+    if (piezas.every(e => cabeEnPlano(plano, e.x + dx, e.y + dy))) movidos += piezas.length;
     for (const e of piezas) { e.x = Math.round((e.x + dx) * 1e6) / 1e6; e.y = Math.round((e.y + dy) * 1e6) / 1e6; }
   }
   for (const { e } of previos) {

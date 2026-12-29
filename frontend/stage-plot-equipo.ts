@@ -1,4 +1,5 @@
 import { percusionMenor } from "./stage-plot-menor.ts";
+import { cortinillaConBase, djembeConBase, MEDIDAS_CORTINILLA, MEDIDAS_DJEMBE } from "./stage-plot-percusion-mano.ts";
 import { figuraDeOrquesta, instrumentoEnParal } from "./stage-plot-orquesta.ts";
 import type { Juntas } from "./stage-plot-figura.ts";
 import type { Cabeza } from "./stage-plot-cabeza.ts";
@@ -1698,8 +1699,27 @@ function formas(elemento: Elemento): Pieza[] {
     case "pedalBombo": return [caja(0, 0, 0, 0.92, 0.92, 0.095, metal), caja(0, -0.06, 0.10, 0.51, 0.64, 0.08, negro),
       barra([0, 0.29, 0.14], [0, 0.20, 0.85], 0.073), caja(0, 0.16, 0.81, 0.29, 0.22, 0.16, "#c9c3b9")];
     case "pedalSustain": return [caja(0, 0, 0, 1, 1, 0.45, negro), caja(0, -0.13, 0.45, 0.58, 0.60, 0.38, metal)];
+    case "djembe": case "cortinilla": {
+      const djembe = elemento.tipo === "djembe", [ancho, fondo, alto] = djembe ? MEDIDAS_DJEMBE : MEDIDAS_CORTINILLA;
+      return (djembe ? djembeConBase() : cortinillaConBase()).map(p => ({ ...p, vertices: p.vertices.map(([x, y, z]): Vector => [x / ancho, y / fondo, z / alto]) }));
+    }
     case "baseTeclado": return [barra([-0.43, 0.31, 0.02], [0.39, 0.31, 0.98], 0.043), barra([0.43, 0.31, 0.02], [-0.39, 0.31, 0.98], 0.043),
       ...[-0.40, 0.40].flatMap(x => [barra([x, -0.46, 0.035], [x, 0.46, 0.035], 0.045), barra([x, -0.45, 0.97], [x, 0.45, 0.97], 0.045)])];
+    case "pistaBaile": {
+      // Módulos de madera de cerca de 1 m en dos tonos, dentro de un perfil de aluminio.
+      const base = caja(0, 0, 0, 1, 1, 1, "#8f969c"), borde = [.05 / elemento.ancho, .05 / elemento.fondo].map(b => Math.min(.1, b));
+      const [bx, by] = [.5 - borde[0], .5 - borde[1]];
+      const marco = base.vertices.push([-bx, -by, 1], [bx, -by, 1], [bx, by, 1], [-bx, by, 1]) - 4;
+      base.caras = [...carasCubo.filter(c => c !== carasCubo[1]), ...[0, 1, 2, 3].map(i => [4 + i, 4 + (i + 1) % 4, marco + (i + 1) % 4, marco + i])];
+      const nx = Math.max(1, Math.min(30, Math.round(elemento.ancho))), ny = Math.max(1, Math.min(30, Math.round(elemento.fondo)));
+      const tonos = ["#a9794a", "#8a5c36"].map((color): Pieza => ({ color, brillo: 0, material: "madera", vertices: [], caras: [] }));
+      for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+        const { vertices, caras } = tonos[(i + j) % 2], x = (k: number) => bx * (2 * k / nx - 1), y = (k: number) => by * (2 * k / ny - 1);
+        const k = vertices.push([x(i), y(j), 1], [x(i + 1), y(j), 1], [x(i + 1), y(j + 1), 1], [x(i), y(j + 1), 1]) - 4;
+        caras.push([k, k + 1, k + 2, k + 3]);
+      }
+      return [base, ...tonos.filter(t => t.caras.length)];
+    }
     case "baseGuitarra": return [...tripode(), barra([0, 0.10, 0.075], [0, 0.10, 0.95], 0.042), barra([-0.36, -0.22, 0.25], [0.36, -0.22, 0.25], 0.064)];
     case "soporteTom": return [barra([0, 0.32, 0.035], [0, 0.32, 0.69], 0.13), barra([0, 0.32, 0.69], [0.27, -0.35, 0.95], 0.12)];
     case "pataTom": return [barra([0, 0.37, 0.046], [0, 0, 0.24], 0.10), barra([0, 0, 0.24], [0, 0, 0.95], 0.10)];

@@ -34,7 +34,7 @@ const alias: Partial<Record<Tipo, string[]>> = {
   luz: ["luz", "foco"], parLed: ["luz PAR LED", "luz PAR"], beam: ["beam", "luz beam"], wash: ["wash", "luz wash"], monitor: ["monitor de piso", "retorno", "cuña"],
   pa: ["PA", "altavoz", "parlante"], di: ["DI", "caja directa"], sub: ["subwoofer"], inEar: ["in ear", "in ears"],
   violin: ["violín"], violonchelo: ["chelo", "cello"], contrabajo: ["contrabajo acústico"], guitarraClasica: ["guitarra acústica", "guitarra española"],
-  flauta: ["flauta"], congas: ["conga", "par de congas"], saxofon: ["saxo"], tarima: ["tarima", "riser"], cajon: ["cajón"],
+  pistaBaile: ["pista"], flauta: ["flauta"], congas: ["conga", "par de congas"], saxofon: ["saxo"], tarima: ["tarima", "riser"], cajon: ["cajón"], djembe: ["djembe", "djembé", "yembé"], cortinilla: ["cortinilla", "chimes", "bar chimes"],
   saxofonista: ["músico", "músico de saxo", "músico con saxo"],
   led: ["pantalla"], tom: ["tom"], tomPiso: ["tom de piso"], redoblante: ["caja de batería"], campana: ["campana"],
 };
@@ -92,8 +92,11 @@ function buscar(nombre: string, rider?: RiderBackline) {
         const coincideTipo = !familia || e.tipo === familia.tipo ||
           (familia.tipo === "voz" && tipos[e.tipo].grupo === "microfonia") ||
           (familia.tipo === "bateria" && ["bateriaMalla", "bateriaCompacta"].includes(e.tipo));
-        if (coincideTipo && limpiar(e.nombre).split(/[^a-z0-9]+/).includes(porMarca[2])) opciones.set(e.nombre, e);
+        if (coincideTipo && limpiar(e.nombre).split(/[^a-z0-9]+/).includes(porMarca[2]) &&
+          (!opciones.has(e.nombre) || (rider && e.rider === rider))) opciones.set(e.nombre, e);
       }
+      const propias = [...opciones.values()].filter(e => rider && e.rider === rider);
+      if (propias.length === 1) return propias[0];
       if (opciones.size === 1) return [...opciones.values()][0];
       if (opciones.size > 1) throw new Error("Especifica la referencia. Por ejemplo, " + [...opciones.keys()].slice(0, 4).join(", ") + ".");
     }

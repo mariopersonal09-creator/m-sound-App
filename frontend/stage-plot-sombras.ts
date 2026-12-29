@@ -1,7 +1,7 @@
 import { luzPrincipal } from "./stage-plot-acabado-3d.ts";
 import type { Pieza } from "./stage-plot-equipo.ts";
 import type { Camara, Vector } from "./stage-plot-espacio.ts";
-import { cimaDe, sobreTablero, type Elemento } from "./stage-plot-modelo.ts";
+import { sePisa, cimaDe, sobreTablero, type Elemento } from "./stage-plot-modelo.ts";
 
 // Todas las envolventes tienen el mismo sentido. Al rellenarlas juntas, dos
 // piezas superpuestas bloquean una sola vez la misma fuente de luz.
@@ -104,7 +104,7 @@ export function texturaTarima(ctx: CanvasRenderingContext2D, camara: Camara, tar
   objetos: readonly {elemento: Elemento; piezas: Pieza[]}[], contornos: Vector[][], color: string) {
   if (!contornos.length || typeof document === "undefined") return;
   const nivel = cimaDe(tarima);
-  const piezas = objetos.filter(({elemento:e}) => e.tipo !== "tarima" && e.tipo !== "alfombra"
+  const piezas = objetos.filter(({elemento:e}) => e.tipo !== "tarima" && !sePisa(e.tipo)
     && e.z >= nivel-.01 && sobreTablero(tarima,e.x,e.y)).flatMap(o=>o.piezas);
   if (!piezas.length) return;
   const puntos = contornos.flat();

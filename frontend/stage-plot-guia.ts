@@ -2,6 +2,7 @@ import { inventarioRider, nombreRiderEnIngles } from "./stage-plot-backline.ts";
 import { cotaValida, type CotaPlanta } from "./stage-plot-cotas.ts";
 import { filasDePatch } from "./stage-plot-cableado.ts";
 import { altoColgado, puedeColgar, soporteDe } from "./stage-plot-colgado.ts";
+import { equiposSinConsumo } from "./stage-plot-energia.ts";
 import { laminaElevaciones, parejaDePA, sobreElPiso } from "./stage-plot-elevacion.ts";
 import { distribuirHoja, referenciasHoja } from "./stage-plot-hoja.ts";
 import { doc, etiquetaDocumento, idiomaActual, traducirNombre } from "./stage-plot-idioma.ts";
@@ -37,7 +38,7 @@ function detalleDe({ tipo, elementos, arreglos, pantallas }: ReturnType<typeof i
   if (arreglos.length) return repartoDeCajas(arreglos, idiomaActual());
   if (pantallas.length) return repartoDeModulos(pantallas, idiomaActual());
   if (tipo === "truss") return porMedida(elementos, e => conUnidad(Math.max(e.ancho, e.fondo, e.alto)));
-  if (tipo === "tarima" || tipo === "alfombra") return porMedida(elementos, e => `${conUnidad(e.ancho)} × ${conUnidad(e.fondo)}`);
+  if (tipo === "tarima" || tipo === "alfombra" || tipo === "pistaBaile") return porMedida(elementos, e => `${conUnidad(e.ancho)} × ${conUnidad(e.fondo)}`);
   if (tipo === "led") return porMedida(elementos, e => `${conUnidad(e.ancho)} × ${conUnidad(e.alto)}`);
   const modelo = elementos[0].modeloComercial, nombres = [...new Set(elementos.map(e => e.etiqueta.trim()).filter(n => n && n !== modelo && n !== tipos[tipo].nombre))];
   return nombres.join(" · ");
@@ -92,7 +93,6 @@ export function cambiosDeCargue(antes: readonly FilaCargue[], ahora: readonly Fi
 
 export type TemaPendiente = "montaje" | "equipos" | "energia" | "canales" | "documento";
 export interface Pendiente { tema: TemaPendiente; texto: string }
-const conConsumo = new Set<string>(["pa", "lineArray", "sub", "monitor", "led", "cabezoteBajo", "ampliGuitarra"]);
 const sinModeloImporta = (e: Elemento) => !e.modeloComercial && (["pa", "lineArray", "sub", "monitor", "inEar", "led", "caja", "di"].includes(e.tipo) || tipos[e.tipo].grupo === "iluminacion");
 
 /** Lo que falta confirmar. Solo señala datos ausentes o avisos del plano; no los completa. */
@@ -122,7 +122,7 @@ export function pendientesDeGuia(plano: Plano): Pendiente[] {
   if (libres.length) agrega("equipos", `${t("Módulos que forman la pantalla", "Modules that make up the screen")}: ${nombrar(libres)}.`);
   for (const { nombre: pedido, rider, colocados } of inventarioRider(plano)?.equipos ?? []) if (colocados < rider)
     agrega("equipos", `Rider: ${t(pedido, nombreRiderEnIngles(pedido) ?? traducirNombre(pedido))}, ${colocados} ${t("de", "of")} ${rider} ${t("en el plano", "on the plot")}.`);
-  const sinConsumo = plano.elementos.filter(e => !e.vatios && (conConsumo.has(e.tipo) || tipos[e.tipo].grupo === "iluminacion"));
+  const sinConsumo = equiposSinConsumo(plano);
   if (sinConsumo.length) agrega("energia", `${t("Consumo sin anotar", "Load not entered")}: ${nombrar(sinConsumo)}.`);
   const sinCircuito = plano.elementos.filter(e => e.vatios && !e.circuito);
   if (sinCircuito.length) agrega("energia", `${t("Circuito sin asignar", "No circuit assigned")}: ${nombrar(sinCircuito)}.`);

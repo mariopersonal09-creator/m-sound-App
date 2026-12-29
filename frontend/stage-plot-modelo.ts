@@ -71,6 +71,8 @@ export const tipos = {
   hiHat: { nombre: "Hi-hat", grupo: "backline", sigla: "HH", color: "#f7c46b" },
   cajon: { nombre: "Cajón peruano", grupo: "backline", sigla: "CAJ", color: "#f7c46b" },
   tamborAlegre: { nombre: "Tambor alegre", grupo: "backline", sigla: "ALE", color: "#f7c46b" },
+  djembe: { nombre: "Djembe con base", grupo: "backline", sigla: "DJE", color: "#f7c46b" },
+  cortinilla: { nombre: "Cortinilla con base", grupo: "backline", sigla: "COR", color: "#f7c46b" },
   toys: { nombre: "Percusión menor / toys", grupo: "backline", sigla: "TOY", color: "#f7c46b" },
   cabezoteBajo: { nombre: "Cabezote de bajo", grupo: "backline", sigla: "AMP", color: "#f7c46b" },
   gabineteBajo: { nombre: "Gabinete de bajo", grupo: "backline", sigla: "CAB", color: "#f7c46b" },
@@ -83,6 +85,7 @@ export const tipos = {
   pedalBombo: { nombre: "Pedal de bombo", grupo: "montaje", sigla: "KPD", color: "#a3daa3" },
   sillaBateria: { nombre: "Silla de batería", grupo: "montaje", sigla: "SIL", color: "#a3daa3" },
   alfombra: { nombre: "Alfombra de batería", grupo: "montaje", sigla: "ALF", color: "#a3daa3" },
+  pistaBaile: { nombre: "Pista de baile", grupo: "montaje", sigla: "PIS", color: "#a3daa3" },
   pedalSustain: { nombre: "Pedal sustain", grupo: "montaje", sigla: "SUS", color: "#a3daa3" },
   baseTeclado: { nombre: "Soporte para teclado", grupo: "montaje", sigla: "KST", color: "#a3daa3" },
   baseGuitarra: { nombre: "Soporte para guitarra", grupo: "montaje", sigla: "GST", color: "#a3daa3" },
@@ -92,6 +95,8 @@ export const tipos = {
 } as const;
 
 export type Tipo = keyof typeof tipos;
+/** Lo que se pone en el piso y se pisa: otros equipos pueden ir encima sin que cuente como cruce. */
+export const sePisa = (tipo: Tipo) => tipo === "alfombra" || tipo === "pistaBaile";
 export type GrupoEquipo = (typeof tipos)[Tipo]["grupo"];
 export const gruposEquipo: Record<GrupoEquipo, string> = {
   backline: "Instrumentos", microfonia: "Micrófonos", iluminacion: "Iluminación", audio: "Audio y monitoreo", montaje: "Montaje y video",
@@ -115,10 +120,10 @@ const dimensiones: Record<Tipo, readonly [number, number, number]> = {
   parLed: [0.29, 0.31, 0.36], beam: [0.43, 0.36, 0.55], wash: [0.45, 0.36, 0.48], blinder: [0.67, 0.25, 0.41], barraLed: [0.98, 0.15, 0.13],
   bombo: [0.60, 0.49, 0.63], bomboAlto: [0.68, 0.53, 1.16], tom: [0.31, 0.31, 0.28], tomPiso: [0.43, 0.43, 0.71],
   redoblante: [0.38, 0.38, 0.63], redoblanteAlto: [0.43, 0.43, 0.99], timbalSolo: [0.42, 0.42, 1.10],
-  platillo: [0.50, 0.50, 1.30], hiHat: [0.42, 0.46, 0.93], cajon: [0.32, 0.32, 0.49], tamborAlegre: [0.33, 0.33, 0.74], toys: [0.42, 0.28, 0.17],
+  platillo: [0.50, 0.50, 1.30], hiHat: [0.42, 0.46, 0.93], cajon: [0.32, 0.32, 0.49], tamborAlegre: [0.33, 0.33, 0.74], djembe: [0.44, 0.44, 0.98], cortinilla: [0.64, 0.40, 1.30], toys: [0.42, 0.28, 0.17],
   cabezoteBajo: [0.50, 0.37, 0.15], gabineteBajo: [0.66, 0.41, 1.22], ampliGuitarra: [0.64, 0.28, 0.55],
   basePlatillo: [0.55, 0.52, 1.35], baseRedoblante: [0.43, 0.49, 0.61], soporteTom: [0.15, 0.22, 0.37], pataTom: [0.05, 0.15, 0.57],
-  baseHiHat: [0.45, 0.45, 0.90], pedalBombo: [0.22, 0.35, 0.38], sillaBateria: [0.47, 0.47, 0.61], alfombra: [2, 2, 0.03],
+  baseHiHat: [0.45, 0.45, 0.90], pedalBombo: [0.22, 0.35, 0.38], sillaBateria: [0.47, 0.47, 0.61], alfombra: [2, 2, 0.03], pistaBaile: [5, 5, 0.04],
   pedalSustain: [0.095, 0.22, 0.055], baseTeclado: [1.04, 0.56, 0.94], baseGuitarra: [0.44, 0.46, 0.64],
   mesaPercusion: [0.66, 0.49, 0.92], atril: [0.52, 0.48, 1.35], baseCongas: [0.76, 0.57, 0.86],
 };
@@ -253,7 +258,9 @@ export const estaturaMinima = 1.2;
 export const estaturaMaxima = 2.2;
 
 export const piezasPortico = ["torreIzquierda", "torreDerecha", "travesano"] as const;
-export type PiezaPortico = typeof piezasPortico[number];
+/** Lo que un cubo suma al pórtico de adelante: el de atrás y las dos vigas que los unen. */
+export const piezasDeAtras = ["torreIzquierdaAtras", "torreDerechaAtras", "travesanoAtras", "lateralIzquierdo", "lateralDerecho"] as const;
+export type PiezaPortico = typeof piezasPortico[number] | typeof piezasDeAtras[number];
 
 export interface Elemento extends MedidasElemento {
   id: string;
@@ -278,7 +285,7 @@ export interface Elemento extends MedidasElemento {
   arreglo?: ArregloLineal;
   /** Módulos de una pantalla LED. Su ancho y su alto salen de aquí; sin este campo, las medidas son libres. */
   pantalla?: PantallaLed;
-  /** Pieza de un pórtico hecho por medidas: las tres comparten el mismo `id`. Solo en un truss. */
+  /** Pieza de un pórtico (3) o de un cubo (8) hecho por medidas: todas comparten el mismo `id`. Solo en un truss. */
   estructura?: { id: string; pieza: PiezaPortico };
   /** ID del truss o travesaño del que cuelga. La posición sigue siendo absoluta. */
   colgadoDe?: string;
@@ -290,7 +297,7 @@ export interface Elemento extends MedidasElemento {
   entradas: Entrada[];
 }
 
-export const ridersBackline = ["pipe", "folclor", "samuel", "country"] as const;
+export const ridersBackline = ["pipe", "folclor", "samuel", "country", "elder", "charanga"] as const;
 export type RiderBackline = typeof ridersBackline[number];
 
 export function esRiderBackline(valor: unknown): valor is RiderBackline {
@@ -548,9 +555,25 @@ export function bloquesPreferenciales(plano: Contorno): Rectangulo[] {
 
 export const densidadDePublico = (plano: Zonas) => plano.tipoPublico ? plano.densidadPublico ?? densidades[plano.tipoPublico] : 0;
 
-/** Personas que caben en la zona según su área y su densidad. No descuenta consola, torres ni otros equipos. */
-export function aforoEstimado(plano: Contorno): number {
-  const area = bloquesDeGente(plano).reduce((suma, r) => suma + (r.x1 - r.x0) * (r.y1 - r.y0), 0);
+type ConPistas = Contorno & Partial<Pick<Plano, "elementos">>;
+/** Donde va la gente, sin las pistas de baile. Una pista girada aparta el rectángulo que la contiene. */
+export function bloquesSinPista(plano: ConPistas): Rectangulo[] {
+  let bloques = bloquesDeGente(plano);
+  for (const { tipo, x, y, giro, ancho, fondo } of plano.elementos ?? []) {
+    if (tipo !== "pistaBaile") continue;
+    const a = giro * Math.PI / 180, c = Math.abs(Math.cos(a)), s = Math.abs(Math.sin(a)), w = (c * ancho + s * fondo) / 2, h = (s * ancho + c * fondo) / 2;
+    bloques = bloques.flatMap(r => {
+      const x0 = Math.max(r.x0, x - w), x1 = Math.min(r.x1, x + w), y0 = Math.max(r.y0, y - h), y1 = Math.min(r.y1, y + h);
+      if (x1 - x0 < 1e-6 || y1 - y0 < 1e-6) return [r];
+      return [{ ...r, y1: y0 }, { ...r, y0: y1 }, { x0: r.x0, x1: x0, y0, y1 }, { x0: x1, x1: r.x1, y0, y1 }].filter(q => q.x1 - q.x0 > 1e-6 && q.y1 - q.y0 > 1e-6);
+    });
+  }
+  return bloques;
+}
+
+/** Personas que caben en la zona según su área y su densidad. Descuenta la pista de baile, pero no consola, torres ni otros equipos. */
+export function aforoEstimado(plano: ConPistas): number {
+  const area = bloquesSinPista(plano).reduce((suma, r) => suma + (r.x1 - r.x0) * (r.y1 - r.y0), 0);
   return Math.floor(area * densidadDePublico(plano) + 1e-6);
 }
 
@@ -1011,7 +1034,7 @@ export function leerPlano(contenido: string): Plano {
     let estructura: Elemento["estructura"];
     if (item.estructura !== undefined) {
       const dato = registro(item.estructura, `${campo}: el pórtico`);
-      const pieza = piezasPortico.find(nombre => nombre === dato.pieza);
+      const pieza = [...piezasPortico, ...piezasDeAtras].find(nombre => nombre === dato.pieza);
       if (tipo !== "truss" || !pieza) throw new Error(`${campo}: la pieza del pórtico no es válida.`);
       estructura = { id: texto(dato.id, `${campo}: el ID del pórtico`, 80), pieza };
     }

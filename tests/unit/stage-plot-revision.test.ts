@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { escenarios, planoDeEscenario } from "../../frontend/stage-plot-conjuntos.ts";
 import { elementoNuevo, planoNuevo, type Elemento, type Plano, type Tipo } from "../../frontend/stage-plot-modelo.ts";
-import { esHallazgoDeCanales, giroHacia, resumenRevision, revisarPlano } from "../../frontend/stage-plot-revision.ts";
+import { esDatoFaltante, esHallazgoDeCanales, giroHacia, resumenRevision, revisarPlano as revisarTodo } from "../../frontend/stage-plot-revision.ts";
 
+/** Errores del montaje, sin los datos por completar, que se prueban al final. */
+const revisarPlano = (plano: Plano) => revisarTodo(plano).filter(h => !esDatoFaltante(h));
 const controles = (plano: Plano) => revisarPlano(plano).map(h => h.control);
 const escenario = (id: string) => planoDeEscenario(escenarios.find(e => e.id === id)!);
 const buscar = (plano: Plano, etiqueta: string) => {
@@ -17,7 +19,7 @@ const poner = (plano: Plano, tipo: Tipo, x: number, y: number, extra: Partial<El
 };
 
 describe("revisión del plano: escenarios de la biblioteca", () => {
-  it.each(escenarios.map(e => [e.nombre, e.id]))("«%s» no da avisos", (_, id) => {
+  it.each(escenarios.map(e => [e.nombre, e.id]))("«%s» no tiene errores", (_, id) => {
     expect(revisarPlano(escenario(id))).toEqual([]);
   });
 
@@ -185,4 +187,41 @@ it("solo los avisos de canales llevan a los canales del equipo", () => {
   const hallazgos = revisarPlano(plano);
   expect(hallazgos.filter(esHallazgoDeCanales).map(h => h.control)).toEqual(["microfono-sin-canal"]);
   expect(hallazgos.length).toBeGreaterThan(1);
+});
+
+describe("revisión del plano: datos por completar", () => {
+  const faltantes = (plano: Plano) => revisarTodo(plano).filter(esDatoFaltante);
+  const nombres = (plano: Plano) => faltantes(plano).map(h => h.control);
+
+  it("un plano vacío no reclama nada", () => expect(revisarTodo(planoNuevo())).toEqual([]));
+
+  it("avisa caja de escenario, consumos y público, todos en gravedad baja", () => {
+    const plano = planoNuevo();
+    poner(plano, "voz", 5, 2, { entradas: [{ canal: 1, senal: "Voz" }] });
+    const monitor = poner(plano, "monitor", 5, 1, { giro: 180 });
+    expect(nombres(plano)).toEqual(["sin-caja-escenario", "consumo-sin-anotar", "sin-publico"]);
+    expect(faltantes(plano).every(h => h.gravedad === "baja")).toBe(true);
+    expect(faltantes(plano)[1].elementos).toEqual([monitor.id]);
+  });
+
+  it("cada aviso se va al completar su dato, y poner la caja sin conectarla no basta", () => {
+    const plano = planoNuevo();
+    const voz = poner(plano, "voz", 5, 2, { entradas: [{ canal: 7, senal: "Voz" }] });
+    const monitor = poner(plano, "monitor", 5, 1, { giro: 180 });
+    const caja = poner(plano, "caja", 1, 4);
+    plano.publico = 10;
+    monitor.vatios = 500;
+    expect(nombres(plano)).toEqual(["canales-sin-puerto"]);
+    expect(faltantes(plano)[0].mensaje).toContain("canal 7");
+    voz.entradas[0].patch = { cajaId: caja.id, puerto: 1 };
+    expect(nombres(plano)).toEqual([]);
+  });
+
+  it("no pide consumo a lo que no se enchufa y resume las listas largas", () => {
+    const plano = planoNuevo();
+    poner(plano, "atril", 2, 2);
+    expect(nombres(plano)).toEqual(["sin-publico"]);
+    for (let i = 0; i < 5; i++) poner(plano, "monitor", 1 + i * 2, 1, { etiqueta: `M${i + 1}` });
+    expect(faltantes(plano)[0].mensaje).toContain("5 equipos: «M1», «M2», «M3» y 2 más");
+  });
 });

@@ -1,4 +1,4 @@
-import { aforoEstimado, bloquesDeGente, bloquesPreferenciales, densidadDePublico, formaDePublico, formasConAncho, formasConLado, publicoALosLados, limitesEncuadre, limitesPlano, musicoVisible, rectangulosPublico, rectanguloAlrededor, tieneZonas, tipos, type AreaImpresion, type Elemento, type Plano } from "./stage-plot-modelo.ts";
+import { aforoEstimado, sePisa, sobreTablero, bloquesDeGente, bloquesPreferenciales, densidadDePublico, formaDePublico, formasConAncho, formasConLado, publicoALosLados, limitesEncuadre, limitesPlano, musicoVisible, rectangulosPublico, rectanguloAlrededor, tieneZonas, tipos, type AreaImpresion, type Elemento, type Plano } from "./stage-plot-modelo.ts";
 import { contiene, giroZ, type Vector } from "./stage-plot-espacio.ts";
 import { colorDePlano, fotoDeEquipo, fotoEnVista, orientables } from "./stage-plot-simbolos.ts";
 import { dibujarSimbolo, esEstructura, marcoDeMusico, minimoVisualPlanta, tamanoDeSimbolo } from "./stage-plot-planta.ts";
@@ -338,13 +338,15 @@ function zonasDelPlano(ctx: CanvasRenderingContext2D, vista: Vista, plano: Plano
 }
 
 /** Trama que distingue público de pie (puntos), sentado (sillas) y en mesas (círculos). Es un dibujo de textura, no una silla por persona. */
-function marcasDePublico(ctx: CanvasRenderingContext2D, vista: Vista, plano: Plano, exportado: boolean) {
+export function marcasDePublico(ctx: CanvasRenderingContext2D, vista: Vista, plano: Plano, exportado: boolean) {
   const tipo = plano.tipoPublico;
   if (!tipo) return;
   const { izquierda, escala } = vista, frente = vista.arriba + vista.alto, bloques = bloquesDeGente(plano);
   const area = bloques.reduce((suma, r) => suma + (r.x1 - r.x0) * (r.y1 - r.y0), 0) * escala * escala;
   // Con el público muy grande o muy cerca, la trama se abre para no dibujar miles de marcas.
   const paso = Math.max(tipo === "mesas" ? 30 : 15, escala / Math.sqrt(densidadDePublico(plano)) * (tipo === "mesas" ? 2 : 1), Math.sqrt(area / 5000));
+  // Nadie sobre la pista de baile: ninguna marca la pisa, ni con el borde.
+  const pistas = plano.elementos.filter(e => e.tipo === "pistaBaile"), holgura = (tipo === "mesas" ? 7 : 3) / escala;
   ctx.save();
   ctx.fillStyle = ctx.strokeStyle = exportado ? "#d9c29a" : "#574a33";
   ctx.lineWidth = 1;
@@ -354,6 +356,7 @@ function marcasDePublico(ctx: CanvasRenderingContext2D, vista: Vista, plano: Pla
     const columnas = Math.floor((x1 - x0) / paso), filas = Math.floor((y1 - y0) / paso);
     for (let i = 0; i < columnas; i++) for (let j = 0; j < filas; j++) {
       const x = x0 + (x1 - x0) * (i + 0.5) / columnas, y = y0 + (y1 - y0) * (j + 0.5) / filas;
+      if (pistas.some(p => sobreTablero(p, (x - izquierda) / escala, (frente - y) / escala, holgura))) continue;
       if (tipo === "sentado") ctx.rect(x - 2.5, y - 2, 5, 4);
       else { const radio = tipo === "mesas" ? 6 : 1.7; ctx.moveTo(x + radio, y); ctx.arc(x, y, radio, 0, Math.PI * 2); }
     }
@@ -923,7 +926,7 @@ export function dibujarPlano(ctx: CanvasRenderingContext2D, plano: Plano, ancho:
   const rotulosDeGrupo = marcosDeGrupos(ctx, vista, plano, marcas, ocupadas, exportado, ancho,
     { arriba: exportado && !hoja ? 87 : 4, abajo: alto - 4 });
   const elegido = marcas.find(({ elemento }) => elemento.id === seleccionado);
-  const capa = (marca: Marca) => (marca.elemento.tipo === "tarima" || marca.elemento.tipo === "alfombra" ? 0 : esEstructura(marca.elemento.tipo) ? 1 : 2);
+  const capa = (marca: Marca) => (marca.elemento.tipo === "tarima" || sePisa(marca.elemento.tipo) ? 0 : esEstructura(marca.elemento.tipo) ? 1 : 2);
   const enOrden = [...marcas].sort((a, b) => capa(a) - capa(b) || a.elemento.z - b.elemento.z);
   const dibujarMarca = (marca: Marca) => marcador(ctx, marca, !exportado && edicion?.seleccion.has(marca.elemento.id) === true,
     exportado, conFotos, hoja?.referencias.get(marca.elemento.id)?.equipo);

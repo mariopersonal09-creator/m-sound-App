@@ -6,7 +6,7 @@ import { analizarPlano } from "./banco3d-analisis.ts";
 import { altoColgado, colgadosDe, colgar, enEjesDe, medioAncho, medioTramo } from "./stage-plot-colgado.ts";
 import { aplicarPantalla, errorDePantalla, medidasPantalla, type PantallaLed } from "./stage-plot-modulos.ts";
 import { puntoGirado } from "./stage-plot-portico.ts";
-import { etiquetaElemento, limitesPlano, MAX_ELEMENTOS, tieneZonas, tipos, type Elemento, type Plano } from "./stage-plot-modelo.ts";
+import { sePisa, etiquetaElemento, limitesPlano, MAX_ELEMENTOS, tieneZonas, tipos, type Elemento, type Plano } from "./stage-plot-modelo.ts";
 
 export const esLuz = (e: Elemento) => tipos[e.tipo].grupo === "iluminacion";
 const nombre = (e: Elemento) => `«${e.etiqueta.trim() || etiquetaElemento(e)}»`;
@@ -39,7 +39,7 @@ export const textoDeLado = (lado: Lado) => ({ izquierda: "por la izquierda", der
 
 /** Con qué se cruza el equipo y por dónde se sale, en frases. Usa las piezas dibujadas, como la revisión del plano. */
 export function avisosDeSitio(plano: Plano, e: Elemento): string[] {
-  const cerca = plano.elementos.filter(o => o !== e && o.id !== e.id && o.tipo !== "alfombra" && o.tipo !== "micPinza" && porDondeChoca(e, o));
+  const cerca = plano.elementos.filter(o => o !== e && o.id !== e.id && e.tipo !== "pistaBaile" && !sePisa(o.tipo) && o.tipo !== "micPinza" && porDondeChoca(e, o));
   const { cruces } = analizarPlano({ ...plano, elementos: [e, ...cerca] });
   const choques = cerca.filter(o => cruces.some(c => (c.a === e.id && c.b === o.id) || (c.b === e.id && c.a === o.id))).map(o => {
     const { lado, metros } = porDondeChoca(e, o)!;

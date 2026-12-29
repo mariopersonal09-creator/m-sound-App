@@ -1,7 +1,7 @@
 import type { Punto2d } from "./stage-plot-camara-2d.ts";
 import { limitesMontaje } from "./stage-plot-equipo.ts";
 import { nombreDeGrupoLibre } from "./stage-plot-colocacion.ts";
-import { cimaDe, limitesPlano, MAX_ELEMENTOS, MAX_Z, pisoEn, recortarTexto, tipos, zDeApoyo, zSobreTarima, type Elemento, type Plano } from "./stage-plot-modelo.ts";
+import { cimaDe, limitesPlano, MAX_ELEMENTOS, MAX_Z, pisoEn, recortarTexto, tipos, zDeApoyo, zSobreTarima, type Elemento, type PiezaPortico, type Plano } from "./stage-plot-modelo.ts";
 import { colgadosDe, colgar, conColgados, soporteCercano, soporteDe } from "./stage-plot-colgado.ts";
 import { parejaDe, unirPareja } from "./stage-plot-pareja.ts";
 import { asentarPorticos, piezasDe, porticoDe, porticosDe } from "./stage-plot-portico.ts";
@@ -223,6 +223,8 @@ export function eliminarSeleccion(plano: Plano, ids: ReadonlySet<string>): Eleme
   return finales;
 }
 
+const enEspejo: Partial<Record<PiezaPortico, PiezaPortico>> = { torreIzquierda: "torreDerecha", torreDerecha: "torreIzquierda",
+  torreIzquierdaAtras: "torreDerechaAtras", torreDerechaAtras: "torreIzquierdaAtras", lateralIzquierdo: "lateralDerecho", lateralDerecho: "lateralIzquierdo" };
 /**
  * Copia un montaje al otro lado del eje del escenario, con ID nuevos. Lo que cuelga queda en la estructura copiada o, si solo
  * se copia el equipo, en la que haya enfrente. Cada line array sin pareja queda unido a su copia como el otro lado.
@@ -241,8 +243,11 @@ export function copiarEnEspejo(plano: Plano, equipos: Elemento[]): Elemento[] {
     copia.etiqueta = cambiarLado(equipo.etiqueta);
     if (copia.x < x0 - 1e-6 || copia.x > x1 + 1e-6) throw new Error("Al otro lado no hay espacio: amplía «Alrededor de la tarima».");
     // Visto en espejo, la torre izquierda es la derecha.
-    if (copia.estructura && copia.estructura.pieza !== "travesano")
-      copia.estructura = { ...copia.estructura, pieza: copia.estructura.pieza === "torreIzquierda" ? "torreDerecha" : "torreIzquierda" };
+    if (copia.estructura) {
+      copia.estructura = { ...copia.estructura, pieza: enEspejo[copia.estructura.pieza] ?? copia.estructura.pieza };
+      // Una viga lateral va siempre a 90° del frente del cubo; el espejo la dejaría a 270°.
+      if (copia.estructura.pieza.startsWith("lateral")) copia.giro = (copia.giro + 180) % 360;
+    }
     if (plano.elementos.some(e => e.tipo === copia.tipo && Math.hypot(e.x - copia.x, e.y - copia.y, e.z - copia.z) < 0.1))
       throw new Error(`Ya hay un equipo igual al otro lado de ${equipo.etiqueta.trim() || tipos[equipo.tipo].nombre}.`);
   });

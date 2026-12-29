@@ -3,7 +3,7 @@
 // Comprueba posiciones y espacio. No calcula cargas ni puntos de anclaje.
 
 import { altoDelMarco } from "./stage-plot-line-array.ts";
-import { porticoDe, puntoGirado } from "./stage-plot-portico.ts";
+import { porticoDe, puntoGirado, tramoLibre } from "./stage-plot-portico.ts";
 import { limitesPlano, MAX_Z, pisoEn, type Elemento, type Plano, type Tipo } from "./stage-plot-modelo.ts";
 
 const colgables = new Set<Tipo>(["lineArray", "beam", "wash", "parLed", "blinder", "luz", "barraLed", "led"]);
@@ -29,6 +29,9 @@ export function soporteDe(plano: Pick<Plano, "elementos">, e: Elemento): Element
   const soporte = e.colgadoDe ? plano.elementos.find(otro => otro.id === e.colgadoDe) : undefined;
   return soporte && esSoporte(soporte) ? soporte : undefined;
 }
+/** La estructura con la que se trabaja al elegir un equipo: ella misma, la viga de adelante si es una torre, o de la que cuelga. */
+export const soporteElegido = (plano: Pick<Plano, "elementos">, e: Elemento): Elemento | undefined =>
+  esSoporte(e) ? e : porticoDe(plano, e)?.travesano ?? soporteDe(plano, e);
 export const colgadosDe = (plano: Pick<Plano, "elementos">, soporte: Elemento): Elemento[] =>
   esSoporte(soporte) ? plano.elementos.filter(e => e.colgadoDe === soporte.id) : [];
 
@@ -40,7 +43,7 @@ export function enEjesDe(soporte: Pick<Elemento, "x" | "y" | "giro">, x: number,
 /** Mitad del largo donde se puede colgar: en un pórtico, solo entre las torres. */
 export function medioTramo(plano: Plano, soporte: Elemento): number {
   const portico = porticoDe(plano, soporte);
-  return soporte.ancho / 2 - (portico && portico.travesano === soporte ? portico.izquierda.ancho : 0);
+  return (portico ? tramoLibre(portico, soporte) : soporte.ancho) / 2;
 }
 
 /** Mitad de lo que ocupa el equipo a lo largo de la estructura. */

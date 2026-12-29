@@ -135,7 +135,7 @@ Posición y giro, dimensiones, grupo, con o sin músico, apariencia del músico,
 
 | Control | Qué hace | Vistas | Estado |
 |---|---|---|---|
-| Perspectiva 3D / Frente / Planta 2D | Cambia la vista | — | Observado |
+| 3D / Frente / Planta 2D | Cambia la vista | — | Observado |
 | ↶ ↷ | Deshacer y rehacer, hasta 60 pasos (no sobrevive a la recarga) | Todas | En código |
 | − + Encuadrar | Zoom y encuadre | Todas | Observado |
 | Seleccionar varios | Selección múltiple, alinear y distribuir | Planta 2D | En código |

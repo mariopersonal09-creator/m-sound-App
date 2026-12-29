@@ -44,7 +44,7 @@ describe("símbolos de la planta", () => {
   it.each([false, true])("traza símbolos distintos a la misma escala en cada paleta (tinta: %s)", impreso => {
     const especialidades = (Object.keys(tipos) as Tipo[]).filter(tipo =>
       ["viento", "percusionMenor", "soporte", "conexion", "microfono"].includes(familiaDe(tipo)));
-    expect(especialidades).toHaveLength(32);
+    expect(especialidades).toHaveLength(33);
     const trazos = especialidades.map(tipo => {
       const operaciones = registrarDibujo(tipo, impreso);
       expect(operaciones.filter(op => op[0] === "stroke").length).toBeGreaterThan(1);
@@ -57,7 +57,7 @@ describe("símbolos de la planta", () => {
   it.each([
     ["guitarra", "bajo"], ["pa", "sub", "monitor"], ["congas", "congasTres", "timbales", "bongo"],
     ["energia", "di", "caja"],
-    ["cajaVallenata", "redoblante", "tom", "tomPiso", "bombo", "tamborAlegre"],
+    ["cajaVallenata", "redoblante", "tom", "tomPiso", "bombo", "tamborAlegre", "djembe"],
     ["luz", "parLed", "beam", "wash", "blinder", "barraLed"], ["ampliGuitarra", "gabineteBajo", "cabezoteBajo"],
     ["platillo", "hiHat"], ["tarima", "alfombra"], ["bateria", "bateriaCompacta", "bateriaMalla"],
   ].map(tipos => [tipos as Tipo[]]))("usa geometrías distintas al dibujar %j al mismo tamaño", tipos => {

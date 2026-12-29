@@ -157,10 +157,10 @@ export const tiposEnIngles: Record<Tipo, string> = {
   micInalambrico: "Wireless handheld microphone", luz: "Light fixture", parLed: "LED PAR", beam: "Moving head Beam", wash: "Moving head Wash",
   blinder: "Four-lamp blinder", barraLed: "LED bar", bombo: "Kick drum", bomboAlto: "Kick drum with high stand", tom: "Rack tom",
   tomPiso: "Floor tom", redoblante: "Snare drum", redoblanteAlto: "Snare drum with high stand", timbalSolo: "Single timbale",
-  platillo: "Cymbal", hiHat: "Hi-hat", cajon: "Cajón", tamborAlegre: "Tambor alegre", toys: "Small percussion / toys",
+  platillo: "Cymbal", hiHat: "Hi-hat", cajon: "Cajón", tamborAlegre: "Tambor alegre", djembe: "Djembe with stand", cortinilla: "Bar chimes with stand", toys: "Small percussion / toys",
   cabezoteBajo: "Bass amp head", gabineteBajo: "Bass cabinet", ampliGuitarra: "Guitar amplifier", basePlatillo: "Cymbal stand",
   baseRedoblante: "Snare stand", soporteTom: "Rack tom mount", pataTom: "Floor tom leg", baseHiHat: "Hi-hat stand", pedalBombo: "Kick pedal",
-  sillaBateria: "Drum throne", alfombra: "Drum rug", pedalSustain: "Sustain pedal", baseTeclado: "Keyboard stand", baseGuitarra: "Guitar stand",
+  sillaBateria: "Drum throne", alfombra: "Drum rug", pistaBaile: "Dance floor", pedalSustain: "Sustain pedal", baseTeclado: "Keyboard stand", baseGuitarra: "Guitar stand",
   mesaPercusion: "Percussion table", atril: "Music stand", baseCongas: "Conga stand",
 };
 

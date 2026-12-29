@@ -1,12 +1,15 @@
-// Pórtico por medidas: dos torres y un travesaño que se comportan como una sola pieza.
-// Funciones puras, sin DOM. Las medidas no se guardan aparte: salen de las tres piezas, así no pueden contradecirlas.
+// Pórtico por medidas: dos torres y un travesaño que se comportan como una sola pieza. Con fondo es un cubo: dos pórticos
+// iguales, adelante y atrás, unidos arriba por dos vigas laterales (cuatro torres y marco de techo).
+// Funciones puras, sin DOM. Las medidas no se guardan aparte: salen de las piezas, así no pueden contradecirlas.
 // Comprueba posiciones y espacio. No calcula cargas, anclajes ni estabilidad.
 
 import { nombreDeGrupoLibre } from "./stage-plot-conjuntos.ts";
 import { uuid } from "./huella.ts";
-import { elementoNuevo, limitesPlano, MAX_ELEMENTOS, MAX_Z, piezasPortico, zDeApoyo, type Elemento, type PiezaPortico, type Plano } from "./stage-plot-modelo.ts";
+import { elementoNuevo, limitesPlano, MAX_ELEMENTOS, MAX_Z, piezasDeAtras, piezasPortico, zDeApoyo, type Elemento, type PiezaPortico, type Plano } from "./stage-plot-modelo.ts";
 
-const nombresDePieza: Record<PiezaPortico, string> = { torreIzquierda: "Torre izq.", torreDerecha: "Torre der.", travesano: "Travesaño" };
+const nombresDePieza: Record<PiezaPortico, string> = { torreIzquierda: "Torre izq.", torreDerecha: "Torre der.", travesano: "Travesaño",
+  torreIzquierdaAtras: "Torre atrás izq.", torreDerechaAtras: "Torre atrás der.", travesanoAtras: "Viga de atrás", lateralIzquierdo: "Viga lateral izq.", lateralDerecho: "Viga lateral der." };
+const nombresDeAdelante: Partial<Record<PiezaPortico, string>> = { torreIzquierda: "Torre adelante izq.", torreDerecha: "Torre adelante der.", travesano: "Viga de adelante" };
 
 export interface MedidasPortico {
   /** De borde a borde de las torres; el travesaño las cubre completas. */
@@ -19,14 +22,28 @@ export interface MedidasPortico {
   seccion: number;
   torreAncho: number;
   torreFondo: number;
+  /** Solo en un cubo: de la cara de adelante a la de atrás de las torres. */
+  fondoExterior?: number;
 }
 export interface PedidoPortico extends MedidasPortico { x: number; y: number; giro: number }
 export type CampoPortico = keyof PedidoPortico;
 export interface ErrorPortico { campo: CampoPortico; mensaje: string }
 
-export interface Portico { id: string; grupo: string; izquierda: Elemento; derecha: Elemento; travesano: Elemento }
+/** Marco de atrás y vigas laterales de un cubo. */
+export interface MarcoDeAtras { izquierda: Elemento; derecha: Elemento; travesano: Elemento; lateralIzquierdo: Elemento; lateralDerecho: Elemento }
+interface Piezas { izquierda: Elemento; derecha: Elemento; travesano: Elemento; atras?: MarcoDeAtras }
+export interface Portico extends Piezas { id: string; grupo: string }
+/** Todas las piezas, siempre en el mismo orden. */
+export const piezasDe = ({ izquierda, derecha, travesano, atras }: Piezas): Elemento[] =>
+  [izquierda, derecha, travesano, ...(atras ? [atras.izquierda, atras.derecha, atras.travesano, atras.lateralIzquierdo, atras.lateralDerecho] : [])];
+const torresDe = ({ izquierda, derecha, atras }: Piezas) => [izquierda, derecha, ...(atras ? [atras.izquierda, atras.derecha] : [])];
 
 export const medidasInicialesPortico: MedidasPortico = { anchoExterior: 5, alturaLibre: 3.5, profundidad: 0.3, seccion: 0.3, torreAncho: 0.3, torreFondo: 0.3 };
+/** Cubo que abraza la tarima: las torres quedan en sus esquinas. */
+export const medidasInicialesCubo = (plano: Pick<Plano, "ancho" | "fondo">): MedidasPortico => {
+  const lado = (largo: number) => Math.max(1.5, Math.min(12, Math.floor(largo * 2 + 1e-6) / 2));
+  return { ...medidasInicialesPortico, anchoExterior: lado(plano.ancho), fondoExterior: lado(plano.fondo), alturaLibre: 4 };
+};
 
 /** Rango de cada medida, en metros. Son límites del dibujo, no de un fabricante. */
 export const rangosPortico: Record<keyof MedidasPortico, readonly [number, number, string]> = {
@@ -36,6 +53,7 @@ export const rangosPortico: Record<keyof MedidasPortico, readonly [number, numbe
   seccion: [0.15, 1.5, "El alto de la sección"],
   torreAncho: [0.15, 1.5, "El ancho de la torre"],
   torreFondo: [0.15, 1.5, "El fondo de la torre"],
+  fondoExterior: [1, 40, "El fondo exterior"],
 };
 /** Paso mínimo entre las dos torres. */
 export const PASO_MINIMO = 0.5;
@@ -56,7 +74,9 @@ const separacionDeTorres = (p: MedidasPortico) => (p.anchoExterior - p.torreAnch
 export function errorDeMedidas(p: PedidoPortico): ErrorPortico | undefined {
   for (const campo of Object.keys(rangosPortico) as (keyof MedidasPortico)[]) {
     const [minimo, maximo, nombre] = rangosPortico[campo];
-    if (!Number.isFinite(p[campo]) || p[campo] < minimo || p[campo] > maximo)
+    const valor = p[campo];
+    if (campo === "fondoExterior" && valor === undefined) continue;
+    if (valor === undefined || !Number.isFinite(valor) || valor < minimo || valor > maximo)
       return { campo, mensaje: `${nombre} debe estar entre ${m(minimo)} y ${m(maximo)} m.` };
   }
   for (const [campo, nombre] of [["x", "La posición X"], ["y", "La posición Y"], ["giro", "El giro"]] as const)
@@ -66,6 +86,12 @@ export function errorDeMedidas(p: PedidoPortico): ErrorPortico | undefined {
     return { campo: "anchoExterior", mensaje: `Con torres de ${m(p.torreAncho)} m, el ancho exterior debe ser de al menos ${m(2 * p.torreAncho + PASO_MINIMO)} m.` };
   // El modelo de truss se dibuja de pie cuando es más alto que ancho; por debajo de esto dejaría de verse como torre.
   if (p.alturaLibre <= p.torreAncho) return { campo: "alturaLibre", mensaje: "La altura libre debe ser mayor que el ancho de la torre." };
+  if (p.fondoExterior !== undefined) {
+    // Las vigas laterales van entre las de adelante y las de atrás, y deben quedar tendidas.
+    const minimo = Math.max(2 * p.torreFondo + PASO_MINIMO, p.torreFondo + p.profundidad + Math.max(PASO_MINIMO, p.seccion));
+    if (p.fondoExterior < minimo - 1e-9) return { campo: "fondoExterior", mensaje: `Con estas torres y vigas, el fondo exterior debe ser de al menos ${m(minimo)} m.` };
+    if (p.alturaLibre <= p.torreFondo) return { campo: "alturaLibre", mensaje: "La altura libre debe ser mayor que el fondo de la torre." };
+  }
   if (p.seccion > p.anchoExterior) return { campo: "seccion", mensaje: "El alto de la sección no puede superar el ancho exterior." };
   return undefined;
 }
@@ -81,27 +107,35 @@ function nivelesBajoTorre(plano: Plano, torre: Elemento): number[] {
 const nivelDeTorre = (plano: Plano, torre: Elemento) => Math.max(...nivelesBajoTorre(plano, torre));
 const parejo = (niveles: number[]) => Math.max(...niveles) - Math.min(...niveles) < 1e-6;
 
-/** Las tres piezas en su sitio con la base en `base`, sobre los elementos que se entregan (conserva su ID, notas y demás). */
-function situar(p: PedidoPortico, base: number, { izquierda, derecha, travesano }: Pick<Portico, "izquierda" | "derecha" | "travesano">) {
+/** Las piezas en su sitio con la base en `base`, sobre los elementos que se entregan (conserva su ID, notas y demás). */
+function situar(p: PedidoPortico, base: number, { izquierda, derecha, travesano, atras }: Piezas): Piezas {
   const eje = { x: p.x, y: p.y, giro: p.giro }, d = separacionDeTorres(p), giro = p.giro;
-  const torre = (e: Elemento, lado: number): Elemento => {
-    const [x, y] = puntoGirado(eje, lado * d, 0);
+  // En un pórtico plano todo va sobre su eje; en un cubo, medio fondo hacia adelante y hacia atrás.
+  const f = atras && p.fondoExterior !== undefined ? (p.fondoExterior - p.torreFondo) / 2 : 0;
+  const torre = (e: Elemento, lado: number, dy: number): Elemento => {
+    const [x, y] = puntoGirado(eje, lado * d, dy);
     return { ...e, x: redondear(x), y: redondear(y), z: redondear(base), giro, ancho: p.torreAncho, fondo: p.torreFondo, alto: p.alturaLibre };
   };
+  const viga = (e: Elemento, dx: number, dy: number, ancho: number, cruzada = false): Elemento => {
+    const [x, y] = puntoGirado(eje, dx, dy);
+    return { ...e, x: redondear(x), y: redondear(y), z: redondear(base + p.alturaLibre), giro: cruzada ? vuelta(giro + 90) : giro, ancho: redondear(ancho), fondo: p.profundidad, alto: p.seccion };
+  };
+  const lateral = 2 * f - p.profundidad;
   return {
-    izquierda: torre(izquierda, -1), derecha: torre(derecha, 1),
-    travesano: { ...travesano, x: redondear(p.x), y: redondear(p.y), z: redondear(base + p.alturaLibre), giro,
-      ancho: p.anchoExterior, fondo: p.profundidad, alto: p.seccion } as Elemento,
+    izquierda: torre(izquierda, -1, -f), derecha: torre(derecha, 1, -f), travesano: viga(travesano, 0, -f, p.anchoExterior),
+    ...(atras ? { atras: { izquierda: torre(atras.izquierda, -1, f), derecha: torre(atras.derecha, 1, f), travesano: viga(atras.travesano, 0, f, p.anchoExterior),
+      lateralIzquierdo: viga(atras.lateralIzquierdo, -d, 0, lateral, true), lateralDerecho: viga(atras.lateralDerecho, d, 0, lateral, true) } } : {}),
   };
 }
 
 /** Error de sitio: una torre a medio apoyar, bases a distinto nivel, falta de espacio o exceso de altura. */
 export function errorDeSitio(plano: Plano, p: PedidoPortico, propias: ReadonlySet<string> = new Set()): ErrorPortico | undefined {
   const sinPropias = { ...plano, elementos: plano.elementos.filter(e => !propias.has(e.id)) };
-  const vacia = elementoNuevo("truss", 0, 0);
-  const piezas = situar(p, 0, { izquierda: vacia, derecha: vacia, travesano: vacia });
+  const vacia = elementoNuevo("truss", 0, 0), cubo = p.fondoExterior !== undefined, nombre = cubo ? "cubo" : "pórtico";
+  const piezas = situar(p, 0, { izquierda: vacia, derecha: vacia, travesano: vacia,
+    ...(cubo ? { atras: { izquierda: vacia, derecha: vacia, travesano: vacia, lateralIzquierdo: vacia, lateralDerecho: vacia } } : {}) });
   const { x0, x1, y0, y1 } = limitesPlano(plano);
-  const esquinas = Object.values(piezas).flatMap(e => [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => puntoGirado(e, i * e.ancho / 2, j * e.fondo / 2)));
+  const esquinas = piezasDe(piezas).flatMap(e => [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => puntoGirado(e, i * e.ancho / 2, j * e.fondo / 2)));
   const xs = esquinas.map(q => q[0]), ys = esquinas.map(q => q[1]);
   const sobra = ([[x0 - Math.min(...xs), "la izquierda", "x"], [Math.max(...xs) - x1, "la derecha", "x"], [y0 - Math.min(...ys), "el frente", "y"], [Math.max(...ys) - y1, "el fondo", "y"]] as const)
     .filter(([exceso]) => exceso > 1e-4);
@@ -109,44 +143,59 @@ export function errorDeSitio(plano: Plano, p: PedidoPortico, propias: ReadonlySe
     const partes = sobra.map(([exceso, lado]) => `${m(Math.max(0.01, exceso))} m por ${lado}`).join(" y ");
     const enX = Math.max(...xs) - Math.min(...xs) > x1 - x0 + 1e-4;
     return { campo: enX && sobra[0][2] === "x" ? "anchoExterior" : sobra[0][2],
-      mensaje: `Falta espacio: el pórtico se sale ${partes}. Muévelo, reduce el ancho o amplía «Alrededor de la tarima».` };
+      mensaje: `Falta espacio: el ${nombre} se sale ${partes}. Muévelo, reduce ${cubo ? "sus medidas" : "el ancho"} o amplía «Alrededor de la tarima».` };
   }
-  const niveles = [nivelesBajoTorre(sinPropias, piezas.izquierda), nivelesBajoTorre(sinPropias, piezas.derecha)];
-  for (const [i, nombre] of [[0, "izquierda"], [1, "derecha"]] as const) if (!parejo(niveles[i]))
-    return { campo: "x", mensaje: `La base de la torre ${nombre} queda parte en un nivel y parte en otro (${m(Math.max(...niveles[i]) - Math.min(...niveles[i]))} m de diferencia). Mueve el pórtico para que apoye completa.` };
-  const [a, b] = [niveles[0][0], niveles[1][0]];
-  if (Math.abs(a - b) > 1e-6) return { campo: "x",
-    mensaje: `Las torres quedan en pisos distintos: la izquierda en Z ${m(a)} m y la derecha en Z ${m(b)} m. Reubica el conjunto para que las dos apoyen al mismo nivel.` };
-  if (a + p.alturaLibre > MAX_Z) return { campo: "alturaLibre", mensaje: `El travesaño pasaría de la altura máxima del plano (${MAX_Z} m).` };
+  const niveles = torresDe(piezas).map(torre => nivelesBajoTorre(sinPropias, torre));
+  const nombres = cubo ? ["izquierda de adelante", "derecha de adelante", "izquierda de atrás", "derecha de atrás"] : ["izquierda", "derecha"];
+  for (const [i, cual] of nombres.entries()) if (!parejo(niveles[i]))
+    return { campo: "x", mensaje: `La base de la torre ${cual} queda parte en un nivel y parte en otro (${m(Math.max(...niveles[i]) - Math.min(...niveles[i]))} m de diferencia). Mueve el ${nombre}${cubo ? " o cambia sus medidas" : ""} para que apoye completa.` };
+  const a = niveles[0][0], otra = niveles.findIndex(n => Math.abs(n[0] - a) > 1e-6);
+  if (otra > 0) return { campo: "x",
+    mensaje: `Las torres quedan en pisos distintos: la ${nombres[0]} en Z ${m(a)} m y la ${nombres[otra]} en Z ${m(niveles[otra][0])} m. Reubica el conjunto para que ${cubo ? "todas" : "las dos"} apoyen al mismo nivel.` };
+  if (a + p.alturaLibre > MAX_Z) return { campo: "alturaLibre", mensaje: `${cubo ? "El techo" : "El travesaño"} pasaría de la altura máxima del plano (${MAX_Z} m).` };
   return undefined;
 }
 
 export const errorDePortico = (plano: Plano, p: PedidoPortico, propias?: ReadonlySet<string>) => errorDeMedidas(p) ?? errorDeSitio(plano, p, propias);
 
-/** Crea las tres piezas agrupadas, sin agregarlas al plano. Lanza el mensaje del error si el pedido no se puede armar. */
+/** Crea las piezas agrupadas (tres, u ocho si el pedido trae fondo), sin agregarlas al plano. Lanza el mensaje del error si el pedido no se puede armar. */
 export function crearPortico(plano: Plano, p: PedidoPortico): Elemento[] {
   const error = errorDePortico(plano, p);
   if (error) throw new Error(error.mensaje);
-  if (plano.elementos.length + 3 > MAX_ELEMENTOS) throw new Error(`El plano admite hasta ${MAX_ELEMENTOS} elementos.`);
-  const id = uuid(), grupo = nombreDeGrupoLibre(plano, "Pórtico");
-  const nueva = (pieza: PiezaPortico): Elemento => ({ ...elementoNuevo("truss", 0, 0), etiqueta: nombresDePieza[pieza], grupo, estructura: { id, pieza } });
-  const vacias = { izquierda: nueva("torreIzquierda"), derecha: nueva("torreDerecha"), travesano: nueva("travesano") };
+  const cubo = p.fondoExterior !== undefined;
+  if (plano.elementos.length + (cubo ? 8 : 3) > MAX_ELEMENTOS) throw new Error(`El plano admite hasta ${MAX_ELEMENTOS} elementos.`);
+  const id = uuid(), grupo = nombreDeGrupoLibre(plano, cubo ? "Cubo" : "Pórtico");
+  const nueva = (pieza: PiezaPortico): Elemento => ({ ...elementoNuevo("truss", 0, 0), etiqueta: (cubo && nombresDeAdelante[pieza]) || nombresDePieza[pieza], grupo, estructura: { id, pieza } });
+  const vacias: Piezas = { izquierda: nueva("torreIzquierda"), derecha: nueva("torreDerecha"), travesano: nueva("travesano"),
+    ...(cubo ? { atras: { izquierda: nueva("torreIzquierdaAtras"), derecha: nueva("torreDerechaAtras"), travesano: nueva("travesanoAtras"),
+      lateralIzquierdo: nueva("lateralIzquierdo"), lateralDerecho: nueva("lateralDerecho") } } : {}) };
   const base = nivelDeTorre(plano, situar(p, 0, vacias).izquierda);
-  const { izquierda, derecha, travesano } = situar({ ...p, giro: vuelta(p.giro) }, base, vacias);
-  return [izquierda, derecha, travesano];
+  return piezasDe(situar({ ...p, giro: vuelta(p.giro) }, base, vacias));
 }
 
-/** El pórtico al que pertenece la pieza, si sigue completo: una pieza de cada clase y las tres en el mismo grupo. */
+/** El pórtico al que pertenece la pieza, o el cubo, si sigue completo: una pieza de cada clase y todas en el mismo grupo. */
 export function porticoDe(plano: Pick<Plano, "elementos">, elemento: Elemento | undefined): Portico | undefined {
   const id = elemento?.estructura?.id;
   if (!id || !elemento.grupo) return undefined;
   const piezas = plano.elementos.filter(e => e.estructura?.id === id);
-  if (piezas.length !== 3 || piezas.some(e => e.grupo !== elemento.grupo)) return undefined;
+  const cubo = piezas.length === piezasPortico.length + piezasDeAtras.length;
+  if ((!cubo && piezas.length !== piezasPortico.length) || piezas.some(e => e.grupo !== elemento.grupo)) return undefined;
   const [izquierda, derecha, travesano] = piezasPortico.map(pieza => piezas.find(e => e.estructura!.pieza === pieza));
-  return izquierda && derecha && travesano ? { id, grupo: elemento.grupo, izquierda, derecha, travesano } : undefined;
+  if (!izquierda || !derecha || !travesano) return undefined;
+  const portico = { id, grupo: elemento.grupo, izquierda, derecha, travesano };
+  if (!cubo) return portico;
+  const [atrasIzquierda, atrasDerecha, atrasTravesano, lateralIzquierdo, lateralDerecho] = piezasDeAtras.map(pieza => piezas.find(e => e.estructura!.pieza === pieza));
+  return atrasIzquierda && atrasDerecha && atrasTravesano && lateralIzquierdo && lateralDerecho
+    ? { ...portico, atras: { izquierda: atrasIzquierda, derecha: atrasDerecha, travesano: atrasTravesano, lateralIzquierdo, lateralDerecho } } : undefined;
 }
 
-export const piezasDe = (p: Portico): Elemento[] => [p.izquierda, p.derecha, p.travesano];
+/** Largo de la viga que queda entre las torres, que es donde se puede colgar. */
+export function tramoLibre(portico: Portico, viga: Elemento): number {
+  const { atras, izquierda, travesano } = portico;
+  if (viga === travesano || viga === atras?.travesano) return viga.ancho - 2 * izquierda.ancho;
+  if (atras && (viga === atras.lateralIzquierdo || viga === atras.lateralDerecho)) return Math.min(viga.ancho, medidasDePortico(portico).fondoExterior! - 2 * izquierda.fondo);
+  return viga.ancho;
+}
 
 /** Pórticos completos del plano. */
 export function porticosDe(plano: Pick<Plano, "elementos">, entre: readonly Elemento[] = plano.elementos): Portico[] {
@@ -159,25 +208,30 @@ export function porticosDe(plano: Pick<Plano, "elementos">, entre: readonly Elem
   return [...vistos.values()];
 }
 
-export function medidasDePortico({ izquierda, travesano }: Portico): PedidoPortico {
-  return { anchoExterior: travesano.ancho, alturaLibre: izquierda.alto, profundidad: travesano.fondo, seccion: travesano.alto,
+export function medidasDePortico({ izquierda, travesano, atras }: Portico): PedidoPortico {
+  const medidas = { anchoExterior: travesano.ancho, alturaLibre: izquierda.alto, profundidad: travesano.fondo, seccion: travesano.alto,
     torreAncho: izquierda.ancho, torreFondo: izquierda.fondo, x: travesano.x, y: travesano.y, giro: travesano.giro };
+  if (!atras) return medidas;
+  const { x, y } = atras.travesano;
+  return { ...medidas, x: redondear((travesano.x + x) / 2), y: redondear((travesano.y + y) / 2),
+    fondoExterior: Math.round((Math.hypot(x - travesano.x, y - travesano.y) + izquierda.fondo) * 1e4) / 1e4 };
 }
 
 /** Falso si a alguna pieza la cambiaron por su cuenta y ya no arman el pórtico. */
 export function estaArmado(portico: Portico): boolean {
   const esperado = situar(medidasDePortico(portico), portico.izquierda.z, portico);
   const cerca = (a: number, b: number) => Math.abs(a - b) <= 0.002;
-  return (["izquierda", "derecha", "travesano"] as const).every(clave => {
-    const a = portico[clave], b = esperado[clave];
+  const piezas = piezasDe(portico);
+  return piezasDe(esperado).every((b, i) => {
+    const a = piezas[i];
     const giro = vuelta(a.giro - b.giro + 180) - 180;
     return (["x", "y", "z", "ancho", "fondo", "alto"] as const).every(eje => cerca(a[eje], b[eje])) && Math.abs(giro) < 0.01;
   });
 }
 
-/** Metros de diferencia entre los apoyos de las dos torres: con algo más que cero, una queda en el aire. */
+/** Metros de diferencia entre los apoyos de las torres: con algo más que cero, una queda en el aire. */
 export function desnivelDeTorres(plano: Plano, portico: Portico): number {
-  const niveles = [portico.izquierda, portico.derecha].flatMap(torre => nivelesBajoTorre(plano, torre));
+  const niveles = torresDe(portico).flatMap(torre => nivelesBajoTorre(plano, torre));
   return Math.max(...niveles) - Math.min(...niveles);
 }
 
@@ -193,11 +247,12 @@ export function editarPortico(plano: Plano, portico: Portico, cambios: Partial<P
   const sinPropias = { ...plano, elementos: plano.elementos.filter(e => !propias.has(e.id)) };
   const base = nivelDeTorre(sinPropias, situar(pedido, 0, portico).izquierda);
   const nuevas = situar({ ...pedido, giro: vuelta(pedido.giro) }, base, portico);
-  for (const clave of ["izquierda", "derecha", "travesano"] as const) Object.assign(portico[clave], nuevas[clave]);
+  const puestas = piezasDe(nuevas);
+  piezasDe(portico).forEach((pieza, i) => Object.assign(pieza, puestas[i]));
   return undefined;
 }
 
-/** Deja las tres piezas sueltas donde están: sin grupo y sin la relación de pórtico. */
+/** Deja las piezas sueltas donde están: sin grupo y sin la relación de pórtico. */
 export function separarPortico(plano: Plano, portico: Portico): Elemento[] {
   const ids = new Set(piezasDe(portico).map(e => e.id));
   return plano.elementos.map(e => {
@@ -208,14 +263,13 @@ export function separarPortico(plano: Plano, portico: Portico): Elemento[] {
 }
 
 /**
- * Deja los pórticos que toca el cambio con sus dos torres al nivel del apoyo más alto y el travesaño encima. Así ninguna pieza
+ * Deja los pórticos y cubos que toca el cambio con sus torres al nivel del apoyo más alto y el travesaño encima. Así ninguna pieza
  * queda enterrada ni se separa de las otras; si los apoyos quedan distintos, la revisión lo avisa.
  */
 export function asentarPorticos(plano: Plano, afectados: readonly Elemento[] = plano.elementos): void {
-  for (const { izquierda, derecha, travesano } of porticosDe(plano, afectados)) {
-    const nivel = Math.max(nivelDeTorre(plano, izquierda), nivelDeTorre(plano, derecha));
-    const base = nivel + izquierda.alto <= MAX_Z ? nivel : redondear(travesano.z - izquierda.alto);
-    izquierda.z = derecha.z = base;
-    travesano.z = redondear(base + izquierda.alto);
+  for (const portico of porticosDe(plano, afectados)) {
+    const torres = torresDe(portico), alto = portico.izquierda.alto, nivel = Math.max(...torres.map(torre => nivelDeTorre(plano, torre)));
+    const base = nivel + alto <= MAX_Z ? nivel : redondear(portico.travesano.z - alto);
+    for (const pieza of piezasDe(portico)) pieza.z = torres.includes(pieza) ? base : redondear(base + alto);
   }
 }

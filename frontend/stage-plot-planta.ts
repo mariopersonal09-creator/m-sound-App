@@ -13,7 +13,7 @@ export type Familia =
 const familias: Partial<Record<Tipo, Familia>> = {
   bateria: "bateria", bateriaCompacta: "bateria", bateriaMalla: "bateria",
   bombo: "tambor", bomboAlto: "tambor", tom: "tambor", tomPiso: "tambor", redoblante: "tambor", redoblanteAlto: "tambor",
-  timbalSolo: "tambor", tamborAlegre: "tambor", cajaVallenata: "tambor",
+  timbalSolo: "tambor", tamborAlegre: "tambor", djembe: "tambor", cajaVallenata: "tambor",
   congas: "tambores", congasTres: "tambores", timbales: "tambores", bongo: "tambores",
   platillo: "platillo", hiHat: "platillo", cajon: "cajon",
   guitarra: "guitarra", bajo: "guitarra", teclado: "teclado",
@@ -21,10 +21,10 @@ const familias: Partial<Record<Tipo, Familia>> = {
   voz: "microfono", micInstrumento: "microfono", micJirafaCorta: "microfono", micAereo: "microfono", micPinza: "microfono", micInalambrico: "microfono",
   ampliGuitarra: "amplificador", gabineteBajo: "amplificador", cabezoteBajo: "amplificador",
   luz: "luz", parLed: "luz", beam: "luz", wash: "luz", blinder: "barraLuz", barraLed: "barraLuz",
-  tarima: "tarima", alfombra: "tarima", led: "pantalla", truss: "truss", energia: "energia", acordeon: "acordeon",
+  tarima: "tarima", alfombra: "tarima", pistaBaile: "tarima", led: "pantalla", truss: "truss", energia: "energia", acordeon: "acordeon",
   violin: "guitarra", viola: "guitarra", violonchelo: "guitarra", contrabajo: "guitarra", guitarraClasica: "guitarra", clarinete: "viento", flauta: "viento",
   trompeta: "viento", trombon: "viento", saxofon: "viento", saxofonista: "musico",
-  campana: "percusionMenor", guacharaca: "percusionMenor", toys: "percusionMenor", percusion: "percusionMenor", pad: "percusionMenor",
+  campana: "percusionMenor", guacharaca: "percusionMenor", toys: "percusionMenor", cortinilla: "percusionMenor", percusion: "percusionMenor", pad: "percusionMenor",
   basePlatillo: "soporte", baseRedoblante: "soporte", soporteTom: "soporte", pataTom: "soporte", baseHiHat: "soporte",
   pedalBombo: "soporte", sillaBateria: "soporte", pedalSustain: "soporte", baseTeclado: "soporte", baseGuitarra: "soporte",
   mesaPercusion: "soporte", atril: "soporte", baseCongas: "soporte", di: "conexion", caja: "conexion", inEar: "conexion",
@@ -220,6 +220,19 @@ export function dibujarSimbolo(ctx: CanvasRenderingContext2D, elemento: Elemento
         else segmento(-.67, -.60, -.90, -.90);
         break;
       }
+      if (tipo === "djembe") {
+        // Patas de la base y parche de cuero con la cuerda en zigzag alrededor.
+        for (const [x, y] of [[-.68, -.68], [.68, -.68], [.68, .68], [-.68, .68]]) { raya(0, 0, r * x, r * y); circulo(r * x, r * y, r * .09, fondo); }
+        disco(0, 0, .80, "#8a4b2c");
+        disco(0, 0, .60, "#ead9b8");
+        ctx.strokeStyle = "#e0d6c0";
+        for (let i = 0; i < 24; i++) {
+          const punto = (k: number) => [Math.cos(k * Math.PI / 12) * r * (k % 2 ? .77 : .64), Math.sin(k * Math.PI / 12) * r * (k % 2 ? .77 : .64)] as const;
+          raya(...punto(i), ...punto(i + 1));
+        }
+        ctx.strokeStyle = color;
+        break;
+      }
       const dePiso = tipo === "tomPiso";
       if (dePiso) {
         for (const [x, y] of [[-.99, .48], [.99, .48], [0, -.99]]) {
@@ -356,6 +369,14 @@ export function dibujarSimbolo(ctx: CanvasRenderingContext2D, elemento: Elemento
     }
     case "tarima": {
       ctx.strokeStyle = impreso ? "#8f989a" : "#46525a";
+      if (elemento.tipo === "pistaBaile") {
+        // Damero de módulos de cerca de 1 m.
+        caja(-w, -h, ancho, alto, 1, impreso ? "#e9dfd2" : "#8a5c3640");
+        const nx = Math.max(1, Math.min(30, Math.round(elemento.ancho))), ny = Math.max(1, Math.min(30, Math.round(elemento.fondo)));
+        ctx.fillStyle = impreso ? "#d3c1aa" : "#a9794a66";
+        for (let j = 0; j < ny; j++) for (let i = j % 2; i < nx; i += 2) ctx.fillRect(-w + ancho * i / nx, -h + alto * j / ny, ancho / nx, alto / ny);
+        break;
+      }
       const alfombra = elemento.tipo === "alfombra";
       if (alfombra) ctx.setLineDash([4, 3]);
       caja(-w, -h, ancho, alto, 3, impreso ? "#c3c6c51e" : "#707d8416");
@@ -437,6 +458,12 @@ export function dibujarSimbolo(ctx: CanvasRenderingContext2D, elemento: Elemento
         case "campana":
           silueta([[-0.28, -0.71], [0.28, -0.71], [0.78, 0.72], [-0.78, 0.72]]);
           segmento(-0.6, 0.37, 0.6, 0.37); segmento(-0.16, -0.75, 0.16, -0.91);
+          break;
+        case "cortinilla":
+          // Barra con campanillas de mayor a menor, como se reconoce de frente.
+          segmento(0, -.93, 0, -.62);
+          for (let i = 0; i < 12; i++) segmento(-.86 + i * .156, -.42, -.86 + i * .156, .88 - i * .092);
+          bloque(-.97, -.70, 1.94, .32, "#8a4b2c");
           break;
         case "toys":
           for (const x of [-0.43, 0.43]) {

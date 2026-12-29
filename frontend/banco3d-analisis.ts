@@ -7,7 +7,7 @@ import { limitesPiezas } from "./stage-plot-poses.ts";
 import { cargaVertical, cargaInstrumento, equilibrio, type Traccion } from "./stage-plot-equilibrio.ts";
 import { contiene, giroZ, escalar, producto, restar as resta, sumar, type Vector } from "./stage-plot-espacio.ts";
 import { centroide, encoger, seCruzan } from "./stage-plot-cruces.ts";
-import { limitesPlano, pisoEn, sobreTablero, tieneZonas, tipos, type Elemento, type Plano } from "./stage-plot-modelo.ts";
+import { sePisa, limitesPlano, pisoEn, sobreTablero, tieneZonas, tipos, type Elemento, type Plano } from "./stage-plot-modelo.ts";
 
 /** Holgura de cruce: un roce de menos de 3 mm no cuenta como que una pieza atraviesa a otra. */
 export const TOLERANCIA_CRUCE = 0.003;
@@ -255,7 +255,7 @@ export function analizarPlano(plano: Plano, musicos = plano.mostrarMusicos ?? tr
         // Apoyado en el piso de afuera, pero con parte del cuerpo dentro del bloque de la tarima.
         if (entra > 0.01) informe.avisos.push({ elemento: e.id, nombre, choque: entra, texto: `se mete ${Math.round(entra * 100)} cm en la tarima`, lugar: [e.x, e.y, 0] });
       } else if (fuera > 0.01) informe.avisos.push({ elemento: e.id, nombre, exceso: fuera, borde, texto: `sale de la ${borde} ${Math.round(fuera * 100)} cm`, lugar: [e.x, e.y, 0] });
-      if (e.z > piso && e.tipo !== "tarima" && e.tipo !== "alfombra") {
+      if (e.z > piso && e.tipo !== "tarima" && !sePisa(e.tipo)) {
         const nivel = tarimas.filter(t => Math.abs(t.z + t.alto - e.z) < 1e-6);
         if (nivel.some(t => sobreTablero(t, e.x, e.y))) {
           // Comprobar solo la base, admitiendo apoyos repartidos entre módulos contiguos.

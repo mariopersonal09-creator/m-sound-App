@@ -22,14 +22,14 @@ export interface PiezaConjunto {
 
 type Ropa = readonly [camisa: string, pantalon: string];
 /** Un color por músico. Todos contrastan al menos 2 a 1 con el fondo y la tarima del visor, y se apartan del color de su instrumento. */
-const ropa = {
+export const ropa = {
   crema: ["#d3c6a6", "#8597ad"], arena: ["#ada189", "#8395ad"], salvia: ["#9ea98a", "#aa9b7e"], celeste: ["#86a5ba", "#aa9b7e"],
   blanco: ["#e6e2d8", "#969ea9"], guayaba: ["#e6e2d8", "#aa9b7e"], lila: ["#a894b6", "#959da7"], turquesa: ["#7faea6", "#b8aa8c"],
   coral: ["#bb7a66", "#959da7"], rosa: ["#a98a8c", "#8395ad"], ladrillo: ["#a65a4c", "#959da7"], cielo: ["#b3c1ca", "#929cab"], marfil: ["#e4dcc8", "#8395ad"],
   indigo: ["#5f78a8", "#ece4d0"], aguamarina: ["#a9d3cb", "#b8aa8c"], olivo: ["#9ea98a", "#c4b696"],
 } as const satisfies Record<string, Ropa>;
 
-const personas = {
+export const personas = {
   cantante: { piel: "trigueña", cabello: "ondulado", colorCabello: "castaño", rostro: "cuadrado", barba: "barba corta", corte: "chaleco", zapatos: "#5b3a24" },
   cantanteVallenato: { piel: "trigueña", cabello: "corto", colorCabello: "negro", rostro: "cuadrado", ojos: "rasgados", gorro: "sombrero vueltiao", corte: "guayabera", zapatos: "#5b3a24" },
   cantante2: { silueta: "mujer", piel: "morena", cabello: "rizos definidos", colorCabello: "castaño", rostro: "ovalado", labios: "gruesos", nariz: "fina", prenda: "vestido", tela: "flores", zapatos: "#efe9dc" },

@@ -69,6 +69,23 @@ describe("capas y backline real", () => {
     expect(abierto.elementos).toHaveLength(2);
   });
 
+  it.each([
+    ["elder", 27], ["charanga", 13],
+  ] as const)("completa el rider %s al colocar sus equipos y conserva cada uno al reabrir el plano", (rider, total) => {
+    const equipos = listasBackline[rider].equipos;
+    expect(new Set(equipos.map(e => e.nombre)).size).toBe(equipos.length);
+    expect(equipos.reduce((suma, e) => suma + e.cantidad, 0)).toBe(total);
+    const incluidos = new Set(equipos.flatMap(e => (e.incluye ?? []).map(([nombre]) => nombre)));
+    for (const nombre of incluidos) expect(equipos.some(e => e.nombre === nombre)).toBe(true);
+    const plano = { ...planoNuevo(), rider };
+    plano.elementos = equipos.filter(e => !incluidos.has(e.nombre))
+      .flatMap(e => Array.from({ length: e.cantidad }, () => elementoBackline(rider, e, 3, 3)));
+    const abierto = leerPlano(JSON.stringify(plano));
+    expect(abierto).toEqual(plano);
+    for (const e of abierto.elementos) expect(equipo(e).length).toBeGreaterThan(0);
+    for (const e of inventarioRider(abierto)!.equipos) expect([e.nombre, e.colocados]).toEqual([e.nombre, e.rider]);
+  });
+
   it("mueve y gira en bloque las congas y su soporte, conservando la altura independiente del apoyo", () => {
     const referencia = listasBackline.country.equipos.find(e => e.modelo === "lp290b")!;
     const congas = elementoBackline("country", referencia, 0, 0);

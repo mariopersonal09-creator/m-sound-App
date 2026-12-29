@@ -3,6 +3,7 @@ import type { Pieza } from "./stage-plot-equipo.ts";
 import { cruz, escalar, giroZ, producto, restar, sumar, unidad, type Camara, type Lente, type Pantalla, type Vector } from "./stage-plot-espacio.ts";
 import { ACABADO, Constructor, construirMalla, type Malla } from "./stage-plot-gl-malla.ts";
 import { CELDAS, nivelPara, pixelEn, simplificar, type Nivel } from "./stage-plot-gl-niveles.ts";
+import { pegadaALaCamara } from "./stage-plot-gente.ts";
 import * as S from "./stage-plot-gl-shaders.ts";
 import { PANTALLA, PANTALLA_ENCENDIDA, type Impreso } from "./stage-plot-gl-texturas.ts";
 import type { Elemento, Plano } from "./stage-plot-modelo.ts";
@@ -32,6 +33,8 @@ export interface MontajeGl {
   porPartes?: boolean;
   /** Con la cámara en movimiento basta menos resolución; al soltar se redibuja completa. */
   movimiento?: boolean;
+  /** Gente en la zona de público, en coordenadas del escenario. No se selecciona ni entra en el mapa de sombras. */
+  gente?: readonly Malla[];
 }
 
 interface EnGpu { vao: WebGLVertexArrayObject; buferes: WebGLBuffer[]; malla: Malla; uso: number; niveles: { vao: WebGLVertexArrayObject; nivel: Nivel }[] }
@@ -76,6 +79,7 @@ class Motor {
   private vacia: WebGLTexture;
   private nada: WebGLVertexArrayObject;
   private escenario?: { clave: string; gpu: EnGpu };
+  private gente?: { mallas: readonly Malla[]; gpus: EnGpu[] };
   private sombras?: { clave: string; fbo: WebGLFramebuffer; textura: WebGLTexture; matriz: Float32Array; texel: number };
   private cono: { vao: WebGLVertexArrayObject; cuenta: number };
   private cuadro: WebGLVertexArrayObject;
@@ -301,6 +305,18 @@ class Motor {
     return gpu;
   }
 
+  /** La gente se sube una vez y se suelta cuando cambia el reparto. */
+  private mallasGente(mallas: readonly Malla[]): readonly EnGpu[] {
+    if (this.gente?.mallas !== mallas) {
+      for (const g of this.gente?.gpus ?? []) if (this.vivas.has(g)) this.soltar(g);
+      this.gente = undefined;
+      if (mallas.length) this.gente = { mallas, gpus: mallas.map(m => this.subir(m)) };
+    }
+    const gpus = this.gente?.gpus ?? [];
+    for (const g of gpus) g.uso = this.turno;
+    return gpus;
+  }
+
   private prepararSombras(m: MontajeGl, lista: { gpu: EnGpu; modelo: number[] }[], min: Vector, max: Vector) {
     const { gl } = this, clave = m.clave + "|" + m.detalle + "|" + lista.length;
     if (this.sombras?.clave === clave) return this.sombras;
@@ -387,9 +403,18 @@ class Motor {
     if (!lista.length) return;
     const nivel = m.plano ? -m.plano.alturaEscenario : 0;
     const sombras = this.prepararSombras(m, lista, min, max);
+    // La gente entra después de las sombras: así el mapa conserva toda su finura en el escenario.
+    const a0: Vector = [...min], b0: Vector = [...max];
+    if (m.gente) for (const gpu of this.mallasGente(m.gente)) {
+      const { min: a, max: b } = gpu.malla, esquinas: Vector[] = [];
+      for (const x of [a[0], b[0]]) for (const y of [a[1], b[1]]) for (const z of [a[2], b[2]]) esquinas.push([x, y, z]);
+      if (pegadaALaCamara(lente.origen, a, b) || pixelEn(lente, esquinas, ancho, alto) === undefined) continue;
+      lista.push({ gpu, modelo: [0, 0, 0, 0], nivel: 0 });
+      esquinas.forEach(p => { for (let k = 0; k < 3; k++) { a0[k] = Math.min(a0[k], p[k]); b0[k] = Math.max(b0[k], p[k]); } });
+    }
 
     // Profundidad ajustada a la escena, para no perder precisión en los detalles.
-    const centro = escalar(sumar(min, max), .5), radio = Math.hypot(...restar(max, min)) / 2, margen = m.plano ? 9 : .5;
+    const centro = escalar(sumar(a0, b0), .5), radio = Math.hypot(...restar(b0, a0)) / 2, margen = m.plano ? 9 : .5;
     const hasta = producto(restar(lente.origen, centro), lente.atras);
     const cerca = Math.max(lente.distancia ? -1e3 : .05, hasta - radio - (m.plano ? 1 : .2)), lejos = hasta + radio + margen * 2;
     const camara = { u_ojo: lente.origen, u_derecha: lente.derecha, u_arriba: lente.arriba, u_atras: lente.atras,

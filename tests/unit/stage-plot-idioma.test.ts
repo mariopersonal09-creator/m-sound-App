@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { doc, etiquetaDocumento, nombreEnListaDeCanales, pantalla, tipoDeSalida, tiposEnIngles, traducirNombre, usarIdioma } from "../../frontend/stage-plot-idioma.ts";
+import { elementoBackline, listasBackline } from "../../frontend/stage-plot-backline.ts";
+import { rotuloDeEquipoEnPlanta } from "../../frontend/stage-plot-lienzo.ts";
 import { elementoNuevo, gruposEquipo, tipos, type Tipo } from "../../frontend/stage-plot-modelo.ts";
 
 afterEach(() => usarIdioma("es"));
@@ -15,6 +17,9 @@ describe("idioma del documento", () => {
     const voz = { ...elementoNuevo("voz", 1, 1), etiqueta: "Voz principal", referencia: "pipe/Shure SM58" };
     expect(nombreEnListaDeCanales(voz, "en")).toBe("Voz principal · Shure SM58");
     expect(nombreEnListaDeCanales(elementoNuevo("teclado", 1, 1), "es")).toBe("Teclado");
+    const cortinilla = elementoBackline("elder", listasBackline.elder.equipos.find(e => e.tipo === "cortinilla")!, 1, 1);
+    expect(rotuloDeEquipoEnPlanta(cortinilla).nombre).toBe("Cortinilla con base");
+    expect(nombreEnListaDeCanales(cortinilla, "en")).toBe("Bar chimes with stand");
   });
 
   it("en español los textos del documento son los de siempre", () => {
