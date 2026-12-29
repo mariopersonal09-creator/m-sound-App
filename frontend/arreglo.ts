@@ -2,6 +2,7 @@
 // (compartido/servicios/arreglo.ts) y dibuja lo que responde. Ningún cálculo vive aquí.
 // La interfaz muestra grados; el backend devuelve radianes.
 
+import "./version-nueva.ts";
 import type { Excitacion } from "../.contrato/compartido/core/bandas";
 import type { Corte, Perfil } from "../.contrato/compartido/core/corte";
 import type { ModoSuma } from "../.contrato/compartido/core/interferencia";

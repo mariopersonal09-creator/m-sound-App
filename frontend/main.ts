@@ -1,4 +1,5 @@
 // La interfaz usa las calculadoras compartidas y presenta los resultados en ms y grados.
+import "./version-nueva.ts";
 import type { Procedencia } from "../.contrato/compartido/core/resultado";
 import { NOMBRE_ESCALA, NOMBRE_ORIGEN } from "../compartido/etiquetas.ts";
 import { iniciarMapa } from "./mapa_vista.ts";

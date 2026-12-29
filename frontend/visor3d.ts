@@ -2,6 +2,7 @@
 // que calcula niveles, posiciones, prismas, celdas y colores, y dibuja eso en canvas 2D con la
 // cámara de frontend/camara3d.ts. Esta página NO calcula: solo pone la cámara y dibuja.
 
+import "./version-nueva.ts";
 import type { Punto3D } from "../.contrato/compartido/core/geometria";
 import type { Procedencia } from "../.contrato/compartido/core/resultado";
 import type { EscenaVisor, NombreVariante, Visor } from "../.contrato/compartido/core/visor3d_escena";

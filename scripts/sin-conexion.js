@@ -3,7 +3,8 @@ const prefijo = "msound-web-";
 const nombre = prefijo + version;
 
 self.addEventListener("install", evento => {
-  evento.waitUntil(caches.open(nombre).then(cache => cache.addAll(rutas)));
+  // «reload» evita guardar en la versión nueva archivos viejos que el navegador tenga a mano.
+  evento.waitUntil(caches.open(nombre).then(cache => cache.addAll(rutas.map(ruta => new Request(ruta, { cache: "reload" })))));
 });
 
 self.addEventListener("activate", evento => {
@@ -13,6 +14,11 @@ self.addEventListener("activate", evento => {
     }
     await self.clients.claim();
   })());
+});
+
+// La página lo pide cuando la persona pulsa «Actualizar» (frontend/version-nueva.ts).
+self.addEventListener("message", evento => {
+  if (evento.data?.tipo === "activar") evento.waitUntil(self.skipWaiting());
 });
 
 const recursos = new Set(rutas);

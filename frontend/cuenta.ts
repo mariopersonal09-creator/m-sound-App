@@ -1,5 +1,6 @@
 // Página Mi cuenta: sesión, planos y escenarios guardados en el backend.
 
+import "./version-nueva.ts";
 import * as api from "./api.ts";
 import type { MetaDocumento, TipoDocumento } from "./api.ts";
 

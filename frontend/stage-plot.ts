@@ -1,3 +1,4 @@
+import "./version-nueva.ts";
 import { uuid } from "./huella.ts";
 import {
   CLAVE_PLANO, sePisa, MAX_CANAL, MAX_ELEMENTOS, MAX_ENTRADAS, MAX_FOTO, MAX_SALIDAS, MAX_Z, PASO_REJILLA, capaVisible, cabeEnPlano, coordenada, elementoNuevo, limitesPlano, pisoEn,

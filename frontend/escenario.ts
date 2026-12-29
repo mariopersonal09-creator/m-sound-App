@@ -2,6 +2,7 @@
 // cifras A/B con el núcleo y lo guarda. No calcula nada por su cuenta: todo pasa por
 // core/escenario.ts y core/escenario_motor.ts, que tienen pruebas.
 
+import "./version-nueva.ts";
 import { NOMBRE_EXCITACION } from "../compartido/core/bandas.ts";
 import { escribirEscenario, leerEscenario, type Escenario } from "../compartido/core/escenario.ts";
 import {

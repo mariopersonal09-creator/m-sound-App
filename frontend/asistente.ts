@@ -1,6 +1,7 @@
 // Página del asistente (Etapa 5B). Solo muestra: entender la pregunta, ejecutar la orden,
 // analizar, redactar y verificar los hace el backend (compartido/servicios/asistente.ts). Sin IA.
 
+import "./version-nueva.ts";
 import type { Analisis } from "../.contrato/compartido/core/asistente_analisis";
 import type { LlegadaFila, Orden, RespuestaAsistente } from "../.contrato/compartido/core/asistente_orden";
 import type { Escenario } from "../.contrato/compartido/core/escenario";

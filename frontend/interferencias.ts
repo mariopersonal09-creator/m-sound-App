@@ -2,6 +2,7 @@
 // (compartido/servicios/interferencias.ts) y dibuja lo que responde. Ningún cálculo vive aquí.
 // La interfaz muestra ms y grados; el backend devuelve s y rad.
 
+import "./version-nueva.ts";
 import type { Excitacion } from "../.contrato/compartido/core/bandas";
 import type { ModoSuma } from "../.contrato/compartido/core/interferencia";
 import type { Procedencia } from "../.contrato/compartido/core/resultado";

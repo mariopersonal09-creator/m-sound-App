@@ -1,4 +1,6 @@
 // Inicio: guarda la aplicación en el navegador para abrirla sin conexión y avisa del resultado.
+import "./version-nueva.ts";
+
 async function prepararInicioLocal(): Promise<void> {
   const estado = document.getElementById("estado-local")!;
   if (location.protocol === "file:") {
@@ -25,5 +27,3 @@ async function prepararInicioLocal(): Promise<void> {
 }
 // El inicio no consulta la sesión: las herramientas funcionan sin cuenta, que solo sirve para guardar en el servidor.
 void prepararInicioLocal();
-
-export {};

@@ -1,6 +1,7 @@
 // Página de medición (Etapa 6). Graba (o simula) tomas, las procesa con core/captura.ts, arma la
 // sesión con core/medicion.ts y compara con un escenario. No calcula nada por su cuenta.
 
+import "./version-nueva.ts";
 import { makeSweep, sweepBand } from "../compartido/core/barrido.ts";
 import { nivelDbfs, procesarToma, type TomaProcesada } from "../compartido/core/captura.ts";
 import { leerEscenario, type Escenario, type FuentePuntualEscenario } from "../compartido/core/escenario.ts";
