@@ -3,8 +3,8 @@ const prefijo = "msound-web-";
 const nombre = prefijo + version;
 
 self.addEventListener("install", evento => {
-  // «reload» evita guardar en la versión nueva archivos viejos que el navegador tenga a mano.
-  evento.waitUntil(caches.open(nombre).then(cache => cache.addAll(rutas.map(ruta => new Request(ruta, { cache: "reload" })))));
+  // «no-cache» pregunta al servidor por cada archivo: no entra ninguno viejo y no se baja otra vez lo que no cambió.
+  evento.waitUntil(caches.open(nombre).then(cache => cache.addAll(rutas.map(ruta => new Request(ruta, { cache: "no-cache" })))));
 });
 
 self.addEventListener("activate", evento => {

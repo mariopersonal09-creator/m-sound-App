@@ -2,8 +2,10 @@
 // bloquean los módulos JavaScript cuando la página se abre con doble clic (file://).
 
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { readFile } from "node:fs/promises";
+import { readFile, stat } from "node:fs/promises";
 import { extname, resolve, sep } from "node:path";
+import { promisify } from "node:util";
+import { brotliCompress, constants, gzip } from "node:zlib";
 import { CABECERAS_SEGURIDAD } from "./http.ts";
 
 const TIPOS: Record<string, string> = {
@@ -21,6 +23,21 @@ const TIPOS: Record<string, string> = {
   ".wav": "audio/wav",
   ".woff2": "font/woff2",
 };
+
+/** Texto que vale la pena comprimir. Las fotos, las letras y los modelos (.bin) ya vienen comprimidos. */
+const COMPRIMIBLES = new Set([".html", ".js", ".css", ".webmanifest", ".svg", ".json"]);
+const comprimir = {
+  br: (datos: Buffer) => promisify(brotliCompress)(datos, { params: { [constants.BROTLI_PARAM_QUALITY]: 5 } }),
+  gzip: (datos: Buffer) => promisify(gzip)(datos),
+};
+/** Cada texto se comprime una vez por versión del archivo. */
+const comprimidos = new Map<string, { marca: string; datos: Buffer }>();
+
+/** La mejor compresión que acepta el navegador; `q=0` significa que no la quiere. */
+function codificacion(cabecera: string | string[] | undefined): keyof typeof comprimir | undefined {
+  const acepta = new Set(String(cabecera ?? "").toLowerCase().split(",").filter(parte => !/;\s*q=0(\.0*)?\s*$/.test(parte)).map(parte => parte.split(";")[0].trim()));
+  return acepta.has("br") ? "br" : acepta.has("gzip") ? "gzip" : undefined;
+}
 
 /** Archivos de la carpeta que no son parte de la interfaz publicada. */
 const OCULTOS = new Set([".ts", ".md", ".map"]);
@@ -45,12 +62,26 @@ export async function servirEstatico(raiz: string, req: IncomingMessage, res: Se
   if (!archivo.startsWith(base + sep) || ruta.includes("\0") || OCULTOS.has(extname(archivo))) return texto(404, "No encontrado");
 
   try {
-    const contenido = await readFile(archivo);
+    const { mtimeMs, size } = await stat(archivo), marca = `W/"${size.toString(36)}-${Math.round(mtimeMs * 1000).toString(36)}"`;
+    // «no-cache» guarda la copia pero pregunta siempre: si el archivo no cambió, se responde 304 sin volver a enviarlo.
+    const comunes = { ...CABECERAS_SEGURIDAD, "Cache-Control": "no-cache", ETag: marca, Vary: "Accept-Encoding" };
+    if (req.headers["if-none-match"]?.split(",").some(m => m.trim() === marca)) {
+      res.writeHead(304, comunes);
+      res.end();
+      return;
+    }
+    let contenido: Buffer = await readFile(archivo);
+    const forma = COMPRIMIBLES.has(extname(archivo)) ? codificacion(req.headers["accept-encoding"]) : undefined;
+    if (forma) {
+      const clave = forma + archivo, previo = comprimidos.get(clave);
+      if (previo?.marca === marca) contenido = previo.datos;
+      else comprimidos.set(clave, { marca, datos: contenido = await comprimir[forma](contenido) });
+    }
     res.writeHead(200, {
-      ...CABECERAS_SEGURIDAD,
+      ...comunes,
       "Content-Type": TIPOS[extname(archivo)] ?? "application/octet-stream",
       "Content-Length": String(contenido.length),
-      "Cache-Control": "no-store",
+      ...(forma ? { "Content-Encoding": forma } : {}),
     });
     res.end(req.method === "HEAD" ? undefined : contenido);
   } catch (error) {

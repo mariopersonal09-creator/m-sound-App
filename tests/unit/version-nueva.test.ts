@@ -112,7 +112,7 @@ describe("copia sin conexión", () => {
     const { oyentes, skipWaiting, addAll } = trabajador(), esperas: Promise<unknown>[] = [];
     oyentes.install({ waitUntil: (p: Promise<unknown>) => esperas.push(p) });
     await Promise.all(esperas);
-    expect(addAll.mock.calls[0][0]).toMatchObject([{ url: "index.html", cache: "reload" }]);
+    expect(addAll.mock.calls[0][0]).toMatchObject([{ url: "index.html", cache: "no-cache" }]);
     oyentes.message({ data: { tipo: "otro" }, waitUntil() {} });
     oyentes.message({ data: null, waitUntil() {} });
     expect(skipWaiting).not.toHaveBeenCalled();

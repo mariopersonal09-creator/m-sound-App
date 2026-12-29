@@ -78,6 +78,22 @@ describe("servidor", () => {
     expect(await crudo("/main.ts")).toBe(404);
   });
 
+  it("comprime el texto y no reenvía lo que no cambió", async () => {
+    const pedir = (ruta: string, headers: Record<string, string>) => new Promise<{ estado: number; cabeceras: Record<string, unknown>; bytes: number }>((ok, mal) => {
+      const { port } = servidor.address() as AddressInfo;
+      request({ host: "127.0.0.1", port, path: ruta, headers }, r => { let bytes = 0; r.on("data", d => { bytes += d.length; }).on("end", () => ok({ estado: r.statusCode ?? 0, cabeceras: r.headers, bytes })); }).on("error", mal).end();
+    });
+    const entero = await pedir("/stage-plot.css", {}), menor = await pedir("/stage-plot.css", { "Accept-Encoding": "gzip, br" });
+    expect(entero.cabeceras["content-encoding"]).toBeUndefined();
+    expect(menor.cabeceras["content-encoding"]).toBe("br");
+    expect(menor.bytes).toBeLessThan(entero.bytes / 3);
+    expect(await (await fetch(`${base}/stage-plot.css`)).text()).toBe(readFileSync(join(RAIZ, "frontend/stage-plot.css"), "utf8"));
+    expect((await pedir("/stage-plot.css", { "Accept-Encoding": "br;q=0, gzip" })).cabeceras["content-encoding"]).toBe("gzip");
+    const repetido = await pedir("/stage-plot.css", { "If-None-Match": String(entero.cabeceras.etag) });
+    expect(repetido).toMatchObject({ estado: 304, bytes: 0 });
+    expect((await pedir("/personas/hombre.bin", { "Accept-Encoding": "br" })).cabeceras["content-encoding"]).toBeUndefined();
+  });
+
   it("rechaza rutas y métodos desconocidos de la API", async () => {
     const api = cliente();
     expect((await api("GET", "/api/nada")).estado).toBe(404);
@@ -167,7 +183,14 @@ describe("planos y escenarios", () => {
     expect((await luis("DELETE", `/api/planos/${id}`)).estado).toBe(404);
     // Cambiar el plano de otra cuenta responde igual que uno que no existe: ni se escribe ni se revela.
     const libre = await luis("PUT", `/api/planos/${randomUUID()}`, { contenido: PLANO });
-    expect(await luis("PUT", `/api/planos/${id}`, { contenido: PLANO })).toEqual(libre);
+    const ajeno = await luis("PUT", `/api/planos/${id}`, { contenido: PLANO });
+    // El servidor fecha cada respuesta por separado. Dos PUT pueden cruzar el cambio de segundo.
+    const comparable = ({ estado, datos, cabeceras }: typeof libre) => {
+      const campos = new Headers(cabeceras);
+      campos.delete("date");
+      return { estado, datos, cabeceras: Object.fromEntries(campos) };
+    };
+    expect(comparable(ajeno)).toEqual(comparable(libre));
     expect(libre.estado).toBe(404);
 
     const leido = await ana("GET", `/api/planos/${id}`);
