@@ -204,7 +204,8 @@ function ubicar(elemento: Elemento, pedido: Pedido, unidad: number, plano: Plano
   }
 }
 
-export function prepararAdiciones(instruccion: string, plano: Plano, admitirPersonalizados = false) {
+export function prepararAdiciones(instruccion: string, plano: Plano, admitirPersonalizados = false, aceptarParcial = false) {
+  const pendientes: string[] = [];
   if (instruccion.length > 1000) throw new Error("Divide el pedido en instrucciones de hasta 1000 caracteres.");
   const personalizados: string[] = [];
   const texto = limpiar(instruccion.replace(/["“«]([^"”»]+)["”»]/g, (_, s: string) => {
@@ -231,11 +232,17 @@ export function prepararAdiciones(instruccion: string, plano: Plano, admitirPers
     }
     const personalizado = interpretarParte(parte, personalizados, plano.rider, instruccion.normalize("NFC"));
     if (!personalizado) throw new Error("Escribe qué equipo quieres agregar.");
-    if (!admitirPersonalizados) throw new EquipoSinCatalogo(`«${personalizado.equipo.nombre}» no figura en la biblioteca. Puedes corregir el pedido o usar modelos genéricos para los equipos sin referencia.`);
+    if (!admitirPersonalizados && aceptarParcial) {
+      // Conservar cantidad, ubicación y giro para que puedan corregirse o aceptarse después.
+      const nombre = personalizado.equipo.nombre.replace(/ · con músico$/, "");
+      pendientes.push(parte.replace(limpiar(nombre), () => nombre));
+      return;
+    }
+    if (!admitirPersonalizados) throw new EquipoSinCatalogo(`«${personalizado.equipo.nombre}» no está en «Agregar equipos». Puedes corregir el pedido o usar modelos genéricos para los equipos sin referencia.`);
     pedidos.push(personalizado);
   }
   for (const parte of texto.split(/;|\n|,(?!\d)|(?<!\d),|\.(?!\d)/).filter(p => p.trim())) leer(parte.trim());
-  if (!pedidos.length) throw new Error("Escribe qué quieres agregar al escenario.");
+  if (!pedidos.length && !pendientes.length) throw new Error("Escribe qué quieres agregar al escenario.");
   const total = pedidos.reduce((n, p) => n + p.cantidad, 0);
   if (plano.elementos.length + total > MAX_ELEMENTOS)
     throw new Error(`El pedido tiene ${total} elementos y quedan ${MAX_ELEMENTOS - plano.elementos.length} espacios en el plano.`);
@@ -248,5 +255,5 @@ export function prepararAdiciones(instruccion: string, plano: Plano, admitirPers
     ocupados.push(elemento);
     elementos.push(elemento);
   }
-  return { elementos, resumen: pedidos.map(p => `${p.cantidad} × ${p.equipo.nombre}${p.giro ? " a " + p.giro + "°" : ""}`).join(", ") };
+  return { elementos, pendientes, resumen: pedidos.map(p => `${p.cantidad} × ${p.equipo.nombre}${p.giro ? " a " + p.giro + "°" : ""}`).join(", ") };
 }

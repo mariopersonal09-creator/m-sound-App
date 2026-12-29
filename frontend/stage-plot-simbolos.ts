@@ -40,6 +40,8 @@ export function cargarFotos(): Promise<void> {
       let imagen = pendientes.get(credito.archivo);
       if (!imagen) {
         const recurso = new Image();
+        // Las fotos del catálogo esperan: primero va lo que se ve en el escenario.
+        recurso.fetchPriority = "low";
         recurso.src = recursos?.imagenes[credito.archivo] ?? ruta + credito.archivo;
         imagen = recurso.decode().then(() => recurso);
         pendientes.set(credito.archivo, imagen);

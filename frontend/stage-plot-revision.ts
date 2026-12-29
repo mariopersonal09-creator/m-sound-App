@@ -234,7 +234,7 @@ function revisarMonitores(plano: Plano): Hallazgo[] {
   const laterales = new Set(monitores.filter(e => papelDe(plano, e) === "sideFill").map(e => e.id));
   if (!gente.length) return hallazgos;
   if (!monitores.length && !inEars.length) {
-    return [{ control: "sin-monitores", gravedad: "media", mensaje: `El plano tiene ${gente.length} músico(s) y ningún monitor ni in-ear.`, elementos: [gente[0].elemento.id] }];
+    return [{ control: "sin-monitores", gravedad: "media", mensaje: `El plano tiene ${gente.length} ${gente.length === 1 ? "músico" : "músicos"} y ningún monitor ni in-ear.`, elementos: [gente[0].elemento.id] }];
   }
   // Un in-ear vinculado al músico lo cubre aunque el plano no dibuje la petaca. Una cuña o un sidefill tienen que estar en el escenario.
   const vinculados = new Set((plano.salidas ?? []).flatMap(s => s.tipo === "inear" && s.elementoId ? [s.elementoId] : []));
@@ -327,7 +327,7 @@ function revisarPA(plano: Plano): Hallazgo[] {
     const primeros = principal.filter(e => ancho(e) < largo / 2).sort(orden), segundos = principal.filter(e => ancho(e) > largo / 2).sort(orden);
     if (!primeros.length !== !segundos.length) hallazgos.push(soloDeUnLado(principal, primeros.length ? ladoA : ladoB));
     else if (primeros.length !== segundos.length) {
-      hallazgos.push({ control: "pa-asimetrico", gravedad: "baja", mensaje: `El PA tiene ${primeros.length} caja(s) ${ladoA} y ${segundos.length} ${ladoB}.`, elementos: principal.map(e => e.id) });
+      hallazgos.push({ control: "pa-asimetrico", gravedad: "baja", mensaje: `El PA tiene ${primeros.length} ${primeros.length === 1 ? "caja" : "cajas"} ${ladoA} y ${segundos.length} ${ladoB}.`, elementos: principal.map(e => e.id) });
     } else {
       const espejo = (a: Elemento, b: Elemento) => a.tipo === b.tipo && Math.abs(ancho(a) - (largo - ancho(b))) <= LIMITES.simetriaPA && Math.abs(hacia(a) - hacia(b)) <= LIMITES.simetriaPA;
       const libres = [...segundos];
@@ -438,7 +438,7 @@ function revisarCableYEnergia(plano: Plano): Hallazgo[] {
     const ids = c.equipos.map(e => e.id);
     if (c.estado === "excedido") hallazgos.push({ control: "circuito-excedido", gravedad: "alta", mensaje: `El circuito ${c.circuito} pide ${Math.round(c.uso * 100)} % de su breaker.`, elementos: ids });
     else if (c.estado === "alto") hallazgos.push({ control: "circuito-alto", gravedad: "media", mensaje: `El circuito ${c.circuito} pasa del 80 % de su breaker (${Math.round(c.uso * 100)} %).`, elementos: ids });
-    else if (c.estado === "sin-circuito") hallazgos.push({ control: "consumo-sin-circuito", gravedad: "baja", mensaje: `${c.equipos.length} equipo(s) con consumo no tienen circuito asignado.`, elementos: ids });
+    else if (c.estado === "sin-circuito") hallazgos.push({ control: "consumo-sin-circuito", gravedad: "baja", mensaje: c.equipos.length === 1 ? "1 equipo con consumo no tiene circuito asignado." : `${c.equipos.length} equipos con consumo no tienen circuito asignado.`, elementos: ids });
   }
   return hallazgos;
 }

@@ -1,6 +1,6 @@
 import "./version-nueva.ts";
 import { uuid } from "./huella.ts";
-import {
+import { musicoVisible,
   CLAVE_PLANO, sePisa, MAX_CANAL, MAX_CANTIDAD_RIDER, MAX_EQUIPOS_RIDER, MAX_ETIQUETA, seccionesRider, type EquipoRider, type RiderPropio, type SeccionRider, MAX_ELEMENTOS, MAX_ENTRADAS, MAX_FOTO, MAX_SALIDAS, MAX_Z, PASO_REJILLA, capaVisible, cabeEnPlano, coordenada, elementoNuevo, limitesPlano, pisoEn,
   esFotoLocal, esRiderBackline, etiquetaElemento, gruposEquipo, inventarioPlano, leerPlano, listaCanales, numeroDisponible, planoDemostracion3d,
   AREA_MINIMA, areaValida, girarGrupo, planoNuevo, planoVisible, recortarPlano, salidaNueva, esTipoSalida, tipos, tiposSalida, type Elemento, type Entrada, type GrupoEquipo, type Plano, type Tipo,
@@ -107,22 +107,83 @@ usarUnidad(unidadVista.value === "ft" ? "ft" : "m");
 let temporizadorAviso: ReturnType<typeof setTimeout> | undefined;
 let revisionPendiente: ReturnType<typeof setTimeout> | undefined;
 // El aviso es una notificación flotante: los mensajes normales se retiran solos; los errores quedan hasta el siguiente aviso.
-/** Atajo de una letra: sin Ctrl/Alt/Cmd, fuera de campos de texto y sin diálogos abiertos.
+/** Atajo de una letra: solo sobre el escenario o en el panel del elemento, sin Ctrl/Alt/Cmd, fuera de campos de texto y sin diálogos abiertos.
  * Las listas del panel del elemento aceptan el atajo, para seguir girando o cambiando músicos tras usarlas. */
 function teclaDeAtajo(evento: KeyboardEvent) {
   if (evento.ctrlKey || evento.altKey || evento.metaKey || evento.isComposing) return false;
   const destino = evento.target;
+  if (!(destino instanceof Element) || !destino.closest(".plot-superficie, .plot-inspector")) return false;
   if (destino instanceof HTMLTextAreaElement || (destino instanceof HTMLElement && destino.isContentEditable)) return false;
-  if (destino instanceof HTMLSelectElement && !destino.closest(".plot-inspector")) return false;
   if (destino instanceof HTMLInputElement && !["checkbox", "radio", "range", "button", "color"].includes(destino.type)) return false;
   return !document.querySelector("dialog[open]");
 }
 
+const sitioAviso = document.createComment("Avisos del plano");
+estado.before(sitioAviso);
 function avisar(mensaje: string, error = false) {
+  sitioAviso.after(estado);
   clearTimeout(temporizadorAviso);
   estado.textContent = mensaje;
   estado.dataset.error = String(error);
+  if (mensaje && error) {
+    const cerrar = document.createElement("button");
+    cerrar.type = "button";
+    cerrar.textContent = "Cerrar";
+    cerrar.setAttribute("aria-label", "Cerrar el aviso");
+    const origen = document.activeElement;
+    const zona = origen?.closest(".plot-acciones, .plot-superficie, .plot-herramientas, .plot-seleccion, fieldset, label, form, .plot-varios, .plot-panel");
+    if (zona && !zona.contains(sitioAviso)) zona.after(estado);
+    cerrar.addEventListener("click", () => {
+      avisar("");
+      if (origen instanceof HTMLElement && origen.isConnected) origen.focus({ preventScroll: true });
+    });
+    estado.append(cerrar);
+    estado.scrollIntoView({ block: "nearest" });
+  }
   if (mensaje && !error) temporizadorAviso = setTimeout(() => { estado.textContent = ""; }, 6000);
+}
+
+let campoRechazado: HTMLInputElement | undefined;
+/** Dice junto al campo qué se escribió y qué se admite. El plano conserva la medida anterior. */
+function rechazarMedida(campo: HTMLInputElement, escrito: string, admite: string) {
+  limpiarMedida();
+  const zona = campo.closest("label")!.parentElement!, nota = document.createElement("p");
+  nota.id = "medida-rechazada";
+  nota.className = "plot-medida-rechazada";
+  nota.setAttribute("role", "alert");
+  nota.textContent = `${escrito ? `«${escrito}» no sirve` : "Falta un número"}. ${admite}`;
+  zona.append(nota);
+  campo.setAttribute("aria-invalid", "true");
+  campo.setAttribute("aria-describedby", nota.id);
+  campo.addEventListener("input", limpiarMedida, { once: true });
+  campoRechazado = campo;
+}
+function limpiarMedida() {
+  document.getElementById("medida-rechazada")?.remove();
+  campoRechazado?.removeAttribute("aria-invalid");
+  campoRechazado?.removeAttribute("aria-describedby");
+  campoRechazado = undefined;
+}
+const admiteMedida = (campo: HTMLInputElement) => `Va de ${campo.min} a ${campo.max} m, con hasta dos decimales.`;
+
+/** Si el escenario no está a la vista (en celular, al agregar desde la biblioteca), el aviso ofrece ir a verlo. */
+function ofrecerVerEscenario() {
+  if (estado.dataset.error === "true" || !estado.textContent) return;
+  const superficie = lienzo3d.hidden ? lienzo : lienzo3d;
+  const { top, bottom } = superficie.getBoundingClientRect();
+  if (Math.min(bottom, innerHeight) - Math.max(top, 0) >= Math.min(bottom - top, innerHeight) / 2) return;
+  const ver = document.createElement("button");
+  ver.type = "button";
+  ver.textContent = "Ver";
+  ver.setAttribute("aria-label", "Ver en el escenario");
+  ver.addEventListener("click", () => {
+    superficie.scrollIntoView({ block: "center" });
+    superficie.focus({ preventScroll: true });
+    avisar("");
+  });
+  estado.append(ver);
+  clearTimeout(temporizadorAviso);
+  temporizadorAviso = setTimeout(() => { estado.textContent = ""; }, 10000);
 }
 
 function recuperarBorrador() {
@@ -169,6 +230,7 @@ const planoEnPantalla = () => {
 /** La previa, el pórtico completo del equipo elegido o la estructura a la que se engancharía el equipo que se arrastra. */
 function piezasResaltadas(): Set<string> {
   if (previaPortico.length) return new Set(previaPortico.map(e => e.id));
+  if (lienzo.hidden && !soloFrente() && marcados.size) return new Set(bloqueDeSeleccion(plano, marcados).map(e => e.id));
   const elemento = elementoActual(), portico = porticoDe(plano, elemento);
   const imantado = elemento && posturas3d?.length === 1 ? soporteCercano(plano, elemento) : undefined;
   return new Set([...(portico ? piezasDe(portico) : []), ...(imantado ? [imantado] : [])].map(e => e.id));
@@ -177,10 +239,23 @@ const visor = new VisorStage3d(lienzo3d, {
   plano: planoEnPantalla,
   seleccionado: () => idSeleccionado,
   resaltados: piezasResaltadas,
+  multiple: () => !soloFrente() && (modoMultiple || marcados.size > 0),
+  marcado: e => bloqueDeSeleccion(plano, marcados, false).some(p => p.id === e.id),
+  alternar: e => { if (!esPrevia(e.id)) alternarSeleccion(e); },
   seleccionar: id => { if (!id || !esPrevia(id)) seleccionar(id); },
   mover(elemento, destino) {
     if (anclaPrevia || esPrevia(elemento.id)) {
       moverPrevia(destino[0] - elemento.x, destino[1] - elemento.y);
+      return;
+    }
+    if (!soloFrente() && marcados.size) {
+      posturas3d ??= bloqueDeSeleccion(plano, marcados).map(({ id, x, y, z, giro }) => ({ id, x, y, z, giro }));
+      restaurarPosturas(plano, posturas3d);
+      const { x0, x1, y0, y1 } = limitesPlano(plano);
+      const dx = coordenada(destino[0], x1, plano.rejilla, x0) - elemento.x;
+      const dy = coordenada(destino[1], y1, plano.rejilla, y0) - elemento.y;
+      restaurarPosturas(plano, moverSeleccion(plano, marcados, [dx, dy]));
+      visor.renderizar();
       return;
     }
     posturas3d ??= capturarPosturas(plano, elemento);
@@ -236,7 +311,23 @@ function elementoActual() {
   return plano.elementos.find(elemento => elemento.id === idSeleccionado);
 }
 
+let musicosPedidos: Promise<void> | undefined;
+/** Los músicos modelados pesan unos 9 MB: se piden solo cuando el plano muestra alguno. Mientras llegan se ve el dibujo anterior y al llegar se cambian solos. */
+function pedirMusicos() {
+  if (musicosPedidos || !plano.elementos.some(e => musicoVisible(e, plano.mostrarMusicos ?? true)) || !glDisponible()) return;
+  visor.esperandoMusicos = true;
+  // Con una conexión lenta se muestra el dibujo realista sin esperarlos más.
+  const tope = setTimeout(() => { visor.esperandoMusicos = false; }, 5000);
+  musicosPedidos = cargarPersonas().then(listos => {
+    clearTimeout(tope);
+    visor.esperandoMusicos = false;
+    if (listos) rehacerMallas();
+    repintar();
+  });
+}
+
 function repintar() {
+  if (musicosPedidos === undefined) pedirMusicos();
   control("pista-vacia").hidden = plano.elementos.length + previaPortico.length > 0;
   control("lectura-portico").textContent = previaPortico.length ? `Vista previa · ${control("aviso-portico").textContent}` : "";
   if (!lienzo3d.hidden) {
@@ -276,7 +367,7 @@ function firmaDePar(ids: ParEncimado) {
 function actualizarSelector() {
   const { elementos } = planoVisible(plano);
   if (!elementos.some(elemento => elemento.id === idSeleccionado)) {
-    idSeleccionado = lienzo.hidden ? "" : elementos.find(elemento => marcados.has(elemento.id))?.id ?? "";
+    idSeleccionado = elementos.find(elemento => marcados.has(elemento.id))?.id ?? "";
   }
   seleccion.replaceChildren(new Option("Seleccionar elemento", ""));
   for (const elemento of elementos) seleccion.add(new Option(elemento.grupo ? `${etiquetaElemento(elemento)} · ${elemento.grupo}` : etiquetaElemento(elemento), elemento.id));
@@ -358,6 +449,24 @@ function controlesDePatch(equipo: Elemento, entrada: Entrada) {
   return campos;
 }
 
+/** Micrófono de un canal. Lo usan el panel del elemento y la lista de canales. */
+function selectorDeMicrofono(elemento: Elemento, entrada: Entrada, alCambiar: () => void) {
+  const micro = document.createElement("select");
+  micro.add(new Option(tipos[elemento.tipo].grupo === "microfonia" && elemento.modeloComercial
+    ? `Del elemento · ${elemento.modeloComercial}` : "Sin asignar", ""));
+  for (const ficha of catalogoComercial.filter(ficha => tipos[ficha.tipo].grupo === "microfonia")) {
+    micro.add(new Option(nombreComercial(ficha), nombreComercial(ficha)));
+  }
+  micro.value = entrada.microfono ?? "";
+  micro.addEventListener("change", () => {
+    if (micro.value) entrada.microfono = micro.value;
+    else delete entrada.microfono;
+    alCambiar();
+    persistir();
+  });
+  return micro;
+}
+
 function actualizarEntradas(elemento: Elemento) {
   entradas.replaceChildren();
   botonAgregarEntrada.disabled = elemento.entradas.length >= MAX_ENTRADAS || numeroDisponible(plano) === undefined;
@@ -403,19 +512,7 @@ function actualizarEntradas(elemento: Elemento) {
       (entradas.children[indice]?.querySelector("input") ?? botonAgregarEntrada).focus();
     });
     fila.append(campoEntrada("Canal", canal), campoEntrada("Señal", senal), quitar);
-    const micro = document.createElement("select");
-    micro.add(new Option(tipos[elemento.tipo].grupo === "microfonia" && elemento.modeloComercial
-      ? `Del elemento · ${elemento.modeloComercial}` : "Sin asignar", ""));
-    for (const ficha of catalogoComercial.filter(ficha => tipos[ficha.tipo].grupo === "microfonia")) {
-      micro.add(new Option(nombreComercial(ficha), nombreComercial(ficha)));
-    }
-    micro.value = entrada.microfono ?? "";
-    micro.addEventListener("change", () => {
-      if (micro.value) entrada.microfono = micro.value;
-      else delete entrada.microfono;
-      actualizarLista();
-      persistir();
-    });
+    const micro = selectorDeMicrofono(elemento, entrada, actualizarLista);
     const microCanal = campoEntrada("Micrófono del canal", micro);
     microCanal.className = "plot-micro-canal";
     fila.append(microCanal, controlesDePatch(elemento, entrada));
@@ -424,8 +521,8 @@ function actualizarEntradas(elemento: Elemento) {
 }
 
 function seleccionar(id = "") {
-  if (id === idSeleccionado && seleccion.value === id && (lienzo.hidden || !marcados.size)) return;
-  if (!lienzo.hidden) marcados.clear();
+  if (id === idSeleccionado && seleccion.value === id && !marcados.size) return;
+  marcados.clear();
   idSeleccionado = id;
   mostrarInspector();
   mostrarCreditos();
@@ -479,7 +576,7 @@ function mostrarInspector() {
   mostrarCamaras();
   actualizarSelector();
   const elemento = elementoActual();
-  const varios = !lienzo.hidden && marcados.size > 0;
+  const varios = !soloFrente() && marcados.size > 0;
   mostrarGiro(elemento);
   actualizarFotoEnInspector();
   control<HTMLButtonElement>("quitar-elemento").disabled = !elemento || varios;
@@ -661,22 +758,79 @@ archivoFoto.addEventListener("change", async () => {
   }
 });
 
+/** Fila editable de la lista de canales. Cambia el mismo dato que el panel del elemento. */
+function filaDeCanal(elemento: Elemento, entrada: Entrada) {
+  const fila = document.createElement("tr");
+  const clave = `${elemento.id}/${elemento.entradas.indexOf(entrada)}`;
+  const enPanel = () => { if (elemento === elementoActual()) { actualizarEntradas(elemento); notasElemento.value = elemento.notas; } };
+  const nombreFila = `del canal ${entrada.canal}, ${etiquetaElemento(elemento)}`;
+  const poner = (campo: HTMLElement, titulo: string, cual: string) => {
+    campo.dataset.campo = `${clave}/${cual}`;
+    campo.setAttribute("aria-label", `${titulo} ${nombreFila}`);
+    fila.insertCell().append(campo);
+  };
+  const canal = document.createElement("input");
+  canal.type = "number";
+  canal.min = "1";
+  canal.max = String(MAX_CANAL);
+  canal.required = true;
+  canal.value = String(entrada.canal);
+  canal.addEventListener("change", () => {
+    if (!canal.validity.valid) {
+      canal.value = String(entrada.canal);
+      avisar(`Ingresa un canal entero entre 1 y ${MAX_CANAL}.`, true);
+      return;
+    }
+    entrada.canal = canal.valueAsNumber;
+    enPanel();
+    repintar();
+    persistir();
+    // La fila cambia de puesto cuando el foco ya pasó al campo siguiente.
+    setTimeout(actualizarLista);
+  });
+  poner(canal, "Número", "canal");
+  const senal = document.createElement("input");
+  senal.maxLength = 70;
+  senal.value = entrada.senal;
+  senal.placeholder = etiquetaElemento(elemento);
+  senal.addEventListener("input", () => { entrada.senal = senal.value; enPanel(); persistir(); });
+  poner(senal, "Señal", "senal");
+  const ir = document.createElement("button");
+  ir.type = "button";
+  ir.className = "plot-enlace";
+  ir.textContent = etiquetaElemento(elemento);
+  ir.title = "Ir al equipo";
+  ir.addEventListener("click", () => irAlEquipo(elemento.id));
+  fila.insertCell().append(ir);
+  poner(selectorDeMicrofono(elemento, entrada, enPanel), "Micrófono", "microfono");
+  const notas = document.createElement("input");
+  notas.maxLength = notasElemento.maxLength > 0 ? notasElemento.maxLength : 240;
+  notas.value = elemento.notas;
+  notas.dataset.notas = elemento.id;
+  notas.title = "Notas del equipo. Si tiene varios canales, son las mismas en todos.";
+  notas.addEventListener("input", () => {
+    elemento.notas = notas.value;
+    for (const otra of document.querySelectorAll<HTMLInputElement>("#filas-canales [data-notas]")) if (otra !== notas && otra.dataset.notas === elemento.id) otra.value = notas.value;
+    enPanel();
+    persistir();
+  });
+  poner(notas, "Notas", "notas");
+  return fila;
+}
+
 function actualizarLista() {
   if (plano.salidas?.length) actualizarSalidas();
   const canales = listaCanales(plano);
   const filas = control("filas-canales");
   const repetidos = new Set<number>();
+  const enfocado = (document.activeElement as HTMLElement | null)?.closest<HTMLElement>("#filas-canales [data-campo]")?.dataset.campo;
   filas.replaceChildren();
   canales.forEach(({ elemento, entrada }, indice) => {
     if (canales[indice - 1]?.entrada.canal === entrada.canal) repetidos.add(entrada.canal);
-    const fila = document.createElement("tr");
-    const microfono = entrada.microfono || (tipos[elemento.tipo].grupo === "microfonia" ? elemento.modeloComercial : "");
-    for (const dato of [entrada.canal, entrada.senal.trim() || etiquetaElemento(elemento), etiquetaElemento(elemento), microfono || "—", elemento.notas.trim()]) {
-      const celda = document.createElement("td");
-      celda.textContent = String(dato);
-      fila.append(celda);
-    }
-    filas.append(fila);
+    filas.append(filaDeCanal(elemento, entrada));
+  });
+  canales.forEach(({ entrada }, indice) => {
+    if (repetidos.has(entrada.canal)) filas.children[indice].querySelector("input")!.setAttribute("aria-invalid", "true");
   });
   const vacios = canalesLibresDelRider(plano);
   if (vacios.length) {
@@ -687,6 +841,11 @@ function actualizarLista() {
       for (const dato of [canal, "Vacío", "—", "—", ""]) fila.insertCell().textContent = String(dato);
       return fila;
     }));
+  }
+  const campoEnfocado = enfocado && filas.querySelector<HTMLElement>(`[data-campo="${CSS.escape(enfocado)}"]`);
+  if (campoEnfocado) {
+    campoEnfocado.focus();
+    if (campoEnfocado instanceof HTMLInputElement) campoEnfocado.select();
   }
   control("canales-vacio").hidden = canales.length + vacios.length > 0;
   control("tabla-canales").hidden = canales.length + vacios.length === 0;
@@ -845,6 +1004,9 @@ function actualizarSalidas() {
       plano.salidas = salidas.filter(otra => otra !== salida);
       if (!plano.salidas.length) delete plano.salidas;
       actualizarSalidas();
+      // El foco sigue en la lista para poder quitar varias seguidas con el teclado.
+      const botones = filas.querySelectorAll<HTMLButtonElement>("button");
+      (botones[Math.min(indice, botones.length - 1)] ?? control("agregar-salida")).focus();
       persistir(`Se quitó la mezcla ${indice + 1}.`);
     });
     quitar.append(boton);
@@ -1511,9 +1673,14 @@ function refrescarPlano() {
   sincronizarZonas();
   rejilla.checked = plano.rejilla;
   notas.value = plano.notas;
-  filtroBackline.value = plano.rider ?? "";
-  filtroGrupo.disabled = Boolean(plano.rider);
+  // Si se quitó el filtro del rider, deshacer un cambio no lo vuelve a poner.
+  if (riderFiltrado !== plano.rider) {
+    riderFiltrado = plano.rider;
+    filtroBackline.value = plano.rider ?? "";
+    filtroGrupo.disabled = Boolean(plano.rider);
+  }
   filtrarBiblioteca();
+  sincronizarCategorias();
   actualizarCapas();
   actualizarMedidas();
   mostrarInspector();
@@ -1529,7 +1696,11 @@ function refrescarPlano() {
 }
 
 function actualizarMedidas() {
-  control("medidas-plano").textContent = dimensionesDelPlano(plano);
+  const medidas = dimensionesDelPlano(plano), [tamano, tarima, ...zonas] = medidas.split(" · "), resto = document.createElement("span");
+  resto.className = "plot-medidas-resto";
+  resto.textContent = zonas.length ? " · " + zonas.join(" · ") : "";
+  control("medidas-plano").replaceChildren(`${tamano} · ${tarima}`, resto);
+  control("medidas-plano").title = zonas.length ? medidas : "";
   mostrarAforo();
 }
 
@@ -1679,12 +1850,26 @@ window.addEventListener("keydown", evento => {
   viajarEnElHistorial(direccion);
 });
 
+function filtrarVarios() {
+  const palabras = textoBusqueda(control<HTMLInputElement>("buscar-varios").value).split(/\s+/);
+  const filas = control("lista-varios").querySelectorAll("label");
+  let visibles = 0;
+  for (const fila of filas) {
+    const nombre = textoBusqueda(fila.textContent ?? "");
+    fila.hidden = !palabras.every(p => nombre.includes(p));
+    if (!fila.hidden) visibles++;
+  }
+  control("resultado-varios").textContent = visibles ? visibles + " de " + filas.length + " · Marcados " +
+    control("lista-varios").querySelectorAll("input:checked").length : "Sin coincidencias. Prueba otro nombre.";
+}
+control("buscar-varios").addEventListener("input", filtrarVarios);
+
 function actualizarVarios() {
   const lista = control("lista-varios");
   const elementos = planoVisible(plano).elementos;
   const visibles = new Set(elementos.map(equipo => equipo.id));
   marcados = new Set([...marcados].filter(id => visibles.has(id)));
-  const marcadosEnLista = lienzo.hidden ? marcados : new Set(bloqueDeSeleccion(plano, marcados, false).map(equipo => equipo.id));
+  const marcadosEnLista = soloFrente() ? marcados : new Set(bloqueDeSeleccion(plano, marcados, false).map(equipo => equipo.id));
   const enfocado = (document.activeElement as HTMLInputElement | null)?.dataset.equipo;
   lista.replaceChildren(...elementos.map(elemento => {
     const rotulo = document.createElement("label");
@@ -1693,13 +1878,17 @@ function actualizarVarios() {
     casilla.dataset.equipo = elemento.id;
     casilla.checked = marcadosEnLista.has(elemento.id);
     casilla.addEventListener("change", () => {
-      if (!lienzo.hidden) alternarSeleccion(elemento, marcados);
-      else if (casilla.checked) marcados.add(elemento.id);
-      else marcados.delete(elemento.id);
+      if (!soloFrente()) alternarSeleccion(elemento, marcados);
+      else {
+        if (casilla.checked) marcados.add(elemento.id);
+        else marcados.delete(elemento.id);
+        filtrarVarios();
+      }
     });
     rotulo.append(casilla, elemento.grupo ? `${etiquetaElemento(elemento)} · ${elemento.grupo}` : etiquetaElemento(elemento));
     return rotulo;
   }));
+  filtrarVarios();
   if (enfocado) lista.querySelector<HTMLInputElement>(`input[data-equipo="${CSS.escape(enfocado)}"]`)?.focus({ preventScroll: true });
   actualizarAccionesSeleccion();
 }
@@ -1709,13 +1898,13 @@ function recargarFotosPropias() {
 }
 
 function agruparMarcados(nombre: string | undefined) {
-  const elegidos = nombre && !lienzo.hidden ? bloqueDeSeleccion(plano, idsSeleccionados(), false)
+  const elegidos = nombre && !soloFrente() ? bloqueDeSeleccion(plano, idsSeleccionados(), false)
     : plano.elementos.filter(elemento => marcados.has(elemento.id));
   if (nombre !== undefined && elegidos.length < 2) { avisar("Marca al menos dos elementos para agruparlos.", true); return; }
   if (!elegidos.length) { avisar("Marca los elementos que quieres sacar de su grupo.", true); return; }
   plano.elementos = agruparSeleccion(plano, new Set(elegidos.map(elemento => elemento.id)), nombre);
   recargarFotosPropias();
-  if (lienzo.hidden || !nombre) marcados.clear();
+  if (soloFrente() || !nombre) marcados.clear();
   mostrarInspector();
   repintar();
   persistir(nombre ? `${elegidos.length} elementos agrupados en «${nombre}».` : `${elegidos.length} elementos salieron de su grupo.`);
@@ -1751,10 +1940,13 @@ function alternarSeleccion(elemento: Elemento, base = idsSeleccionados()) {
   aplicarSeleccion(ids, elemento.id);
 }
 
+function soloFrente() {
+  return lienzo.hidden && visor.vista.modo === "frente";
+}
+
 function actualizarAccionesSeleccion() {
   const herramientas = control("acciones-seleccion");
-  herramientas.hidden = lienzo.hidden || (!modoMultiple && !marcados.size);
-  control("ayuda-teclado").hidden = !herramientas.hidden;
+  herramientas.hidden = soloFrente() || (!modoMultiple && !marcados.size);
   if (herramientas.hidden) return;
   const ids = idsSeleccionados();
   const cantidad = bloqueDeSeleccion(plano, ids, false).length;
@@ -1975,7 +2167,8 @@ function insertarVarios(elementos: Elemento[], mensaje?: string) {
   actualizarLista();
   actualizarInventario();
   mostrarCreditos();
-  persistir(mensaje);
+  persistir(mensaje ?? (elementos.length === 1 ? `Se agregó «${etiquetaElemento(elementos[0])}».` : `Se agregaron ${elementos.length} equipos.`));
+  ofrecerVerEscenario();
 }
 
 function insertar(elemento: Elemento, mensaje?: string) { insertarVarios([elemento], mensaje); }
@@ -2017,16 +2210,26 @@ function aplicarPedido(admitirPersonalizados = false) {
   respuestaAsistente.hidden = false;
   personalizadosAsistente.hidden = true;
   try {
-    const { elementos, resumen } = prepararAdiciones(pedidoAsistente.value, plano, admitirPersonalizados);
+    const { elementos, resumen, pendientes } = prepararAdiciones(pedidoAsistente.value, plano, admitirPersonalizados, true);
+    if (pendientes.length) {
+      pedidoAsistente.value = pendientes.join("\n");
+      personalizadosAsistente.hidden = false;
+      respuestaAsistente.dataset.error = String(!elementos.length);
+      respuestaAsistente.textContent = (elementos.length ? "Agregado al escenario · " + resumen + ". " : "")
+        + "No encontré en «Agregar equipos» " + pendientes.map(p => "«" + p + "»").join(", ")
+        + ". ¿Quieres corregir lo pendiente o usar modelos genéricos?";
+      if (!elementos.length) { pedidoAsistente.focus({ preventScroll: true }); return; }
+    } else {
+      respuestaAsistente.dataset.error = "false";
+      respuestaAsistente.textContent = "Agregado al escenario · " + resumen;
+      pedidoAsistente.value = "";
+    }
     for (const elemento of elementos) { aplicarMedidasDelModelo(elemento); armarPantallaNueva(elemento); if (elemento.tipo === "pistaBaile") ubicarPista(plano, elemento); }
     capasAntesDelPedido = plano.capas?.slice();
     insertarVarios(elementos);
     capasDespuesDelPedido = JSON.stringify(plano.capas);
     ultimoPedido = new Set(elementos.map(e => e.id));
     deshacerAsistente.hidden = false;
-    respuestaAsistente.dataset.error = "false";
-    respuestaAsistente.textContent = "Agregado al escenario · " + resumen;
-    pedidoAsistente.value = "";
   } catch (error) {
     respuestaAsistente.dataset.error = "true";
     respuestaAsistente.textContent = error instanceof Error ? error.message : "No se pudo agregar el pedido.";
@@ -2162,10 +2365,11 @@ function aceptarAvisosAltos() {
   const lista = altos.slice(0, 5).map(h => `• ${h.mensaje}`).join("\n");
   return window.confirm(`El plano tiene ${altos.length === 1 ? "1 aviso alto" : `${altos.length} avisos altos`} sin resolver:\n\n${lista}${altos.length > 5 ? `\n• y ${altos.length - 5} más` : ""}\n\n¿Sacar el documento de todos modos?`);
 }
-botonContinuar.addEventListener("click", () => {
+botonContinuar.addEventListener("click", irAEntrega);
+function irAEntrega() {
   control("titulo-guardar").scrollIntoView({ block: "center" });
   control("titulo-guardar").focus({ preventScroll: true });
-});
+}
 control("revisar-plano").addEventListener("click", revisarPlanoActual);
 pedidoAsistente.addEventListener("keydown", evento => {
   if (evento.key === "Enter" && !evento.isComposing && (evento.ctrlKey || evento.metaKey)) {
@@ -2179,6 +2383,7 @@ const filtroGrupo = control<HTMLSelectElement>("grupo-biblioteca");
 const filtroMarca = control<HTMLSelectElement>("marca-biblioteca");
 const filtroTexto = control<HTMLInputElement>("buscar-biblioteca");
 const filtroBackline = control<HTMLSelectElement>("lista-backline");
+let riderFiltrado: Plano["rider"];
 const grupos = Object.keys(gruposEquipo) as GrupoEquipo[];
 const capas = new Map<GrupoEquipo, HTMLInputElement>();
 for (const grupo of grupos) {
@@ -2375,7 +2580,7 @@ for (const [valor, titulo] of [["", "Todo"], ...Object.entries(gruposEquipo)] as
 }
 function sincronizarCategorias() {
   for (const chip of categorias.querySelectorAll<HTMLButtonElement>("button")) {
-    chip.setAttribute("aria-pressed", String(chip.dataset.grupo === filtroGrupo.value));
+    chip.setAttribute("aria-pressed", String(!filtroBackline.value && chip.dataset.grupo === filtroGrupo.value));
     chip.disabled = filtroGrupo.disabled;
   }
 }
@@ -2466,6 +2671,7 @@ for (const conjunto of conjuntos) {
       const canales = nuevos.flatMap(e => e.entradas.map(x => x.canal));
       avisar(`${conjunto.nombre}: ${nuevos.length} elementos en el grupo «${nuevos[0].grupo}»`
         + (canales.length ? `, ${canales.length === 1 ? "canal" : "canales"} ${canales.join(", ")}.` : "."));
+      ofrecerVerEscenario();
     }
   }));
 }
@@ -2475,7 +2681,9 @@ for (const sistema of sistemasPA) {
   control("lista-sistemas-pa").append(tarjeta(sistema.nombre, sistema.descripcion, miniatura(muestra), () => {
     const nuevos = crearSistemaPA(sistema, plano);
     insertarVarios(nuevos);
-    if (plano.elementos.includes(nuevos[0])) avisar(`${sistema.nombre}: ${nuevos.length} equipos en el grupo «${nuevos[0].grupo}», ${enEscenario(plano, nuevos[0].x, nuevos[0].y) ? "en las esquinas de la tarima" : "en el piso, a los lados de la tarima"}.`);
+    if (!plano.elementos.includes(nuevos[0])) return;
+    avisar(`${sistema.nombre}: ${nuevos.length} equipos en el grupo «${nuevos[0].grupo}», ${enEscenario(plano, nuevos[0].x, nuevos[0].y) ? "en las esquinas de la tarima" : "en el piso, a los lados de la tarima"}.`);
+    ofrecerVerEscenario();
   }));
 }
 
@@ -2490,12 +2698,40 @@ for (const escenario of montajes) {
 const marcasDisponibles = new Set(Array.from(biblioteca.querySelectorAll<HTMLElement>("[data-marca]"), boton => boton.dataset.marca!));
 for (const marca of [...marcasDisponibles].sort()) filtroMarca.add(new Option(marca, marca));
 
+/** Marca y rider no se ven en los botones de categoría: aquí se dice cuál está puesto y se quita con un toque. */
+function mostrarFiltrosActivos() {
+  const puestos = [filtroBackline, filtroMarca].filter(filtro => filtro.value);
+  const caja = control("filtros-activos");
+  caja.hidden = !puestos.length;
+  caja.replaceChildren(...puestos.map(filtro => {
+    const nombreFiltro = filtro.selectedOptions[0].textContent!;
+    const boton = document.createElement("button");
+    boton.type = "button";
+    boton.textContent = `${nombreFiltro} ×`;
+    boton.setAttribute("aria-label", `Quitar el filtro ${nombreFiltro}`);
+    boton.title = filtro === filtroBackline ? "Ver todo el catálogo. El rider del plano no cambia." : "Quitar el filtro de marca";
+    boton.addEventListener("click", () => {
+      filtro.value = "";
+      filtro.dispatchEvent(new Event("change"));
+      filtroTexto.focus({ preventScroll: true });
+    });
+    return boton;
+  }));
+}
+control("buscar-en-todo").addEventListener("click", () => {
+  filtroMarca.value = "";
+  filtroGrupo.value = "";
+  filtroGrupo.dispatchEvent(new Event("change"));
+  filtroTexto.focus({ preventScroll: true });
+});
+
 function filtrarBiblioteca() {
   const palabras = textoBusqueda(filtroTexto.value).split(/\s+/).filter(Boolean);
   let visibles = 0;
   for (const grupo of biblioteca.querySelectorAll<HTMLElement>(".plot-grupo")) {
+    // Con un rider elegido se ven sus equipos; al escribir, se busca en ellos y en todo el catálogo.
     const coincideGrupo = filtroBackline.value
-      ? filtroBackline.value === grupo.dataset.lista
+      ? filtroBackline.value === grupo.dataset.lista || (palabras.length > 0 && !grupo.dataset.lista)
       : !grupo.dataset.lista && (!filtroGrupo.value || filtroGrupo.value === grupo.dataset.grupo);
     let visiblesGrupo = 0;
     for (const equipo of grupo.querySelectorAll("button")) {
@@ -2506,7 +2742,11 @@ function filtrarBiblioteca() {
     grupo.hidden = !visiblesGrupo;
     visibles += visiblesGrupo;
   }
+  const conFiltro = Boolean(filtroMarca.value || (filtroGrupo.value && !filtroBackline.value));
+  control("biblioteca-vacia").textContent = visibles ? "" : palabras.length ? `No hay equipos con «${filtroTexto.value.trim()}»${conFiltro ? " en este filtro" : ""}.` : "No hay equipos con ese filtro.";
   control("biblioteca-vacia").hidden = visibles > 0;
+  control("buscar-en-todo").hidden = visibles > 0 || !conFiltro;
+  mostrarFiltrosActivos();
   const activos = [filtroGrupo, filtroMarca, filtroBackline].filter(filtro => filtro.value).length;
   control("resumen-filtros").textContent = activos ? `· ${activos} activo${activos > 1 ? "s" : ""}` : "";
   biblioteca.scrollTop = 0;
@@ -2522,7 +2762,7 @@ filtroBackline.addEventListener("change", () => {
   if (plano.riderPropio) {
     if (filtroBackline.value) avisar("Catálogo filtrado. El plano conserva su rider propio.");
   } else if (esRiderBackline(filtroBackline.value)) {
-    plano.rider = filtroBackline.value;
+    plano.rider = riderFiltrado = filtroBackline.value;
     actualizarInventario();
     persistir(`Rider seleccionado · ${listasBackline[plano.rider].nombre}.`);
   }
@@ -2531,6 +2771,7 @@ control("quitar-rider").addEventListener("click", () => {
   if (plano.riderPropio && !window.confirm("¿Quitar el rider propio del plano? Puedes recuperarlo con Deshacer.")) return;
   delete plano.rider;
   delete plano.riderPropio;
+  riderFiltrado = undefined;
   filtroBackline.value = "";
   filtroGrupo.disabled = false;
   filtrarBiblioteca();
@@ -2553,8 +2794,9 @@ unidadVista.addEventListener("change", () => {
 for (const [campo, dimension] of [[ancho, "ancho"], [fondo, "fondo"], [altura, "alturaEscenario"]] as const) {
   campo.addEventListener("change", () => {
     if (!campo.validity.valid) {
+      const escrito = campo.value;
       campo.value = String(plano[dimension]);
-      avisar(`Ingresa una medida entre ${campo.min} y ${campo.max} m, con hasta dos decimales.`, true);
+      rechazarMedida(campo, escrito, admiteMedida(campo));
       return;
     }
     if (!confirmarReduccion({ ...plano, [dimension]: campo.valueAsNumber })) {
@@ -2577,7 +2819,7 @@ for (const [campo, dimension] of [[ancho, "ancho"], [fondo, "fondo"], [altura, "
     actualizarMedidas();
     mostrarInspector();
     repintar();
-    const movidos = [equipos ? `${equipos} equipo(s)` : "", escuchaFuera ? "el punto de escucha" : ""].filter(Boolean).join(" y ");
+    const movidos = [equipos ? `${equipos} ${equipos === 1 ? "equipo" : "equipos"}` : "", escuchaFuera ? "el punto de escucha" : ""].filter(Boolean).join(" y ");
     persistir(movidos ? `Se movió al borde: ${movidos}. Volver a la medida anterior no los devuelve; usa Deshacer.` : undefined);
   });
 }
@@ -2723,13 +2965,15 @@ function zonaPublicoDeCampos(): Partial<Zonas> {
 
 for (const campo of [publico, anchoPublico, formaPublico, ladoPublico, tipoPublico, densidadPublico, pasilloPublico, preferencialPublico]) campo.addEventListener("change", () => {
   if (campo instanceof HTMLInputElement && !campo.validity.valid) {
+    const escrito = campo.value;
     sincronizarZonas();
-    avisar(`Ingresa una medida entre ${campo.min} y ${campo.max} m, con hasta dos decimales.`, true);
+    rechazarMedida(campo, escrito, campo === densidadPublico ? `Va de ${campo.min} a ${campo.max} personas por m².` : admiteMedida(campo));
     return;
   }
   if (campo === anchoPublico && anchoPublico.valueAsNumber > 0 && anchoPublico.valueAsNumber < 1) {
+    const escrito = campo.value;
     sincronizarZonas();
-    avisar("El ancho del público va de 1 a 200 m; con 0 ocupa todo el plano.", true);
+    rechazarMedida(campo, escrito, "Va de 1 a 200 m; con 0 ocupa todo el plano.");
     return;
   }
   // Cada tipo empieza con su densidad de referencia.
@@ -2761,8 +3005,9 @@ alrededorActivo.addEventListener("change", () => {
 
 for (const [campo, zona] of [[ladoIzquierdo, "ladoIzquierdo"], [ladoDerecho, "ladoDerecho"], [atras, "atras"], [adelante, "adelante"]] as const) campo.addEventListener("change", () => {
   if (!campo.validity.valid) {
+    const escrito = campo.value;
     campo.value = String(plano[zona] ?? 0);
-    avisar(`Ingresa una medida entre ${campo.min} y ${campo.max} m, con hasta dos decimales.`, true);
+    rechazarMedida(campo, escrito, admiteMedida(campo));
     return;
   }
   if (!confirmarReduccion(conZonas({ [zona]: campo.valueAsNumber }))) {
@@ -2794,7 +3039,7 @@ function cambiarZonas(medidas: Partial<Zonas>, nombreZona: string) {
   actualizarMedidas();
   mostrarInspector();
   repintar();
-  const movidos = [equipos ? `${equipos} equipo(s)` : "", escuchaFuera ? "el punto de escucha" : ""].filter(Boolean).join(" y ");
+  const movidos = [equipos ? `${equipos} ${equipos === 1 ? "equipo" : "equipos"}` : "", escuchaFuera ? "el punto de escucha" : ""].filter(Boolean).join(" y ");
   const tapado = espacioQueTapaPublico(plano);
   const sinSitio = tapado ? ` El espacio alrededor ocupa ${metros(tapado)} m y no deja sitio al público${!["frontal", "lateral"].includes(formaDePublico(plano)) ? " en todos sus lados" : ""}: escribe más de ${metros(tapado)} en «Hasta».` : "";
   persistir(movidos || sinSitio ? `${movidos ? `${nombreZona} ${Object.values(medidas).some(Boolean) ? "cambiada" : "quitada"}. Se movió a su borde: ${movidos}. Revisa los retardos; puedes deshacerlo.` : "Borrador guardado."}${sinSitio}` : undefined);
@@ -3165,15 +3410,16 @@ deslizadorGiro.addEventListener("change", () => girarA(deslizadorGiro.valueAsNum
 campoGiro.addEventListener("change", () => {
   if (campoGiro.validity.valid) girarA(campoGiro.valueAsNumber, true);
   else {
+    const escrito = campoGiro.value;
     mostrarGiro(elementoActual());
-    avisar("Ingresa un giro entero entre −360° y 360°.", true);
+    rechazarMedida(campoGiro, escrito, "Va de −360° a 360°, sin decimales.");
   }
 });
 // R gira el objeto seleccionado desde el escenario o desde el panel (también con el músico puesto),
 // salvo mientras se escribe en un campo o hay un diálogo abierto.
 window.addEventListener("keydown", evento => {
   if (evento.key.toLowerCase() !== "r" || !teclaDeAtajo(evento) || !elementoActual()) return;
-  if (!lienzo.hidden && (modoMultiple || marcados.size || midiendo || poniendoCota || definiendoArea || gestoPlanta || multitactil)) return;
+  if ((!soloFrente() && (modoMultiple || marcados.size)) || midiendo || poniendoCota || definiendoArea || gestoPlanta || multitactil) return;
   evento.preventDefault();
   girarPaso(evento.shiftKey ? -15 : 15);
 });
@@ -3183,8 +3429,9 @@ for (const [campo, eje] of [[x, "x"], [y, "y"], ...propiedades3d] as const) {
     const elemento = elementoActual();
     if (!elemento) return;
     if (!campo.validity.valid) {
+      const escrito = campo.value;
       campo.value = aCentimetros(elemento[eje]);
-      avisar(`Ingresa un valor entre ${metros(Number(campo.min))} y ${metros(Number(campo.max))} m.`, true);
+      rechazarMedida(campo, escrito, `Va de ${metros(Number(campo.min))} a ${metros(Number(campo.max))} m.`);
       return;
     }
     const [x0, y0] = [elemento.x, elemento.y];
@@ -3275,7 +3522,7 @@ control("duplicar-elemento").addEventListener("click", () => {
 
 function quitarSeleccion() {
   cancelarGestoPlanta();
-  const varios = !lienzo.hidden && (marcados.size > 0 || modoMultiple);
+  const varios = !soloFrente() && (marcados.size > 0 || modoMultiple);
   const ids = varios ? bloqueDeSeleccion(plano, idsSeleccionados(), false).map(equipo => equipo.id)
     : idSeleccionado ? piezasJuntas(idSeleccionado) : [];
   if (!ids.length) return;
@@ -3456,6 +3703,10 @@ function activarMedicion(activa: boolean) {
 function activarSeleccionMultiple(activa: boolean) {
   cancelarGestoPlanta();
   modoMultiple = activa;
+  if (!activa && marcados.size) {
+    marcados.clear();
+    mostrarInspector();
+  }
   botonMultiple.setAttribute("aria-pressed", String(activa));
   if (activa) {
     if (poniendoCota) activarCota(false);
@@ -3890,10 +4141,10 @@ control("guardar-plano").addEventListener("click", () => {
   respaldo = JSON.stringify(plano);
   avisar("Descarga del plano editable iniciada.");
 });
-// Guardar está en la cabecera y después de la revisión: ambos sitios usan la misma acción.
-for (const boton of document.querySelectorAll<HTMLButtonElement>("[data-pulsa]")) {
-  boton.addEventListener("click", () => control(boton.dataset.pulsa!).click());
-}
+const atajos = control<HTMLDialogElement>("dialogo-atajos");
+control("abrir-atajos").addEventListener("click", () => atajos.showModal());
+atajos.addEventListener("keydown", evento => evento.stopPropagation());
+control("ir-entrega").addEventListener("click", irAEntrega);
 archivo.addEventListener("change", async () => {
   const elegido = archivo.files?.[0];
   archivo.value = "";
@@ -3929,6 +4180,18 @@ function mostrarNotaExportar() { control("nota-exportar").textContent = notasExp
 modoExportar.addEventListener("change", mostrarNotaExportar);
 mostrarNotaExportar();
 const vistaFrente: Vista3d = { ...vistaInicial, modo: "frente" };
+// La misma acción de impresión acompaña la vista previa y vuelve al panel al cerrarla.
+const imprimir = control<HTMLButtonElement>("imprimir-plano");
+function llevarImpresion(dialogo: HTMLDialogElement, salida: string, nombre: string) {
+  control(salida).append(imprimir);
+  imprimir.textContent = "Imprimir " + nombre + " / PDF";
+  dialogo.addEventListener("close", () => {
+    if (!dialogo.contains(imprimir)) return;
+    imprimir.disabled = false;
+    imprimir.textContent = "Imprimir / PDF";
+    control("exportar-png").before(imprimir);
+  }, { once: true });
+}
 const dialogoHoja = control<HTMLDialogElement>("dialogo-hoja");
 const camposHoja = {
   fecha: control<HTMLInputElement>("hoja-fecha"), revision: control<HTMLInputElement>("hoja-revision"),
@@ -3959,17 +4222,17 @@ function actualizarPrevia() {
   try {
     paginas.replaceChildren(...laminasPlanta(plano, visor.fotos, paresEncimados(revisarPlano(plano))));
     aviso.textContent = "";
-    control<HTMLButtonElement>("imprimir-hoja").disabled = false;
+    imprimir.disabled = false;
   } catch (error) {
     aviso.textContent = error instanceof Error ? error.message : "No se pudo preparar la hoja.";
     paginas.replaceChildren();
-    control<HTMLButtonElement>("imprimir-hoja").disabled = true;
+    imprimir.disabled = true;
   }
 }
 
 function abrirHoja() {
   sincronizarHoja();
-  if (!dialogoHoja.open) dialogoHoja.showModal();
+  if (!dialogoHoja.open) { llevarImpresion(dialogoHoja, "salida-hoja", "planta"); dialogoHoja.showModal(); }
   actualizarPrevia();
 }
 
@@ -3989,7 +4252,7 @@ function opcionesCliente(): [Opcion, ...Opcion[]] {
 /** Dibuja una página por vez para que la ventana responda; un cambio nuevo cancela lo que faltaba. */
 async function actualizarCliente() {
   const turno = ++turnoCliente, aviso = control("aviso-cliente"), paginas = control("paginas-cliente");
-  const botones = ["imprimir-cliente", "png-cliente"].map(id => control<HTMLButtonElement>(id));
+  const botones = ["imprimir-plano", "png-cliente"].map(id => control<HTMLButtonElement>(id));
   for (const boton of botones) boton.disabled = true;
   laminasCliente = [];
   paginas.replaceChildren();
@@ -4039,7 +4302,7 @@ control("abrir-cliente").addEventListener("click", () => {
   listar(opcionA, new Option("Plano actual", "actual"));
   listar(opcionB, new Option("Sin comparar", ""));
   for (const [i, campo] of [opcionA, opcionB].entries()) if ([...campo.options].some(o => o.value === antes[i])) campo.value = antes[i];
-  if (!dialogoCliente.open) dialogoCliente.showModal();
+  if (!dialogoCliente.open) { llevarImpresion(dialogoCliente, "salida-cliente", "presentación"); dialogoCliente.showModal(); }
   void actualizarCliente();
 });
 for (const campo of [opcionA, opcionB, ...camarasCliente]) campo.addEventListener("change", () => void actualizarCliente());
@@ -4047,7 +4310,6 @@ control("cerrar-cliente").addEventListener("click", () => dialogoCliente.close()
 dialogoCliente.addEventListener("close", () => { turnoCliente++; laminasCliente = []; control("paginas-cliente").replaceChildren(); });
 dialogoCliente.addEventListener("keydown", evento => evento.stopPropagation());
 control("opciones-cliente").addEventListener("submit", evento => evento.preventDefault());
-control("imprimir-cliente").addEventListener("click", () => window.print());
 control("png-cliente").addEventListener("click", () => juntarLaminas(laminasCliente).toBlob(imagen => {
   if (!imagen) { control("aviso-cliente").textContent = "No se pudo exportar la presentación."; return; }
   descargar(imagen, `${nombreArchivo()}-cliente.png`);
@@ -4060,7 +4322,7 @@ function opcionGuia(): Opcion {
   return version ? { plano: leerPlano(version.contenido), version } : reconocerVersion(plano, versiones);
 }
 function actualizarGuia() {
-  const paginas = control("paginas-guia"), aviso = control("aviso-guia"), botones = ["imprimir-guia", "csv-guia"].map(id => control<HTMLButtonElement>(id));
+  const paginas = control("paginas-guia"), aviso = control("aviso-guia"), botones = ["imprimir-plano", "csv-guia"].map(id => control<HTMLButtonElement>(id));
   try {
     const opcion = opcionGuia();
     paginas.replaceChildren(...construirGuia(opcion, revisionAnterior(opcion.version, versiones)).paginas);
@@ -4088,7 +4350,7 @@ function imprimirGuia(impresion: HTMLElement) {
 control("abrir-guia").addEventListener("click", () => {
   // Siempre abre con el plano actual, para no imprimir por descuido una revisión vieja.
   versionGuia.replaceChildren(new Option("Plano actual", "actual"), ...versiones.map(v => new Option(`Rev. ${v.numero} · ${v.nombre}`, v.id)));
-  if (!dialogoGuia.open) dialogoGuia.showModal();
+  if (!dialogoGuia.open) { llevarImpresion(dialogoGuia, "salida-guia", "guía"); dialogoGuia.showModal(); }
   actualizarGuia();
 });
 versionGuia.addEventListener("change", actualizarGuia);
@@ -4096,7 +4358,6 @@ control("cerrar-guia").addEventListener("click", () => dialogoGuia.close());
 dialogoGuia.addEventListener("close", () => control("paginas-guia").replaceChildren());
 dialogoGuia.addEventListener("keydown", evento => evento.stopPropagation());
 control("opciones-guia").addEventListener("submit", evento => evento.preventDefault());
-control("imprimir-guia").addEventListener("click", () => window.print());
 control("csv-guia").addEventListener("click", () => {
   const opcion = opcionGuia(), revision = opcion.version ? `rev-${opcion.version.numero}` : "sin-version";
   const csv = cargueCsv(listaDeCargue(opcion.plano), opcion.plano.nombre.trim() || doc("montaje"), identificarGuia(opcion));
@@ -4745,7 +5006,7 @@ async function imprimirDocumento(desdeHoja: boolean) {
   }
   if (!aceptarAvisosAltos()) return;
   if (dialogoHoja.open) dialogoHoja.close();
-  await refrescarFotos();
+  await Promise.all([refrescarFotos(), musicosPedidos]);
   imprimirDesdeHoja = desdeHoja;
   if (!desdeHoja) {
     avisar("Preparando las vistas del montaje…");
@@ -4756,8 +5017,10 @@ async function imprimirDocumento(desdeHoja: boolean) {
   }
   window.print();
 }
-control("imprimir-plano").addEventListener("click", () => void imprimirDocumento(false));
-control("imprimir-hoja").addEventListener("click", () => void imprimirDocumento(true));
+imprimir.addEventListener("click", () => {
+  if (dialogoCliente.open || dialogoGuia.open) window.print();
+  else void imprimirDocumento(dialogoHoja.open);
+});
 window.addEventListener("afterprint", () => { imprimirDesdeHoja = false; cercaPreparadas = undefined; });
 window.addEventListener("beforeprint", prepararImpresion);
 
@@ -4767,13 +5030,12 @@ for (const [id, modo] of vistas) control(id).addEventListener("click", () => {
   if (planta === lienzo.hidden) {
     cancelarGestoPlanta();
     if (!planta) {
-      activarSeleccionMultiple(false);
       activarMedicion(false);
       activarArea(false);
       activarCota(false);
     }
-    marcados.clear();
   }
+  if (modo === "frente" || soloFrente()) activarSeleccionMultiple(false);
   if (!planta && modo !== visor.vista.modo) {
     visor.vista.modo = modo;
     soltarCamara();
@@ -4783,12 +5045,12 @@ for (const [id, modo] of vistas) control(id).addEventListener("click", () => {
   lienzo.hidden = !planta;
   mostrarCasillaGente();
   lienzo3d.hidden = planta;
-  lienzo3d.setAttribute("aria-label", modo === "frente" ? "Vista frontal del montaje tridimensional." : "Vista 3D del escenario. Usa las flechas para girar la cámara.");
+  lienzo3d.setAttribute("aria-label", modo === "frente" ? "Vista frontal del escenario. Las flechas mueven el equipo elegido a los lados o cambian su altura." : "Vista 3D del escenario. Las flechas mueven el equipo elegido; sin equipo elegido, giran la cámara.");
   control("ayuda-plano").hidden = !planta;
   control("ayuda-3d").hidden = planta;
   avisarRespaldo(planta);
-  control("ayuda-3d").textContent = (modo === "frente" ? "Arrastra un equipo para cambiar su posición lateral o su altura." : "Arrastra el fondo para girar o un equipo para moverlo.") + " Doble clic en un equipo o Enter sobre la selección para ver el detalle 3D.";
-  botonMultiple.hidden = !planta;
+  control("ayuda-3d").textContent = (modo === "frente" ? "Arrastra un equipo para cambiar su posición lateral o su altura." : "Arrastra el fondo para girar o un equipo para moverlo.") + " Rueda o pellizca para acercar. Doble clic o Enter para ver el detalle 3D.";
+  botonMultiple.hidden = modo === "frente";
   botonCota.hidden = !planta;
   control("opciones-planta").hidden = !planta;
   control("opciones-3d").hidden = planta;
@@ -4900,8 +5162,7 @@ casillaRealista.addEventListener("change", () => {
   repintar();
 });
 avisarRespaldo(lienzo3d.hidden === true);
-// Los músicos modelados llegan después de la página: mientras tanto se ve el dibujo anterior y al llegar se cambian solos.
-if (glDisponible()) void cargarPersonas().then(listos => { if (listos) { rehacerMallas(); repintar(); } });
+pedirMusicos();
 if (!visor.fotos || !visor.etiquetas || !visor.guias || visor.gente || visor.todosLosNombres) { mostrarCreditos(); repintar(); }
 const interruptorMusicos = control<HTMLInputElement>("musicos-escenario");
 function sincronizarMusicos() {

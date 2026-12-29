@@ -67,6 +67,7 @@
 .plot-estado { position: fixed; left: 50%; bottom: 16px; z-index: 30; max-width: min(92vw, 560px); margin: 0; padding: var(--pl-espacio-2) var(--pl-espacio-4); transform: translateX(-50%); overflow-wrap: anywhere;
   background: var(--color-paper-2); border: 1px solid var(--pl-borde-activo); border-radius: var(--radius); color: var(--color-ink); }
 .plot-estado:empty { display: none; }
+.stage-plot .plot-estado button { margin-left: var(--space-xs); pointer-events: auto; }
 .plot-estado[data-error="true"] { color: var(--color-error); }
 /* Formas de agregar que acompañan a la biblioteca: pedido escrito, ficha de músico y altavoces en serie. */
 .plot-agregar { margin-top: var(--pl-espacio-2); padding-top: var(--pl-espacio-1); border-top: 1px solid var(--pl-borde); }
@@ -101,6 +102,8 @@ li[data-gravedad="media"] .plot-gravedad { color: var(--aviso); }
 .plot-panel h2, .plot-lista h2, .plot-lienzo h2, .plot-notas h2, .plot-inventario h2 { color: var(--color-ink); font-size: var(--pl-texto-titulo); }
 .plot-encabezado-panel { display: flex; align-items: baseline; justify-content: space-between; gap: var(--pl-espacio-2); }
 .plot-lienzo .plot-encabezado-panel h2 { flex: none; }
+/* Una sola línea: si no caben las zonas se recortan aquí y siguen en «Medidas». */
+#medidas-plano { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .plot-medidas { font-size: var(--pl-texto-normal); color: var(--color-muted); font-variant-numeric: tabular-nums; }
 .plot-filtros { display: grid; gap: var(--pl-espacio-2); margin-bottom: var(--pl-espacio-2); }
 .plot-filtros-mas { display: grid; gap: var(--pl-espacio-2); }
@@ -116,11 +119,12 @@ li[data-gravedad="media"] .plot-gravedad { color: var(--aviso); }
 .plot-tipo-foto { flex: 0 0 40px; width: 40px; height: 40px; object-fit: contain; padding: var(--space-3xs); background: var(--color-ink); border-radius: var(--radius); }
 .stage-plot .plot-tipo { line-height: 1.25; }
 /* Pestañas de la biblioteca: Equipos, Conjuntos y Escenarios. */
-.plot-pestanas { display: grid; grid-template-columns: repeat(3, auto); gap: var(--space-3xs); margin-bottom: var(--pl-espacio-2); padding: var(--space-3xs); background: var(--color-paper-3); border: 1px solid var(--pl-borde); border-radius: var(--radius); }
-.stage-plot .plot-pestanas button { min-width: 0; padding: var(--space-2xs) 1px; font-size: var(--pl-texto-pequeno); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 600; background: transparent; border: 0; border-radius: var(--radius); color: var(--pl-tenue); }
+.plot-pestanas { display: flex; flex-wrap: wrap; gap: var(--space-3xs); margin-bottom: var(--pl-espacio-2); padding: var(--space-3xs); background: var(--color-paper-3); border: 1px solid var(--pl-borde); border-radius: var(--radius); }
+.stage-plot .plot-pestanas button { flex: 1 1 auto; min-width: 0; padding: var(--space-2xs) 1px; font-size: var(--pl-texto-pequeno); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 600; background: transparent; border: 0; border-radius: var(--radius); color: var(--pl-tenue); }
 .stage-plot .plot-pestanas button[aria-selected="true"] { background: var(--color-paper-2); color: var(--color-ink); box-shadow: inset 0 -2px 0 var(--color-accent); }
 .plot-chips { display: flex; flex-wrap: wrap; gap: var(--space-2xs); margin-bottom: var(--pl-espacio-2); }
 .stage-plot .plot-chips button { padding: var(--space-2xs) var(--space-xs); font-size: var(--pl-texto-pequeno); border-radius: var(--radius); background: var(--color-paper-3); color: var(--pl-tenue); }
+.stage-plot #filtros-activos button { color: var(--color-ink); text-align: left; }
 .stage-plot .plot-chips button[aria-pressed="true"] { background: var(--color-paper-2); border-color: var(--color-accent); color: var(--color-ink); }
 .plot-ayuda-tarjetas { margin: 0 0 var(--pl-espacio-2); font-size: var(--pl-texto-pequeno); }
 .plot-tarjetas { display: grid; gap: var(--pl-espacio-2); max-height: clamp(260px, calc(100dvh - 630px), 570px); overflow-y: auto; padding: var(--space-3xs) var(--pl-espacio-1); scrollbar-color: var(--color-field) var(--color-paper); }
@@ -169,7 +173,9 @@ li[data-gravedad="media"] .plot-gravedad { color: var(--aviso); }
 #capas-escenario label:has(input:checked) { color: var(--pl-cian-claro); border-color: var(--pl-borde-activo); background: var(--pl-sup-activa); }
 #capas-escenario input { accent-color: var(--color-accent); margin: 0; }
 .stage-plot .plot-capas-acciones button { padding: var(--pl-espacio-1) var(--pl-espacio-2); font-size: var(--pl-texto-pequeno); color: var(--pl-tenue); }
-.plot-pista { position: absolute; inset: 0; z-index: 1; display: grid; place-items: center; margin: 0; padding: var(--pl-espacio-4); text-align: center; color: var(--pl-claro); font-size: var(--pl-texto-normal); text-shadow: 0 0 6px var(--pl-sombra-texto), 0 0 10px var(--pl-sombra-texto), 0 0 14px var(--pl-sombra-texto); pointer-events: none; }
+.plot-pista { position: absolute; inset: 0; z-index: 1; display: grid; place-items: center; margin: 0; padding: var(--pl-espacio-4); text-align: center; color: var(--pl-claro); font-size: var(--pl-texto-normal); pointer-events: none; }
+.plot-pista[hidden] { display: none; }
+.plot-pista span { max-width: 44ch; padding: var(--pl-espacio-2) var(--pl-espacio-3); background: var(--pl-sup); border: 1px solid var(--pl-borde); border-radius: var(--radius); text-wrap: balance; }
 .plot-superficie { position: relative; border: 1px solid var(--pl-borde); overflow: hidden; border-radius: var(--radius); background: var(--pl-sup); }
 /* Mientras llega el cuadro del tamaño nuevo, el anterior conserva su proporción en vez de estirarse. */
 .plot-canvas { display: block; width: 100%; height: clamp(370px, 43vw, 620px); object-fit: contain; touch-action: none; cursor: crosshair; }
@@ -251,6 +257,7 @@ li[data-gravedad="media"] .plot-gravedad { color: var(--aviso); }
 .plot-aviso-portico { min-height: 1.3em; }
 .plot-aviso-portico[data-error="true"] { color: var(--color-error); }
 .stage-plot input[aria-invalid="true"] { border-color: var(--color-error); }
+.plot-medida-rechazada { flex: 1 0 100%; grid-column: 1 / -1; margin: 0; color: var(--color-error); font-size: var(--pl-texto-pequeno); overflow-wrap: anywhere; }
 .plot-agregar .plot-coordenadas label { min-width: 0; align-self: end; }
 .plot-agregar .plot-coordenadas input { width: 100%; }
 .plot-origen { margin: 0 0 var(--pl-espacio-2); font-size: var(--pl-texto-pequeno); }
@@ -348,7 +355,7 @@ li[data-gravedad="media"] .plot-gravedad { color: var(--aviso); }
 @media print {
   #asistente-plano { display: none; }
   @page { size: A4 portrait; margin: 10mm; }
-  #dialogo-rider, #dialogo-rider::backdrop, #dialogo-hoja, #dialogo-hoja::backdrop, #dialogo-cliente, #dialogo-cliente::backdrop, #dialogo-guia, #dialogo-guia::backdrop, #dialogo-nube, #dialogo-nube::backdrop { display: none; }
+  #dialogo-atajos, #dialogo-atajos::backdrop, #dialogo-rider, #dialogo-rider::backdrop, #dialogo-hoja, #dialogo-hoja::backdrop, #dialogo-cliente, #dialogo-cliente::backdrop, #dialogo-guia, #dialogo-guia::backdrop, #dialogo-nube, #dialogo-nube::backdrop { display: none; }
   :root { color-scheme: light; background: white; }
   #plano-impreso .pagina-planta { page: planta; position: relative; height: calc(var(--alto-hoja) - 1mm); break-after: page; }
   #plano-impreso .pagina-cliente { page: cliente; break-after: page; break-inside: avoid; }
@@ -427,7 +434,14 @@ li[data-gravedad="media"] .plot-gravedad { color: var(--aviso); }
   .stage-plot .plot-contenido { display: flex; flex-direction: column; }
   .stage-plot .plot-estado { bottom: 8px; padding: var(--pl-espacio-1) var(--pl-espacio-3); font-size: var(--pl-texto-pequeno); width: max-content; pointer-events: none; }
 }
-@media (pointer: coarse) { .stage-plot #ayuda-teclado { display: none; } }
+#dialogo-atajos { box-sizing: border-box; width: min(560px, 94vw); max-height: 88dvh; overflow: auto; padding: var(--space-md); border-radius: var(--radius); border: 1px solid var(--pl-borde); background: var(--color-paper); color: var(--color-ink); }
+#dialogo-atajos::backdrop { background: rgb(from var(--color-paper) r g b / 82%); }
+#dialogo-atajos header { display: flex; align-items: center; justify-content: space-between; gap: var(--space-xs); }
+#dialogo-atajos :is(form, h2, dd) { margin: 0; }
+#dialogo-atajos dl { display: grid; grid-template-columns: minmax(6rem, 33%) 1fr; gap: var(--space-xs) var(--space-sm); }
+#dialogo-atajos dt { font-weight: 700; color: var(--pl-cian-claro); }
+.stage-plot #estado-plano[data-error="true"] { position: static; transform: none; width: auto; max-width: 100%; box-sizing: border-box; margin-block: var(--space-xs); pointer-events: auto; grid-column: 1 / -1; flex-basis: 100%; }
+#lista-varios label[hidden] { display: none; }
 
 /* Cabecera compacta: el escenario queda arriba. */
 @media screen and (min-width: 631px) {
@@ -521,6 +535,14 @@ li[data-gravedad="media"] .plot-gravedad { color: var(--aviso); }
 .plot-tabla-rider .rider-seccion th { padding-top: var(--pl-espacio-2); text-align: left; font-weight: 700; }
 /* En el celular la tabla se desliza de lado en vez de partir «Bombo» en dos. */
 #filas-canales td { overflow-wrap: break-word; }
+#tabla-canales table { width: 100%; min-width: 900px; }
+#tabla-canales th:nth-child(1) { width: 10%; }
+#tabla-canales th:nth-child(2) { width: 20%; }
+#tabla-canales th:nth-child(3) { width: 24%; }
+#tabla-canales th:nth-child(4) { width: 22%; }
+#filas-canales td :is(input, select) { width: 100%; min-width: 7ch; }
+#filas-canales input[aria-invalid="true"] { border-color: var(--color-error); color: var(--color-error); }
+.stage-plot #filas-canales .plot-enlace { text-align: left; color: var(--color-muted); }
 #filas-canales .canal-vacio td { color: var(--color-muted); }
 #dialogo-rider { color: var(--color-ink); background: var(--color-paper); border: 1px solid var(--color-field); border-radius: var(--radius); width: min(1000px, 96vw); max-height: 92dvh; padding: 0; box-sizing: border-box; }
 #dialogo-rider::backdrop { background: rgb(from var(--color-paper) r g b / 82%); }
@@ -604,9 +626,10 @@ li[data-gravedad="media"] .plot-gravedad { color: var(--aviso); }
   .stage-plot .plot-lienzo { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--pl-espacio-2); }
   .stage-plot .plot-lienzo > * { flex: 0 0 100%; min-width: 0; margin-block: 0; }
   .stage-plot .plot-lienzo > .plot-camara { display: contents; }
-  .plot-lienzo .plot-medidas { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .plot-medidas-resto { display: none; }
   .plot-lienzo > .plot-superficie { order: 1; }
-  .plot-lienzo > .plot-seleccion { order: 2; }
+  /* «Editar…» aparece al tocar un equipo: va debajo para no empujar el plano bajo el dedo. */
+  .plot-lienzo > :is(.plot-seleccion, .plot-ir-inspector) { order: 2; }
   .plot-lienzo .plot-herramientas { order: 3; }
   .plot-lienzo .plot-mostrar { order: 4; flex-basis: 100%; }
   .plot-lienzo > .plot-camaras { order: 5; }

@@ -79,26 +79,25 @@ export function abrirDetalle(e:Elemento,musicos=true){
   dialogo.setAttribute("aria-label","Detalle 3D de "+etiquetaElemento(e));
   dialogo.innerHTML=`
     <style>
-      dialog.detalle-modelo[open]{display:grid;grid-template-rows:auto minmax(0,1fr) auto;box-sizing:border-box;width:min(1160px,96vw);height:min(880px,94dvh);max-width:96vw;max-height:94dvh;margin:auto;padding:0;background:#111821;color:#edf5ff;border:1px solid #42556b;border-radius:14px;overflow:hidden;font:15px/1.4 "Segoe UI",system-ui,sans-serif}
-      dialog.detalle-modelo::backdrop{background:#01070ddb}
-      .detalle-modelo .barra-detalle{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:12px 16px}
-      .detalle-modelo strong{margin-right:auto;max-width:72%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:17px}
-      .detalle-modelo .vistas-detalle{display:flex;flex-wrap:wrap;gap:4px}
-      .detalle-modelo button{background:#1d2a39;color:#d4e3f0;border:1px solid #344353;padding:7px 12px;min-height:35px;min-width:36px;border-radius:7px;font:inherit;cursor:pointer}
-      .detalle-modelo button:hover{background:#34475d}
-      .detalle-modelo button[aria-pressed=true]{background:#a1e6ff;color:#082034;border-color:#a1e6ff}
-      .detalle-modelo button:focus-visible,.detalle-modelo canvas:focus-visible{outline:2px solid #9ae2ff;outline-offset:-2px}
+      dialog.detalle-modelo[open]{display:grid;grid-template-rows:auto minmax(0,1fr) auto;box-sizing:border-box;width:min(1160px,96vw);height:min(880px,94dvh);max-width:96vw;max-height:94dvh;margin:auto;padding:0;background:var(--color-paper);color:var(--color-ink);border:1px solid var(--color-field);border-radius:var(--radius);overflow:hidden;font:var(--pl-texto-normal,14px)/1.4 var(--font-body)}
+      dialog.detalle-modelo::backdrop{background:color-mix(in srgb,var(--color-paper) 86%,transparent)}
+      .detalle-modelo .barra-detalle{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-xs);padding:var(--space-sm) var(--space-md)}
+      .detalle-modelo h2{flex:1 1 12rem;min-width:0;margin:0;overflow-wrap:anywhere;font-size:var(--pl-texto-titulo,16px)}
+      .detalle-modelo .vistas-detalle{display:flex;flex-wrap:wrap;gap:var(--space-2xs)}
+      .detalle-modelo button{min-height:var(--pl-toque,32px);min-width:var(--pl-toque,32px);padding:var(--space-2xs) var(--space-sm)}
+      .detalle-modelo button[aria-pressed=true]{border-color:var(--color-accent);background:var(--color-paper-2);color:var(--color-ink)}
+      .detalle-modelo canvas:focus-visible{outline:2px solid var(--color-focus);outline-offset:-2px}
       .detalle-modelo canvas{object-fit:contain;width:100%;height:100%;min-width:0;min-height:0;touch-action:none;cursor:grab}
       .detalle-modelo canvas:active{cursor:grabbing}
-      .detalle-modelo small{font-size:13px;color:#a3b7ca;margin-left:auto}
-      @media(max-width:800px){.detalle-modelo small{display:none}.detalle-modelo .barra-detalle{padding:8px}.detalle-modelo button{font-size:13px;padding:6px 8px}}
+      .detalle-modelo small{font-size:13px;color:var(--color-muted);margin-left:auto}
+      @media(max-width:800px){.detalle-modelo small{display:none}.detalle-modelo .barra-detalle{padding:var(--space-xs)}.detalle-modelo h2{flex-basis:100%}}
     </style>
-    <div class="barra-detalle"><strong></strong><button aria-label="Alejar">−</button><button aria-label="Acercar">+</button>
+    <div class="barra-detalle"><h2></h2><button aria-label="Alejar">−</button><button aria-label="Acercar">+</button>
     <button aria-label="Restablecer la cámara">Encuadrar</button>
     <button aria-pressed="false">Solo instrumento</button><button aria-label="Cerrar detalle">Cerrar</button></div>
     <canvas tabindex="0" aria-label="Modelo 3D. Arrastra o usa las flechas para girar. Usa más y menos para ajustar el zoom."></canvas>
-    <div class="barra-detalle"><div class="vistas-detalle" role="group" aria-label="Encuadre"></div><small>Arrastra para girar · Rueda para acercar</small></div>`;
-  dialogo.querySelector("strong")!.textContent=etiquetaElemento(e);
+    <div class="barra-detalle"><div class="vistas-detalle" role="group" aria-label="Encuadre"></div><small>Arrastra para girar. Rueda o pellizca para acercar.</small></div>`;
+  dialogo.querySelector("h2")!.textContent=etiquetaElemento(e);
   const lienzo=dialogo.querySelector("canvas")!;
   const [menos,mas,reiniciar,aislar,cerrar]=dialogo.querySelectorAll("button");
   aislar.hidden=!instrumento?.length;
@@ -162,17 +161,41 @@ export function abrirDetalle(e:Elemento,musicos=true){
     const r=lienzo.getBoundingClientRect();
     acercar(Math.exp(-Math.sign(ev.deltaY)*.16),[(ev.clientX-r.left)/r.width-.5,(ev.clientY-r.top)/r.height-.5]);
   };
+  // Dos dedos acercan sobre el punto que hay entre ellos.
+  const dedos=new Map<number,[number,number]>();
+  let separacion=0;
+  function entreDedos(){
+    const [a,b]=[...dedos.values()],r=lienzo.getBoundingClientRect();
+    return {distancia:Math.max(1,Math.hypot(a[0]-b[0],a[1]-b[1])),
+      punto:[((a[0]+b[0])/2-r.left)/r.width-.5,((a[1]+b[1])/2-r.top)/r.height-.5] as [number,number]};
+  }
   lienzo.onpointerdown=ev=>{
+    if(ev.pointerType==="touch"){
+      if(ev.isPrimary){dedos.clear();separacion=0}
+      dedos.set(ev.pointerId,[ev.clientX,ev.clientY]);
+      if(dedos.size===2){
+        gesto=undefined;separacion=entreDedos().distancia;
+        lienzo.setPointerCapture(ev.pointerId);
+      }
+    }
     if(ev.button!==0 || !ev.isPrimary) return;
     gesto={id:ev.pointerId,x:ev.clientX,y:ev.clientY};
     lienzo.setPointerCapture(ev.pointerId);
   };
   lienzo.onpointermove=ev=>{
+    if(dedos.has(ev.pointerId)) dedos.set(ev.pointerId,[ev.clientX,ev.clientY]);
+    if(separacion){
+      if(dedos.size!==2) return;
+      const {distancia,punto}=entreDedos();
+      acercar(distancia/separacion,punto);
+      separacion=distancia;
+      return;
+    }
     if(gesto?.id!==ev.pointerId) return;
     girar(ev.clientX-gesto.x,ev.clientY-gesto.y);
     gesto.x=ev.clientX;gesto.y=ev.clientY;
   };
-  lienzo.onlostpointercapture=ev=>{if(gesto?.id===ev.pointerId){gesto=undefined;pedir()}};
+  lienzo.onlostpointercapture=ev=>{dedos.delete(ev.pointerId);if(!dedos.size) separacion=0;if(gesto?.id===ev.pointerId){gesto=undefined;pedir()}};
   dialogo.onkeydown=ev=>{
     ev.stopPropagation();
     if(ev.key==="+" || ev.key==="=") acercar(1.25);

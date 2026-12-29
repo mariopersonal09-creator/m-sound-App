@@ -35,7 +35,7 @@ describe("asistente de montaje", () => {
   });
   it("reutiliza un instrumento genérico para una referencia nueva solo al elegir esa opción", () => {
     const orden = "Agrega dos guitarras Fender Stratocaster al frente y un SM58";
-    expect(() => prepararAdiciones(orden, planoNuevo())).toThrow("biblioteca");
+    expect(() => prepararAdiciones(orden, planoNuevo())).toThrow("Agregar equipos");
     const { elementos } = prepararAdiciones(orden, planoNuevo(), true);
     expect(elementos.map(e => e.tipo)).toEqual(["guitarra", "guitarra", "voz"]);
     expect(elementos[0].etiqueta).toBe("guitarras Fender Stratocaster");
@@ -54,5 +54,25 @@ describe("asistente de montaje", () => {
     for (const orden of ["", "un bajo y un aparato desconocido", "quita el bajo", "no agregues una batería", "0 monitores", "100 monitores"])
       expect(() => prepararAdiciones(orden, plano)).toThrow();
     expect(JSON.stringify(plano)).toBe(original);
+  });
+});
+
+describe("pedidos por partes en el editor", () => {
+  it("agrega solo lo conocido y deja cantidades, posición y giro para el segundo paso", () => {
+    const plano = planoNuevo();
+    const primera = prepararAdiciones("Un SM58 y dos guitarras Fender Stratocaster al frente, un Theremín Lunar a 30 grados", plano, false, true);
+    expect(primera.elementos.map(e => e.modeloComercial)).toEqual(["Shure SM58"]);
+    expect(primera.pendientes).toEqual(["dos guitarras Fender Stratocaster al frente", "un Theremín Lunar a 30 grados"]);
+    plano.elementos.push(...primera.elementos);
+    const resto = prepararAdiciones(primera.pendientes.join("\n"), plano, true, true);
+    expect(resto.elementos.map(e => e.tipo)).toEqual(["guitarra", "guitarra", "otro"]);
+    expect(resto.elementos[2].giro).toBe(30);
+    expect(resto.elementos[0].y).toBeLessThan(plano.fondo / 2);
+    expect(resto.pendientes).toEqual([]);
+  });
+  it("no inserta nada si todo es desconocido y sigue rechazando cantidades inválidas", () => {
+    const plano = planoNuevo();
+    expect(prepararAdiciones("un Theremín Lunar", plano, false, true)).toMatchObject({ elementos: [], pendientes: ["un Theremín Lunar"] });
+    expect(() => prepararAdiciones("un SM58 y 0 monitores", plano, false, true)).toThrow();
   });
 });

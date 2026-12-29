@@ -32,9 +32,45 @@ it("las formas de agregar equipos están juntas en la biblioteca", () => {
   for (const id of ["vista-equipos", "vista-conjuntos", "asistente-plano", "panel-ficha", "panel-serie"]) expect(biblioteca).toContain(`id="${id}"`);
 });
 
-it("los botones repetidos de imprimir y guardar apuntan a uno que existe", () => {
+it("concentra las acciones de archivo e impresión en la entrega", () => {
   const html = readFileSync(new URL("../../frontend/stage-plot.html", import.meta.url), "utf8");
-  const destinos = [...html.matchAll(/data-pulsa="([^"]+)"/g)].map(m => m[1]);
-  expect(destinos).toEqual(["imprimir-plano", "guardar-plano", "guardar-nube"]);
-  for (const id of destinos) expect(html).toContain(`id="${id}"`);
+  const entrega = html.slice(html.indexOf("plot-entrega"), html.indexOf("</main>"));
+  for (const id of ["guardar-plano", "guardar-nube", "imprimir-plano"]) expect(entrega).toContain('id="' + id + '"');
+  expect(html).not.toContain("data-pulsa");
+  expect(html.match(/<button[^>]*>Imprimir/g)).toHaveLength(1);
+  expect(html).toContain('id="ir-entrega"');
+});
+
+it("los atajos del escenario, historial y pedido están en un solo diálogo", () => {
+  const html = readFileSync(new URL("../../frontend/stage-plot.html", import.meta.url), "utf8");
+  const panel = html.match(/<dialog id="dialogo-atajos"[^]*?<\/dialog>/)?.[0] ?? "";
+  expect(html).toContain('id="abrir-atajos"');
+  for (const atajo of ["Mayús + clic", "Ctrl + Z", "Ctrl + Enter", "M / I / U", "Esc"]) expect(panel).toContain(atajo);
+});
+
+it("ofrece selección múltiple desde la vista inicial y búsqueda en la lista", () => {
+  const html = readFileSync(new URL("../../frontend/stage-plot.html", import.meta.url), "utf8");
+  expect(html.match(/id="seleccion-multiple"[^>]+>/)?.[0]).not.toContain("hidden");
+  expect(html).toMatch(/id="panel-varios"[^]*?id="buscar-varios" type="search"[^]*?id="lista-varios"/);
+});
+
+it("los errores se cierran y ocupan espacio propio, incluso en celular", () => {
+  const css = readFileSync(new URL("../../frontend/stage-plot.css", import.meta.url), "utf8");
+  const codigo = readFileSync(new URL("../../frontend/stage-plot.ts", import.meta.url), "utf8");
+  expect(css).toMatch(/#estado-plano\[data-error="true"\]\s*\{[^}]*position: static/);
+  expect(codigo).toContain('cerrar.addEventListener("click"');
+});
+
+it("en celular, el botón de editar queda debajo del plano y no lo empuja al tocar un equipo", () => {
+  const css = readFileSync(new URL("../../frontend/stage-plot.css", import.meta.url), "utf8");
+  const orden = (clase: string) => Number([...css.matchAll(/^\s*\.plot-lienzo > ([^{]+)\{ order: (\d+); \}/gm)].find(([, selector]) => selector.includes(clase))?.[2] ?? 0);
+  expect(orden(".plot-superficie")).toBeGreaterThan(0);
+  expect(orden(".plot-ir-inspector")).toBeGreaterThan(orden(".plot-superficie"));
+});
+
+it("el plano vacío nombra paneles que existen en pantalla", () => {
+  const html = readFileSync(new URL("../../frontend/stage-plot.html", import.meta.url), "utf8");
+  const nombres = [...html.match(/id="pista-vacia"[\s\S]*?<\/p>/)![0].matchAll(/«([^»]+)»/g)].map(([, nombre]) => nombre);
+  expect(nombres).toHaveLength(2);
+  for (const nombre of nombres) expect(html, nombre).toMatch(new RegExp(`<(h2|summary)[^>]*>${nombre}`));
 });

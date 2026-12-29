@@ -15,11 +15,10 @@
       <h1>Stage Plot Designer</h1>
     </div>
     <div class="plot-acciones">
-      <button type="button" class="plot-primario" data-pulsa="imprimir-plano" title="Saca el documento con el idioma y el contenido elegidos en «Sacar el documento»">Imprimir / PDF</button>
+      <button id="ir-entrega" class="plot-primario" type="button">Guardar e imprimir</button>
+      <button id="abrir-atajos" type="button" aria-haspopup="dialog">Atajos</button>
       <button id="abrir-plano" type="button">Abrir plano</button>
       <input id="archivo-plano" type="file" accept=".json,application/json" hidden>
-      <button id="guardar-plano" type="button">Guardar plano</button>
-      <button id="guardar-nube" type="button" title="Guarda el plano en tu cuenta del servidor (npm start)">Guardar en mi cuenta</button>
       <button id="abrir-nube" type="button" title="Abre un plano guardado en tu cuenta del servidor">Abrir de mi cuenta</button>
     </div>
   </header>
@@ -88,7 +87,7 @@
               <button id="acercar-plano" type="button" aria-label="Acercar" title="Acercar">+</button>
               <button id="encuadrar-plano" type="button">Encuadrar</button>
             </div>
-            <button id="seleccion-multiple" type="button" aria-pressed="false" hidden>Seleccionar varios</button>
+            <button id="seleccion-multiple" type="button" aria-pressed="false">Seleccionar varios</button>
             </div>
             <div class="plot-mostrar" role="group" aria-label="Mostrar en el escenario">
               <label class="casilla" title="Nombres de instrumentos y músicos. Para ver los de todos los equipos, usa «Todos los nombres» en Más opciones."><input id="rotulos-3d" type="checkbox" checked> Rótulos</label>
@@ -137,12 +136,11 @@
                 <button id="capas-ninguna" type="button">Ningún equipo</button>
               </div>
             </div>
-            <p id="ayuda-teclado" class="sub"><strong>Con el teclado:</strong> haz clic en el objeto y pulsa <strong>R</strong> para sumar 15° o <strong>Mayús + R</strong> para restarlos. <strong>M</strong> pone o quita los músicos en todos los instrumentos; <strong>I</strong>, solo en el instrumento seleccionado; <strong>U</strong> cambia la apariencia del músico seleccionado.</p>
           </details>
           <div class="plot-superficie">
-            <p id="pista-vacia" class="plot-pista" hidden>Escenario vacío. Elige un equipo en la Biblioteca o descríbelo en el Asistente.</p>
+            <p id="pista-vacia" class="plot-pista" hidden><span>El escenario está vacío. Elige un equipo en «Agregar equipos» o abre «Escribir un pedido» y anota lo que necesitas.</span></p>
             <p id="aviso-respaldo" class="plot-respaldo" role="status" hidden><span id="texto-respaldo"></span> <button id="activar-realista" type="button">Activar dibujo realista</button></p>
-            <canvas id="lienzo-3d" class="plot-canvas" tabindex="0" aria-label="Escenario tridimensional. Usa las flechas para girar la cámara en perspectiva." aria-describedby="ayuda-3d ayuda-teclado"></canvas>
+            <canvas id="lienzo-3d" class="plot-canvas" tabindex="0" aria-label="Vista 3D del escenario. Las flechas mueven el equipo elegido; sin equipo elegido, giran la cámara." aria-describedby="ayuda-3d ayuda-teclado"></canvas>
             <canvas id="lienzo-plano" class="plot-canvas" tabindex="0" aria-label="Plano del escenario. Usa las flechas para mover la selección." aria-describedby="ayuda-plano ayuda-teclado" hidden></canvas>
           </div>
           <div id="barra-portico" class="plot-seleccion" role="group" aria-label="Vista previa de la estructura" hidden>
@@ -172,7 +170,7 @@
             <button id="limpiar-seleccion" type="button">Limpiar selección</button>
           </div>
           <div class="plot-vista-pie">
-            <p id="ayuda-3d" class="sub">Arrastra un espacio libre para orbitar o un equipo para moverlo. Acerca la vista para leer los rótulos que no caben.</p>
+            <p id="ayuda-3d" class="sub">Arrastra el fondo para girar o un equipo para moverlo. Rueda o pellizca para acercar. Doble clic o Enter para ver el detalle 3D.</p>
             <p id="ayuda-plano" class="sub" hidden>Rueda o pellizca para acercar. Arrastra el fondo para desplazar la vista. Usa Mayús + clic, Mayús + arrastre o el botón Seleccionar varios. Un punto unido a un símbolo marca su posición real.</p>
             <label class="casilla plot-interruptor">
               <input id="musicos-escenario" type="checkbox" role="switch" aria-checked="true" aria-label="Músicos" aria-keyshortcuts="M" title="Mostrar u ocultar los músicos del plano. La tecla M los pone o quita en todos los instrumentos." checked>
@@ -193,7 +191,7 @@
             <summary><h2 id="titulo-inventario">Instrumentos y equipos en el escenario</h2> <span id="conteo-inventario" class="plot-medidas" role="status"></span></summary>
             <div id="inventario-plano"></div>
           </details>
-          <p id="inventario-vacio" class="sub">Añade elementos desde la biblioteca para armar el inventario.</p>
+          <p id="inventario-vacio" class="sub">Aquí sale la lista de lo que pongas en el escenario.</p>
           <details id="inventario-rider" class="plot-inventario-rider" open hidden>
             <summary id="titulo-inventario-rider">Rider</summary>
             <div id="detalle-inventario-rider"></div>
@@ -205,24 +203,26 @@
 
       <aside class="tarjeta plot-panel plot-biblioteca" aria-labelledby="titulo-biblioteca">
         <h2 id="titulo-biblioteca">Agregar equipos</h2>
-        <div class="plot-pestanas" role="tablist" aria-label="Contenido de la biblioteca">
+        <div class="plot-pestanas" role="tablist" aria-label="Qué agregar">
           <button id="pestana-equipos" type="button" role="tab" aria-selected="true" aria-controls="vista-equipos">Equipos</button>
           <button id="pestana-conjuntos" type="button" role="tab" aria-selected="false" aria-controls="vista-conjuntos" tabindex="-1">Conjuntos</button>
           <button id="pestana-escenarios" type="button" role="tab" aria-selected="false" aria-controls="vista-escenarios" tabindex="-1">Escenarios</button>
         </div>
         <div id="vista-equipos" role="tabpanel" aria-labelledby="pestana-equipos">
         <div class="plot-filtros">
-          <input id="buscar-biblioteca" type="search" aria-label="Buscar en la biblioteca" placeholder="Buscar equipo…">
+          <input id="buscar-biblioteca" type="search" aria-label="Buscar equipo" placeholder="Buscar equipo…">
           <details class="plot-filtros-mas">
             <summary>Filtros <span id="resumen-filtros"></span></summary>
-            <select id="grupo-biblioteca" aria-label="Categoría de la biblioteca"><option value="">Todas las categorías</option></select>
+            <select id="grupo-biblioteca" aria-label="Categoría del equipo"><option value="">Todas las categorías</option></select>
             <select id="marca-biblioteca" aria-label="Marca del equipo"><option value="">Todas las marcas</option></select>
             <select id="lista-backline" aria-label="Catálogo y riders de backline"><option value="">Catálogo general</option></select>
           </details>
         </div>
+        <div id="filtros-activos" class="plot-chips" role="group" aria-label="Filtros activos" hidden></div>
         <div id="categorias-biblioteca" class="plot-chips" role="group" aria-label="Categoría"></div>
         <div id="biblioteca-plano"></div>
-        <p id="biblioteca-vacia" class="sub" hidden>No hay equipos con ese filtro.</p>
+        <p id="biblioteca-vacia" class="sub" role="status" hidden></p>
+        <button id="buscar-en-todo" type="button" hidden>Buscar en todo el catálogo</button>
         </div>
         <div id="vista-conjuntos" role="tabpanel" aria-labelledby="pestana-conjuntos" hidden>
           <p class="sub plot-ayuda-tarjetas">Un clic agrega el conjunto completo, agrupado y con canales libres. Se mueve como una sola pieza.</p>
@@ -290,6 +290,8 @@
         <label>En el escenario<select id="elementos-plano"></select></label>
         <details id="panel-varios" class="plot-varios">
           <summary>Agrupar varios</summary>
+          <label>Buscar en la lista<input id="buscar-varios" type="search" placeholder="Equipo o grupo"></label>
+          <p id="resultado-varios" class="sub" role="status"></p>
           <div id="lista-varios"></div>
           <label>Nombre del grupo<input id="nombre-varios" maxlength="40" placeholder="Batería"></label>
           <div class="plot-acciones">
@@ -535,10 +537,10 @@
         <p class="sub">Revisa canales, monitores, espacio, PA, cables y energía con reglas fijas. Los límites son provisionales hasta verificarlos con fuentes.</p>
       </section>
       <section class="plot-guardar" aria-labelledby="titulo-guardar">
-        <h2 id="titulo-guardar" tabindex="-1">Guardar el plano</h2>
+        <h2 id="titulo-guardar" tabindex="-1">Guardar e imprimir</h2>
         <div class="plot-acciones">
-          <button type="button" data-pulsa="guardar-plano">Guardar en un archivo</button>
-          <button type="button" data-pulsa="guardar-nube">Guardar en mi cuenta</button>
+          <button type="button" id="guardar-plano">Guardar en un archivo</button>
+          <button type="button" id="guardar-nube">Guardar en mi cuenta</button>
         </div>
         <details class="plot-versiones" id="panel-versiones">
           <summary>Versiones del plano <span id="conteo-versiones" class="plot-medidas"></span></summary>
@@ -556,7 +558,7 @@
         </details>
       </section>
       <section aria-labelledby="titulo-documento">
-        <h2 id="titulo-documento">Sacar el documento</h2>
+        <h2 id="titulo-documento">Imprimir o exportar</h2>
         <label>Idioma
           <select id="idioma-documento" aria-label="Idioma del documento exportado">
             <option value="es">Español</option>
@@ -588,6 +590,25 @@
       </section>
     </section>
   </main>
+  <dialog id="dialogo-atajos" aria-labelledby="titulo-atajos">
+    <header><h2 id="titulo-atajos">Atajos</h2><form method="dialog"><button type="submit">Cerrar</button></form></header>
+    <p id="ayuda-teclado">Para usar las letras, enfoca el escenario o el panel del elemento. Para mover un equipo, selecciónalo en el plano.</p>
+    <dl>
+      <dt>Flechas</dt><dd>Mover la selección. En Frente, subir o bajar cambia la altura.</dd>
+      <dt>Mayús + flechas</dt><dd>Mover 1 m por paso.</dd>
+      <dt>Ctrl + flechas</dt><dd>Girar la cámara en 3D. Sin selección basta con las flechas.</dd>
+      <dt>Mayús + clic</dt><dd>Marcar o desmarcar en 3D y Planta. En Planta también puedes arrastrar un rectángulo.</dd>
+      <dt>R / Mayús + R</dt><dd>Girar un equipo 15° en uno u otro sentido.</dd>
+      <dt>Enter</dt><dd>Abrir el detalle en 3D o Frente.</dd>
+      <dt>Supr / Retroceso</dt><dd>Quitar la selección del plano.</dd>
+      <dt>Esc</dt><dd>Soltar la selección o cerrar un diálogo.</dd>
+      <dt>M / I / U</dt><dd>Mostrar u ocultar todos los músicos, alternar el del instrumento o cambiar su apariencia.</dd>
+      <dt>Ctrl + Z</dt><dd>Deshacer.</dd>
+      <dt>Ctrl + Y / Ctrl + Mayús + Z</dt><dd>Rehacer.</dd>
+      <dt>Ctrl + Enter</dt><dd>Agregar el pedido escrito.</dd>
+    </dl>
+    <p>En Mac, usa Cmd para el historial y los pedidos.</p>
+  </dialog>
   <dialog id="dialogo-hoja" aria-labelledby="titulo-hoja">
     <header><h2 id="titulo-hoja">Hoja en planta</h2><button id="cerrar-hoja" type="button">Cerrar</button></header>
     <div class="hoja-columnas">
@@ -604,7 +625,7 @@
           <label>Escala<select id="hoja-escala"><option value="ajustada">Ajustada</option><option value="50">1:50</option><option value="100">1:100</option></select></label>
         </fieldset>
         <p>Para conservar la escala, imprime al 100 % en el papel elegido y desactiva los encabezados del navegador. Para un PDF, elige el destino «Guardar como PDF»: «Microsoft Print to PDF» puede guardar girada una hoja horizontal.</p>
-        <button type="button" id="imprimir-hoja">Imprimir planta / PDF</button>
+        <div id="salida-hoja"></div>
       </form>
       <section class="hoja-previa" aria-label="Vista previa de la planta"><p id="aviso-hoja" role="status"></p><div id="paginas-hoja"></div></section>
     </div>
@@ -624,7 +645,7 @@
         </fieldset>
         <p id="origen-camaras"></p>
         <p>Muestra el montaje sin rejilla, rótulos, cables, canales ni notas. Para comparar dos opciones, guarda cada una en «Versiones del plano».</p>
-        <button type="button" id="imprimir-cliente" class="plot-primario">Imprimir / PDF</button>
+        <div id="salida-cliente"></div>
         <button type="button" id="png-cliente">Exportar PNG</button>
       </form>
       <section class="hoja-previa" aria-label="Vista previa de la presentación"><p id="aviso-cliente" role="status"></p><div id="paginas-cliente"></div></section>
@@ -639,7 +660,7 @@
         </fieldset>
         <p id="estado-guia" role="status"></p>
         <p>Trae la planta con medidas, las elevaciones, la ubicación de cada equipo, la lista de cargue y lo que falta confirmar. Cada página lleva su revisión.</p>
-        <button type="button" id="imprimir-guia" class="plot-primario">Imprimir / PDF</button>
+        <div id="salida-guia"></div>
         <button type="button" id="csv-guia">Lista de cargue para Excel (CSV)</button>
       </form>
       <section class="hoja-previa" aria-label="Vista previa de la guía técnica"><p id="aviso-guia" role="status"></p><div id="paginas-guia"></div></section>

@@ -56,6 +56,8 @@ export const usarGl = (si: boolean) => { habilitado = si; };
 export const glActivo = () => habilitado && motor() !== undefined;
 /** Si este navegador puede hacer el dibujo realista, aunque la casilla esté apagada. */
 export const glDisponible = () => motor() !== undefined;
+/** Falso mientras la tarjeta gráfica prepara los programas: el visor muestra el dibujo sencillo en vez de congelar la página. */
+export const glListo = () => !habilitado || (motor()?.listo() ?? true);
 
 let unico: Motor | undefined, intentado = false;
 function motor(): Motor | undefined {
@@ -67,6 +69,12 @@ function motor(): Motor | undefined {
   }
   return unico;
 }
+
+const PROGRAMAS = [
+  ["escena", S.VERTICES, S.FRAGMENTOS], ["suelo", S.SUELO_V, S.SUELO_F], ["sombra", S.SOMBRA_V, S.SOMBRA_F], ["opaco", S.OPACO_V, S.OPACO_F],
+  ["mascara", S.VERTICES, S.MASCARA_F], ["oclusion", S.PANTALLA_V, S.OCLUSION_F], ["difuminar", S.PANTALLA_V, S.DIFUMINAR_F],
+  ["brillo", S.PANTALLA_V, S.BRILLO_F], ["revelado", S.PANTALLA_V, S.REVELADO_F],
+] as const;
 
 class Motor {
   perdido = false;
@@ -85,6 +93,9 @@ class Motor {
   private cuadro: WebGLVertexArrayObject;
   private suelo: { vao: WebGLVertexArrayObject; bufer: WebGLBuffer };
   private turno = 0;
+  /** Programas pedidos al abrir. Con esta extensión el navegador los prepara aparte y avisa cuando terminan. */
+  private enCurso = new Map<string, WebGLProgram>();
+  private paralelo: { readonly COMPLETION_STATUS_KHR: number } | null;
   private aniso: { ext: EXT_texture_filter_anisotropic; max: number } | undefined;
 
   static crear(): Motor | undefined {
@@ -98,6 +109,8 @@ class Motor {
 
   private constructor(private lienzo: HTMLCanvasElement, private gl: WebGL2RenderingContext) {
     lienzo.addEventListener("webglcontextlost", () => { this.perdido = true; });
+    this.paralelo = gl.getExtension("KHR_parallel_shader_compile");
+    if (this.paralelo) for (const [nombre, v, f] of PROGRAMAS) this.enCurso.set(nombre, this.lanzar(v, f));
     const ext = gl.getExtension("EXT_texture_filter_anisotropic");
     if (ext) this.aniso = { ext, max: Math.min(8, gl.getParameter(ext.MAX_TEXTURE_MAX_ANISOTROPY_EXT) as number) };
     this.vacia = gl.createTexture()!;
@@ -125,19 +138,33 @@ class Motor {
     return { vao, bufer };
   }
 
-  private programa(nombre: string, v: string, f: string): Programa {
-    const previo = this.programas.get(nombre);
-    if (previo) return previo;
+  /** Pide compilar y enlazar sin preguntar el resultado: preguntar obliga a esperar. */
+  private lanzar(v: string, f: string): WebGLProgram {
     const { gl } = this, id = gl.createProgram()!;
     for (const [tipo, fuente] of [[gl.VERTEX_SHADER, v], [gl.FRAGMENT_SHADER, f]] as const) {
       const s = gl.createShader(tipo)!;
       gl.shaderSource(s, fuente);
       gl.compileShader(s);
       gl.attachShader(id, s);
-      if (!gl.getShaderParameter(s, gl.COMPILE_STATUS) && !gl.isContextLost()) throw new Error(nombre + ": " + gl.getShaderInfoLog(s));
     }
     gl.linkProgram(id);
-    if (!gl.getProgramParameter(id, gl.LINK_STATUS) && !gl.isContextLost()) throw new Error(nombre + ": " + gl.getProgramInfoLog(id));
+    return id;
+  }
+
+  listo(): boolean {
+    const { gl, paralelo } = this;
+    if (!paralelo || this.perdido) return true;
+    for (const id of this.enCurso.values()) if (!gl.getProgramParameter(id, paralelo.COMPLETION_STATUS_KHR)) return false;
+    return true;
+  }
+
+  private programa(nombre: string, v: string, f: string): Programa {
+    const previo = this.programas.get(nombre);
+    if (previo) return previo;
+    const { gl } = this, id = this.enCurso.get(nombre) ?? this.lanzar(v, f);
+    this.enCurso.delete(nombre);
+    if (!gl.getProgramParameter(id, gl.LINK_STATUS) && !gl.isContextLost())
+      throw new Error(nombre + ": " + [...(gl.getAttachedShaders(id) ?? []).map(s => gl.getShaderInfoLog(s)), gl.getProgramInfoLog(id)].filter(Boolean).join(" "));
     const sitios = new Map<string, WebGLUniformLocation | null>();
     const p: Programa = { id, u: n => { if (!sitios.has(n)) sitios.set(n, gl.getUniformLocation(id, n)); return sitios.get(n)!; } };
     this.programas.set(nombre, p);
@@ -214,6 +241,17 @@ class Motor {
   lista(piezas: Pieza[], detalle: number) {
     const g = this.mallas.get(piezas)?.get(detalle);
     return !!g && this.vivas.has(g);
+  }
+
+  /** Malla y texturas de un equipo, sin pasarse de la hora dada. Devuelve false si quedó algo por hacer. */
+  adelantar(piezas: Pieza[], detalle: number, hasta: number): boolean {
+    if (!this.lista(piezas, detalle) && performance.now() > hasta) return false;
+    for (const { textura: t } of this.mallaDe(piezas, detalle).malla.grupos) {
+      if (!t || this.texturas.has(t.clave)) continue;
+      if (performance.now() > hasta) return false;
+      this.textura(t);
+    }
+    return true;
   }
 
   private textura(t: Impreso): WebGLTexture {
@@ -648,6 +686,16 @@ export function escenaGl(ctx: CanvasRenderingContext2D, camara: Camara, ancho: n
       contorno: malla.extremos.map(p => camara.proyectar(sumar(giroZ(p, e.giro), [e.x, e.y, e.z]))).filter(p => p !== null) })),
     tocar: (punto: Pantalla) => tocar(puestos, camara.lente!, punto),
   };
+}
+
+/** Prepara modelos durante unos milisegundos sin dibujar. Devuelve true cuando ya están todos. */
+export function adelantarMallas(objetos: readonly { piezas: Pieza[] }[], detalle: number, ms: number): boolean {
+  const m = habilitado ? motor() : undefined, hasta = performance.now() + ms;
+  if (!m) return true;
+  for (const { piezas } of objetos) {
+    if (!m.adelantar(piezas, detalle, hasta)) return false;
+  }
+  return true;
 }
 
 export function rehacerMallas() { unico?.rehacer(); }

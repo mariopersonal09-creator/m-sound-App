@@ -26,7 +26,7 @@ import { dibujarGente, genteDelPlano } from "./stage-plot-gente.ts";
 import { dibujarZonas3d, rotularPublico } from "./stage-plot-zonas-3d.ts";
 import { doc, etiquetaDocumento, texto } from "./stage-plot-idioma.ts";
 import { colorDeGrupo, conUnidad, dibujarEscucha, dimensionesDelPlano, letraDibujo, rotuloFrente } from "./stage-plot-lienzo.ts";
-import { escenaGl, glActivo } from "./stage-plot-gl.ts";
+import { adelantarMallas, escenaGl, glActivo } from "./stage-plot-gl.ts";
 import { fotoEnVista } from "./stage-plot-simbolos.ts";
 import { refinarContorno, unirMangas, recortarManga } from "./stage-plot-humano.ts";
 
@@ -76,6 +76,8 @@ interface Opciones {
   musicos?: boolean;
   /** Repartir la primera carga de los modelos entre varios cuadros. La exportación no lo usa. */
   porPartes?: boolean;
+  /** Usar el dibujo por caras aunque haya tarjeta gráfica, mientras se preparan los modelos. */
+  sencillo?: boolean;
   camaraFija?: Camara;
   seleccionado?: string;
   /** Otras piezas que se resaltan con el seleccionado: el pórtico completo o la vista previa. */
@@ -1326,6 +1328,14 @@ function escribirTitulo(ctx: CanvasRenderingContext2D, plano: Plano, titulo: str
 /** De frente la gente taparía el montaje, así que solo sale en perspectiva. */
 const seVeLaGente = (plano: Plano, vista: Vista3d, opciones: Opciones) => !!opciones.gente && !!plano.publico && vista.modo === "perspectiva";
 
+const DETALLE_ESCENA = 90;
+const objetosDeEscena = (escena: EscenaPreparada, musicos: boolean) =>
+  [...escena.objetos.map(({ elemento }) => ({ elemento, piezas: piezasLocales(elemento, musicos, true), musicos })), ...escena.conectores];
+
+/** Prepara por ratos los modelos de la escena, para cambiar al dibujo realista de una sola vez. */
+export const adelantarEscena = (plano: Plano, musicos: boolean, ms: number) =>
+  !glActivo() || adelantarMallas(objetosDeEscena(prepararEscena(plano, musicos), musicos), DETALLE_ESCENA, ms);
+
 /** La misma escena con luz, sombras y materiales calculados en la tarjeta gráfica. */
 function dibujarRealista(ctx: CanvasRenderingContext2D, camara: Camara, plano: Plano, vista: Vista3d, opciones: Opciones, musicos: boolean) {
   const { ancho, alto, titulo } = opciones;
@@ -1336,10 +1346,10 @@ function dibujarRealista(ctx: CanvasRenderingContext2D, camara: Camara, plano: P
   const rotuloZonas = pisoDelRecinto(ctx, camara, plano, opciones.guias, [], tonos, opciones.limpia);
   const reservadas = opciones.limpia ? [] : rotulosDelFrente(ctx, camara, plano, opciones, enDocumento);
   const imagen = escenaGl(ctx, camara, ancho, alto, {
-    plano, objetos: [...escena.objetos.map(({ elemento }) => ({ elemento, piezas: piezasLocales(elemento, musicos, true), musicos })), ...escena.conectores],
+    plano, objetos: objetosDeEscena(escena, musicos),
     cables: escena.cables, paneles: escena.paneles, focos: opciones.haces ? focosDelPlano(plano) : [], clave: escena.clave,
     colores: { losa: tonos.losa, piso: "#2b2f36", frente: tonos.frente },
-    guias: opciones.guias, haces: !!opciones.haces, seleccionado: opciones.seleccionado, resaltados: opciones.resaltados, detalle: 90, porPartes: opciones.porPartes, movimiento: opciones.movimiento,
+    guias: opciones.guias, haces: !!opciones.haces, seleccionado: opciones.seleccionado, resaltados: opciones.resaltados, detalle: DETALLE_ESCENA, porPartes: opciones.porPartes, movimiento: opciones.movimiento,
     gente: conGente ? genteDelPlano(plano).mallas() : undefined,
   });
   if (!imagen) return;
@@ -1378,7 +1388,7 @@ export function dibujar3d(ctx: CanvasRenderingContext2D, plano: Plano, vista: Vi
   const camara = opciones.camaraFija ?? crearCamara(plano, vista, ancho, alto, volumenes,
     // Sin gente, la zona vacía del público no achica la banda.
     vista.modo !== "perspectiva" || opciones.gente !== false);
-  const realista = glActivo() && camara.lente ? dibujarRealista(ctx, camara, plano, vista, opciones, musicos) : undefined;
+  const realista = !opciones.sencillo && glActivo() && camara.lente ? dibujarRealista(ctx, camara, plano, vista, opciones, musicos) : undefined;
   if (realista) return realista;
   // Medir antes de que el tendido añada conectores a las piezas del equipo.
   const objetos = plano.elementos.map(elemento => montajeEnEscena(elemento,musicos));
