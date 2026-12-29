@@ -209,6 +209,7 @@ export const palabrasDeBusqueda: Partial<Record<string, string>> = {
   pa: "sistema PA principal front fill out fill delay side fill drum fill altavoz cabina",
   sub: "subwoofer subs subgraves bajos sistema PA",
   monitor: "cuña wedge side fill drum fill monitoreo",
+  truss: "estructura torre viga",
   inEar: "in ear IEM monitoreo personal",
   violin: "cuerdas orquesta violinista cuarteto arco", viola: "cuerdas orquesta violista cuarteto arco",
   violonchelo: "chelo cello cuerdas orquesta violonchelista cuarteto arco", contrabajo: "cuerdas orquesta contrabajista bajo acústico arco pizzicato",

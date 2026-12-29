@@ -1033,10 +1033,10 @@ export function leerPlano(contenido: string): Plano {
     if (pantalla) aplicarPantalla(Object.assign(medidas, { pantalla }));
     let estructura: Elemento["estructura"];
     if (item.estructura !== undefined) {
-      const dato = registro(item.estructura, `${campo}: el pórtico`);
+      const dato = registro(item.estructura, `${campo}: la estructura`);
       const pieza = [...piezasPortico, ...piezasDeAtras].find(nombre => nombre === dato.pieza);
-      if (tipo !== "truss" || !pieza) throw new Error(`${campo}: la pieza del pórtico no es válida.`);
-      estructura = { id: texto(dato.id, `${campo}: el ID del pórtico`, 80), pieza };
+      if (tipo !== "truss" || !pieza) throw new Error(`${campo}: la pieza de la estructura no es válida.`);
+      estructura = { id: texto(dato.id, `${campo}: el ID de la estructura`, 80), pieza };
     }
     if (item.foto !== undefined && !esFotoLocal(item.foto)) throw new Error(`${campo}: la foto debe ser un JPEG local de hasta ${MAX_FOTO} caracteres.`);
     if (item.fotoPlanta !== undefined && !esFotoLocal(item.fotoPlanta)) throw new Error(`${campo}: la foto de planta debe ser un JPEG local de hasta ${MAX_FOTO} caracteres.`);

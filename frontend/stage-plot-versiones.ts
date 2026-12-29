@@ -63,7 +63,7 @@ const igual = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.str
 /** Nombre legible de los campos que no tienen una frase propia, para que ningún cambio pase como «Sin cambios». */
 const camposElemento: Record<string, string> = {
   tipo: "tipo de equipo", referencia: "referencia del catálogo", saxo: "tipo de saxofón", foto: "foto", fotoPlanta: "foto desde arriba",
-  estructura: "unión del pórtico", colgadoDe: "estructura de la que cuelga", parejaDe: "line array del otro lado", pantalla: "módulos de la pantalla",
+  estructura: "unión de la estructura", colgadoDe: "estructura de la que cuelga", parejaDe: "line array del otro lado", pantalla: "módulos de la pantalla",
 };
 const camposPlano: Record<string, string> = {
   rejilla: "ajuste a la rejilla", hoja: "hoja de impresión", capas: "capas visibles", areaImpresion: "área de impresión",

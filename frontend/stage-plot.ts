@@ -31,7 +31,7 @@ import { medioTramo, acomodarMovidos, colgadosDe, colgar, colgarConLugar, conCol
 import { aplicarPantalla, moduloInicial, pantallaPara, repartoDeModulos, type PantallaLed } from "./stage-plot-modulos.ts";
 import { cambiarPantalla, cantidadDeLuces, esLuz, lucesDe, lucesIguales, nombreDePantalla, pantallaDeCatalogo, repartirLuces } from "./stage-plot-sitio.ts";
 import { cambiarArreglo, editarArreglos, editarLados, ladosDe, parejaDe, separarPareja, unirPareja } from "./stage-plot-pareja.ts";
-import { crearPortico, desnivelDeTorres, editarPortico, errorDePortico, medidasDePortico, medidasInicialesCubo, medidasInicialesPortico, piezasDe, porticoDe, porticosDe, rangosPortico, separarPortico, type CampoPortico, type ErrorPortico, type PedidoPortico } from "./stage-plot-portico.ts";
+import { crearPortico, nombreDeEstructura, desnivelDeTorres, editarPortico, errorDePortico, medidasDePortico, medidasInicialesCubo, medidasInicialesPortico, piezasDe, porticoDe, porticosDe, rangosPortico, separarPortico, type CampoPortico, type ErrorPortico, type PedidoPortico } from "./stage-plot-portico.ts";
 import { analizarPlano } from "./banco3d-analisis.ts";
 import { repartirPersonas } from "./stage-plot-reparto.ts";
 import { Historial } from "./stage-plot-historial.ts";
@@ -1000,8 +1000,8 @@ function mostrarErrorPortico(campos: Map<CampoPortico, HTMLInputElement>, aviso:
   nota.textContent = error?.mensaje ?? "";
 }
 const formaPortico = control<HTMLSelectElement>("forma-portico");
-const esCubo = () => formaPortico.value === "cubo", nombreDeForma = () => esCubo() ? "cubo" : "pórtico";
-/** El fondo exterior solo existe en un cubo. */
+const esCubo = () => formaPortico.value === "cubo";
+/** El fondo exterior solo existe en la estructura con techo. */
 const mostrarFondoExterior = (campos: Map<CampoPortico, HTMLInputElement>, visible: boolean) => { campos.get("fondoExterior")!.closest("label")!.hidden = !visible; };
 const leerPedidoPortico = () => Object.fromEntries([...camposCrear].filter(([clave]) => clave !== "fondoExterior" || esCubo()).map(([clave, campo]) => [clave, campo.valueAsNumber])) as unknown as PedidoPortico;
 function ponerPedidoPortico(pedido: Partial<PedidoPortico>) {
@@ -1016,7 +1016,6 @@ function sugerirSitioPortico() {
 }
 function sugerirPortico() {
   mostrarFondoExterior(camposCrear, esCubo());
-  for (const id of ["crear-portico", "crear-portico-aqui"]) control(id).textContent = `Crear ${nombreDeForma()}`;
   if (esCubo()) { ponerPedidoPortico(medidasInicialesCubo(plano)); sugerirSitioPortico(); return; }
   const anchoExterior = Math.max(1, Math.min(medidasInicialesPortico.anchoExterior, Math.floor(plano.ancho * 2) / 2));
   ponerPedidoPortico({ ...medidasInicialesPortico, anchoExterior });
@@ -1038,7 +1037,7 @@ function actualizarPreviaPortico() {
     } catch (fallo) {
       const nota = control("aviso-portico");
       nota.dataset.error = "true";
-      nota.textContent = fallo instanceof Error ? fallo.message : `No se pudo armar el ${nombreDeForma()}.`;
+      nota.textContent = fallo instanceof Error ? fallo.message : "No se pudo armar la estructura.";
     }
   }
   repintar();
@@ -1088,7 +1087,7 @@ control("ver-portico").addEventListener("click", () => {
   if (!previaPortico.length) { [...camposCrear.values()].find(campo => campo.ariaInvalid === "true")?.focus(); return; }
   mostrarAccionesPortico(true);
   control("titulo-escenario").closest("section")?.scrollIntoView({ block: "nearest", behavior: "smooth" });
-  avisar(`Vista previa del ${nombreDeForma()}. Arrástralo para ubicarlo; nada cambia en el plano hasta que lo crees.`);
+  avisar(`Vista previa: ${nombreDeEstructura(esCubo()).toLowerCase()}. Arrástrala para ubicarla; nada cambia en el plano hasta que la crees.`);
 });
 for (const [clave, campo] of camposCrear) campo.addEventListener("input", () => {
   if (clave === "x" || clave === "y" || clave === "giro") planoDelSitio = medidasDelPlano();
@@ -1117,10 +1116,10 @@ control<HTMLFormElement>("formulario-portico").addEventListener("submit", evento
     cerrarPrevia();
     // Queda elegida la última: la viga de adelante, para que lo que se agregue cuelgue al frente.
     const frente = piezas.find(e => e.estructura?.pieza === "travesano")!;
-    insertarVarios([...piezas.filter(e => e !== frente), frente], `«${frente.grupo}» creado. Elige una luz, un line array o una pantalla en el catálogo para colgarlo de él.`);
+    insertarVarios([...piezas.filter(e => e !== frente), frente], `«${frente.grupo}» lista. Elige una luz, un line array o una pantalla en el catálogo para colgarla de ella.`);
     sugerirPortico();
   } catch (fallo) {
-    avisar(fallo instanceof Error ? fallo.message : `No se pudo crear el ${nombreDeForma()}.`, true);
+    avisar(fallo instanceof Error ? fallo.message : "No se pudo crear la estructura.", true);
   }
 });
 
@@ -1141,9 +1140,9 @@ function mostrarEstructura(elemento: Elemento) {
     const medidas = medidasDePortico(portico);
     for (const [clave, campo] of camposEditar) campo.value = String(medidas[clave] ?? "");
     mostrarFondoExterior(camposEditar, Boolean(portico.atras));
-    control("titulo-editar-portico").textContent = portico.atras ? "Cubo" : "Pórtico";
+    control("titulo-editar-portico").textContent = nombreDeEstructura(!!portico.atras);
   }
-  const motivo = portico ? `Sale de las medidas del ${portico.atras ? "cubo" : "pórtico"}.` : "";
+  const motivo = portico ? "Sale de las medidas de la estructura." : "";
   for (const [campo, eje] of propiedades3d) {
     const deSoporte = eje === "z" && soporte ? "La altura la da la estructura de la que cuelga." : "";
     const deModulos = elemento.pantalla && (eje === "ancho" || eje === "alto") ? "Sale de los módulos de la pantalla." : "";
@@ -1245,7 +1244,7 @@ for (const [clave, campo] of camposEditar) campo.addEventListener("change", () =
   mostrarInspector();
   actualizarInventario();
   repintar();
-  persistir(`«${portico.grupo}» actualizado.`);
+  persistir(`«${portico.grupo}»: medidas actualizadas.`);
 });
 control("separar-portico").addEventListener("click", () => {
   const portico = porticoDe(plano, elementoActual());
@@ -2202,6 +2201,30 @@ function ponerMiniaturas() {
   }
 }
 
+/** Entrada del catálogo que abre la vista previa de una estructura con sus medidas sugeridas. */
+function botonDeEstructura(forma: "portico" | "cubo") {
+  const boton = document.createElement("button"), conTecho = forma === "cubo";
+  boton.type = "button";
+  boton.className = "plot-tipo";
+  boton.dataset.estructura = forma;
+  // Se encuentra también por los nombres que usa la gente de montaje, aunque no se muestren.
+  boton.dataset.busqueda = textoBusqueda(`estructura por medidas truss torres ${conTecho ? "con techo 4 cuatro cubo cuadrada carpa ground support" : "de frente 2 dos pórtico"} ${gruposEquipo.montaje}`);
+  const icono = document.createElement("span");
+  icono.className = "plot-tipo-icono";
+  icono.style.setProperty("--tipo-color", tipos.truss.color);
+  icono.setAttribute("aria-hidden", "true");
+  icono.innerHTML = `<svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="${conTecho ? "M3 21V9h12v12M3 9l6-5h12l-6 5M21 4v12M9 4v5" : "M4 20V6h16v14"}"/></svg>`;
+  boton.append(icono, `${nombreDeEstructura(conTecho)} (${conTecho ? 4 : 2} torres)`);
+  boton.addEventListener("click", () => {
+    cerrarPrevia();
+    formaPortico.value = forma;
+    sugerirPortico();
+    control<HTMLDetailsElement>("panel-portico").open = true;
+    control("ver-portico").click();
+  });
+  return boton;
+}
+
 for (const [grupo, titulo] of Object.entries(gruposEquipo)) {
   filtroGrupo.add(new Option(titulo, grupo));
   const panel = document.createElement("section");
@@ -2211,6 +2234,7 @@ for (const [grupo, titulo] of Object.entries(gruposEquipo)) {
   encabezado.textContent = titulo;
   panel.append(encabezado);
   biblioteca.append(panel);
+  if (grupo === "montaje") for (const forma of ["portico", "cubo"] as const) panel.append(botonDeEstructura(forma));
   for (const [tipo, ficha] of Object.entries(tipos).filter(([, ficha]) => ficha.grupo === grupo)) {
     const boton = document.createElement("button");
     boton.type = "button";

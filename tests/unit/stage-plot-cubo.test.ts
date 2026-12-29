@@ -17,7 +17,7 @@ describe("cubo por medidas", () => {
   it("arma cuatro torres y un marco de techo con las medidas exteriores pedidas", () => {
     const plano = escenario(), cubo = con(plano), piezas = piezasDe(cubo), torres = piezas.filter(e => e.alto > e.ancho);
     expect(piezas).toHaveLength(8);
-    expect(cubo.grupo).toBe("Cubo");
+    expect(cubo.grupo).toBe("Estructura con techo");
     expect(torres).toHaveLength(4);
     const borde = (eje: "x" | "y", lado: "ancho" | "fondo", signo: number) => Math.max(...torres.map(t => signo * t[eje] + t[lado] / 2)) * signo;
     expect([borde("x", "ancho", -1), borde("x", "ancho", 1), borde("y", "fondo", -1), borde("y", "fondo", 1)].map(n => +n.toFixed(4))).toEqual([4, 10, 5, 9]);

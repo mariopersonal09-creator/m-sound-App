@@ -17,7 +17,7 @@ describe("pórtico por medidas", () => {
     const plano = escenario();
     const { izquierda, derecha, travesano, grupo } = con(plano);
     expect(plano.elementos).toHaveLength(3);
-    expect(grupo).toBe("Pórtico");
+    expect(grupo).toBe("Estructura de frente");
     expect(izquierda.x - izquierda.ancho / 2).toBeCloseTo(2.5, 6);
     expect(derecha.x + derecha.ancho / 2).toBeCloseTo(7.5, 6);
     expect(travesano.ancho).toBe(5);
@@ -94,7 +94,7 @@ describe("pórtico por medidas", () => {
     con(plano);
     const roto = JSON.parse(JSON.stringify(plano));
     roto.elementos[0].estructura.pieza = "techo";
-    expect(() => leerPlano(JSON.stringify(roto))).toThrow("pórtico");
+    expect(() => leerPlano(JSON.stringify(roto))).toThrow("estructura");
   });
 
   it("se mueve completo y rígido al cruzar el borde de la tarima, en planta y en 3D", () => {

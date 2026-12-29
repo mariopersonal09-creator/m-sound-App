@@ -352,7 +352,7 @@ function revisarEstructuras(plano: Plano): Hallazgo[] {
     if (!id || incompletos.has(id) || porticoDe(plano, e)) continue;
     incompletos.add(id);
     hallazgos.push({ control: "portico-incompleto", gravedad: "media",
-      mensaje: `${nombre(e)} es de un pórtico o cubo al que le faltan piezas o que quedó repartido en varios grupos.`,
+      mensaje: `${nombre(e)} es de una estructura a la que le faltan piezas o que quedó repartida en varios grupos.`,
       elementos: plano.elementos.filter(o => o.estructura?.id === id).map(o => o.id),
       correccion: { texto: "Dejar sus piezas sueltas", aplicar: p => { for (const o of p.elementos) if (o.estructura?.id === id) delete o.estructura; } } });
   }

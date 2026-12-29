@@ -138,7 +138,7 @@
           </div>
           <div id="barra-portico" class="plot-seleccion" role="group" aria-label="Vista previa de la estructura" hidden>
             <output id="lectura-portico" aria-live="polite"></output>
-            <button id="crear-portico-aqui" type="submit" form="formulario-portico">Crear pórtico</button>
+            <button id="crear-portico-aqui" type="submit" form="formulario-portico">Crear estructura</button>
             <button id="cancelar-portico-aqui" type="button">Cancelar</button>
           </div>
           <button id="editar-seleccionado" class="plot-ir-inspector" type="button" hidden></button>
@@ -246,14 +246,14 @@
           <button id="ficha-confirmar" type="button" hidden>Agregar propuesta</button>
         </details>
         <details class="plot-agregar" id="panel-portico">
-          <summary>Pórtico o cubo por medidas</summary>
+          <summary>Estructura por medidas</summary>
           <form id="formulario-portico" novalidate>
-            <label>Forma<select id="forma-portico"><option value="portico">Pórtico (2 torres)</option><option value="cubo">Cubo (4 torres)</option></select></label>
+            <label>Tipo<select id="forma-portico"><option value="portico">De frente (2 torres)</option><option value="cubo">Con techo (4 torres)</option></select></label>
             <div id="campos-portico" class="plot-coordenadas"></div>
             <p id="aviso-portico" class="sub plot-aviso-portico" role="status"></p>
             <button id="ver-portico" class="plot-anadir" type="button">Ver vista previa</button>
             <div id="acciones-portico" class="plot-acciones" hidden>
-              <button id="crear-portico" type="submit">Crear pórtico</button>
+              <button id="crear-portico" type="submit">Crear estructura</button>
               <button id="cancelar-portico" type="button">Cancelar</button>
             </div>
           </form>
@@ -361,7 +361,7 @@
             <p class="sub plot-origen plot-aviso-esquema" id="aviso-esquema-pa"></p>
           </details>
           <details id="editar-portico" class="plot-dimensiones" open hidden>
-            <summary id="titulo-editar-portico">Pórtico</summary>
+            <summary id="titulo-editar-portico">Estructura</summary>
             <div id="campos-editar-portico" class="plot-coordenadas"></div>
             <p id="aviso-editar-portico" class="sub plot-aviso-portico" role="status"></p>
             <div class="plot-acciones"><button id="separar-portico" type="button" title="Deja las piezas sueltas donde están">Separar piezas</button></div>

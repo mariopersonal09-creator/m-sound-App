@@ -62,7 +62,7 @@ export const excesoDelTramo = (plano: Plano, soporte: Elemento, e: Elemento) =>
  */
 export function colgar(plano: Plano, e: Elemento, soporte: Elemento, largo = enEjesDe(soporte, e.x, e.y)[0]): string | undefined {
   if (!puedeColgar(e)) return "Este equipo no se cuelga de una estructura.";
-  if (!esSoporte(soporte)) return "Solo se puede colgar de un truss tendido o del travesaño de un pórtico.";
+  if (!esSoporte(soporte)) return "Solo se puede colgar de un truss tendido o del travesaño de una estructura.";
   const libre = medioTramo(plano, soporte) - medioAncho(soporte, e);
   if (libre < -1e-6) return "El equipo es más ancho que el tramo libre de la estructura.";
   const [x, y] = puntoGirado(soporte, Math.max(-libre, Math.min(libre, largo)), 0);

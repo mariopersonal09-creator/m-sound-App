@@ -255,7 +255,7 @@ export function copiarEnEspejo(plano: Plano, equipos: Elemento[]): Elemento[] {
   equipos.forEach((equipo, i) => {
     if (!soporteDe(plano, equipo) || copias[i].colgadoDe) return;
     const soporte = soporteCercano(destino, copias[i]);
-    const motivo = soporte ? colgar(destino, copias[i], soporte) : "Al otro lado no hay una estructura a esa altura. Duplica primero el pórtico.";
+    const motivo = soporte ? colgar(destino, copias[i], soporte) : "Al otro lado no hay una estructura a esa altura. Duplica primero la estructura.";
     if (motivo) throw new Error(motivo);
   });
   equipos.forEach((equipo, i) => { if (equipo.arreglo && !parejaDe(plano, equipo)) unirPareja(destino, equipo, copias[i]); });

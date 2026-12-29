@@ -128,10 +128,13 @@ function situar(p: PedidoPortico, base: number, { izquierda, derecha, travesano,
   };
 }
 
+/** Nombre con que se ve cada tipo de estructura en la app. */
+export const nombreDeEstructura = (conTecho: boolean) => conTecho ? "Estructura con techo" : "Estructura de frente";
+
 /** Error de sitio: una torre a medio apoyar, bases a distinto nivel, falta de espacio o exceso de altura. */
 export function errorDeSitio(plano: Plano, p: PedidoPortico, propias: ReadonlySet<string> = new Set()): ErrorPortico | undefined {
   const sinPropias = { ...plano, elementos: plano.elementos.filter(e => !propias.has(e.id)) };
-  const vacia = elementoNuevo("truss", 0, 0), cubo = p.fondoExterior !== undefined, nombre = cubo ? "cubo" : "pórtico";
+  const vacia = elementoNuevo("truss", 0, 0), cubo = p.fondoExterior !== undefined, nombre = "la estructura";
   const piezas = situar(p, 0, { izquierda: vacia, derecha: vacia, travesano: vacia,
     ...(cubo ? { atras: { izquierda: vacia, derecha: vacia, travesano: vacia, lateralIzquierdo: vacia, lateralDerecho: vacia } } : {}) });
   const { x0, x1, y0, y1 } = limitesPlano(plano);
@@ -143,12 +146,12 @@ export function errorDeSitio(plano: Plano, p: PedidoPortico, propias: ReadonlySe
     const partes = sobra.map(([exceso, lado]) => `${m(Math.max(0.01, exceso))} m por ${lado}`).join(" y ");
     const enX = Math.max(...xs) - Math.min(...xs) > x1 - x0 + 1e-4;
     return { campo: enX && sobra[0][2] === "x" ? "anchoExterior" : sobra[0][2],
-      mensaje: `Falta espacio: el ${nombre} se sale ${partes}. Muévelo, reduce ${cubo ? "sus medidas" : "el ancho"} o amplía «Alrededor de la tarima».` };
+      mensaje: `Falta espacio: ${nombre} se sale ${partes}. Muévela, reduce ${cubo ? "sus medidas" : "el ancho"} o amplía «Alrededor de la tarima».` };
   }
   const niveles = torresDe(piezas).map(torre => nivelesBajoTorre(sinPropias, torre));
   const nombres = cubo ? ["izquierda de adelante", "derecha de adelante", "izquierda de atrás", "derecha de atrás"] : ["izquierda", "derecha"];
   for (const [i, cual] of nombres.entries()) if (!parejo(niveles[i]))
-    return { campo: "x", mensaje: `La base de la torre ${cual} queda parte en un nivel y parte en otro (${m(Math.max(...niveles[i]) - Math.min(...niveles[i]))} m de diferencia). Mueve el ${nombre}${cubo ? " o cambia sus medidas" : ""} para que apoye completa.` };
+    return { campo: "x", mensaje: `La base de la torre ${cual} queda parte en un nivel y parte en otro (${m(Math.max(...niveles[i]) - Math.min(...niveles[i]))} m de diferencia). Mueve ${nombre}${cubo ? " o cambia sus medidas" : ""} para que apoye completa.` };
   const a = niveles[0][0], otra = niveles.findIndex(n => Math.abs(n[0] - a) > 1e-6);
   if (otra > 0) return { campo: "x",
     mensaje: `Las torres quedan en pisos distintos: la ${nombres[0]} en Z ${m(a)} m y la ${nombres[otra]} en Z ${m(niveles[otra][0])} m. Reubica el conjunto para que ${cubo ? "todas" : "las dos"} apoyen al mismo nivel.` };
@@ -164,7 +167,7 @@ export function crearPortico(plano: Plano, p: PedidoPortico): Elemento[] {
   if (error) throw new Error(error.mensaje);
   const cubo = p.fondoExterior !== undefined;
   if (plano.elementos.length + (cubo ? 8 : 3) > MAX_ELEMENTOS) throw new Error(`El plano admite hasta ${MAX_ELEMENTOS} elementos.`);
-  const id = uuid(), grupo = nombreDeGrupoLibre(plano, cubo ? "Cubo" : "Pórtico");
+  const id = uuid(), grupo = nombreDeGrupoLibre(plano, nombreDeEstructura(cubo));
   const nueva = (pieza: PiezaPortico): Elemento => ({ ...elementoNuevo("truss", 0, 0), etiqueta: (cubo && nombresDeAdelante[pieza]) || nombresDePieza[pieza], grupo, estructura: { id, pieza } });
   const vacias: Piezas = { izquierda: nueva("torreIzquierda"), derecha: nueva("torreDerecha"), travesano: nueva("travesano"),
     ...(cubo ? { atras: { izquierda: nueva("torreIzquierdaAtras"), derecha: nueva("torreDerechaAtras"), travesano: nueva("travesanoAtras"),
