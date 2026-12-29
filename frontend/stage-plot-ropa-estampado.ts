@@ -1,4 +1,4 @@
-import type { Apariencia, Corte } from "./stage-plot-modelo.ts";
+import { esTraje, type Apariencia, type Corte } from "./stage-plot-modelo.ts";
 import { impreso, type Impreso } from "./stage-plot-gl-texturas.ts";
 
 export type { Impreso };
@@ -161,7 +161,7 @@ function torso(corte: Corte, camisa: string, pantalon: string, tela: Tela, mujer
   return lienzo(2048, 1024, c => {
     const X = 1536, y = (z: number) => (1.5 - z) / .6 * 1024, cerrada = corte === "elegante" || corte === "chaleco";
     dibujoDeTela(c, tela, camisa, 2048, 1024, 2048, 1024 / .6);
-    if (corte === "chaqueta") { chaqueta(c, camisa); return; }
+    if (corte === "chaqueta" || esTraje(corte)) { chaqueta(c, camisa); return; }
     for (const x of [0, 1024, 2048]) costura(c, [[x, y(1.32)], [x, 1024]], x === 2048 ? -9 : 9);
     if (corte === "camiseta") { linea(c, [[0, y(.958)], [2048, y(.958)]], HILO, 1.8, [6, 4]); return; }
     if (corte === "guayabera") { guayabera(c); linea(c, [[0, y(.940)], [2048, y(.940)]], HILO, 1.8, [6, 4]); }
@@ -215,7 +215,7 @@ const pierna = (tipo: "sencilla" | "vestir" | "dril") => lienzo(512, 1024, c => 
   linea(c, [[0, .088 * 1024], [512, .088 * 1024]], HILO, 2, [6, 4]);
 });
 const TIPOS_PIERNA = { sencilla: pierna("sencilla"), vestir: pierna("vestir"), dril: pierna("dril") };
-export const tipoDePierna = (corte: Corte): keyof typeof TIPOS_PIERNA => corte === "camiseta" || corte === "chaqueta" ? "dril" : corte === "elegante" || corte === "chaleco" ? "vestir" : "sencilla";
+export const tipoDePierna = (corte: Corte): keyof typeof TIPOS_PIERNA => corte === "camiseta" || corte === "chaqueta" ? "dril" : esTraje(corte) ? "vestir" : corte === "elegante" || corte === "chaleco" ? "vestir" : "sencilla";
 /** Manga: se repite a lo largo, 24 cm por vuelta de dibujo. */
 export const LARGO_DIBUJO = .24;
 export function telaDeManga(tela: Tela, camisa: string): Impreso | undefined {

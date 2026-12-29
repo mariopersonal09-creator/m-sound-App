@@ -168,8 +168,10 @@ export const siluetas = ["hombre", "mujer"] as const;
 export const coloresZapatos = { negro: "#141516", grafito: "#26292d", café: "#5b3a24", miel: "#9a6a3a", blanco: "#e6e3dc", crema: "#efe9dc", dorado: "#c9a34a", rojo: "#8e1f24" } as const;
 /** Falda: la parte de abajo toma el color del pantalón. Vestido: toda la prenda toma el color de la camisa. */
 export const prendas = ["pantalón", "falda", "vestido"] as const;
-/** Corte de la parte de arriba: camisa remangada por fuera, camiseta, camisa de manga larga por dentro, guayabera, chaleco sobre camisa o chaqueta abierta sobre camiseta. */
-export const cortes = ["camisa", "camiseta", "elegante", "guayabera", "chaleco", "chaqueta"] as const;
+/** Corte de la parte de arriba: camisa remangada por fuera, camiseta, camisa de manga larga por dentro, guayabera, chaleco sobre camisa, chaqueta abierta sobre camiseta o traje: saco abierto con camisa oscura del mismo tono. */
+export const cortes = ["camisa", "camiseta", "elegante", "guayabera", "chaleco", "chaqueta", "traje", "traje y camisa blanca"] as const;
+/** Saco con solapas, de camisa oscura o blanca. */
+export const esTraje = (corte: string) => corte === "traje" || corte === "traje y camisa blanca";
 /** Dibujo de la tela de arriba. */
 export const telas = ["lisa", "rayas", "cuadros", "flores"] as const;
 export type Corte = typeof cortes[number];

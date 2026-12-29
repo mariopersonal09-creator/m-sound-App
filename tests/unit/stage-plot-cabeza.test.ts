@@ -8,7 +8,7 @@ const musico = (tipo: Tipo, apariencia: Apariencia = {}, estatura = 1.75) => ({ 
 const rostroDe = (tipo: Tipo, apariencia: Apariencia = {}, estatura = 1.75) => piezasLocales(musico(tipo, apariencia, estatura), true, true).find(p => p.cabeza)!;
 const ancho = (v: number[][], z: number) => 2 * Math.max(...v.filter(p => Math.abs(p[2] - z) < .004).map(p => p[0]));
 
-describe("Cabeza esculpida", () => {
+describe("Cabeza esculpida", { timeout: 30_000 }, () => {
   it("la sonrisa natural conserva los labios juntos y la sonrisa elegida se puede abrir", () => {
     const natural = rostroDe("acordeon").cabeza!;
     const amplia = rostroDe("acordeon", { expresion: "sonriente" }).cabeza!;

@@ -4,7 +4,7 @@ import { CORTE, colorMano, corteMano, ladosMuneca, posarMano, unasMano, resolver
 import type { Pieza } from "./stage-plot-equipo.ts";
 import { ANTEBRAZO, BAJO_ACROMION } from "./stage-plot-humano.ts";
 import { cruz, escalar, producto, restar, sumar, unidad, type Vector } from "./stage-plot-espacio.ts";
-import { corteDe, type Corte } from "./stage-plot-modelo.ts";
+import { corteDe, esTraje, type Corte } from "./stage-plot-modelo.ts";
 import { bordeChaqueta, cubreChaleco, LARGO_DIBUJO, telaDeCadera, telaDeManga, telaDePierna, telaDeTorso, type Impreso } from "./stage-plot-ropa-estampado.ts";
 import { calzadoDe, hacerZapato } from "./stage-plot-zapato.ts";
 
@@ -183,7 +183,7 @@ export function vestirMusico(todas: Pieza[], detalle: number): Taller {
   if (!cabeza || !camisa) return { prendas: [], resto: todas };
   const a = cabeza.apariencia, traje: Corte = corteDe(a), mujer = a.silueta === "mujer", conFalda = a.prenda !== "pantalón";
   // Dos cortes comparten molde: la guayabera es una camisa de ruedo recto y manga corta; el chaleco va sobre la camisa elegante.
-  const conChaqueta = traje === "chaqueta", corte: Corte = traje === "guayabera" ? "camisa" : traje === "chaleco" ? "elegante" : conChaqueta ? "camiseta" : traje, manga0: Corte = traje === "guayabera" ? "camiseta" : conChaqueta ? "elegante" : corte;
+  const conChaqueta = traje === "chaqueta" || esTraje(traje), corte: Corte = traje === "guayabera" ? "camisa" : traje === "chaleco" ? "elegante" : conChaqueta ? "camiseta" : traje, manga0: Corte = traje === "guayabera" ? "camiseta" : conChaqueta ? "elegante" : corte;
   const fina = detalle >= 200, C = fina ? 128 : 72, q = fina ? 1 : .6;
   const fuera = new Set<Pieza>([camisa]), prendas: Prenda[] = [], extra: Pieza[] = [];
   const cTela = rgb(camisa.color), cPiel = rgb(todas.find(p => p.cabeza)!.color);

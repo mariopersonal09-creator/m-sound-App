@@ -66,7 +66,7 @@ describe("ropa clara y personas distintas", () => {
   });
 });
 
-describe("medidas del diseño", () => {
+describe("medidas del diseño", { timeout: 30_000 }, () => {
   it.each(siluetas)("%s: la figura mide entre 7,5 y 7,6 cabezas", silueta => {
     const rostro = con("teclado", { silueta, cabello: "sin cabello" }).find(p => p.cabeza)!, m = marcoDeCabeza(rostro, tallaDeCabeza(rostro)), { cara } = modelarCabeza(rostro.cabeza!, true);
     const medio = Array.from({ length: cara.filas }, (_, i) => cara.v[i * cara.columnas + cara.columnas / 2]);

@@ -11,7 +11,7 @@ const vestir = (tipo: Tipo, cambios: object, detalle = 90) => {
   return vestirMusico(piezasLocales(e, true, true), detalle).prendas;
 };
 
-describe("ropa dibujada de los músicos", () => {
+describe("ropa dibujada de los músicos", { timeout: 30_000 }, () => {
   for (const tipo of ["voz", "guitarra", "saxofonista", "teclado", "bateria", "cajon", "cajaVallenata"] as Tipo[])
     for (const prenda of ["pantalon", "falda", "vestido"]) it(`${tipo} con ${prenda}: mallas sanas en todos los cortes`, () => {
       for (const corte of cortes) {

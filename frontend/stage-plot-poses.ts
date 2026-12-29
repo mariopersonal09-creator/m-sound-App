@@ -120,7 +120,8 @@ export function ubicacionMusico(e:Elemento,instrumento:()=>Pieza[]){
   const s=(e.musico?.estatura ?? estaturaInicial)/estaturaInicial;
   const sentado=esBateria(e.tipo) || e.musico?.postura==="sentado" || posturaDeMusico(e.tipo)==="sentado";
   let y=0;
-  if(e.tipo==="teclado") y=e.fondo*.52+.26*s;
+  // Sentado va más cerca: el codo cae bajo el hombro y dobla unos 85°. Más lejos el brazo se estira y se ve al revés.
+  if(e.tipo==="teclado") y=e.fondo*.52+(sentado ? .23 : .26)*s;
   else if(esBateria(e.tipo)){
     // El asiento sigue al pedal aunque el brazo lateral del rack sobresalga.
     const piezas=instrumento(),pedal=piezas.find(p=>p.pedalBombo);

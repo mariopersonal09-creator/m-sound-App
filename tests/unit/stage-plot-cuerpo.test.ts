@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
 import { apoyoEn } from "../../frontend/stage-plot-contacto.ts";
-import { acortarBrazos, pielALaVista, sinCubrir } from "../../frontend/stage-plot-cuerpo.ts";
+import { acortarBrazos, definirCodos, pielALaVista, sinCubrir } from "../../frontend/stage-plot-cuerpo.ts";
 import { piezasLocales } from "../../frontend/stage-plot-equipo.ts";
 import { restar } from "../../frontend/stage-plot-espacio.ts";
 import { posar } from "../../frontend/stage-plot-figura.ts";
@@ -66,5 +66,35 @@ describe("cuerpo común hecho desde las referencias", () => {
   it.skipIf(!existsSync("portatil/stage-plot.html"))("la versión portátil trae el cuerpo nuevo", () => {
     const pagina = readFileSync("portatil/stage-plot.html", "utf8");
     for (const s of SEXOS) expect(pagina.includes(btoa(Array.from(readFileSync(`${carpeta}cuerpo-${s}.bin`), b => String.fromCharCode(b)).join(""))), s).toBe(true);
+  });
+});
+
+describe("codos y traje", () => {
+  it.each(["hombre", "mujer"] as const)("%s: la manga ciñe el codo sin tocar la piel y el traje llega a la muñeca", sexo => {
+    const p = acortarBrazos(largas[sexo]), antes = leerCuerpo(meta("cuerpo-" + sexo), datos("cuerpo-" + sexo)), ahora = leerCuerpo(meta("cuerpo-" + sexo), datos("cuerpo-" + sexo)), traje = definirCodos(p, ahora);
+    const en = (n: string) => p.huesos[p.indice.get(n)!][2], E = en("lowerarm01.L"), W = en("wrist.L"), u = W.map((x, i) => x - E[i]), l = Math.hypot(...u);
+    const antebrazo = (q: { v: Float32Array; n: number }) => Array.from({ length: q.n }, (_, i) => { const d = [0, 1, 2].map(k => q.v[i * 3 + k] - E[k]), t = d.reduce((s, x, k) => s + x * u[k], 0) / l / l; return { t, r: Math.hypot(...d.map((x, k) => x - u[k] * t)) }; }).filter(x => x.r < .13);
+    const radio = (q: { v: Float32Array; n: number }) => { const r = antebrazo(q).filter(x => x.t > .1 && x.t < .3).map(x => x.r); return r.reduce((s, x) => s + x, 0) / r.length; };
+    for (const n of ["camisa", "saco"]) {
+      expect(radio(ahora.partes.get(n)!)).toBeLessThan(radio(antes.partes.get(n)!));
+      expect(radio(ahora.partes.get(n)!)).toBeGreaterThan(radio(p.partes.get("piel")!) + .004);
+      expect(Math.max(...antebrazo(traje.partes.get(n)!).map(x => x.t))).toBeGreaterThan(.8);
+    }
+    for (const q of [...ahora.partes.values(), ...traje.partes.values()]) {
+      expect(q.v.every(Number.isFinite)).toBe(true);
+      for (let i = 0; i < q.n; i++) if (Math.abs(q.pesos[i * 4] + q.pesos[i * 4 + 1] + q.pesos[i * 4 + 2] + q.pesos[i * 4 + 3] - 255) > 2) throw new Error(`${q.nombre}: el punto ${i} no reparte bien su peso`);
+    }
+    expect(Math.max(...traje.partes.get("solapa")!.tri)).toBeLessThan(traje.partes.get("solapa")!.s);
+  });
+
+  it.each(["hombre", "mujer"] as const)("%s: el saco cae bajo la cadera por fuera del pantalón, parejo a los dos lados y con cuello en la nuca", sexo => {
+    const p = acortarBrazos(largas[sexo]), c = leerCuerpo(meta("cuerpo-" + sexo), datos("cuerpo-" + sexo)), { partes } = definirCodos(p, c), saco = partes.get("saco")!, solapa = partes.get("solapa")!, pantalon = partes.get("pantalon")!;
+    const en = (q: typeof saco, sirve: (x: number, y: number, z: number) => boolean) => Array.from({ length: q.n }, (_, i) => [q.v[i * 3], q.v[i * 3 + 1], q.v[i * 3 + 2]]).filter(([x, y, z]) => sirve(x, y, z)), ancho = (q: typeof saco, z: number) => Math.max(...en(q, (x, _, h) => x < .25 && Math.abs(h - z) < .015).map(v => v[0]));
+    expect(Math.min(...en(saco, () => true).map(v => v[2]))).toBeCloseTo(.80, 1);
+    for (const z of [.84, .90, .96]) expect(ancho(saco, z)).toBeGreaterThan(ancho(pantalon, z) + .004);
+    const borde = (s: number) => Math.min(...en(saco, (x, y, z) => x * s > 0 && y < -.08 && Math.abs(z - 1.2) < .015).map(v => Math.abs(v[0])));
+    expect(Math.abs(borde(1) - borde(-1))).toBeLessThan(.006);
+    expect(en(solapa, (x, y, z) => Math.abs(x) < .02 && y > 0 && z > 1.42).length).toBeGreaterThan(5);
+    expect(Math.max(...solapa.sobre!)).toBeLessThan(saco.n);
   });
 });

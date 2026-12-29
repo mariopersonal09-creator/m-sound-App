@@ -1,5 +1,5 @@
 import { apoyoEn, type Apoyo } from "./stage-plot-contacto.ts";
-import { aparienciaCompleta, coloresCabello, corteDe, tonosPiel, type Apariencia } from "./stage-plot-modelo.ts";
+import { aparienciaCompleta, coloresCabello, corteDe, esTraje, tonosPiel, type Apariencia } from "./stage-plot-modelo.ts";
 import { ACABADO, type Fisico } from "./stage-plot-gl-acabado.ts";
 import type { Constructor } from "./stage-plot-gl-malla.ts";
 import type { Impreso } from "./stage-plot-gl-texturas.ts";
@@ -9,7 +9,7 @@ import { cruz, escalar, producto, restar, sumar, unidad, type Vector } from "./s
 import { aplicar, doblezYTorsion, Esqueleto, girar, lleva, parte, por, QUIETO, traspuesta, type Giro } from "./stage-plot-esqueleto.ts";
 import { ANTEBRAZO_VIOLINISTA, cuerpoViolinista, doblarBrazo, doblarMangas, encogerMano, manosDelViolinista } from "./stage-plot-violinista.ts";
 import { pielALaVista, sinCubrir } from "./stage-plot-cuerpo.ts";
-import { cuerpoDe, personaCorta, panoDibujado, trompetista, violinista, rostroPintado, laminaImpresa, laminaPareja, telaDibujada, mediaDePiel, persona, type Parte, type Persona } from "./stage-plot-personas.ts";
+import { cuerpoDe, trajeDe, personaCorta, panoDibujado, trompetista, violinista, rostroPintado, laminaImpresa, laminaPareja, telaDibujada, mediaDePiel, persona, type Parte, type Persona } from "./stage-plot-personas.ts";
 import type { Busto } from "./stage-plot-correas.ts";
 import { bandaGorro, tocadoDe } from "./stage-plot-tocado.ts";
 
@@ -276,6 +276,34 @@ function pieDe(j: Juntas, i: number, alto: number): { tobillo: Vector; punta: Ve
 }
 
 /** Lleva los vértices en reposo a la postura. */
+/** Con camisa cerrada, la piel que baja del cuello a los hombros se recoge: al girar el tronco se salía por fuera de la tela. */
+function recogerCuello(v: Float32Array, eje: number): Float32Array {
+  for (let i = 0; i < v.length; i += 3) {
+    const x = v[i], y = v[i + 1] - eje, z = v[i + 2], r = Math.hypot(x, y), t = limitar((1.525 - z) / .04, 0, 1) * limitar((y + .055) / .03, 0, 1);
+    if (z < 1.38 || r < .046 || t <= 0) continue;
+    const k = 1 - t + t * (.046 + (r - .046) * .3) / r;
+    v[i] = x * k; v[i + 1] = eje + y * k;
+  }
+  return v;
+}
+
+/** Quita el bulto que se forma en la entrepierna al abrir las piernas o girar la cadera. */
+function alisarEntrepierna(q: Parte, v: Float32Array): Float32Array {
+  const { inicio, vecino, borde } = tejido(q), zona: [number, number][] = [];
+  for (let i = 0; i < q.n; i++) {
+    const t = limitar((.17 - Math.abs(q.v[i * 3])) / .05, 0, 1) * limitar((q.v[i * 3 + 2] - .74) / .06, 0, 1) * limitar((.97 - q.v[i * 3 + 2]) / .04, 0, 1);
+    if (t > 0 && !borde[i]) zona.push([i, t * .6]);
+  }
+  for (let vuelta = 0; vuelta < 14; vuelta++) {
+    const antes = v.slice();
+    for (const [i, t] of zona) for (let k = 0; k < 3; k++) {
+      let m = 0; for (let a = inicio[i]; a < inicio[i + 1]; a++) m += antes[vecino[a] * 3 + k];
+      v[i * 3 + k] += (m / Math.max(1, inicio[i + 1] - inicio[i]) - antes[i * 3 + k]) * t;
+    }
+  }
+  return v;
+}
+
 function vestirHuesos(q: Parte, reposo: Float32Array, e: Esqueleto, s: number): Float32Array {
   const r = new Float32Array(reposo.length), n = e.huesos.length, M = new Float64Array(n * 12);
   for (let i = 0; i < n; i++) {
@@ -294,6 +322,26 @@ function vestirHuesos(q: Parte, reposo: Float32Array, e: Esqueleto, s: number): 
     r[i * 3] = X * s; r[i * 3 + 1] = Y * s; r[i * 3 + 2] = Z * s;
   }
   return r;
+}
+
+/** La falda del saco descansa por fuera del pantalón: sobre los muslos al sentarse y sin meterse en el pliegue de la cadera. */
+function caerSaco(q: Parte, v: Float32Array, pantalon: Parte, vp: Float32Array, talla: number): Float32Array {
+  const { inicio, vecino } = tejido(q), n = normales([{ q: pantalon, v: vp }])[0], lado = .05 * talla, aire = .010 * talla, casilla = (x: number) => Math.floor(x / lado) + 64, mapa = new Map<number, number[]>(), zona: [number, number][] = [];
+  for (let i = 0; i < pantalon.n; i++) if (pantalon.v[i * 3 + 2] > .55) { const k = (casilla(vp[i * 3]) * 256 + casilla(vp[i * 3 + 1])) * 256 + casilla(vp[i * 3 + 2]), l = mapa.get(k); if (l) l.push(i); else mapa.set(k, [i]); }
+  for (let i = 0; i < q.n; i++) if (Math.abs(q.v[i * 3]) < .26) { const t = limitar((1.13 - q.v[i * 3 + 2]) / .05, 0, 1); if (t) zona.push([i, t]); }
+  for (let vuelta = 0; vuelta < 7; vuelta++) {
+    for (const [i, t] of zona) {
+      const x = v[i * 3], y = v[i * 3 + 1], z = v[i * 3 + 2], a = casilla(x), b = casilla(y), c = casilla(z);
+      let cerca = -1, menor = Infinity;
+      for (let h = -1; h <= 1; h++) for (let k = -1; k <= 1; k++) for (let m = -1; m <= 1; m++) for (const p of mapa.get(((a + h) * 256 + b + k) * 256 + c + m) ?? []) { if (Math.abs(pantalon.v[p * 3 + 2] - Math.min(1.02, q.v[i * 3 + 2])) > .07) continue; const d = (vp[p * 3] - x) ** 2 + (vp[p * 3 + 1] - y) ** 2 + (vp[p * 3 + 2] - z) ** 2; if (d < menor) { menor = d; cerca = p; } }
+      if (cerca < 0) continue;
+      const o = cerca * 3, l = Math.hypot(n[o], n[o + 1], n[o + 2]) || 1, d = ((x - vp[o]) * n[o] + (y - vp[o + 1]) * n[o + 1] + (z - vp[o + 2]) * n[o + 2]) / l;
+      if (d < aire) for (let h = 0; h < 3; h++) v[i * 3 + h] += n[o + h] / l * (aire - d) * t;
+    }
+    if (vuelta === 6) break;
+    for (let k = 0; k < 4; k++) { const antes = v.slice(); for (const [i, t] of zona) { const m = inicio[i + 1] - inicio[i]; for (let h = 0; h < 3; h++) { let s = 0; for (let a = inicio[i]; a < inicio[i + 1]; a++) s += antes[vecino[a] * 3 + h]; v[i * 3 + h] += (s / Math.max(1, m) - antes[i * 3 + h]) * .5 * t * (k % 2 ? -.9 : 1); } } }
+  }
+  return v;
 }
 
 /** Normales suaves. Las partes que comparten borde en reposo se cosen entre sí. */
@@ -329,16 +377,18 @@ const TAPA = {
 const MECHONES = new Set(["corto", "ondulado", "largo", "cola", "chongo"]);
 
 interface Prenda { parte: string; lamina: string; color: Vector; f: Fisico }
+/** Paño liso de traje: sin trama ni pelusa. */
+const PANO: Fisico = { rugosidad: .85, metal: 0, tipo: ACABADO.mate, marca: 0 };
 const TELA: Fisico = { rugosidad: .90, metal: 0, tipo: ACABADO.tela, marca: 1 }, CUERO: Fisico = { rugosidad: .70, metal: 0, tipo: ACABADO.mate, marca: 1 };
 const mezclar = (x: Vector, y: Vector, t: number): Vector => sumar(escalar(x, 1 - t), escalar(y, t));
 
 /** Prendas que corresponden a la apariencia elegida. */
 function vestuario(ap: Required<Apariencia>, azar: (n: number) => number): { prendas: Prenda[]; tapas: string[] } {
-  const mujer = ap.silueta === "mujer", s = mujer ? "m_" : "h_", tapa = TAPA[ap.silueta], corte = corteDe(ap), camisa = conLuz(aRgb(ap.camisa), .15), pantalon = conLuz(aRgb(ap.pantalon), ap.prenda === "pantalón" ? .31 : .17), suela = aRgb(ap.zapatos), zapatos = escalar(mezclar(suela, [1, 1, 1].map(() => (suela[0] + suela[1] + suela[2]) / 3) as Vector, .32), .84);
+  const mujer = ap.silueta === "mujer", s = mujer ? "m_" : "h_", tapa = TAPA[ap.silueta], corte = corteDe(ap), deTraje = esTraje(corte), camisa = conLuz(aRgb(ap.camisa), deTraje ? .055 : .15), pantalon = conLuz(aRgb(ap.pantalon), deTraje ? .06 : ap.prenda === "pantalón" ? .31 : .17), suela = aRgb(ap.zapatos), zapatos = escalar(mezclar(suela, [1, 1, 1].map(() => (suela[0] + suela[1] + suela[2]) / 3) as Vector, .32), .84);
   const prendas: Prenda[] = [], tapas: string[] = [], pon = (p: keyof typeof tapa, lamina: string, color: Vector, f = TELA) => { prendas.push({ parte: p, lamina, color, f }); tapas.push(tapa[p]); };
   const clara = [205, 203, 197] as Vector, propia = (camisa[0] + camisa[1] + camisa[2]) / 3 > 125 ? [104, 118, 136] as Vector : clara;
   if (corte === "camiseta") pon("camiseta", s + "camiseta", camisa);
-  else if (corte === "chaqueta") { pon("chaqueta", "h_chaqueta", camisa); prendas.push({ parte: "interior", lamina: "h_interior", color: mezclar(propia, camisa, .12), f: TELA }); }
+  else if (corte === "chaqueta" || deTraje) { pon("chaqueta", "h_chaqueta", camisa); prendas.push({ parte: "interior", lamina: "h_interior", color: corte === "traje y camisa blanca" ? [198, 200, 203] : deTraje ? escalar(mezclar(camisa, [96, 100, 108], .5), .5) : mezclar(propia, camisa, .12), f: TELA }); }
   else if (corte === "elegante" && ap.prenda !== "vestido") {
     pon("saco", "h_saco", camisa);
     prendas.push({ parte: "blanca", lamina: "h_blanca", color: clara, f: TELA }, { parte: "corbata", lamina: "h_corbata", color: mezclar(camisa, [60, 66, 84], .55), f: { ...TELA, marca: 2 } });
@@ -352,7 +402,7 @@ function vestuario(ap: Required<Apariencia>, azar: (n: number) => number): { pre
   }
   if (ap.prenda === "vestido") pon("falda", "m_falda", camisa); else if (ap.prenda === "falda") pon("falda", "m_falda", pantalon);
   else if (corte === "elegante" || corte === "chaleco") pon("vestir", "h_vestir", pantalon); else { pon("jean", s + "jean", pantalon); if (!mujer) prendas.push({ parte: "vuelta", lamina: "h_camisa", color: mezclar(pantalon, [140, 148, 158], .26), f: TELA }); }
-  const formal = corte === "elegante" || corte === "chaleco" || corte === "guayabera" || ap.prenda !== "pantalón";
+  const formal = corte === "elegante" || corte === "chaleco" || corte === "guayabera" || deTraje || ap.prenda !== "pantalón";
   if (formal || (corte !== "camiseta" && azar(3) < .8 && (zapatos[0] + zapatos[1] + zapatos[2]) / 3 < 170)) pon(mujer ? "zapato_shoes03" : "zapato_shoes01", mujer ? "m_zapato_shoes03" : "h_zapato_shoes01", zapatos, CUERO);
   else pon("zapato_shoes05", "h_zapato_shoes05", zapatos, CUERO);
   return { prendas, tapas };
@@ -363,7 +413,8 @@ function vestirCuerpo(ap: Required<Apariencia>, prendas: readonly Prenda[], part
   const color = (...n: string[]) => prendas.find(q => n.includes(q.parte))?.color, r: Prenda[] = [], pon = (parte: string, c: Vector, f = TELA) => r.push({ parte, lamina: "", color: c, f });
   const abierto = color("chaqueta"), corta = color("camiseta"), chaleco = color("saco", "chaleco"), camisa = color("blanca", "interior", "camisa") ?? color("falda")!;
   if (corta) pon("camiseta", corta); else pon("camisa", camisa);
-  if (abierto) pon("saco", abierto);
+  if (abierto) pon("saco", abierto, partes.has("solapa") ? PANO : TELA);
+  if (abierto && partes.has("solapa")) pon("solapa", mezclar(abierto, [255, 255, 255], .08), PANO);
   if (chaleco) pon("chaleco", chaleco);
   else if (!corta && !abierto) pon("boton", mezclar(camisa, [70, 62, 54], .55), { rugosidad: .45, metal: 0, tipo: ACABADO.mate });
   const falda = ap.silueta === "mujer" ? prendas.find(q => q.parte === "falda") : undefined, pantalon = color("jean", "vestir") ?? (falda ? undefined : color("falda"));
@@ -674,7 +725,7 @@ export interface FiguraArmada { faltas: Record<string, number>; retroceso: numbe
 
 /** Dibuja al músico completo. Devuelve lo que quedó sin alcanzar, para revisarlo. */
 export function armarFigura(c: Constructor, j: Juntas, instrumento: Pieza[], detalle: number, alcance: readonly Pieza[] = instrumento): FiguraArmada | undefined {
-  const ap = aparienciaCompleta(j.apariencia), cuerpoNuevo = cuerpoDe(ap.silueta), conCuerpoPropio = j.gesto === "pistones" && trompetista() || j.modelo === "violin" && violinista();
+  const ap = aparienciaCompleta(j.apariencia), cuerpoNuevo = esTraje(corteDe(ap)) ? trajeDe(ap.silueta) : cuerpoDe(ap.silueta), conCuerpoPropio = j.gesto === "pistones" && trompetista() || j.modelo === "violin" && violinista();
   const p = conCuerpoPropio ? persona(ap.silueta) : personaCorta(ap.silueta);
   if (!p || !cuerpoNuevo) return;
   const azar = semilla(identidad(ap)), { prendas, tapas } = vestuario(ap, azar), rasgos = rasgosDe(ap, j);
@@ -711,7 +762,8 @@ export function armarFigura(c: Constructor, j: Juntas, instrumento: Pieza[], det
   const PIEL: Fisico = { rugosidad: .70, metal: 0, tipo: ACABADO.piel, marca: 2 };
   const cara = p.partes.get("rostro")!, cuerpo = p.partes.get("piel")!, dCara = mover(p, "rostro", rasgos), dCuerpo = mover(p, "piel", rasgos);
   const sumarA = (v: Float32Array, d: Float32Array) => v.map((x, i) => x + d[i]);
-  const vCara = vestirHuesos(cara, sumarA(cara.v, dCara), e, j.s), vCuerpo = vestirHuesos(cuerpo, sumarA(cuerpo.v, dCuerpo), e, j.s);
+  const conCuello = !propio && !corta && ropaPuesta.some(q => q.parte === "camisa"), reposo = (q: Parte, d: Float32Array) => { const v = sumarA(q.v, d); return conCuello ? recogerCuello(v, e.cabeza0("neck01")[1]) : v; };
+  const vCara = vestirHuesos(cara, reposo(cara, dCara), e, j.s), vCuerpo = vestirHuesos(cuerpo, reposo(cuerpo, dCuerpo), e, j.s);
   if (deViolin) {
     // La nuca que se abre hacia los hombros se recoge para salir por la abertura del saco; el mentón no se toca.
     const nuca = p.huesos[p.indice.get("neck02")!][2][1] - .03;
@@ -740,7 +792,9 @@ export function armarFigura(c: Constructor, j: Juntas, instrumento: Pieza[], det
   // Dentro del sombrero no se dibuja ni cabello ni cráneo: así nada atraviesa la copa.
   const banda = bandaGorro(ap), ref0 = referencias(p), kz = (ref0.coronilla[2] - ref0.boca[2]) / .175;
   const bajoBanda = (q: Parte, holgura: number) => banda && ((i: number) => (q.v[i * 3 + 2] - ref0.boca[2]) / kz + 1.575 < banda((q.v[i * 3 + 1] - ref0.boca[1]) / kz - .098) + holgura);
-  const aLaVista = (q: Parte) => pielALaVista(p, q, cuerpoNuevo.puno, corta, conFalda), copa = bajoBanda(cara, .022);
+  // La camisa cerrada siempre tapa la base del cuello hacia el hombro: esa piel no se dibuja, para que no asome al girar el tronco.
+  const bajoCuello = (q: Parte, i: number) => conCuello && Math.abs(q.v[i * 3]) > .050 && Math.abs(q.v[i * 3]) < .20 && q.v[i * 3 + 1] > -.040 && q.v[i * 3 + 2] > 1.36 && q.v[i * 3 + 2] < 1.475;
+  const aLaVista = (q: Parte) => { const ve = pielALaVista(p, q, cuerpoNuevo.puno, corta, conFalda); return (i: number) => !bajoCuello(q, i) && ve(i); }, copa = bajoBanda(cara, .022);
   // Del cuerpo compartido, el trompetista solo muestra lo que asoma por el cuello de la camisa.
   const cuello = (q: Parte) => (i: number) => q.v[i * 3 + 2] > 1.42 && Math.abs(q.v[i * 3]) < .095;
   const deCara = propio ? cuello(cara) : (ve => (i: number) => cara.v[i * 3 + 2] > 1.53 || ve(i))(aLaVista(cara));
@@ -779,15 +833,31 @@ export function armarFigura(c: Constructor, j: Juntas, instrumento: Pieza[], det
   }
   // Ropa y calzado del cuerpo común.
   const encima = ropaPuesta.find(x => x.parte === "saco" || x.parte === "chaleco");
+  const tendida = new Map<string, Float32Array>(), puesta = (n: string): Float32Array => {
+    let v = tendida.get(n);
+    if (v) return v;
+    const q = parteDe(n); v = vestirHuesos(q, q.v, e, j.s);
+    if (n === "pantalon") v = alisarEntrepierna(q, v);
+    if (n === "saco" && ropaPuesta.some(x => x.parte === "solapa") && ropaPuesta.some(x => x.parte === "pantalon")) v = caerSaco(q, v, parteDe("pantalon"), puesta("pantalon"), j.s);
+    if (q.sobre) {
+      // Lo cosido sigue a la tela de abajo cuando esta se apoya en las piernas.
+      const saco = parteDe("saco"), base = vestirHuesos(saco, saco.v, e, j.s), tela = puesta("saco");
+      for (let i = 0; i < q.n * 3; i++) { const o = q.sobre[Math.floor(i / 3)] * 3 + i % 3; v[i] += tela[o] - base[o]; }
+    }
+    tendida.set(n, v);
+    return v;
+  };
   for (const { parte: n, lamina, color, f } of ropaPuesta) {
-    const q = parteDe(n), v = vestirHuesos(q, q.v, e, j.s), conTela = ap.tela !== "lisa" && /^(camisa|camiseta)$/.test(n);
+    const q = parteDe(n), v = puesta(n), conTela = ap.tela !== "lisa" && /^(camisa|camiseta)$/.test(n);
     const dibujo = n === "falda" ? (ap.tela !== "lisa" && ap.prenda === "vestido" ? telaDibujada(lamina, `tela_${lamina}_${ap.tela}`) : laminaImpresa(lamina)) : conTela ? panoDibujado(ap.tela) : undefined;
-    const tapada = n === "camisa" && encima ? sinCubrir(q, parteDe(encima.parte)) : undefined;
+    const tapada = n === "camisa" && encima && !ropaPuesta.some(x => x.parte === "solapa") ? sinCubrir(q, parteDe(encima.parte)) : undefined;
     if (tapada) { const m = normales([{ q, v }])[0]; for (let i = 0; i < q.n; i++) if (tapada.franja[i]) { const l = Math.hypot(m[i * 3], m[i * 3 + 1], m[i * 3 + 2]) || 1; for (let k = 0; k < 3; k++) v[i * 3 + k] -= m[i * 3 + k] / l * .0018 * tapada.franja[i] * j.s; } }
+    // Sentado, la punta de adelante del saco y las tapas de bolsillo quedan dentro del doblez de la cadera.
+    const enDoblez = !j.sentado || !ropaPuesta.some(x => x.parte === "solapa") ? undefined : q.sobre ? (i: number) => q.v[i * 3 + 2] > 1.0 : n === "saco" ? (i: number) => q.v[i * 3 + 2] > .955 || q.v[i * 3 + 1] > -.135 : undefined;
     // Una tela blanca devuelve cerca del 80 % de la luz; más se quema bajo los focos.
     // La tela lisa lleva sus costuras y pliegues finos en la lámina de relieve, si la prenda la trae.
     const relieve = dibujo ? undefined : q.relieve;
-    tender(relieve ? { ...q, ...relieve } : q, v, normales([{ q, v }])[0], color.map(x => Math.min(x, 206)) as Vector, relieve ? { ...f, marca: 3 } : conTela || n === "falda" ? f : { ...f, marca: 0 }, relieve ? laminaImpresa(relieve.lamina) : dibujo, tapada?.ver);
+    tender(relieve ? { ...q, ...relieve } : q, v, normales([{ q, v }])[0], color.map(x => Math.min(x, 206)) as Vector, relieve ? { ...f, marca: 3 } : conTela || n === "falda" ? f : { ...f, marca: 0 }, relieve ? laminaImpresa(relieve.lamina) : dibujo, enDoblez ?? tapada?.ver);
   }
   // Ojos, cejas, pestañas y cabello siguen los rasgos del rostro.
   const seguir = (q: Parte, rigido = false) => {

@@ -1,6 +1,6 @@
 import { impreso, type Impreso } from "./stage-plot-gl-texturas.ts";
 import type { Vector } from "./stage-plot-espacio.ts";
-import { acortarBrazos, type Cuerpo } from "./stage-plot-cuerpo.ts";
+import { acortarBrazos, definirCodos, type Cuerpo } from "./stage-plot-cuerpo.ts";
 
 // Cuerpos, prendas y cabello modelados en Blender sobre la malla libre de MakeHuman (CC0).
 // Los archivos viven en `personas/`; la versión portátil los trae dentro de la página.
@@ -28,6 +28,8 @@ export interface Parte {
   tapa: Map<string, Uint16Array>;
   /** Malla que ya trae sus pliegues: no se subdivide. */
   fina?: boolean;
+  /** Punto de la prenda de abajo sobre el que va cosido cada punto (solapas y bolsillos sobre el saco). */
+  sobre?: Uint16Array;
   /** Los mismos triángulos con las coordenadas de su lámina de relieve (costuras y pliegues finos). */
   relieve?: { lamina: string; s: number; origen: Uint16Array; uv: Uint16Array; tri: Uint16Array };
 }
@@ -88,6 +90,9 @@ export function panoDibujado(dibujo: string): Impreso {
 const cuerpos = new Map<Sexo, Cuerpo>(), cortas = new Map<Sexo, Persona>();
 /** Ropa común de los músicos, hecha desde las referencias. */
 export const cuerpoDe = (s: Sexo) => cuerpos.get(s);
+const trajes = new Map<Sexo, Cuerpo>();
+/** El mismo cuerpo con traje: manga hasta la muñeca, tela lisa y solapas. */
+export const trajeDe = (s: Sexo) => trajes.get(s);
 /** La misma persona con los brazos y las manos cortos de los músicos rehechos. */
 export const personaCorta = (s: Sexo) => cortas.get(s);
 export const leerCuerpo = (meta: MetaTrompetista, datos: ArrayBuffer, clave = ""): Cuerpo => ({ partes: leerTrompetista(meta, datos, clave), puno: Math.min(...meta.puno!) });
@@ -160,7 +165,7 @@ export function cargarPersonas(): Promise<boolean> {
     delViolinista = leerTrompetista(vm, vb);
     cuerpos.set("hombre", leerCuerpo(ch, chb)); cuerpos.set("mujer", leerCuerpo(cj, cjb, "m"));
     personas.set("hombre", leerPersona(h, hb)); personas.set("mujer", leerPersona(j, jb));
-    for (const [s, p] of personas) cortas.set(s, acortarBrazos(p));
+    for (const [s, p] of personas) { cortas.set(s, acortarBrazos(p)); trajes.set(s, definirCodos(cortas.get(s)!, cuerpos.get(s)!)); }
     for (const fn of aviso) fn();
     aviso.clear();
     return true;

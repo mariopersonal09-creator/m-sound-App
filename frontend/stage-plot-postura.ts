@@ -52,8 +52,8 @@ export function posturaEscena(tipo:Tipo,sentado=false):PosturaEscena {
     case "violin": case "viola": return {cadera:.045,separacion:.030,paso:.055,pecho:.006,avance:.022,
       apoyo:{pelvis:-4,pies:[10,20],rodillas:[.018,.050]},hombros:-2,giro:6,mirada:tipo==="violin" ? 40 : 34,descenso:tipo==="violin" ? 15 : 13,ladeo:tipo==="violin" ? 9 : 9};
     // Todo el cuerpo gira hacia el contrabajo, con el pecho encima de la cadera.
-    case "contrabajo": return {cadera:-.035,separacion:.050,paso:.050,pecho:-.063,avance:.014,
-      apoyo:{pelvis:12,pies:[10,22],rodillas:[.018,.045]},hombros:0,giro:26,mirada:4,descenso:7,ladeo:-6};
+    case "contrabajo": return {cadera:-.035,separacion:.050,paso:.050,pecho:-.059,avance:.040,
+      apoyo:{pelvis:16,pies:[10,22],rodillas:[.018,.045]},hombros:0,giro:36,mirada:14,descenso:7,ladeo:-6};
     case "clarinete": case "flauta": return {cadera:tipo==="flauta" ? .046 : -.046,separacion:.022,paso:.060,
       apoyo:{pelvis:4,pies:[10,20],rodillas:[.018,.052]},pecho:0,avance:0,hombros:tipo==="flauta" ? 3 : 0,giro:tipo==="flauta" ? 6 : 2,
       mirada:tipo==="flauta" ? 8 : 0,descenso:tipo==="flauta" ? 4 : 6,ladeo:tipo==="flauta" ? -4 : 0,bocaFija:true};

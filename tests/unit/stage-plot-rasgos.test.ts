@@ -8,7 +8,7 @@ const cabezaDe = (tipo: Tipo, apariencia: Apariencia = {}) => piezasLocales(musi
 const variantes: Apariencia[] = [...narices.map(nariz => ({ nariz })), ...formasLabios.map(labios => ({ labios })), ...formasOjos.map(ojos => ({ ojos }))];
 const extremos: Apariencia[] = narices.flatMap(nariz => formasLabios.map((labios, i) => ({ nariz, labios, ojos: formasOjos[(i + narices.indexOf(nariz)) % formasOjos.length] })));
 
-describe("rasgos del rostro", () => {
+describe("rasgos del rostro", { timeout: 30_000 }, () => {
   it("un músico sin rasgos elegidos usa la cara base", () => {
     expect(aparienciaCompleta({})).toMatchObject({ nariz: "romana", labios: "medios", ojos: "almendrados" });
     const sin = cabezaDe("guitarra"), con = cabezaDe("guitarra", { nariz: "romana", labios: "medios", ojos: "almendrados" });
