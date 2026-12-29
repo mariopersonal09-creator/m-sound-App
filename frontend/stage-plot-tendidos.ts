@@ -361,7 +361,7 @@ export function prepararTendidos(plano:Plano,objetos:Objeto[],apoyos?:Set<number
         let avance=giroZ([.042*i,-.28,0],equipo.giro);
         // El par sale por fuera de la pata del rack sin cruzar los pedales.
         if(equipo.tipo==="bateriaCompacta" || equipo.tipo==="bateriaMalla")
-          avance=giroZ([-.09-.012*i,-.28,0],equipo.giro);
+          avance=giroZ([.102-.012*i,-.28,0],equipo.giro);
         if(carril && equipo.tipo==="di"){
           const [dx,dy]=restar(carril.pie,a);
           const l=Math.hypot(dx,dy);

@@ -72,15 +72,17 @@ it.each(["acordeon","guitarra","bajo"] as const)("%s mantiene las dos piernas de
 });
 
 it.each(["bajo","guitarra","voz","teclado","acordeon","cajon","bateria","saxofon","trompeta","trombon"] as const)(
-  "%s mantiene ambas suelas en el piso y la unión del cuello al cambiar la talla y el giro",tipo=>{
+  "%s mantiene ambas suelas en su apoyo y la unión del cuello al cambiar la talla y el giro",tipo=>{
     for(const [estatura,giro] of [[1.2,0],[1.75,40],[2.2,-135]]){
       const e={...musico(tipo,estatura),giro,z:.3};
       const vista=equipo(e,true,true);
       const zapatos=vista.filter(p=>p.color==="#8e1f24");
       expect(zapatos).toHaveLength(2);
+      // En la batería cada pie va sobre su pedal, a 3 cm; en los demás, en el piso.
+      const apoyo=e.z+(tipo==="bateria" ? .03 : 0);
       for(const p of zapatos){
-        expect(p.vertices.slice(0,p.anilloSuave).every(v=>v[2]===e.z)).toBe(true);
-        expect(Math.min(...p.vertices.map(v=>v[2]))).toBe(e.z);
+        expect(p.vertices.slice(0,p.anilloSuave).every(v=>Math.abs(v[2]-apoyo)<1e-9)).toBe(true);
+        expect(Math.min(...p.vertices.map(v=>v[2]))).toBeCloseTo(apoyo,9);
       }
       const cuello=vista.find(p=>p.unionCuello==="fin")!;
       const rostro=vista.find(p=>p.acabado==="rostro")!;

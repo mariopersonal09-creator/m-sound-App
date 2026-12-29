@@ -205,7 +205,7 @@ describe("Músicos en el escenario", () => {
   });
 
   it("gira la figura con el instrumento y permite seleccionar por fuera de la caja original", () => {
-    const e = { ...elementoNuevo("bateria",0,0), musico: {} };
+    const e = { ...elementoNuevo("bateriaMalla",0,0), musico: {} };
     const v = equipo(e)[0].vertices[0];
     const primerVertice = giroZ(v,90);
     e.giro = 90;

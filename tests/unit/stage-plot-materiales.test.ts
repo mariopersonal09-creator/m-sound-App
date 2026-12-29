@@ -81,7 +81,7 @@ it.each([["bateriaMalla","Roland TD-17KVX2"],["bateriaMalla",undefined],["bateri
     if(modeloComercial){
       const centro=(charles.vertices[0][0]+charles.vertices[8][0])/2;
       const caja=piezas.find(p=>p.golpe && p.material==="malla")!;
-      expect(Math.min(...caja.vertices.map(v=>v[0]))-centro).toBeGreaterThan(.02);
+      expect(centro-Math.max(...caja.vertices.map(v=>v[0]))).toBeGreaterThan(.02);
     }
   });
 

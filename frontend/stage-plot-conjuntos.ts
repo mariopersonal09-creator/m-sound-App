@@ -109,10 +109,10 @@ export const conjuntos: Conjunto[] = [
   { id: "baterista", nombre: "Batería con micrófonos", descripcion: "Batería con músico sobre alfombra, micrófonos de bombo, redoblante y aéreos, y monitor.", piezas: [
     { tipo: "alfombra", dx: 0, dy: 0, etiqueta: "Alfombra de batería" },
     { tipo: "bateria", dx: 0, dy: 0, musico: true, persona: personas.baterista, ropa: ropa.rosa, etiqueta: "Batería" },
-    { tipo: "micJirafaCorta", dx: -0.05, dy: -0.95, etiqueta: "Mic. bombo", modelo: "AKG D112 MkII", senales: ["Bombo"] },
-    { tipo: "micInstrumento", dx: -0.95, dy: -0.6, giro: 40, etiqueta: "Mic. redoblante", modelo: "Shure SM57", senales: ["Redoblante"] },
-    { tipo: "micAereo", dx: -0.85, dy: 0.65, giro: -30, etiqueta: "Aéreo izq.", modelo: "Shure SM81", senales: ["Aéreo L"] },
-    { tipo: "micAereo", dx: 1.05, dy: 0.8, giro: 30, etiqueta: "Aéreo der.", modelo: "Shure SM81", senales: ["Aéreo R"] },
+    { tipo: "micJirafaCorta", dx: 0.02, dy: -1.02, giro: 180, etiqueta: "Mic. bombo", modelo: "AKG D112 MkII", senales: ["Bombo"] },
+    { tipo: "micInstrumento", dx: 0.55, dy: 0.19, giro: 295, etiqueta: "Mic. redoblante", modelo: "Shure SM57", senales: ["Redoblante"] },
+    { tipo: "micAereo", dx: -0.85, dy: 0.65, giro: 30, etiqueta: "Aéreo izq.", modelo: "Shure SM81", senales: ["Aéreo L"] },
+    { tipo: "micAereo", dx: 1.05, dy: 0.8, giro: -30, etiqueta: "Aéreo der.", modelo: "Shure SM81", senales: ["Aéreo R"] },
     { ...monitor(1.37, 0.2, "Monitor batería"), giro: 215 },
   ] },
   { id: "percusion-latina", nombre: "Percusión latina", descripcion: "Congas con músico, timbales y bongó con sus micrófonos y monitor.", piezas: [

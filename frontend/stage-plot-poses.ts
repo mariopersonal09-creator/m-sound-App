@@ -363,7 +363,9 @@ export function montarMusico(e: Elemento, instrumentoOriginal: Pieza[], aMedida:
       : e.tipo === "trompeta" ? "pistones" : puntas || sostiene || boquilla ? "agarre" : "parche",
     conBoquilla: Boolean(boquilla) || e.tipo === "saxofon",
     piernas: sentado && e.tipo === "teclado" ? [{rodilla:[.150,-.205,.622],pie:[.165,-.215,0],giro:8},{rodilla:[-.150,-.220,.622],pie:[-.160,-.315,.024],giro:0}]
-      : entreMuslos ? [{rodilla:[.285+holgura,-.31,.63],pie:[.27+holgura,-.33,0],giro:16},{rodilla:[-.285-holgura,-.31,.63],pie:[-.27-holgura,-.30,0],giro:-16}] : undefined,
+      : entreMuslos ? [{rodilla:[.285+holgura,-.31,.63],pie:[.27+holgura,-.33,0],giro:16},{rodilla:[-.285-holgura,-.31,.63],pie:[-.27-holgura,-.30,0],giro:-16}]
+      // Batería acústica: pie izquierdo en el pedal del hi-hat y derecho en el del bombo.
+      : e.tipo === "bateria" && !aMedida ? [{rodilla:[.265,-.165,.622],pie:[Math.min(.360,.365/s),-.275,.030/s],giro:12},{rodilla:[-.155,-.205,.625],pie:[-.165,Math.max(-.385,-.303/s-.095),.030/s],giro:2}] : undefined,
     alturaRodillas: cajon ? Math.max(.625, (e.alto + .08) / s) : undefined, apariencia: e.musico?.apariencia };
   const base=prepararFigura(pose);
   if(detalle && !sentado && (pose.gesto==="botones" || pose.gesto==="cuerdas")){

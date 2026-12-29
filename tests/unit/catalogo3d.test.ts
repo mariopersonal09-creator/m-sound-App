@@ -27,7 +27,6 @@ type Desviacion = { medidas: Partial<Record<Eje, number>>; motivo: string };
 // describiendo el instrumento. Se registra cada eje que supera el 10 %.
 const conocidos: Partial<Record<`${Tipo}:${Pose}`, Desviacion>> = {
   "voz:pie": { medidas: { ancho: 0.8295, fondo: 0.6774 }, motivo: "El pie del micrófono va a un costado del vocalista, que se ubica detrás y lo toma con la derecha." },
-  "bateria:sentado": { medidas: { fondo: 1.9132 }, motivo: "El banco y el baterista se extienden por detrás del kit." },
   "bateriaCompacta:sentado": { medidas: { fondo: 1.4712 }, motivo: "El banco y el baterista se extienden por detrás del rack." },
   "bateriaMalla:sentado": { medidas: { fondo: 1.7071 }, motivo: "El banco y el baterista se extienden por detrás del rack." },
   "guitarra:pie": { medidas: { ancho: 0.9997, alto: 1.7428 }, motivo: "El codo derecho y el mástil amplían la huella del guitarrista de pie." },

@@ -61,24 +61,27 @@ function platillo(ctx: CanvasRenderingContext2D, x: number, y: number, r: number
   ovalo(ctx, x, y, 1.6, 1.6, "#5d5d58", null);
 }
 
+// Misma distribución del modelo 3D, a 53 unidades por metro: set de diestro, con el
+// tom de piso y el ride a la derecha del baterista, que mira hacia abajo.
 function bateria(ctx: CanvasRenderingContext2D) {
-  linea(ctx, 14, 40, 26, 48, "#747e81", 2.5);
-  linea(ctx, 106, 42, 93, 52, "#747e81", 2.5);
-  caja(ctx, 49, 53, 26, 43, 4, "#655745", tinta, 2);
-  caja(ctx, 53, 55, 18, 39, 2, "#94734d", null);
-  for (const y of [55, 89]) caja(ctx, 48, y, 28, 6, 2, "#323638", "#b2b4ac", 1);
-  linea(ctx, 53, 95, 47, 100, metal, 2);
-  linea(ctx, 72, 95, 78, 100, metal, 2);
-  caja(ctx, 58, 49, 7, 9, 2, metal, tinta, 1);
-  tambor(ctx, 87, 68, 13);
-  tambor(ctx, 35, 59, 10.5);
-  tambor(ctx, 54, 70, 9);
-  tambor(ctx, 70, 68, 8.5);
-  ovalo(ctx, 59, 31, 9, 8, "#48484a", "#879094", 1.4);
-  platillo(ctx, 18, 44, 10.5);
-  platillo(ctx, 29, 82, 14);
-  platillo(ctx, 98, 43, 15);
-  platillo(ctx, 104, 80, 9);
+  const x = (m: number) => 60 + m * 53, y = (m: number) => 61.5 - m * 53;
+  linea(ctx, x(.43), y(-.535), x(.62), y(-.62), "#747e81", 2.5);
+  linea(ctx, x(-.565), y(-.43), x(-.76), y(-.52), "#747e81", 2.5);
+  caja(ctx, x(-.42), y(-.20), 29.7, 24.2, 4, "#655745", tinta, 2);
+  caja(ctx, x(-.42) + 4, y(-.20) + 2, 21.7, 20.2, 2, "#94734d", null);
+  for (const m of [-.20, -.56]) caja(ctx, x(-.42) - 1, y(m), 31.7, 5, 2, "#323638", "#b2b4ac", 1);
+  linea(ctx, x(-.42) + 4, y(-.60), x(-.50), y(-.67), metal, 2);
+  linea(ctx, x(.14) - 4, y(-.60), x(.22), y(-.67), metal, 2);
+  caja(ctx, x(-.165) - 3, y(.155), 6, 15, 2, metal, tinta, 1);
+  caja(ctx, x(.365) - 3, y(.19), 6, 14, 2, metal, tinta, 1);
+  tambor(ctx, x(-.515), y(.01), 10.8);
+  tambor(ctx, x(.085), y(-.045), 9.4);
+  tambor(ctx, x(-.30), y(-.365), 8.1);
+  tambor(ctx, x(.03), y(-.365), 6.8);
+  ovalo(ctx, 60, y(.40), 9, 8, "#48484a", "#879094", 1.4);
+  platillo(ctx, x(.365), y(-.125), 9.4);
+  platillo(ctx, x(-.565), y(-.43), 13.5);
+  platillo(ctx, x(.43), y(-.535), 10.8);
 }
 
 function cuerdas(ctx: CanvasRenderingContext2D, x: number, y: number, yFin: number, cantidad: number, separacion: number) {
@@ -366,7 +369,8 @@ export function dibujarIlustracion(ctx: CanvasRenderingContext2D, tipo: Tipo, an
   const [pintar, x, y, anchoArte, altoArte] = ilustracion;
   const escala = Math.min(ancho / anchoArte, alto / altoArte);
   ctx.save();
-  if (tipo === "teclado") ctx.rotate(Math.PI);
+  // Dibujados desde el puesto del músico; en la planta él queda al fondo, de cara al público.
+  if (tipo === "teclado" || tipo === "bateriaMalla" || tipo === "bateriaCompacta") ctx.rotate(Math.PI);
   ctx.scale(escala, escala);
   ctx.translate(-x - anchoArte / 2, -y - altoArte / 2);
   ctx.lineCap = "round";
