@@ -370,6 +370,7 @@ function vestirCuerpo(ap: Required<Apariencia>, prendas: readonly Prenda[], part
   if (pantalon) pon("pantalon", escalar(mezclar(pantalon, [1, 1, 1].map(() => (pantalon[0] + pantalon[1] + pantalon[2]) / 3) as Vector, .30), .96)); else if (falda) r.push(falda);
   const zapato = prendas.at(-1)!.color;
   pon("zapato", zapato, CUERO);
+  if (partes.has("suela")) pon("suela", escalar(zapato, .42), { rugosidad: .85, metal: 0, tipo: ACABADO.mate });
   if (partes.has("empeine")) pon("empeine", aRgb(tonosPiel[ap.piel]), { rugosidad: .70, metal: 0, tipo: ACABADO.piel });
   if (pantalon && partes.has("correa")) {
     // La correa combina con el zapato; si es claro, va en café.
