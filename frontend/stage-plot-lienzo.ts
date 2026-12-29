@@ -3,7 +3,7 @@ import { contiene, giroZ, type Vector } from "./stage-plot-espacio.ts";
 import { colorDePlano, fotoDeEquipo, fotoEnVista, orientables } from "./stage-plot-simbolos.ts";
 import { dibujarSimbolo, esEstructura, marcoDeMusico, minimoVisualPlanta, tamanoDeSimbolo } from "./stage-plot-planta.ts";
 import { huellasDeEquipo, limitesMontaje, usaProyeccionMusico } from "./stage-plot-equipo.ts";
-import { doc, texto, traducirNombre } from "./stage-plot-idioma.ts";
+import { doc, idiomaActual, texto, traducirNombre } from "./stage-plot-idioma.ts";
 import { aplicarCamara, type CamaraPlanta, type RectanguloPantalla, type VistaPlanta as Vista } from "./stage-plot-camara-2d.ts";
 import { proyectarEnPlanta, dibujarCota, dibujarGuias, trazo } from "./stage-plot-anotaciones.ts";
 import { ajustesCableado, rutasDeCableado } from "./stage-plot-cableado.ts";
@@ -13,7 +13,15 @@ import { canalesDeHoja, type ReferenciaHoja } from "./stage-plot-hoja.ts";
 import { referenciaDeEquipo } from "./stage-plot-backline.ts";
 
 const unidades = new Intl.NumberFormat("es-CO", { maximumFractionDigits: 2 });
-export const metros = (valor: number) => unidades.format(valor);
+const unidadesEnIngles = new Intl.NumberFormat("en", { maximumFractionDigits: 2 });
+let numerosEnIngles = false;
+/** Arma un documento con los números de su idioma: «6,24» en español, «6.24» en inglés. La pantalla sigue en español. */
+export function conNumerosDelDocumento<T>(armar: () => T): T {
+  const antes = numerosEnIngles;
+  numerosEnIngles = idiomaActual() === "en";
+  try { return armar(); } finally { numerosEnIngles = antes; }
+}
+export const metros = (valor: number) => (numerosEnIngles ? unidadesEnIngles : unidades).format(valor);
 
 /** Medición entre dos puntos del escenario, en metros. Mientras falta el segundo punto solo se dibuja el primero. */
 export type Medicion = { a: readonly [number, number]; b?: readonly [number, number] };

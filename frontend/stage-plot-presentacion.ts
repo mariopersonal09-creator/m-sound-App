@@ -10,7 +10,7 @@ export interface Opcion { plano: Plano; version?: Version }
 
 /** Lo que el cliente ve del plano: el montaje, sin cables, retardos, canales, consumos ni notas de trabajo. */
 export function planoParaCliente(plano: Plano): Plano {
-  const { retardos: _retardos, cableado: _cableado, salidas: _salidas, energia: _energia, cotas: _cotas, rider: _rider, ...visible } = planoVisible(plano);
+  const { retardos: _retardos, cableado: _cableado, salidas: _salidas, energia: _energia, cotas: _cotas, rider: _rider, riderPropio: _riderPropio, canalesVacios: _canalesVacios, ...visible } = planoVisible(plano);
   return {
     ...visible, notas: "",
     elementos: visible.elementos.map(({ vatios: _vatios, circuito: _circuito, ...e }) => ({ ...e, notas: "", entradas: [] })),

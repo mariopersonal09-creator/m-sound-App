@@ -210,6 +210,8 @@ export const palabrasDeBusqueda: Partial<Record<string, string>> = {
   sub: "subwoofer subs subgraves bajos sistema PA",
   monitor: "cuña wedge side fill drum fill monitoreo",
   truss: "estructura torre viga",
+  caja: "stage box stagebox snake medusa cajetín patch", di: "caja directa DI box activa pasiva inyección",
+  energia: "toma corriente eléctrica enchufe 110 V 220 V",
   inEar: "in ear IEM monitoreo personal",
   violin: "cuerdas orquesta violinista cuarteto arco", viola: "cuerdas orquesta violista cuarteto arco",
   violonchelo: "chelo cello cuerdas orquesta violonchelista cuarteto arco", contrabajo: "cuerdas orquesta contrabajista bajo acústico arco pizzicato",

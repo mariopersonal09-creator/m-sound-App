@@ -194,4 +194,29 @@ describe("dibujo y textos", () => {
     dibujar3d(frente.ctx, informe(), { ...vistaInicial, modo: "frente" }, { ancho: 1024, alto: 576 } as never);
     expect(frente.textos).not.toContain("PÚBLICO · frontal hasta 20 m");
   });
+
+  it("con los nombres resumidos solo se nombra la banda y lo seleccionado, sin el grupo", () => {
+    const bateria = { ...elementoNuevo("bateria", 3, 3), id: "bat", etiqueta: "Batería", grupo: "Ritmo" };
+    const monitor = { ...elementoNuevo("monitor", 3, 1), id: "mon", etiqueta: "Monitor 1" };
+    const nombres = (elementos: Plano["elementos"], opciones: object) => {
+      const { ctx, textos } = ctxFalso();
+      dibujar3d(ctx, informe({ elementos }), vistaInicial, { ancho: 1024, alto: 576, etiquetas: true, ...opciones } as never);
+      return textos;
+    };
+    expect(nombres([bateria, monitor], {})).toEqual(expect.arrayContaining(["Batería · Ritmo", "Monitor 1"]));
+    const resumidos = nombres([bateria, monitor], { soloPrincipales: true });
+    expect(resumidos).toContain("Batería");
+    expect(resumidos).not.toContain("Monitor 1");
+    expect(nombres([bateria, monitor], { soloPrincipales: true, seleccionado: "mon" }).some(t => t.startsWith("Monitor 1"))).toBe(true);
+    // Un plano sin instrumentos nombra todo: si no, quedaría mudo.
+    expect(nombres([monitor], { soloPrincipales: true })).toContain("Monitor 1");
+  });
+
+  it("sin gente dibujada, la zona del público no achica la tarima", () => {
+    const ancho = (conZonas: boolean) => {
+      const camara = crearCamara(informe(), vistaInicial, 1024, 576, [], conZonas);
+      return camara.proyectar([6, 0, 0])![0] - camara.proyectar([0, 0, 0])![0];
+    };
+    expect(ancho(false)).toBeGreaterThan(ancho(true) * 1.3);
+  });
 });

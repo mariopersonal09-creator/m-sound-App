@@ -22,7 +22,7 @@ const musico = ([persona, [camisa, pantalon]]: Vestido, postura?: "pie" | "senta
 export function planoCharanga(): Plano {
   const plano = planoNuevo();
   Object.assign(plano, {
-    nombre: "La Charanga del Sur", ancho: ANCHO, fondo: FONDO, alturaEscenario: ALTURA, rider: "charanga",
+    nombre: "La Charanga del Sur", ancho: ANCHO, fondo: FONDO, alturaEscenario: ALTURA, rider: "charanga", canalesVacios: [6, 7, 8, 21, 22],
     ladoIzquierdo: 4, ladoDerecho: 4, adelante: 2.5, publico: 22, tipoPublico: "dePie",
     notas: [
       "Montaje según el rider de La Charanga del Sur. El rider no da medidas de tarima: 12,20 × 8,54 m y practicable de 7,32 × 2,44 × 0,60 m salen de los módulos de su dibujo.",
@@ -114,7 +114,7 @@ export function planoCharanga(): Plano {
   for (const [nombre, x, y] of [["piano", -5.5, 1.9], ["bajo", -5.3, 4.5], ["violín", -0.4, 4.6], ["keytar", 0.6, 4.6], ["flauta", 5.3, 2.6]] as const)
     poner("energia", `2 tomas 110 V · ${nombre}`, x, y, { notas: "110 V con polo a tierra, según el rider." });
 
-  // Sonido de concierto: un line array por lado colgado de su pórtico, y los subgraves en fila en el piso, delante de la tarima.
+  // Sonido de concierto: un line array por lado colgado de su pórtico, y dos subgraves apilados a cada lado, en el piso, delante de la tarima.
   const [arrayL, arrayR] = ([["izq.", -8.1], ["der.", 8.1]] as const).map(([lado, x]) => {
     const portico = crearPortico(plano, { ...medidasInicialesPortico, anchoExterior: 2.6, alturaLibre: 7.5, x: CENTRO + x, y: 0.3, giro: 0 });
     const grupo = `Torre de PA ${lado}`;
@@ -130,8 +130,8 @@ export function planoCharanga(): Plano {
   });
   arrayL.parejaDe = arrayR.id;
   arrayR.parejaDe = arrayL.id;
-  const subs = Array.from({ length: 8 }, (_, i) => poner("sub", `Sub ${i + 1}`, (i - 3.5) * 1.55, -1.1,
-    { ancho: 1.1, fondo: 0.7, alto: 0.7, grupo: "Subgraves", notas: PROPUESTA, ...conRol("subs") }));
+  const subs = ([["izq.", -5.4], ["der.", 5.4]] as const).flatMap(([lado, x]) => [0, 1].map(i => poner("sub", `Sub ${lado} ${i + 1}`, x, -1.1,
+    { z: +(i * 0.7 - ALTURA).toFixed(3), ancho: 1.1, fondo: 0.7, alto: 0.7, grupo: `2 subgraves ${lado}`, notas: PROPUESTA, ...conRol("subs") })));
 
   // Pantalla del dibujo, colgada de su pórtico detrás del practicable.
   const fondo = crearPortico(plano, { ...medidasInicialesPortico, anchoExterior: 6.8, alturaLibre: 5, x: CENTRO, y: 8.1, giro: 0 });
@@ -154,7 +154,7 @@ export function planoCharanga(): Plano {
     ...voces.map((v, i) => [`${v.nombre} in-ear`, "inear", petacas[i]] as [string, TipoSalida, Elemento]),
     ["Flauta / trompeta", "cuna", monitorVientos, "", "1 monitor activo"],
     ["Libre", "otro", undefined, "", "Vacía en el rider"],
-    ["Sub PA (mono)", "subs", subs[0], "Los 8 subgraves"], ["Main L (matriz 1)", "principal", arrayL], ["Main R (matriz 2)", "principal", arrayR],
+    ["Sub PA (mono)", "subs", subs[0], "Los 4 subgraves, 2 por lado"], ["Main L (matriz 1)", "principal", arrayL], ["Main R (matriz 2)", "principal", arrayR],
   ];
   plano.salidas = salidas.map(([nombre, tipo, equipo, destino = "", notas = ""], i) =>
     ({ ...salidaNueva(i + 1), nombre, tipo, destino, notas, ...(equipo ? { elementoId: equipo.id } : {}) }));

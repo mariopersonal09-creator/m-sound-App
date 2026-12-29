@@ -19,7 +19,7 @@ export function ubicarPista(plano: Plano, pista: Elemento): string | undefined {
   const libre = -y0 - borde, fondo = aMedios(Math.min(lado, conPublico ? Math.max(LADO_MINIMO, libre / 2) : libre));
   const ancho = aMedios(Math.min(lado, 2 * Math.min(centro - x0, x1 - centro)));
   if (fondo < LADO_MINIMO || fondo > libre + 1e-6 || ancho < LADO_MINIMO)
-    return "No hay espacio frente a la tarima para la pista. Activa «Zona de público» o amplía «Alrededor de la tarima» por delante.";
+    return "No hay espacio frente a la tarima para la pista. Activa «Público» o amplía «Alrededor» por delante.";
   const y = -borde - fondo / 2;
   Object.assign(pista, { x: centro, y, z: pisoEn(plano, centro, y), giro: 0, ancho, fondo });
   return undefined;

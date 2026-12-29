@@ -241,7 +241,7 @@ export function copiarEnEspejo(plano: Plano, equipos: Elemento[]): Elemento[] {
     copia.x = redondear(plano.ancho - equipo.x);
     copia.giro = ((-equipo.giro % 360) + 360) % 360;
     copia.etiqueta = cambiarLado(equipo.etiqueta);
-    if (copia.x < x0 - 1e-6 || copia.x > x1 + 1e-6) throw new Error("Al otro lado no hay espacio: amplía «Alrededor de la tarima».");
+    if (copia.x < x0 - 1e-6 || copia.x > x1 + 1e-6) throw new Error("Al otro lado no hay espacio: amplía «Alrededor».");
     // Visto en espejo, la torre izquierda es la derecha.
     if (copia.estructura) {
       copia.estructura = { ...copia.estructura, pieza: enEspejo[copia.estructura.pieza] ?? copia.estructura.pieza };

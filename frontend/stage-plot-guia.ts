@@ -1,4 +1,5 @@
-import { inventarioRider, nombreRiderEnIngles } from "./stage-plot-backline.ts";
+import { nombreRiderEnIngles } from "./stage-plot-backline.ts";
+import { inventarioDelRider } from "./stage-plot-rider.ts";
 import { cotaValida, type CotaPlanta } from "./stage-plot-cotas.ts";
 import { filasDePatch } from "./stage-plot-cableado.ts";
 import { altoColgado, puedeColgar, soporteDe } from "./stage-plot-colgado.ts";
@@ -7,7 +8,7 @@ import { laminaElevaciones, parejaDePA, sobreElPiso } from "./stage-plot-elevaci
 import { distribuirHoja, referenciasHoja } from "./stage-plot-hoja.ts";
 import { doc, etiquetaDocumento, idiomaActual, traducirNombre } from "./stage-plot-idioma.ts";
 import { laminasPlanta } from "./stage-plot-lamina.ts";
-import { conUnidad } from "./stage-plot-lienzo.ts";
+import { conNumerosDelDocumento, conUnidad } from "./stage-plot-lienzo.ts";
 import { repartoDeCajas } from "./stage-plot-line-array.ts";
 import { inventarioPlano, leerPlano, listaCanales, NOMBRE_MODULO_LED, tipos, type Elemento, type GrupoEquipo, type Plano } from "./stage-plot-modelo.ts";
 import { repartoDeModulos } from "./stage-plot-modulos.ts";
@@ -46,6 +47,9 @@ function detalleDe({ tipo, elementos, arreglos, pantallas }: ReturnType<typeof i
 
 /** Todo lo que sube al camión según el plano completo, aunque haya capas ocultas. No agrega nada que el plano no diga. */
 export function listaDeCargue(plano: Plano): FilaCargue[] {
+  return conNumerosDelDocumento(() => listaDeCargueSinFormato(plano));
+}
+function listaDeCargueSinFormato(plano: Plano): FilaCargue[] {
   const letras = new Map(referenciasHoja(plano, plano).map(({ equipo, letra }) => [equipo.id, letra]));
   const filas: FilaCargue[] = inventarioPlano(plano).flatMap(({ grupo, modelos }) => modelos.map(modelo => ({
     grupo, cantidad: modelo.unidades, nombre: modelo.nombre === NOMBRE_MODULO_LED ? t(NOMBRE_MODULO_LED, "LED screen module") : traducirNombre(modelo.nombre),
@@ -70,7 +74,7 @@ export function listaDeCargue(plano: Plano): FilaCargue[] {
   }
   for (const [largo, canales] of [...cables].sort(([a], [b]) => a - b)) filas.push({ grupo: "cables", cantidad: canales.length,
     nombre: t(`Cable de ${largo} m o más`, `Cable, ${largo} m or longer`), detalle: `CH ${canales.sort((a, b) => a - b).join(", ")}`, referencias: "" });
-  for (const { nombre, reserva } of inventarioRider(plano)?.equipos ?? []) if (reserva)
+  for (const { nombre, reserva } of inventarioDelRider(plano)?.equipos ?? []) if (reserva)
     filas.push({ grupo: "respaldo", cantidad: reserva, nombre: t(nombre, nombreRiderEnIngles(nombre) ?? traducirNombre(nombre)), detalle: "", referencias: "" });
   return filas;
 }
@@ -120,7 +124,7 @@ export function pendientesDeGuia(plano: Plano): Pendiente[] {
   if (truss.length) agrega("equipos", t("Truss: marca y modelo, tramos comerciales, conectores, bases y pasadores que arman cada largo.", "Truss: make and model, stock sections, connectors, bases and pins that make up each length."));
   const libres = plano.elementos.filter(e => e.tipo === "led" && !e.pantalla);
   if (libres.length) agrega("equipos", `${t("Módulos que forman la pantalla", "Modules that make up the screen")}: ${nombrar(libres)}.`);
-  for (const { nombre: pedido, rider, colocados } of inventarioRider(plano)?.equipos ?? []) if (colocados < rider)
+  for (const { nombre: pedido, rider, colocados } of inventarioDelRider(plano)?.equipos ?? []) if (colocados < rider)
     agrega("equipos", `Rider: ${t(pedido, nombreRiderEnIngles(pedido) ?? traducirNombre(pedido))}, ${colocados} ${t("de", "of")} ${rider} ${t("en el plano", "on the plot")}.`);
   const sinConsumo = equiposSinConsumo(plano);
   if (sinConsumo.length) agrega("energia", `${t("Consumo sin anotar", "Load not entered")}: ${nombrar(sinConsumo)}.`);
@@ -204,6 +208,9 @@ const papeles = { a4: [277, 190], carta: [259.4, 195.9] } as const;
 
 /** Las páginas de la guía: planta acotada, elevaciones, ubicación, cargue y pendientes. */
 export function construirGuia(opcion: Opcion, anterior?: Version): { paginas: HTMLElement[]; orientacionPlanta: "portrait" | "landscape"; pie: string } {
+  return conNumerosDelDocumento(() => construirGuiaSinFormato(opcion, anterior));
+}
+function construirGuiaSinFormato(opcion: Opcion, anterior?: Version): { paginas: HTMLElement[]; orientacionPlanta: "portrait" | "landscape"; pie: string } {
   const { plano } = opcion, datos = identificarGuia(opcion), montaje = plano.nombre.trim() || doc("montaje");
   const avisos = paresEncimados(revisarPlano(plano));
   // La guía muestra el montaje entero, sin recortes ni capas ocultas, a la mayor escala que quepa.

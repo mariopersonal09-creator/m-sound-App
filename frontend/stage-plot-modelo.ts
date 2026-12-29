@@ -244,6 +244,9 @@ export function tieneMusico(e: Elemento): boolean {
     || (e.tipo === "voz" && e.modeloComercial === "Shure SM58"));
 }
 
+/** Instrumentos, amplificadores y músicos: lo que se nombra cuando no caben todos los equipos. */
+export const esPrincipal = (e: Elemento) => tipos[e.tipo].grupo === "backline" || tieneMusico(e);
+
 export function musicoVisible(e: Elemento, mostrarMusicos = true): boolean {
   return mostrarMusicos && tieneMusico(e);
 }
@@ -309,6 +312,22 @@ export const tiposSalida = {
   principal: "PA principal", subs: "Subgraves", frontfill: "Front fill", outfill: "Out fill", delay: "Delay", otro: "Otro",
 } as const;
 export type TipoSalida = keyof typeof tiposSalida;
+
+export const seccionesRider = ["backline", "microfonia", "audio", "luces", "video", "montaje"] as const;
+export type SeccionRider = typeof seccionesRider[number];
+export interface EquipoRider {
+  nombre: string;
+  seccion: SeccionRider;
+  tipo: Tipo;
+  cantidad: number;
+  /** De repuesto: se lleva, pero no se monta. */
+  reserva?: boolean;
+  notas?: string;
+}
+/** Rider escrito en la app. Reemplaza a la lista incorporada: un plano tiene uno o el otro. */
+export interface RiderPropio { nombre: string; equipos: EquipoRider[] }
+export const MAX_EQUIPOS_RIDER = 200;
+export const MAX_CANTIDAD_RIDER = 999;
 
 /** Una mezcla de monitoreo o una salida de la consola. Su número es su posición en la lista. */
 export interface Salida {
@@ -431,6 +450,9 @@ export interface Plano {
   rejilla: boolean;
   notas: string;
   rider?: RiderBackline;
+  riderPropio?: RiderPropio;
+  /** Canales que el rider deja sin uso, en orden. Salen en la lista y no se reparten solos. */
+  canalesVacios?: number[];
   capas?: GrupoEquipo[];
   salidas?: Salida[];
   retardos?: AjustesRetardo;
@@ -446,6 +468,7 @@ export interface Plano {
 export const MAX_ELEMENTOS = 100;
 export const MAX_ENTRADAS = 32;
 export const MAX_CANAL = 999;
+export const MAX_ETIQUETA = 70;
 export const PASO_REJILLA = 0.25;
 export const CLAVE_PLANO = "msound:stage-plot:v1";
 export const MAX_Z = 40;
@@ -864,7 +887,7 @@ export function inventarioPlano(plano: Plano) {
 }
 
 export function numeroDisponible(plano: Plano): number | undefined {
-  const ocupados = new Set(listaCanales(plano).map(({ entrada }) => entrada.canal));
+  const ocupados = new Set([...listaCanales(plano).map(({ entrada }) => entrada.canal), ...plano.canalesVacios ?? []]);
   for (let canal = 1; canal <= MAX_CANAL; canal++) {
     if (!ocupados.has(canal)) return canal;
   }
@@ -937,6 +960,26 @@ function lista(valor: unknown, campo: string, maximo: number): unknown[] {
 function booleano(valor: unknown, campo: string): boolean {
   if (typeof valor !== "boolean") throw new Error(`${campo} debe estar activado o desactivado.`);
   return valor;
+}
+
+function leerRiderPropio(valor: unknown): RiderPropio {
+  const base = registro(valor, "El rider");
+  return {
+    nombre: texto(base.nombre, "El nombre del rider", 120),
+    equipos: lista(base.equipos, "Los equipos del rider", MAX_EQUIPOS_RIDER).map((dato, indice) => {
+      const campo = `Equipo ${indice + 1} del rider`;
+      const equipo = registro(dato, campo);
+      const nombre = texto(equipo.nombre, `${campo}: el nombre`, 120);
+      if (!nombre.trim()) throw new Error(`${campo}: falta el nombre.`);
+      const seccion = seccionesRider.find(s => s === equipo.seccion);
+      if (!seccion) throw new Error(`${campo}: sección desconocida.`);
+      if (typeof equipo.tipo !== "string" || !Object.hasOwn(tipos, equipo.tipo)) throw new Error(`${campo}: tipo de equipo desconocido.`);
+      if (equipo.reserva !== undefined && typeof equipo.reserva !== "boolean") throw new Error(`${campo}: el respaldo debe estar activado o desactivado.`);
+      const notas = texto(equipo.notas ?? "", `${campo}: las notas`, 240);
+      return { nombre, seccion, tipo: equipo.tipo as Tipo, cantidad: numero(equipo.cantidad, `${campo}: la cantidad`, 1, MAX_CANTIDAD_RIDER, true),
+        ...(equipo.reserva ? { reserva: true } : {}), ...(notas ? { notas } : {}) };
+    }),
+  };
 }
 
 export function leerPlano(contenido: string): Plano {
@@ -1044,7 +1087,7 @@ export function leerPlano(contenido: string): Plano {
       id,
       tipo,
       ...medidas,
-      etiqueta: texto(item.etiqueta, `${campo}: la etiqueta`, 70),
+      etiqueta: texto(item.etiqueta, `${campo}: la etiqueta`, MAX_ETIQUETA),
       ...(typeof item.modeloComercial === "string" ? { modeloComercial: item.modeloComercial } : {}),
       ...(item.saxo === "alto" || item.saxo === "tenor" ? { saxo: item.saxo } : {}),
       ...(esRolPA(item.rol) ? { rol: item.rol } : {}),
@@ -1106,6 +1149,9 @@ export function leerPlano(contenido: string): Plano {
   };
 
   if (base.rider !== undefined && !esRiderBackline(base.rider)) throw new Error("Lista de backline desconocida.");
+  const riderPropio = base.riderPropio === undefined ? undefined : leerRiderPropio(base.riderPropio);
+  const canalesVacios = base.canalesVacios === undefined ? [] : [...new Set(lista(base.canalesVacios, "Los canales vacíos", MAX_CANAL)
+    .map(canal => numero(canal, "El canal vacío", 1, MAX_CANAL, true)))].sort((a, b) => a - b);
   const capas = base.capas === undefined ? undefined : lista(base.capas, "Las capas", Object.keys(gruposEquipo).length).map(capa => {
     if (typeof capa !== "string" || !Object.hasOwn(gruposEquipo, capa)) throw new Error("Capa del escenario desconocida.");
     return capa as GrupoEquipo;
@@ -1155,7 +1201,8 @@ export function leerPlano(contenido: string): Plano {
     ...(base.camaras === undefined ? {} : { camaras: leerCamaras(base.camaras) }),
     alturaEscenario,
     ancho, fondo, ...zonas, rejilla: base.rejilla, notas: texto(base.notas, "Las notas", 2500), elementos: conPatchVigente,
-    ...(esRiderBackline(base.rider) ? { rider: base.rider } : {}),
+    ...(riderPropio ? { riderPropio } : esRiderBackline(base.rider) ? { rider: base.rider } : {}),
+    ...(canalesVacios.length ? { canalesVacios } : {}),
     ...(capas === undefined ? {} : { capas: [...new Set(capas)] }),
     ...(salidas.length ? { salidas } : {}),
     ...(retardos ? { retardos } : {}),

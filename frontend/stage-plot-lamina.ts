@@ -1,6 +1,6 @@
 import { distribuirHoja, referenciasHoja } from "./stage-plot-hoja.ts";
 import { planoVisible, recortarPlano, tipos, gruposEquipo, type Plano } from "./stage-plot-modelo.ts";
-import { conUnidad, dibujarPlano, dimensionesDelPlano, haySimbolosSeparados, vistaEncuadrada } from "./stage-plot-lienzo.ts";
+import { conNumerosDelDocumento, conUnidad, dibujarPlano, dimensionesDelPlano, haySimbolosSeparados, vistaEncuadrada } from "./stage-plot-lienzo.ts";
 import { dibujarSimbolo, tamanoDeSimbolo } from "./stage-plot-planta.ts";
 import { colorDePlano } from "./stage-plot-simbolos.ts";
 import { doc, etiquetaDocumento, traducirNombre } from "./stage-plot-idioma.ts";
@@ -11,6 +11,9 @@ const densidad = 2 * 96 / 25.4;
 const tinta = "#152f40", gris = "#486273", regla = "#a6b7bb";
 
 export function laminasPlanta(completo: Plano, conFotos = true, encimados: readonly (readonly [string, string])[] = []) {
+  return conNumerosDelDocumento(() => laminasPlantaSinFormato(completo, conFotos, encimados));
+}
+function laminasPlantaSinFormato(completo: Plano, conFotos = true, encimados: readonly (readonly [string, string])[] = []) {
   const plano = recortarPlano(planoVisible(completo));
   const d = distribuirHoja(plano);
   if (!d.cabe) throw new Error(avisoEscala);

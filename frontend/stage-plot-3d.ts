@@ -21,7 +21,7 @@ import { contiene, crearCamara, cruz, detrasDeTarima, escalar, giroZ, producto, 
 import { fotoEnRotulo, iluminarCara, luzPrincipal, rotuloVisible, ubicarRotulo, type CajaRotulo } from "./stage-plot-acabado-3d.ts";
 import { pintarSombras, texturaTarima } from "./stage-plot-sombras.ts";
 import { acabadoTablero, vestirTarima } from "./stage-plot-faldon.ts";
-import { sePisa, musicoVisible, etiquetaElemento, limitesEncuadre, pisoEn, enEscenario, tieneZonas, tipos, type Elemento, type Plano } from "./stage-plot-modelo.ts";
+import { sePisa, esPrincipal, tieneMusico, musicoVisible, etiquetaElemento, limitesEncuadre, pisoEn, enEscenario, tieneZonas, tipos, type Elemento, type Plano } from "./stage-plot-modelo.ts";
 import { dibujarGente, genteDelPlano } from "./stage-plot-gente.ts";
 import { dibujarZonas3d, rotularPublico } from "./stage-plot-zonas-3d.ts";
 import { doc, etiquetaDocumento, texto } from "./stage-plot-idioma.ts";
@@ -66,6 +66,8 @@ interface Opciones {
   ancho: number;
   alto: number;
   etiquetas: boolean;
+  /** Nombra solo instrumentos y músicos, sin el grupo. Lo seleccionado conserva su nombre. Un plano sin ellos nombra todo. */
+  soloPrincipales?: boolean;
   guias: boolean;
   haces?: boolean;
   /** Gente en la zona de público, solo en perspectiva. */
@@ -1098,6 +1100,8 @@ function tarimaPrincipal(ctx: CanvasRenderingContext2D, camara: Camara, plano: P
 
 /** Largo máximo, en píxeles, de la guía de un rótulo en pantalla. Con la tarima lejos, los que no caben cerca se omiten hasta acercar la vista. */
 const GUIA_ROTULO = 62;
+/** Con solo los nombres de la banda hay más sitio libre y la guía puede ser más larga. */
+const GUIA_RESUMIDA = 110;
 
 function etiquetas(ctx: CanvasRenderingContext2D, camara: Camara, objetos: {elemento: Elemento; altura: number}[], opciones: Opciones,
   frente: boolean, siluetas: readonly CajaRotulo[]): Etiqueta[] {
@@ -1108,7 +1112,8 @@ function etiquetas(ctx: CanvasRenderingContext2D, camara: Camara, objetos: {elem
   const tonos = TONOS[documento ? "documento" : "pantalla"];
   ctx.font = `600 ${ancho > 1000 ? 13 : 11}px ${letraDibujo(documento)}`;
   const ocupadas = [...siluetas];
-  const posiciones = objetos.filter(({elemento}) => rotuloVisible(elemento.id === seleccionado, opciones.etiquetas)).map(({elemento,altura}) => {
+  const resumido = !!opciones.soloPrincipales && elementos.some(esPrincipal);
+  const posiciones = objetos.filter(({elemento}) => rotuloVisible(elemento.id === seleccionado, opciones.etiquetas && (!resumido || esPrincipal(elemento)))).map(({elemento,altura}) => {
     const montaje = montajeMusico(elemento, opciones.musicos);
     if (!montaje && !(elemento.tipo === "saxofonista" && musicoVisible(elemento, opciones.musicos)))
       return { elemento, altura, marca: camara.proyectar([elemento.x, elemento.y, elemento.z + altura]) };
@@ -1122,7 +1127,9 @@ function etiquetas(ctx: CanvasRenderingContext2D, camara: Camara, objetos: {elem
     }
     return { elemento, marca, altura };
   });
-  posiciones.sort((a, b) => Number(b.elemento.id === seleccionado) - Number(a.elemento.id === seleccionado) || (a.marca?.[2] ?? 0) - (b.marca?.[2] ?? 0));
+  posiciones.sort((a, b) => Number(b.elemento.id === seleccionado) - Number(a.elemento.id === seleccionado)
+    // Con pocos nombres, quien toca va antes que su platillo o su amplificador.
+    || (resumido ? Number(tieneMusico(b.elemento)) - Number(tieneMusico(a.elemento)) : 0) || (a.marca?.[2] ?? 0) - (b.marca?.[2] ?? 0));
 
   for (const { elemento, marca, altura } of posiciones) {
     const activo = elemento.id === seleccionado;
@@ -1133,13 +1140,13 @@ function etiquetas(ctx: CanvasRenderingContext2D, camara: Camara, objetos: {elem
     const compacto = titulo === undefined && !activo && !frente;
     const base = compacto ? elemento.etiqueta.trim() || tipos[elemento.tipo].nombre
       : titulo === undefined ? etiquetaElemento(elemento) : etiquetaDocumento(elemento, true, opciones.musicos);
-    const nombre = elemento.grupo ? `${base} · ${elemento.grupo}` : base;
+    const nombre = resumido && !activo ? base.length <= 24 ? base : tipos[elemento.tipo].nombre : elemento.grupo ? `${base} · ${elemento.grupo}` : base;
     const inicioTexto = foto ? 47 : 12;
     const cota = frente ? `${conUnidad(elemento.z + altura)} ${texto("sobreTarima", titulo !== undefined)}` : "";
     const altoEtiqueta = frente ? 36 : foto ? 33 : 21;
     const w = Math.min(ancho - 10, compacto ? 188 : 320, Math.max(ctx.measureText(nombre).width, ctx.measureText(cota).width) + inicioTexto + 9);
     const caja = ubicarRotulo([marca[0], marca[1]], { ancho: w, alto: altoEtiqueta }, { ancho, alto, arriba: titulo === undefined ? 5 : 67 }, ocupadas,
-      compacto ? GUIA_ROTULO : Infinity);
+      compacto ? resumido ? GUIA_RESUMIDA : GUIA_ROTULO : Infinity);
     if (caja) {
       const { x, y } = caja;
       const acento = activo ? tonos.activo : tipos[elemento.tipo].color;
@@ -1236,7 +1243,7 @@ interface EscenaPreparada {
 let preparada:EscenaPreparada|undefined;
 /** Los cables y conectores solo se recalculan cuando cambia el montaje, no al girar la cámara. */
 function prepararEscena(plano:Plano,musicos:boolean):EscenaPreparada {
-  const clave=JSON.stringify([musicos,{...plano,nombre:"",notas:"",rider:undefined,hoja:undefined}]);
+  const clave=JSON.stringify([musicos,{...plano,nombre:"",notas:"",rider:undefined,riderPropio:undefined,canalesVacios:undefined,hoja:undefined}]);
   if(preparada?.clave===clave) return preparada;
   const objetos=plano.elementos.map(e=>montajeEnEscena(e,musicos));
   const propias=objetos.map(o=>o.piezas.length);
@@ -1368,7 +1375,9 @@ export function dibujar3d(ctx: CanvasRenderingContext2D, plano: Plano, vista: Vi
     for (const x of [min[0],max[0]]) for (const y of [min[1],max[1]]) for (const z of [min[2],max[2]])
       volumenes.push(sumar(giroZ([x,y,z],e.giro),[e.x,e.y,e.z]));
   }
-  const camara = opciones.camaraFija ?? crearCamara(plano, vista, ancho, alto, volumenes);
+  const camara = opciones.camaraFija ?? crearCamara(plano, vista, ancho, alto, volumenes,
+    // Sin gente, la zona vacía del público no achica la banda.
+    vista.modo !== "perspectiva" || opciones.gente !== false);
   const realista = glActivo() && camara.lente ? dibujarRealista(ctx, camara, plano, vista, opciones, musicos) : undefined;
   if (realista) return realista;
   // Medir antes de que el tendido añada conectores a las piezas del equipo.

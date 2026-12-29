@@ -70,7 +70,7 @@ const camposPlano: Record<string, string> = {
   camaras: "cámaras de presentación", cotas: "cotas", ocultarCotas: "visibilidad de las cotas", cableado: "cableado y stage box",
 };
 const tratadosElemento = new Set(["id", "x", "y", "z", "giro", "ancho", "fondo", "alto", "etiqueta", "modeloComercial", "entradas", "grupo", "vatios", "circuito", "notas", "musico", "alturaSoporte"]);
-const tratadosPlano = new Set(["formato", "version", "nombre", "ancho", "fondo", "alturaEscenario", "publico", "formaPublico", "ladoPublico", "anchoPublico", "tipoPublico", "densidadPublico", "pasilloPublico", "preferencial", "ladoIzquierdo", "ladoDerecho", "atras", "adelante", "elementos", "salidas", "energia", "retardos", "notas", "rider", "mostrarMusicos"]);
+const tratadosPlano = new Set(["formato", "version", "nombre", "ancho", "fondo", "alturaEscenario", "publico", "formaPublico", "ladoPublico", "anchoPublico", "tipoPublico", "densidadPublico", "pasilloPublico", "preferencial", "ladoIzquierdo", "ladoDerecho", "atras", "adelante", "elementos", "salidas", "energia", "retardos", "notas", "rider", "riderPropio", "canalesVacios", "mostrarMusicos"]);
 
 function otrosCampos(anterior: object, actual: object, tratados: Set<string>, nombres: Record<string, string>): string[] {
   const a = anterior as Record<string, unknown>, b = actual as Record<string, unknown>;
@@ -148,7 +148,15 @@ export function compararPlanos(anterior: Plano, actual: Plano): string[] {
   if (JSON.stringify(anterior.energia ?? null) !== JSON.stringify(actual.energia ?? null)) cambios.push("Ajustes de energía (voltaje o breaker) modificados.");
   if (JSON.stringify(anterior.retardos ?? null) !== JSON.stringify(actual.retardos ?? null)) cambios.push("Ajustes de retardos modificados.");
   if (anterior.notas.trim() !== actual.notas.trim()) cambios.push("Notas de montaje modificadas.");
-  if ((anterior.rider ?? "") !== (actual.rider ?? "")) cambios.push(`Rider: ${anterior.rider ?? "ninguno"} → ${actual.rider ?? "ninguno"}.`);
+  const nombreRider = (p: Plano) => p.riderPropio ? `«${p.riderPropio.nombre.trim() || "Rider"}» (propio)` : p.rider ?? "ninguno";
+  if (nombreRider(anterior) !== nombreRider(actual)) cambios.push(`Rider: ${nombreRider(anterior)} → ${nombreRider(actual)}.`);
+  if (anterior.riderPropio && actual.riderPropio && !igual(anterior.riderPropio.equipos, actual.riderPropio.equipos)) {
+    const cuenta = (p: Plano) => new Map(p.riderPropio!.equipos.map(e => [`${e.nombre}${e.reserva ? " (respaldo)" : ""}`, e.cantidad] as const));
+    const a = cuenta(anterior), b = cuenta(actual);
+    const detalle = [...new Set([...a.keys(), ...b.keys()])].filter(n => a.get(n) !== b.get(n)).map(n => `${n} ${a.get(n) ?? 0} → ${b.get(n) ?? 0}`);
+    cambios.push(`Equipos del rider: ${detalle.join("; ") || "sección, tipo, orden o notas modificados"}.`);
+  }
+  if (!igual(anterior.canalesVacios, actual.canalesVacios)) cambios.push(`Canales vacíos: ${anterior.canalesVacios?.join(", ") ?? "ninguno"} → ${actual.canalesVacios?.join(", ") ?? "ninguno"}.`);
   const otros = otrosCampos(anterior, actual, tratadosPlano, camposPlano);
   if (otros.length) cambios.push(`Otros ajustes del plano: ${otros.join(", ")}.`);
   return cambios;

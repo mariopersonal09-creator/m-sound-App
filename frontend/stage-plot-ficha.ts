@@ -50,7 +50,7 @@ export function proponerFicha(f: FichaMusico, plano: Plano) {
   if (plano.elementos.length + voces + (monitor ? 2 : 1) > MAX_ELEMENTOS || (monitor && (plano.salidas?.length ?? 0) >= MAX_SALIDAS))
     throw new Error("La ficha supera la capacidad de equipos o mezclas del plano.");
   const ocupados = new Set(listaCanales(plano).map(c => c.entrada.canal));
-  const reservados = new Set([...ocupados,...f.canales.map(c => c.canal)]);
+  const reservados = new Set([...ocupados,...plano.canalesVacios ?? [],...f.canales.map(c => c.canal)]);
   let libre = 1;
   const entradas = f.canales.map(c => {
     if (!ocupados.has(c.canal)) return { ...c, solicitado:c.canal, voz:aparte(c.senal) };

@@ -15,6 +15,7 @@ import { ubicacionMusico } from "./stage-plot-poses.ts";
 import { coronillaNeutra } from "./stage-plot-humano.ts";
 import { giroZ, type Vector } from "./stage-plot-espacio.ts";
 import type { RolPA } from "./stage-plot-line-array.ts";
+import { inventarioDelRider } from "./stage-plot-rider.ts";
 import { sePisa, esBateria, espacioQueTapaPublico, formaDePublico, listaCanales, MAX_CANAL, MAX_PUBLICO, pisoEn, posturaDeMusico, sobreTablero, tipos, tiposSalida, zDeApoyo, type Elemento, type Plano, type Salida, type Tipo, type TipoSalida } from "./stage-plot-modelo.ts";
 
 export type Gravedad = "alta" | "media" | "baja";
@@ -32,7 +33,7 @@ const controlesDeCanales = new Set(["canal-repetido", "canal-sin-fuente", "micro
 /** Se corrige en los canales del equipo, no en su posición. */
 export const esHallazgoDeCanales = (hallazgo: Hallazgo) => controlesDeCanales.has(hallazgo.control);
 
-const controlesDeFaltantes = new Set(["sin-caja-escenario", "canales-sin-puerto", "consumo-sin-anotar", "sin-publico"]);
+const controlesDeFaltantes = new Set(["sin-caja-escenario", "canales-sin-puerto", "consumo-sin-anotar", "sin-publico", "rider-incompleto"]);
 /** Un dato que falta por completar, no un error de lo que ya está en el plano. */
 export const esDatoFaltante = (hallazgo: Hallazgo) => controlesDeFaltantes.has(hallazgo.control);
 
@@ -175,6 +176,16 @@ function revisarCanales(plano: Plano): Hallazgo[] {
   const hallazgos: Hallazgo[] = [];
   const porCanal = new Map<number, Elemento[]>();
   for (const e of plano.elementos) for (const entrada of e.entradas) porCanal.set(entrada.canal, [...(porCanal.get(entrada.canal) ?? []), e]);
+  const ocupados = (plano.canalesVacios ?? []).filter(canal => porCanal.has(canal));
+  if (ocupados.length) hallazgos.push({
+    control: "canal-vacio-usado", gravedad: "media",
+    mensaje: `${ocupados.length === 1 ? `El canal ${ocupados[0]} figura vacío` : `Los canales ${ocupados.join(", ")} figuran vacíos`} en el rider, pero el plano ${ocupados.length === 1 ? "lo" : "los"} usa.`,
+    elementos: [...new Set(ocupados.flatMap(canal => porCanal.get(canal)!.map(e => e.id)))],
+    correccion: { texto: "Quitar de los canales vacíos", aplicar: p => {
+      const quedan = (p.canalesVacios ?? []).filter(canal => !ocupados.includes(canal));
+      if (quedan.length) p.canalesVacios = quedan; else delete p.canalesVacios;
+    } },
+  });
   for (const [canal, equipos] of [...porCanal].sort((a, b) => a[0] - b[0])) {
     if (equipos.length < 2) continue;
     hallazgos.push({
@@ -184,7 +195,7 @@ function revisarCanales(plano: Plano): Hallazgo[] {
       correccion: {
         texto: "Pasar las repetidas a canales libres",
         aplicar: p => {
-          const usados = new Set(p.elementos.flatMap(e => e.entradas.map(x => x.canal)));
+          const usados = new Set([...p.elementos.flatMap(e => e.entradas.map(x => x.canal)), ...p.canalesVacios ?? []]);
           let siguiente = 1;
           let primera = true;
           for (const e of p.elementos) for (const entrada of e.entradas) {
@@ -447,6 +458,11 @@ function revisarFaltantes(plano: Plano): Hallazgo[] {
   if (sinConsumo.length) {
     const resto = sinConsumo.length - 3;
     agrega("consumo-sin-anotar", `Falta el consumo de ${sinConsumo.length} equipo${sinConsumo.length === 1 ? "" : "s"}: ${sinConsumo.slice(0, 3).map(nombre).join(", ")}${resto > 0 ? ` y ${resto} más` : ""}. Sin ese dato, la carga por circuito queda incompleta.`, sinConsumo.map(e => e.id));
+  }
+  const pendientes = (inventarioDelRider(plano)?.equipos ?? []).filter(e => e.colocados < e.rider);
+  if (pendientes.length) {
+    const resto = pendientes.length - 3;
+    agrega("rider-incompleto", `Falta${pendientes.length === 1 ? "" : "n"} en el plano ${pendientes.length} equipo${pendientes.length === 1 ? "" : "s"} del rider: ${pendientes.slice(0, 3).map(e => `${e.nombre} (${e.colocados} de ${e.rider})`).join(", ")}${resto > 0 ? ` y ${resto} más` : ""}.`);
   }
   if (plano.elementos.length && !plano.publico)
     agrega("sin-publico", "Falta la zona de público. Actívala arriba, en las medidas del montaje.");

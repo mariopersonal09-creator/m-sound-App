@@ -31,9 +31,10 @@ const teclas = new Map<string, Pantalla>([["ArrowLeft", [-1, 0]], ["ArrowRight",
 export class VisorStage3d {
   vista: Vista3d = { ...vistaInicial };
   etiquetas = true;
+  todosLosNombres = false;
   guias = true;
   haces = false;
-  gente = true;
+  gente = false;
   fotos = true;
   musicos = true;
   private gesto?: Gesto;
@@ -146,7 +147,7 @@ export class VisorStage3d {
       if (!ctx) return;
       ctx.setTransform(w / ancho, 0, 0, h / alto, 0, 0);
       this.escena = dibujar3d(ctx, this.acciones.plano(), this.vista, {
-        ancho, alto, etiquetas: this.etiquetas, guias: this.guias, haces: this.haces, gente: this.gente, fotos: this.fotos, musicos: this.musicos, seleccionado: this.acciones.seleccionado(),
+        ancho, alto, etiquetas: this.etiquetas, soloPrincipales: !this.todosLosNombres, guias: this.guias, haces: this.haces, gente: this.gente, fotos: this.fotos, musicos: this.musicos, seleccionado: this.acciones.seleccionado(),
         resaltados: this.acciones.resaltados(),
         camaraFija: this.gesto?.arrastre?.camara,
         movimiento:this.navegando, porPartes:true,

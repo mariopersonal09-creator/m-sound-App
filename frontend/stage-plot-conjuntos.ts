@@ -151,7 +151,7 @@ const girar = (dx: number, dy: number, grados: number): [number, number] => {
 };
 
 function canalesLibres(plano: Plano) {
-  const usados = new Set(plano.elementos.flatMap(e => e.entradas.map(entrada => entrada.canal)));
+  const usados = new Set([...plano.elementos.flatMap(e => e.entradas.map(entrada => entrada.canal)), ...plano.canalesVacios ?? []]);
   let siguiente = 1;
   return () => {
     while (usados.has(siguiente) && siguiente <= MAX_CANAL) siguiente++;

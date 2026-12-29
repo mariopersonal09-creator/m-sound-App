@@ -28,24 +28,23 @@ describe("La Charanga del Sur: montaje de su rider", () => {
     const equipo = new Map(plano.elementos.map(e => [e.id, e.etiqueta]));
     expect(plano.salidas!.map(s => equipo.get(s.elementoId ?? ""))).toEqual(["Monitor voz 1", "Monitor voz 2", "Monitor voz 3", "Side fill R", "Side fill L",
       "Monitor percusión L", "Monitor percusión R", "Sub de monitores 2×18″", "In-ear voz 1", "In-ear voz 2", "In-ear voz 3", "Monitor flauta y trompeta",
-      undefined, "Sub 1", "PA izq.", "PA der."]);
+      undefined, "Sub izq. 1", "PA izq.", "PA der."]);
   });
 
   it("todo el backline del rider está colocado, sin repetidos", () => {
     for (const e of inventarioRider(plano)!.equipos) expect(e.colocados, e.nombre).toBe(e.rider);
   });
 
-  it("sonido de concierto: arrays colgados a los lados, subgraves delante en el piso y público al frente", () => {
+  it("sonido de concierto: arrays colgados a los lados, dos subgraves apilados por lado y público al frente", () => {
     const [izquierda, derecha] = plano.elementos.filter(e => e.tipo === "lineArray");
     expect(izquierda.x).toBeLessThan(0);
     expect(derecha.x).toBeGreaterThan(plano.ancho);
     expect(parejaDe(plano, izquierda)).toBe(derecha);
     for (const array of [izquierda, derecha]) expect(soporteDe(plano, array)?.grupo).toBe(array.grupo);
     const subs = plano.elementos.filter(e => e.rol === "subs");
-    expect(subs).toHaveLength(8);
+    expect(subs.map(s => [Math.sign(s.x - plano.ancho / 2), s.z])).toEqual([-1, 1].flatMap(lado => [0, 0.7].map(z => [lado, z - plano.alturaEscenario])));
     for (const sub of subs) {
       expect(sub.y + sub.fondo / 2).toBeLessThan(0);
-      expect(sub.z).toBe(-plano.alturaEscenario);
       expect(sub.y - sub.fondo / 2).toBeGreaterThan(-plano.adelante!);
     }
     expect(rectangulosPublico(plano)).toHaveLength(1);

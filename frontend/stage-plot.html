@@ -3,6 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="Arma el plano de escenario en 3D y saca el rider técnico con equipos, canales y salidas.">
   <title>M-Sound · Stage Plot Designer</title>
   <link rel="stylesheet" href="./sistema.css">
   <link rel="stylesheet" href="./stage-plot.css">
@@ -14,6 +15,7 @@
       <h1>Stage Plot Designer</h1>
     </div>
     <div class="plot-acciones">
+      <button type="button" class="plot-primario" data-pulsa="imprimir-plano" title="Saca el documento con el idioma y el contenido elegidos en «Sacar el documento»">Imprimir / PDF</button>
       <button id="abrir-plano" type="button">Abrir plano</button>
       <input id="archivo-plano" type="file" accept=".json,application/json" hidden>
       <button id="guardar-plano" type="button">Guardar plano</button>
@@ -23,31 +25,37 @@
   </header>
 
   <main class="plot-contenido">
-    <div class="plot-ajustes tarjeta">
+    <div id="ajustes-plano" class="plot-ajustes tarjeta">
       <label class="plot-nombre">Nombre del montaje<input id="nombre-plano" maxlength="120" placeholder="Artista o evento"></label>
+      <button id="ver-ajustes" class="plot-solo-celular" type="button" aria-expanded="false" aria-controls="ajustes-plano">Ajustes</button>
       <label>Ancho (m)<input id="ancho-plano" type="number" min="1" max="100" step="0.01" required></label>
       <label>Fondo (m)<input id="fondo-plano" type="number" min="1" max="100" step="0.01" required></label>
       <label>Altura tarima (m)<input id="altura-plano" type="number" min="0" max="3" step="0.01" required></label>
-      <label class="casilla plot-interruptor" title="Espacio delante de la tarima para refuerzos y punto de escucha. Ahí Y es negativa."><input id="publico-activo" type="checkbox" role="switch" aria-checked="false"> Zona de público</label>
-      <label class="campo-publico" hidden title="Frontal: delante de la tarima. Lateral: escena de costado, con el público a un lado. Frente y un costado: tarima en una esquina. Tres lados: tarima que entra en el público. Ambos costados: público enfrentado, con la tarima en medio. Alrededor: escena central, con público por los cuatro lados.">Forma del público<select id="forma-publico"><option value="frontal">Frontal</option><option value="lateral">Lateral (escena de costado)</option><option value="esquina">Frente y un costado (esquina)</option><option value="tresLados">Tres lados (frente y costados)</option><option value="dosCostados">Ambos costados</option><option value="alrededor">Alrededor (360°)</option></select></label>
-      <label class="campo-publico campo-publico-lado" hidden>Lado del público<select id="lado-publico"><option value="derecha">Derecha</option><option value="izquierda">Izquierda</option></select></label>
-      <label id="campo-publico" class="campo-publico" hidden title="Distancia desde el borde de la tarima hasta el final del público.">Hasta (m desde la tarima)<input id="publico-plano" type="number" min="0.01" max="100" step="0.01" value="20" required></label>
-      <label class="campo-publico campo-publico-ancho" hidden title="Ancho del bloque de público, centrado en la tarima. 0 ocupa todo el plano.">Ancho del público (m, 0 = todo)<input id="ancho-publico" type="number" min="0" max="200" step="0.01" value="0" required></label>
-      <label class="campo-publico" hidden title="Cómo está el público. Sirve para dibujarlo en planta y estimar el aforo.">Tipo de público<select id="tipo-publico"><option value="">Sin definir</option><option value="dePie">De pie</option><option value="sentado">Sentado (sillas)</option><option value="mesas">En mesas</option></select></label>
-      <details class="campo-publico plot-publico-mas" hidden>
-        <summary>Más opciones de público</summary>
+      <label class="casilla plot-interruptor" title="Espacio delante de la tarima para refuerzos y punto de escucha. Ahí Y es negativa."><input id="publico-activo" type="checkbox" role="switch" aria-checked="false"> Público</label>
+      <details id="medidas-publico" class="campo-publico plot-medidas-zona" hidden>
+        <summary>Medidas<span class="plot-solo-lector"> del público</span></summary>
         <div>
+          <label class="campo-publico" hidden title="Frontal: delante de la tarima. Lateral: escena de costado, con el público a un lado. Frente y un costado: tarima en una esquina. Tres lados: tarima que entra en el público. Ambos costados: público enfrentado, con la tarima en medio. Alrededor: escena central, con público por los cuatro lados.">Forma del público<select id="forma-publico"><option value="frontal">Frontal</option><option value="lateral">Lateral (escena de costado)</option><option value="esquina">Frente y un costado (esquina)</option><option value="tresLados">Tres lados (frente y costados)</option><option value="dosCostados">Ambos costados</option><option value="alrededor">Alrededor (360°)</option></select></label>
+          <label class="campo-publico campo-publico-lado" hidden>Lado del público<select id="lado-publico"><option value="derecha">Derecha</option><option value="izquierda">Izquierda</option></select></label>
+          <label id="campo-publico" class="campo-publico" hidden title="Distancia desde el borde de la tarima hasta el final del público.">Hasta (m desde la tarima)<input id="publico-plano" type="number" min="0.01" max="100" step="0.01" value="20" required></label>
+          <label class="campo-publico campo-publico-ancho" hidden title="Ancho del bloque de público, centrado en la tarima. 0 ocupa todo el plano.">Ancho del público (m, 0 = todo)<input id="ancho-publico" type="number" min="0" max="200" step="0.01" value="0" required></label>
+          <label class="campo-publico" hidden title="Cómo está el público. Sirve para dibujarlo en planta y estimar el aforo.">Tipo de público<select id="tipo-publico"><option value="">Sin definir</option><option value="dePie">De pie</option><option value="sentado">Sentado (sillas)</option><option value="mesas">En mesas</option></select></label>
           <label class="campo-publico campo-publico-densidad" hidden title="Personas por metro cuadrado. Trae un valor de referencia: ajústalo a tu evento.">Personas por m²<input id="densidad-publico" type="number" min="0.1" max="6" step="0.05" value="2" required></label>
           <label title="Pasillo que sale del centro de la tarima y parte el público en dos. 0 = sin pasillo.">Pasillo central (m)<input id="pasillo-publico" type="number" min="0" max="20" step="0.01" value="0" required></label>
           <label title="Metros de zona preferencial o VIP, desde donde empieza el público. 0 = sin zona preferencial.">Zona preferencial (m)<input id="preferencial-publico" type="number" min="0" max="100" step="0.01" value="0" required></label>
+          <output id="aforo-publico" class="campo-publico-densidad plot-aforo" hidden></output>
         </div>
       </details>
-      <output id="aforo-publico" class="campo-publico-densidad plot-aforo" hidden></output>
-      <label class="casilla plot-interruptor" title="Espacio alrededor de la tarima para torres, PA, subs, vallas, estructuras o generador. Se apoyan en el piso del recinto."><input id="alrededor-activo" type="checkbox" role="switch" aria-checked="false"> Alrededor de la tarima</label>
-      <label class="campo-alrededor" hidden>Espacio a la izquierda (m)<input id="izquierda-plano" type="number" min="0" max="50" step="0.01" value="3" required></label>
-      <label class="campo-alrededor" hidden>Espacio a la derecha (m)<input id="derecha-plano" type="number" min="0" max="50" step="0.01" value="3" required></label>
-      <label class="campo-alrededor" hidden>Espacio atrás (m)<input id="atras-plano" type="number" min="0" max="50" step="0.01" value="3" required></label>
-      <label class="campo-alrededor" hidden>Espacio adelante (m)<input id="adelante-plano" type="number" min="0" max="50" step="0.01" value="3" required></label>
+      <label class="casilla plot-interruptor" title="Espacio alrededor de la tarima para torres, PA, subs, vallas, estructuras o generador. Se apoyan en el piso del recinto."><input id="alrededor-activo" type="checkbox" role="switch" aria-checked="false"> Alrededor</label>
+      <details id="medidas-alrededor" class="campo-alrededor plot-medidas-zona" hidden>
+        <summary>Medidas<span class="plot-solo-lector"> alrededor de la tarima</span></summary>
+        <div>
+          <label class="campo-alrededor" hidden>Espacio a la izquierda (m)<input id="izquierda-plano" type="number" min="0" max="50" step="0.01" value="3" required></label>
+          <label class="campo-alrededor" hidden>Espacio a la derecha (m)<input id="derecha-plano" type="number" min="0" max="50" step="0.01" value="3" required></label>
+          <label class="campo-alrededor" hidden>Espacio atrás (m)<input id="atras-plano" type="number" min="0" max="50" step="0.01" value="3" required></label>
+          <label class="campo-alrededor" hidden>Espacio adelante (m)<input id="adelante-plano" type="number" min="0" max="50" step="0.01" value="3" required></label>
+        </div>
+      </details>
       <label class="casilla"><input id="ajustar-rejilla" type="checkbox"> Ajustar a 0,25 m</label>
       <div class="plot-acciones plot-reemplazar">
         <button id="nuevo-plano" type="button">Nuevo plano</button>
@@ -83,9 +91,10 @@
             <button id="seleccion-multiple" type="button" aria-pressed="false" hidden>Seleccionar varios</button>
             </div>
             <div class="plot-mostrar" role="group" aria-label="Mostrar en el escenario">
-              <label class="casilla" title="Nombres de los equipos. El seleccionado conserva el suyo."><input id="rotulos-3d" type="checkbox" checked> Rótulos</label>
+              <label class="casilla" title="Nombres de instrumentos y músicos. Para ver los de todos los equipos, usa «Todos los nombres» en Más opciones."><input id="rotulos-3d" type="checkbox" checked> Rótulos</label>
               <label class="casilla" title="Líneas de medida del piso. Las medidas totales siguen visibles."><input id="guias-3d" type="checkbox" checked> Rejilla</label>
               <label class="casilla" title="Fotos de los equipos en lugar de símbolos"><input id="fotos-escenario" type="checkbox" checked> Fotos</label>
+              <label id="casilla-gente" class="casilla" title="Dibuja la gente en la zona de público, según su tipo y densidad. Solo en la vista 3D." hidden><input id="gente-3d" type="checkbox"> Gente</label>
             </div>
           </div>
           <div class="plot-camaras" id="camaras-plano" role="group" aria-label="Cámaras de presentación">
@@ -109,8 +118,8 @@
               <select id="unidad-vista" aria-label="Unidades de las cotas del escenario"><option value="m">m</option><option value="ft">ft-in</option></select>
             </label>
             <div id="opciones-3d" class="plot-opciones-3d">
+              <label class="casilla" title="Nombra también micrófonos, monitores, estructuras y PA"><input id="nombres-3d" type="checkbox"> Todos los nombres</label>
               <label class="casilla" title="Vista aproximada de la dirección de las luminarias"><input id="haces-3d" type="checkbox"> Haces</label>
-              <label class="casilla" title="Gente en la zona de público, según su tipo y densidad. Solo en la vista 3D."><input id="gente-3d" type="checkbox" checked> Gente del público</label>
               <label class="casilla" title="Luz, sombras y materiales calculados en la tarjeta gráfica. Desactívalo si el visor va lento en este equipo."><input id="realista-3d" type="checkbox" checked> Realista</label>
             </div>
             <div id="opciones-planta" class="plot-opciones-planta" hidden>
@@ -180,17 +189,17 @@
           </details>
         </section>
         <section class="tarjeta plot-inventario" aria-labelledby="titulo-inventario">
-          <div class="plot-encabezado-panel">
-            <h2 id="titulo-inventario">Instrumentos y equipos en el escenario</h2>
-            <span id="conteo-inventario" class="plot-medidas" role="status"></span>
-          </div>
+          <details id="panel-inventario">
+            <summary><h2 id="titulo-inventario">Instrumentos y equipos en el escenario</h2> <span id="conteo-inventario" class="plot-medidas" role="status"></span></summary>
+            <div id="inventario-plano"></div>
+          </details>
           <p id="inventario-vacio" class="sub">Añade elementos desde la biblioteca para armar el inventario.</p>
-          <div id="inventario-plano"></div>
           <details id="inventario-rider" class="plot-inventario-rider" open hidden>
             <summary id="titulo-inventario-rider">Rider</summary>
             <div id="detalle-inventario-rider"></div>
             <button id="quitar-rider" type="button">Quitar rider del plano</button>
           </details>
+          <button id="editar-rider" class="plot-anadir" type="button" aria-haspopup="dialog">+ Crear rider</button>
         </section>
       </div>
 
@@ -397,7 +406,7 @@
             <legend>Giro del objeto</legend>
             <button type="button" id="giro-menos" title="Restar 15° (Mayús + R en el escenario)" aria-label="Restar 15 grados">−15°</button>
             <input type="range" id="giro-deslizador" min="0" max="360" step="1" value="0" aria-label="Giro del objeto en grados">
-            <output id="giro-lectura" for="giro-deslizador">—</output>
+            <output id="giro-lectura" for="giro-deslizador"></output>
             <button type="button" id="giro-mas" title="Sumar 15° (R en el escenario)" aria-label="Sumar 15 grados">+15°</button>
           </fieldset>
           <p class="sub plot-origen">Origen en la esquina frontal izquierda vista desde el público. X es negativa a la izquierda de la tarima; Y, adelante de ella. Z se mide desde el piso de la tarima: fuera de ella, el piso queda en negativo.</p>
@@ -449,6 +458,7 @@
       <div class="plot-encabezado-panel">
         <h2 id="titulo-canales">Lista de canales</h2>
         <span id="conteo-canales" class="plot-medidas"></span>
+        <button id="editar-canales-vacios" type="button" aria-haspopup="dialog">Canales vacíos…</button>
       </div>
       <p id="canales-vacio" class="sub">Añade entradas a los elementos para armar la lista de canales.</p>
       <p id="canales-repetidos" class="aviso" role="status" hidden></p>
@@ -521,7 +531,7 @@
           <button type="button" id="revisar-plano">Revisar de nuevo</button>
         </div>
         <ol id="lista-revision"></ol>
-        <button type="button" id="continuar-guardar" class="plot-primario">Continuar</button>
+        <button type="button" id="continuar-guardar">Continuar</button>
         <p class="sub">Revisa canales, monitores, espacio, PA, cables y energía con reglas fijas. Los límites son provisionales hasta verificarlos con fuentes.</p>
       </section>
       <section class="plot-guardar" aria-labelledby="titulo-guardar">
@@ -563,11 +573,13 @@
           <button id="abrir-guia" type="button">Guía técnica y cargue</button>
         </div>
         <label>Qué incluye
-          <select id="modo-exportar" aria-label="Qué incluye la exportación">
-            <option value="vista">Vista actual</option>
-            <option value="hoja">Hoja completa (planta + frente + listas)</option>
+          <select id="modo-exportar" aria-label="Qué incluye la exportación" aria-describedby="nota-exportar">
+            <option value="vista">PDF corto</option>
+            <option value="detalle">PDF detallado</option>
+            <option value="hoja">Hoja técnica</option>
           </select>
         </label>
+        <p id="nota-exportar" class="sub"></p>
         <div class="plot-acciones">
           <button id="imprimir-plano" class="plot-primario" type="button">Imprimir / PDF</button>
           <button id="exportar-png" type="button">Exportar PNG</button>
@@ -631,6 +643,20 @@
         <button type="button" id="csv-guia">Lista de cargue para Excel (CSV)</button>
       </form>
       <section class="hoja-previa" aria-label="Vista previa de la guía técnica"><p id="aviso-guia" role="status"></p><div id="paginas-guia"></div></section>
+    </div>
+  </dialog>
+  <dialog id="dialogo-rider" aria-labelledby="titulo-rider">
+    <header><h2 id="titulo-rider">Rider</h2><button id="cerrar-rider" type="button">Listo</button></header>
+    <div class="rider-cuerpo">
+      <p id="estado-rider" role="status"></p>
+      <div class="rider-datos">
+        <label>Nombre del artista o del rider<input id="nombre-rider" maxlength="120" placeholder="La Charanga del Sur"></label>
+        <label>Canales vacíos<input id="canales-vacios-rider" inputmode="text" maxlength="400" placeholder="6-8, 21, 22" aria-describedby="ayuda-canales-vacios"></label>
+        <label>Empezar con<select id="base-rider"><option value="">Elegir…</option><option value="plano">Lo que ya está en el plano</option><option value="vacio">Rider en blanco</option></select></label>
+      </div>
+      <p id="ayuda-canales-vacios" class="sub">Los canales vacíos salen en la lista de canales y el PDF, y la app no los asigna a equipos nuevos.</p>
+      <div id="secciones-rider"></div>
+      <p class="sub">«En el plano» cuenta por nombre y, si no coincide, por tipo de equipo: confirma tú el modelo exacto. Un line array se pide por cajas. Lo que no tiene figura propia, como una consola o un operador, va como «Otro» y cuenta solo por nombre.</p>
     </div>
   </dialog>
   <dialog id="dialogo-nube" aria-labelledby="titulo-nube">

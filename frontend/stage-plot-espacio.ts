@@ -79,11 +79,11 @@ export function extremosEscena(plano: Plano, volumenes: Vector[] = [], conZonas 
   return extremos.map(([x, y, z]): Vector => [dentro(x, cuadro.x0, cuadro.x1), dentro(y, cuadro.y0, cuadro.y1), z]);
 }
 
-export function crearCamara(plano: Plano, vista: Vista3d, ancho: number, alto: number, volumenes: Vector[] = []): Camara {
+export function crearCamara(plano: Plano, vista: Vista3d, ancho: number, alto: number, volumenes: Vector[] = [], conZonas = true): Camara {
   const { enfoque } = vista;
   const extremos = enfoque
     ? [enfoque.min[0], enfoque.max[0]].flatMap(x => [enfoque.min[1], enfoque.max[1]].flatMap(y => [enfoque.min[2], enfoque.max[2]].map((z): Vector => [x, y, z])))
-    : extremosEscena(plano, volumenes);
+    : extremosEscena(plano, volumenes, conZonas);
   return camaraSobre(extremos, vista, ancho, alto);
 }
 

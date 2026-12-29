@@ -32,9 +32,9 @@ it("las formas de agregar equipos están juntas en la biblioteca", () => {
   for (const id of ["vista-equipos", "vista-conjuntos", "asistente-plano", "panel-ficha", "panel-serie"]) expect(biblioteca).toContain(`id="${id}"`);
 });
 
-it("los botones repetidos de guardar apuntan a uno que existe", () => {
+it("los botones repetidos de imprimir y guardar apuntan a uno que existe", () => {
   const html = readFileSync(new URL("../../frontend/stage-plot.html", import.meta.url), "utf8");
   const destinos = [...html.matchAll(/data-pulsa="([^"]+)"/g)].map(m => m[1]);
-  expect(destinos).toEqual(["guardar-plano", "guardar-nube"]);
+  expect(destinos).toEqual(["imprimir-plano", "guardar-plano", "guardar-nube"]);
   for (const id of destinos) expect(html).toContain(`id="${id}"`);
 });

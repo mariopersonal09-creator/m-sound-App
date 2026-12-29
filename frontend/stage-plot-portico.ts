@@ -146,7 +146,7 @@ export function errorDeSitio(plano: Plano, p: PedidoPortico, propias: ReadonlySe
     const partes = sobra.map(([exceso, lado]) => `${m(Math.max(0.01, exceso))} m por ${lado}`).join(" y ");
     const enX = Math.max(...xs) - Math.min(...xs) > x1 - x0 + 1e-4;
     return { campo: enX && sobra[0][2] === "x" ? "anchoExterior" : sobra[0][2],
-      mensaje: `Falta espacio: ${nombre} se sale ${partes}. Muévela, reduce ${cubo ? "sus medidas" : "el ancho"} o amplía «Alrededor de la tarima».` };
+      mensaje: `Falta espacio: ${nombre} se sale ${partes}. Muévela, reduce ${cubo ? "sus medidas" : "el ancho"} o amplía «Alrededor».` };
   }
   const niveles = torresDe(piezas).map(torre => nivelesBajoTorre(sinPropias, torre));
   const nombres = cubo ? ["izquierda de adelante", "derecha de adelante", "izquierda de atrás", "derecha de atrás"] : ["izquierda", "derecha"];

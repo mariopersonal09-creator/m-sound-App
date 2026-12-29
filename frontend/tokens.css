@@ -15,6 +15,10 @@
   --color-focus: #00b4ff;
   --color-error: #ff8a80; --color-ok: #8be0a8;
 
+  /* El documento impreso lleva su propia paleta clara. */
+  --color-doc-ink: #14273a; --color-doc-muted: #415974; --color-doc-rule: #c7d2df; --color-doc-aviso: #764700;
+  --font-doc: Montserrat, "Segoe UI", system-ui, sans-serif;
+
   --font-display: Syne, "Segoe UI", system-ui, sans-serif;
   --font-body: "DM Sans", "Segoe UI", system-ui, sans-serif;
   --font-code: ui-monospace, Consolas, monospace;
