@@ -5,7 +5,7 @@ import { ANTEBRAZO, refinarContorno } from "../../frontend/stage-plot-humano.ts"
 import { elementoNuevo, planoNuevo, posturaDeMusico, tipos, type Tipo } from "../../frontend/stage-plot-modelo.ts";
 import { revisarPlano } from "../../frontend/stage-plot-revision.ts";
 import { centroide, seCruzan } from "../../frontend/stage-plot-cruces.ts";
-import { producto, restar, unidad } from "../../frontend/stage-plot-espacio.ts";
+import { cruz, producto, restar, unidad, type Vector } from "../../frontend/stage-plot-espacio.ts";
 
 it.each(["acordeon","guitarra","bajo"] as const)("%s ajusta la caja a la ropa sin hundirla y conserva los broches",tipo=>{
   for(const estatura of [1.2,1.75,2.2]) for(const silueta of ["mujer","hombre"] as const)
@@ -110,14 +110,15 @@ it.each(["acordeon","guitarra","bajo"] as const)("%s reparte el cierre de los de
     expect(apoyos).toHaveLength(tipo==="acordeon"?2:1);
     for(const d of apoyos){
       const v=m.instrumento.find(p=>p.respaldo===d.respaldo)!.vertices;
-      const eje=tipo==="acordeon"?0:1;
-      const signo=d.respaldo==="borde de agudos"?-1:1;
-      const limite=Math.max(...v.map(q=>signo*q[eje]));
+      // La caja de bajos va inclinada por el abanico del fuelle: se mide según la normal de su costado.
+      const lateral=unidad(restar(v[1],v[0]));
+      const normal=tipo!=="acordeon" ? [0,1,0] as Vector : d.respaldo==="borde de agudos" ? lateral.map(u=>-u) as Vector : lateral;
+      const limite=Math.max(...v.map(q=>producto(q,normal)));
       const suave=refinarContorno(d);
       for(const p of [d,suave,refinarContorno(suave,true)]){
         const n=p.anilloSuave!;
-        for(const q of p.vertices.slice(-n)) expect(signo*q[eje]).toBeCloseTo(limite,7);
-        for(const q of p.vertices.slice(-2*n,-n)) expect(signo*q[eje]).toBeGreaterThanOrEqual(limite-1e-7);
+        for(const q of p.vertices.slice(-n)) expect(producto(q,normal)).toBeCloseTo(limite,7);
+        for(const q of p.vertices.slice(-2*n,-n)) expect(producto(q,normal)).toBeGreaterThanOrEqual(limite-1e-7);
       }
     }
   }
@@ -192,7 +193,11 @@ it.each(["teclado","cajaVallenata","tamborAlegre","bongo"] as const)(
       const dedos=m.manos.filter(p=>p.yema);
       expect(dedos).toHaveLength(10);
       for(const d of dedos) for(const p of [d,refinarContorno(d)]){
-        const z=Math.min(...p.vertices.map(v=>v[2]));
+        // El parche de la caja vallenata va inclinado: la altura se mide sobre su propio plano.
+        const parche=tipo==="cajaVallenata" ? m.instrumento.find(q=>q.caraContacto)! : undefined;
+        const aro=parche?.vertices.slice(-parche.ladosCilindro!), centro=aro && centroide(aro);
+        const normal=aro && unidad(cruz(restar(aro[0],centro!),restar(aro[Math.floor(aro.length/4)],centro!)));
+        const z=Math.min(...p.vertices.map(v=>normal ? superficie+producto(restar(v,centro!),normal) : v[2]));
         expect(z).toBeGreaterThanOrEqual(superficie-.001);
         if(d.pulsa) expect(z).toBeCloseTo(superficie,5);
       }

@@ -13,6 +13,10 @@ function colores(a?: Apariencia): Colores {
 type Brazo = {
   respaldo?:Pieza["respaldo"];
   soporte?:Vector;
+  /** Normal del costado donde apoya el pulgar. */
+  canto?:Vector;
+  /** Parche inclinado: un punto suyo y cuánto sube por metro hacia el músico. */
+  pendiente?:{ punto:Vector; tangente:number };
   pisadas?: { punto:Vector; traste:number }[];
   botonPorDedo?: { punto:Vector; boton:string }[];
   apoyoPulgar?:Vector; lineas?: [Vector,Vector][]; pulsaciones?:Vector[]; botones?:Vector[];
@@ -646,7 +650,7 @@ function modelarMano(brazo: Brazo, lado: number, escala: number, piel: string, g
     oponer(raiz,sumar(interpolar(raiz,medio,.7),escalar(lateral,.016*escala)),sumar(interpolar(medio,fin,.45),escalar(lateral,.010*escala)),fin,lateral);
   } else if (brazo.soporte && brazo.respaldo) {
     const fin=brazo.soporte;
-    const fuera:Vector=mastil ? normal : [lado,0,0];
+    const fuera:Vector=mastil ? normal : brazo.canto ?? [lado,0,0];
     const nudillo=mastil ? sumar(fin,escalar(sumar(escalar(eje,-.061),sumar(escalar(ancho,.012),escalar(normal,-.016))),escala))
       : sumar(fin,escalar([lado*.019,-.036,.005],escala));
     const articulacion=mastil ? sumar(fin,escalar(sumar(escalar(eje,-.026),sumar(escalar(ancho,.007),escalar(normal,.011))),escala))
@@ -692,21 +696,21 @@ function modelarMano(brazo: Brazo, lado: number, escala: number, piel: string, g
     // La palma está 24 mm por encima de la superficie, independientemente de la talla.
     // Flexionar la falange distal sin mover el nacimiento de los dedos ni bajar
     // los dos dedos que esperan levantados sobre el teclado.
-    const plano = brazo.mano[2] - .024;
+    const caida = brazo.pendiente, plano = (y:number) => caida ? caida.punto[2]+(y-caida.punto[1])*caida.tangente : brazo.mano[2] - .024;
     // Sin desestructurar `dedo`: asignarle propiedades así cierra el modo vigilancia de TypeScript 7.0.2.
     const dedos = piezas.filter(p => p.yema);
     for (let i = 0; i < dedos.length; i++) {
       const dedo = dedos[i];
       const n = dedo.anilloSuave!;
       const punta = dedo.vertices.slice(-2*n);
-      const ajuste = plano - Math.min(...punta.map(v => v[2]));
+      const ajuste = -Math.min(...punta.map(v => v[2]-plano(v[1])));
       const pulsa = !dedo.pulgar && (gesto === "parche" || i === 0 || i === 2);
       if (pulsa) dedo.pulsa = gesto === "teclas" ? "tecla" : "parche";
       const delta = pulsa ? ajuste : Math.max(0, ajuste + .001);
       dedo.vertices = dedo.vertices.map(([x,y,z],j):Vector => {
         const t = Math.min(1, Math.floor(j/n)/5);
-        if (pulsa && j >= dedo.vertices.length-n) return [x,y,plano];
-        return [x,y,Math.max(plano, z + delta*t*t*(3-2*t))];
+        if (pulsa && j >= dedo.vertices.length-n) return [x,y,plano(y)];
+        return [x,y,Math.max(plano(y), z + delta*t*t*(3-2*t))];
       });
     }
   }

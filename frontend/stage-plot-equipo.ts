@@ -1184,12 +1184,12 @@ function cascoConga(x:number,y:number,h:number,rx:number,ry:number):Pieza{
   return {vertices,caras,color:"#995635",material:"madera",ejeVeta:[0,14*n]};
 }
 
-function congas(tres: boolean,detalle=false): Pieza[] {
+function congas(tres: boolean,detalle=false,parejas?: number): Pieza[] {
   const orden = tres ? [[-0.26, 0.17], [0.26, 0.17], [0, -0.23]] : [[-0.24, 0], [0.24, 0]];
   const radio = tres ? 0.17 : 0.185;
   const profundidad = tres ? 0.216 : 0.41;
   return orden.flatMap(([x, y], i) => {
-    const h = [0.82, 0.97, 0.90][i];
+    const h = parejas ?? [0.82, 0.97, 0.90][i];
     const cuerpo = (z: number, fin: number, inicio: number, final: number, color: string) =>
       cilindro([x, y, z], radio * 1.22 * inicio, profundidad * inicio, fin - z, color, false, final / inicio);
     return [cilindro([x, y, 0], radio * 0.8, profundidad * 0.64, 0.035, chasis),
@@ -1223,6 +1223,21 @@ function congas(tres: boolean,detalle=false): Pieza[] {
       }).flat(),
       {...cilindro([x, y, h], radio * 1.22, profundidad, 0.022, metal), aroConga:true}, {...cilindro([x, y, h + 0.023], radio * 1.06, profundidad * 0.91, 0.006, "#d9c4a2"), caraContacto:"parche" as const}];
   });
+}
+
+/** De pie, las dos congas cuelgan a la misma altura de un paral central, como en la referencia. */
+function congasEnParal(alto: number, detalle=false): Pieza[] {
+  const pie = 1 - Math.min(.92, .74 / alto), corte = .75, k = (corte - pie) / corte;
+  // Dos tambores iguales; el casco se acorta por debajo de los herrajes y el aro conserva su medida.
+  const tambores = congas(false, detalle, .97).map(p => ({ ...p,
+    vertices: p.vertices.map(([x, y, z]): Vector => [x, y, z >= corte ? z : corte - (corte - z) * k]) }));
+  const pata = (v: Pieza) => visibleEnPlanta(v, "soporte"), union = pie + .16;
+  return [...tambores, cilindro([0, .02, .09], .019, .034, union + .08 - .09, metal),
+    cilindro([0, .02, .20], .030, .054, .045, negro), cilindro([0, .02, union - .03], .030, .054, .07, negro),
+    ...[-1, 1].map(l => barra([0, .02, union], [l * .10, .01, union + .03], .030, metal)),
+    ...[[-.30, -.36], [.30, -.36], [0, .37]].flatMap(([x, y]) => [
+      pata(barra([0, .02, .23], [x, y, .018], .026, metal)), barra([0, .02, .10], [x * .55, .02 + (y - .02) * .55, .115], .016, metal),
+      pata(cilindro([x, y, 0], .022, .040, .026, negro))])];
 }
 
 function congasLP({ ancho, fondo, alto, alturaSoporte = 0.20 }: Elemento): Pieza[] {
@@ -1387,7 +1402,7 @@ function percusionRegional(tipo:"bongo"|"tamborAlegre"|"cajaVallenata", escala:V
   const tambores=par ? [[-.24,.218,.282],[.24,.175,.226]] : [[0,radio,radio]];
   for (const [x,rx,ry] of tambores) {
     const base=par ? .785 : 0, h=par ? .96 : alegre ? .912 : .915;
-    const pie=par ? .84 : alegre ? .64 : .8, alto=h-base;
+    const pie=par ? .84 : alegre ? .64 : .72, alto=h-base;
     const anillo=(z:number,r:number,grosor:number,color:string):Pieza=>
       ({ ...cilindro([x,0,z],rx*r,ry*r,grosor,color),aroConga:true,radioInterior:.914,material:alegre?"madera":"cromo" });
     const banda=par ? .012 : .022;
@@ -1630,7 +1645,8 @@ function formas(elemento: Elemento): Pieza[] {
     case "voz": return elemento.modeloComercial ? microfono("voz", elemento.modeloComercial) : [barra([0, 0, 0.04], [0, 0, 0.70], 0.040),
       ...haciaElCantante([barra([0, 0, 0.70], [-0.06, -0.28, 0.94], 0.043), barra([-0.06, -0.29, 0.933], [-0.067, -0.46, 0.961], 0.102, "#a3c9d8")]),
       ...[[-0.44, -0.24, 0.025], [0.44, -0.24, 0.025], [0, 0.46, 0.025]].map(p => ({ ...barra([0, 0, 0.065], p as Vector, 0.047, chasis), pata: true }))];
-    case "percusion": case "congas": case "congasTres": return congas(elemento.tipo === "congasTres");
+    case "congas": return elemento.musico?.postura === "sentado" ? congas(false) : congasEnParal(elemento.alto);
+    case "percusion": case "congasTres": return congas(elemento.tipo === "congasTres");
     case "bongo": return bongo();
     case "campana": return campana();
     case "acordeon": return elemento.modeloComercial === "HOHNER Corona III" ? acordeonCorona() : instrumentoRegional(elemento.tipo);
@@ -1683,28 +1699,12 @@ function formas(elemento: Elemento): Pieza[] {
       }).flat()];
     // El modelo está en metros: se divide por las medidas de catálogo para que siga el tamaño del elemento.
     case "toys": return percusionMenor().map(p => ({ ...p, vertices: p.vertices.map(([x, y, z]): Vector => [x / .42, y / .28, z / .17]) }));
-    case "cabezoteBajo": case "gabineteBajo": case "ampliGuitarra": return amplificacion(elemento.tipo);
-    case "alfombra": return [caja(0, 0, 0, 1, 1, 0.25, "#1f2935"), caja(0, 0, 0.25, 0.97, 0.97, 0.21, "#334154")];
-    case "basePlatillo": case "baseHiHat": case "baseRedoblante": case "sillaBateria": case "atril": case "mesaPercusion": case "baseCongas": {
-      const piezas = [...tripode(), barra([0, 0, 0.06], [0, 0, 0.88], 0.046)];
-      if (elemento.tipo === "sillaBateria") piezas.push(cilindro([0, 0, 0.86], 0.47, 0.47, 0.14, negro));
-      if (elemento.tipo === "atril") piezas.push(caja(0, 0.11, 0.70, 0.96, 0.15, 0.30, negro), caja(0, 0.01, 0.69, 0.96, 0.28, 0.04, metal));
-      if (elemento.tipo === "mesaPercusion") piezas.push(caja(0, 0, 0.86, 1, 1, 0.14, negro));
-      if (elemento.tipo === "baseCongas") for (const x of [-0.23, 0.23]) piezas.push(barra([0, 0, 0.60], [x, -0.27, 0.97], 0.048));
-      if (elemento.tipo === "baseRedoblante") for (const x of [-0.35, 0.35]) piezas.push(barra([0, 0, 0.84], [x, 0.13, 0.99], 0.05));
-      if (elemento.tipo === "basePlatillo") piezas.push(barra([0, 0.22, 0.72], [0, -0.40, 0.99], 0.033));
-      if (elemento.tipo === "baseHiHat") piezas.push(caja(0, -0.23, 0, 0.21, 0.42, 0.08, negro));
-      return piezas;
-    }
-    case "pedalBombo": return [caja(0, 0, 0, 0.92, 0.92, 0.095, metal), caja(0, -0.06, 0.10, 0.51, 0.64, 0.08, negro),
-      barra([0, 0.29, 0.14], [0, 0.20, 0.85], 0.073), caja(0, 0.16, 0.81, 0.29, 0.22, 0.16, "#c9c3b9")];
-    case "pedalSustain": return [caja(0, 0, 0, 1, 1, 0.45, negro), caja(0, -0.13, 0.45, 0.58, 0.60, 0.38, metal)];
     case "djembe": case "cortinilla": {
       const djembe = elemento.tipo === "djembe", [ancho, fondo, alto] = djembe ? MEDIDAS_DJEMBE : MEDIDAS_CORTINILLA;
       return (djembe ? djembeConBase() : cortinillaConBase()).map(p => ({ ...p, vertices: p.vertices.map(([x, y, z]): Vector => [x / ancho, y / fondo, z / alto]) }));
     }
-    case "baseTeclado": return [barra([-0.43, 0.31, 0.02], [0.39, 0.31, 0.98], 0.043), barra([0.43, 0.31, 0.02], [-0.39, 0.31, 0.98], 0.043),
-      ...[-0.40, 0.40].flatMap(x => [barra([x, -0.46, 0.035], [x, 0.46, 0.035], 0.045), barra([x, -0.45, 0.97], [x, 0.45, 0.97], 0.045)])];
+    case "cabezoteBajo": case "gabineteBajo": case "ampliGuitarra": return amplificacion(elemento.tipo);
+    case "alfombra": return [caja(0, 0, 0, 1, 1, 0.25, "#1f2935"), caja(0, 0, 0.25, 0.97, 0.97, 0.21, "#334154")];
     case "pistaBaile": {
       // Módulos de madera de cerca de 1 m en dos tonos, dentro de un perfil de aluminio.
       const base = caja(0, 0, 0, 1, 1, 1, "#8f969c"), borde = [.05 / elemento.ancho, .05 / elemento.fondo].map(b => Math.min(.1, b));
@@ -1720,6 +1720,22 @@ function formas(elemento: Elemento): Pieza[] {
       }
       return [base, ...tonos.filter(t => t.caras.length)];
     }
+    case "basePlatillo": case "baseHiHat": case "baseRedoblante": case "sillaBateria": case "atril": case "mesaPercusion": case "baseCongas": {
+      const piezas = [...tripode(), barra([0, 0, 0.06], [0, 0, 0.88], 0.046)];
+      if (elemento.tipo === "sillaBateria") piezas.push(cilindro([0, 0, 0.86], 0.47, 0.47, 0.14, negro));
+      if (elemento.tipo === "atril") piezas.push(caja(0, 0.11, 0.70, 0.96, 0.15, 0.30, negro), caja(0, 0.01, 0.69, 0.96, 0.28, 0.04, metal));
+      if (elemento.tipo === "mesaPercusion") piezas.push(caja(0, 0, 0.86, 1, 1, 0.14, negro));
+      if (elemento.tipo === "baseCongas") for (const x of [-0.23, 0.23]) piezas.push(barra([0, 0, 0.60], [x, -0.27, 0.97], 0.048));
+      if (elemento.tipo === "baseRedoblante") for (const x of [-0.35, 0.35]) piezas.push(barra([0, 0, 0.84], [x, 0.13, 0.99], 0.05));
+      if (elemento.tipo === "basePlatillo") piezas.push(barra([0, 0.22, 0.72], [0, -0.40, 0.99], 0.033));
+      if (elemento.tipo === "baseHiHat") piezas.push(caja(0, -0.23, 0, 0.21, 0.42, 0.08, negro));
+      return piezas;
+    }
+    case "pedalBombo": return [caja(0, 0, 0, 0.92, 0.92, 0.095, metal), caja(0, -0.06, 0.10, 0.51, 0.64, 0.08, negro),
+      barra([0, 0.29, 0.14], [0, 0.20, 0.85], 0.073), caja(0, 0.16, 0.81, 0.29, 0.22, 0.16, "#c9c3b9")];
+    case "pedalSustain": return [caja(0, 0, 0, 1, 1, 0.45, negro), caja(0, -0.13, 0.45, 0.58, 0.60, 0.38, metal)];
+    case "baseTeclado": return [barra([-0.43, 0.31, 0.02], [0.39, 0.31, 0.98], 0.043), barra([0.43, 0.31, 0.02], [-0.39, 0.31, 0.98], 0.043),
+      ...[-0.40, 0.40].flatMap(x => [barra([x, -0.46, 0.035], [x, 0.46, 0.035], 0.045), barra([x, -0.45, 0.97], [x, 0.45, 0.97], 0.045)])];
     case "baseGuitarra": return [...tripode(), barra([0, 0.10, 0.075], [0, 0.10, 0.95], 0.042), barra([-0.36, -0.22, 0.25], [0.36, -0.22, 0.25], 0.064)];
     case "soporteTom": return [barra([0, 0.32, 0.035], [0, 0.32, 0.69], 0.13), barra([0, 0.32, 0.69], [0.27, -0.35, 0.95], 0.12)];
     case "pataTom": return [barra([0, 0.37, 0.046], [0, 0, 0.24], 0.10), barra([0, 0, 0.24], [0, 0, 0.95], 0.10)];
@@ -1830,7 +1846,7 @@ const invertida = (e: Elemento) => Boolean(e.colgadoDe) && (e.tipo === "beam" ||
  *  soporte, en el piso; a su altura de pie taparían la cara y el codo quedaría por encima del hombro. */
 const altoSentado: Partial<Record<Elemento["tipo"], number>> = { bongo: .80, congas: .80, congasTres: .80, percusion: .86 };
 /** De pie, estos equipos van en un soporte que se ajusta a quien los toca. */
-const soporteRegulable: Partial<Record<Elemento["tipo"], number>> = { pad: 1.11, timbales: 1.43, bongo: 1.0 };
+const soporteRegulable: Partial<Record<Elemento["tipo"], number>> = { pad: 1.11, timbales: 1.43, bongo: 1.0, congas: 1.1 };
 /** Sentado, el soporte baja a la medida del músico: antebrazo casi a nivel y muslos libres por debajo. */
 const ALTO_TECLADO_SENTADO = .82, SOPORTE_TECLADO_SENTADO = .66;
 const alturaDeUso = (e: Elemento): Elemento => {
@@ -1906,7 +1922,7 @@ function modeloLocal(original: Elemento, mostrarMusicos = true, detalle = false)
     if(detalle && tipo==="monitor") formasBase=()=>monitorDetallado(ancho,alto);
     if(detalle && tipo==="teclado" && !medido) formasBase=()=>teclado(true);
     if(detalle && tipo==="acordeon") formasBase=()=>acordeonCorona(true);
-    if (tipo==="congas" || tipo==="congasTres" || tipo==="percusion") formasBase=()=>congas(tipo==="congasTres",detalle);
+    if (tipo==="congas" || tipo==="congasTres" || tipo==="percusion") formasBase=()=>tipo==="congas" && musico?.postura!=="sentado" ? congasEnParal(alto,detalle) : congas(tipo==="congasTres",detalle);
     if (tipo === "guitarra" || tipo === "bajo") formasBase = () => guitarra(tipo === "bajo", !visible, detalle);
     if (visible && tipo === "trompeta") formasBase = () => detalle ? metalDeViento(false) : viento(false,false).map(p => {
       // La versión sencilla junta los tubos igual que la detallada.

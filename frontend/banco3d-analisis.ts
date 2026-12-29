@@ -76,6 +76,18 @@ function masCercano(p: Vector, cara: Vector[]): Vector {
   return mejor;
 }
 
+/** Lo mismo para una cara inclinada: se mide en el marco de su propio plano. */
+function masCercanoEnPlano(p: Vector, cara: Vector[]): Vector {
+  const a=cara[0], n=cara.length, u0=resta(cara[Math.floor(n/3)],a), v0=resta(cara[Math.floor(2*n/3)],a);
+  const u=escalar(u0,1/largo(u0));
+  const w0:Vector=[u[1]*v0[2]-u[2]*v0[1],u[2]*v0[0]-u[0]*v0[2],u[0]*v0[1]-u[1]*v0[0]], w=escalar(w0,1/largo(w0));
+  if(Math.abs(w[2])>1-1e-9) return masCercano(p,cara);
+  const v:Vector=[w[1]*u[2]-w[2]*u[1],w[2]*u[0]-w[0]*u[2],w[0]*u[1]-w[1]*u[0]];
+  const local=(q:Vector):Vector=>{ const d=resta(q,a); return [producto(d,u),producto(d,v),producto(d,w)]; };
+  const [x,y]=masCercano(local(p),cara.map(q=>{ const [i,j]=local(q); return [i,j,0] as Vector; }));
+  return sumar(a,sumar(escalar(u,x),escalar(v,y)));
+}
+
 function contactosDeYemas(m: Montaje, e: Elemento, nombre: string): Contacto[] {
   const dedos = (m.manos ?? []).filter(p=>p.yema);
   if (!dedos.some(p=>p.pulsa || p.apoyoPiston || p.digitacion)) return [];
@@ -92,6 +104,8 @@ function contactosDeYemas(m: Montaje, e: Elemento, nombre: string): Contacto[] {
     }
     const z = Math.max(...p.vertices.map(v=>v[2]));
     const cara = p.vertices.filter(v=>Math.abs(v[2]-z)<1e-7);
+    // Un parche inclinado no tiene una cara a nivel: se toma su anillo de arriba.
+    if (cara.length < 3 && p.caraContacto && p.ladosCilindro) return [{tipo,cara:p.vertices.slice(-p.ladosCilindro)}];
     return cara.length >= 3 ? [{tipo,cara}] : [];
   });
   const mundo=aMundo(e);
@@ -134,7 +148,7 @@ function contactosDeYemas(m: Montaje, e: Elemento, nombre: string): Contacto[] {
     }
     if(!tipo) return [];
     for(const c of caras) if(c.tipo===tipo){
-      const q=masCercano(punto,c.cara), d=largo(resta(punto,q));
+      const q=masCercanoEnPlano(punto,c.cara), d=largo(resta(punto,q));
       if(d<distancia){distancia=d;meta=q;}
     }
     if(!meta) return [];
