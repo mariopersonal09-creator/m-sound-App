@@ -115,9 +115,10 @@ describe("forma del brazo y su relación con la mano", () => {
     expect(fina[0]).toBeGreaterThan(mujer ? .044 : .050); expect(fina[0]).toBeLessThan(.064);
     expect(fina[0] / fina[1]).toBeGreaterThan(1.15);
   });
-  it("con el brazo suelto, el dedo medio llega a media pierna: ni brazo largo ni mano chica", () => {
+  it("con la mano abierta, del codo al dedo medio: ni brazo largo ni mano chica", () => {
     // Codo a la punta de los dedos: 44 a 47 cm con 1,75 m, aunque la mano mida 10 % más.
-    for (const { r, sz: k } of manos(piezas("voz", 1.75))) {
+    // La izquierda del cantante va abierta; la derecha cierra los dedos sobre el atril.
+    for (const { r, sz: k } of manos(piezas("voz", 1.75)).slice(0, 1)) {
       const punta = Math.max(...posarMano(r, false).map(p => largo(restar(p, r.codo)))) / k;
       expect(punta).toBeGreaterThan(.38); expect(punta).toBeLessThan(.475);
     }

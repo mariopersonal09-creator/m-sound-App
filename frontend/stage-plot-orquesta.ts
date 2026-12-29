@@ -63,9 +63,10 @@ function contorno({ anchos: [a, c, b], clasica }: Cuerda, bajo: boolean) {
     if (t < .385) return A - (A - C) * .30 * suave((t - .21) / .175);
     // La C une las dos puntas; el contorno es continuo y las puntas quedan como arista.
     if (t < .655) { const x = (t - .52) / .135; return C + ((x < 0 ? A - (A - C) * .30 : B - (B - C) * .22) - C) * Math.abs(x) ** 3.2; }
-    if (t < .80) return B - (B - C) * .22 * (1 - suave((t - .655) / .145));
+    const hombro = bajo ? .74 : .80;
+    if (t < hombro) return B - (B - C) * .22 * (1 - suave((t - .655) / (hombro - .655)));
     // El contrabajo cae de hombros hacia el mango; los demás cierran en curva.
-    const x = (t - .80) / .2; return bajo ? B * (1 - .80 * suave(x) ** 1.1) : elipse(B, Math.min(1, x * .985));
+    const x = (t - hombro) / (1 - hombro); return bajo ? B * (1 - .80 * suave(x) ** 1.1) : elipse(B, Math.min(1, x * .985));
   };
 }
 
@@ -113,6 +114,9 @@ function instrumentoDeCuerda(m: Marco, c: Cuerda, bajo: boolean, fino: boolean):
   piezas.push({ ...solida(cuello.map((s, i) => loncha(s, anchoD(s) * .98, caraDiapason(c, s) - c.grueso * (i ? 1 : 1.5), caraDiapason(c, s) - .004)), c.tono), material: "madera", respaldo: "dorso del mástil" as const });
   piezas.push({ ...solida([inicioD, inicioD + c.diapason * .35, inicioD + c.diapason * .7, fin].map(s => loncha(s, anchoD(s), caraDiapason(c, s) - Math.min(.012, .007 + .1 * c.cejuela * .5), caraDiapason(c, s), .2)), ebano), material: "madera" });
   delete piezas.at(-2)!.respaldo;
+  // Tacón del contrabajo: une el mástil con la caja y termina antes de donde pisa la mano.
+  if (bajo) piezas.push({ ...solida(([[-.012, .084, .012], [.012, .078, .030], [.040, .064, .105], [.070, .056, .175], [.100, .050, .215]] as const).map(([d, a, n]) =>
+    loncha(c.caja + d, a, Math.min(n, caraDiapason(c, c.caja + d) - c.grueso), caraDiapason(c, c.caja + d) - .012)), c.tono), material: "madera" });
   const nCab = caraDiapason(c, fin) - c.grueso * .5;
   if (c.clasica) {
     // Pala calada de seis clavijas, boca con roseta y puente pegado a la tapa.
@@ -270,16 +274,18 @@ function montar(tipo: InstrumentoOrquesta, s: number, q: number, postura: Postur
       piernas: [1, -1].map(l => ({ rodilla: [l * abre, -.245, .605], pie: [l * (abre + .007), -.235, 0], giro: 24 })) as [PiernaSentada, PiernaSentada] };
   }
   if (tipo === "contrabajo") {
-    // De pie detrás del contrabajo: el fondo toca la cadera izquierda y la tapa mira un poco a la derecha del músico.
+    // De pie, girado hacia el contrabajo, que queda a su izquierda: el borde toca la cadera y la tapa mira casi al frente.
+    // Se recuesta hacia él lo justo para que los brazos cortos lleguen con el tronco recto y el mástil no tape la cara, ni de frente ni a 35°, ni roce el sombrero.
+    // La falda es más ancha que el pantalón: el instrumento se aparta para no cortarla.
     // Quien es más alto saca la pica, como en la realidad; la mano que pulsa queda a la altura de la cadera.
     const c = { ...luteria.contrabajo, pica: luteria.contrabajo.pica + Math.max(0, s - q) * .7 };
-    const m = marco([.315 * s, -(falda ? .342 : .285) * s, 0], [.005, .060, 1], [-.50, -.86, 0], q);
+    const m = marco([(falda ? .395 : .383) * s, -(falda ? .416 : .356) * s, 0], [-.043, .297, 1], [-.363, -.932, 0], q);
     m.o = sumar(m.o, escalar(m.s, c.pica * q)); const pie = en(m, -c.pica, 0, c.aros * .5); m.o = sumar(m.o, [0, 0, .002 - pie[2]]);
-    const pulsa = Math.max(c.caja + c.mango - c.diapason + .13, 1.00 * s / q - c.pica), punto = (ds: number, k: number, alto: number) => { const [w, n] = cuerdaEn(c, k, pulsa + ds); return en(m, pulsa + ds, w, n + alto); };
+    const pulsa = Math.max(c.caja + c.mango - c.diapason + .13, 1.160 * s / q - c.pica), punto = (ds: number, k: number, alto: number) => { const [w, n] = cuerdaEn(c, k, pulsa + ds); return en(m, pulsa + ds, w, n + alto); };
     const eje = hacia(m, -.62, .78, 0), indice = cruz(m.n, eje), centro = sumar(sumar(punto(.012, 1, 0), escalar(eje, -.066 * s)), escalar(m.n, .034 * s));
     const derecha = manoEn(centro, eje, indice, -1, s, [punto(.004, 2, .004), punto(-.018, 2, .004), sumar(punto(-.045, 2, 0), escalar(m.n, .022 * s)), sumar(punto(-.068, 1, 0), escalar(m.n, .028 * s)),
       en(m, pulsa + .035, -c.ancho * .47, caraDiapason(c, pulsa) - .002)], [-.85, .05, -.75]);
-    return { instrumento: instrumentoDeCuerda(m, c, true, fino), manos: [manoDeDiapason(m, c, Math.min(c.caja + c.mango - .10, 1.385 * s / q - c.pica), .031, s, [.45, -.20, -1], .50, [1, 1, 1, 2]), derecha] };
+    return { instrumento: instrumentoDeCuerda(m, c, true, fino), manos: [manoDeDiapason(m, c, Math.min(c.caja + c.mango - .10, 1.363 * s / q - c.pica), .031, s, [.45, -.20, -1], .50, [1, 1, 1, 2]), derecha] };
   }
   // Guitarra clásica: cintura de la caja sobre el muslo izquierdo, pie en el apoyapié y mástil hacia arriba.
   const S = unidad([.74, -.10, .67]), m0 = marco([0, 0, 0], S, [-.10, -1, .12], q), cintura: Vector = [.080 * s, -.192 * s, .930 * s], m = { ...m0, o: restar(cintura, hacia(m0, .60 * c.caja * q, 0, 0)) };

@@ -42,11 +42,11 @@ const golpesDePercusion: Partial<Record<Elemento["tipo"], { puntos: [Vector, Vec
 
 /** Mano que lleva la baqueta: detrás y un poco por fuera del golpe, para que la palma mire abajo y las
  * dos baquetas se cierren hacia el centro. `golpe` se corre hacia el músico sin salir del parche. */
-function agarreDeBaqueta(blanco: Vector, radio: number, lado: number, y: number, s: number, subida: number): { golpe: Vector; mano: Vector } {
+function agarreDeBaqueta(blanco: Vector, radio: number, lado: number, y: number, s: number, subida: number, largo = .27): { golpe: Vector; mano: Vector } {
   const haciaEl = (p: Vector) => unidad([lado*.27*s-p[0], y-.20*s-p[1], 0]);
   const golpe = sumar(blanco, escalarVector(haciaEl(blanco), radio));
   const [dx,dy] = haciaEl(golpe), a = -lado*22*Math.PI/180, c = Math.cos(a), n = Math.sin(a);
-  return { golpe, mano: sumar(golpe, [(dx*c-dy*n)*.27*s, (dx*n+dy*c)*.27*s, subida*s]) };
+  return { golpe, mano: sumar(golpe, [(dx*c-dy*n)*largo*s, (dx*n+dy*c)*largo*s, subida*s]) };
 }
 
 // El codo describe una circunferencia alrededor del eje hombro–muñeca.
@@ -70,6 +70,11 @@ export function opcionesCodo(hombro: Vector, muñeca: Vector, polo: Vector, esca
   });
 }
 
+/** Palma izquierda abierta hacia arriba, como quien le habla al público: avance, ancho y curva de cada yema. */
+const YEMAS_ABIERTAS = [[.076, .040, .016], [.086, .012, .022], [.079, -.014, .028], [.060, -.038, .032], [.030, .066, .030]];
+/** Cuánto del brazo del atril, desde el codo, queda bajo la mano derecha. */
+const AGARRE_DEL_ATRIL = .45;
+
 function montarVocalista(e: Elemento, microfono: Pieza[], escala: number,detalle:boolean) {
   const [capsulaX, capsulaY, capsulaZ] = capsulaDeVoz;
   const x = capsulaX * e.ancho;
@@ -78,26 +83,33 @@ function montarVocalista(e: Elemento, microfono: Pieza[], escala: number,detalle
   const postura=detalle ? posturaEscena("voz") : undefined;
   const brazoDe=(lado:number,muñeca:Vector,mano:Vector,polo:Vector)=>({muñeca,mano,
     codo:opcionesCodo(sumar([x,y,0],escalarVector(puntoHombro(lado,e.musico?.apariencia,false,0,postura),escala)),muñeca,polo,escala)[0]});
+  const altoCapsula = capsulaZ * e.alto, pisoFijo = Math.min(.11, altoCapsula / 2), codoPie = .70 * e.alto;
+  // El pie va a un costado y el brazo cruza hasta la boca: así el micrófono
+  // no se confunde con el cuerpo visto desde el público. Se arrima al cantante
+  // para que la mano llegue con el codo recogido.
+  const desvio = .27 * escala, arrimo = .14 * escala, alturaBoca = 1.575 * escala;
+  const ajustarAltura = (z: number) => z <= pisoFijo ? z
+    : pisoFijo + (z - pisoFijo) * (alturaBoca - pisoFijo) / (altoCapsula - pisoFijo);
+  const enAtril = (t: number): Vector => [x * t - desvio * (1 - t), .285 * e.fondo * t + arrimo * (1 - t), ajustarAltura(codoPie + (altoCapsula - codoPie) * t)];
+  const agarre = enAtril(AGARRE_DEL_ATRIL);
+  const eje = unidad([-.42, -.9, .12]), haciaIndice: Vector = [.55, 0, .8], indice = unidad(restar(haciaIndice, escalarVector(eje, producto(eje, haciaIndice)))), normal = cruz(eje, indice);
+  const enPalma = ([largo, ancho, fondo]: number[]) => sumar(punto(.10, -.30, 1.10), escalarVector(sumar(escalarVector(eje, largo), sumar(escalarVector(indice, ancho), escalarVector(normal, fondo))), escala));
   const cantante = figuraHumana({
     gesto: "voz",
     postura,
     origen: [x, y], escala: [escala, escala, escala], apariencia: e.musico?.apariencia,
     brazos: [
-      brazoDe(1,punto(.147,-.161,1.265),punto(.13,-.19,1.31),[.45,.3,-1]),
-      brazoDe(-1,punto(-.240,-.115,.930),punto(-.228,-.150,.895),[-.3,1,-.3]),
+      { ...brazoDe(1, enPalma([-.082, 0, 0]), enPalma([0, 0, 0]), [.45, .3, -1]),
+        digitos: { puntas: YEMAS_ABIERTAS.map(enPalma) as [Vector, Vector, Vector, Vector, Vector], eje, normal } },
+      { ...brazoDe(-1, sumar(agarre, escalarVector([-.03, .07, -.04], escala)), agarre, [-.3, .4, -1]), agarre: unidad(restar(enAtril(1), enAtril(0))), radio: .008 },
     ],
   });
-  const altoCapsula = capsulaZ * e.alto;
-  const pisoFijo = Math.min(.11, altoCapsula / 2);
-  const ajustarAltura = (z: number) => z <= pisoFijo ? z
-    : pisoFijo + (z - pisoFijo) * (cantante.boca[2] - pisoFijo) / (altoCapsula - pisoFijo);
-  // El pie va a un costado y el brazo cruza hasta la boca: así el micrófono
-  // no se confunde con el cuerpo visto desde el público.
-  const codoPie = .70 * e.alto, desvio = .34 * escala;
   const instrumento = microfono.map(pieza => {
     const zs = pieza.vertices.map(v => v[2]), fijo = Math.min(...zs) > .80 * e.alto;
-    return { ...pieza, vertices: pieza.vertices.map(([px, py, z]): Vector => [
-      fijo ? px : px - desvio * Math.min(1, Math.max(0, (altoCapsula - z) / (altoCapsula - codoPie))), py, ajustarAltura(z)]) };
+    return { ...pieza, vertices: pieza.vertices.map(([px, py, z]): Vector => {
+      const abajo = fijo ? 0 : Math.min(1, Math.max(0, (altoCapsula - z) / (altoCapsula - codoPie)));
+      return [px - desvio * abajo, py + arrimo * abajo, ajustarAltura(z)];
+    }) };
   });
   return { ...cantante, instrumento, asiento: [], baquetas: [], manosCentro: [], contactos: [], puntas: undefined, boquilla: undefined };
 }
@@ -112,7 +124,7 @@ export function ubicacionMusico(e:Elemento,instrumento:()=>Pieza[]){
   else if(esBateria(e.tipo)){
     // El asiento sigue al pedal aunque el brazo lateral del rack sobresalga.
     const piezas=instrumento(),pedal=piezas.find(p=>p.pedalBombo);
-    y=limitesPiezas(pedal ? [pedal] : piezas).max[1]+.33*s;
+    y=limitesPiezas(pedal ? [pedal] : piezas).max[1]+.23*s;
   } else if(e.tipo==="cajon") y=Math.min(-.06*s,-.5*e.fondo-.005+.137*s);
   else if(!["guitarra","bajo","acordeon","trompeta","trombon","guacharaca","campana","toys","voz"].includes(e.tipo) && !esDeOrquesta(e.tipo))
     y=limitesPiezas(instrumento()).max[1]+(e.tipo==="cajaVallenata" ? .17 : sentado ? .39 : .22)*s;
@@ -145,6 +157,7 @@ export function montarMusico(e: Elemento, instrumentoOriginal: Pieza[], aMedida:
   let golpeCampana: Vector | undefined;
   let puntas: [Vector, Vector] | undefined;
   const desdeAbajo: boolean[] = [];
+  const lejano: boolean[] = [];
   let boquilla: Vector | undefined;
   // Con el brazo izquierdo al límite, la caja de bajos se endereza para no chocar con el antebrazo.
   const abanico = Math.max(.0001,ABANICO_FUELLE*Math.PI/180*(1-Math.max(0,paso?.fuelle ?? 0)/.088));
@@ -290,16 +303,23 @@ export function montarMusico(e: Elemento, instrumentoOriginal: Pieza[], aMedida:
       const { min,max } = limitesPiezas([p]);
       return [(min[0]+max[0])/2, (min[1]+max[1])/2,max[2]];
     };
-    // Tom de piso y platillo posterior del kit genérico; dos parches en los kits de rider.
+    // Lo más cercano de cada lado. Si es un platillo por encima del hombro, la mano va al parche
+    // siguiente: el antebrazo queda casi horizontal y el brazo no tapa la cara.
     const blancos = superficies.map(centroSuperior).filter(([,,z]) => z > .32);
-    const masCercano = (lado: number) => blancos.filter(p => p[0]*lado > 0).sort((a,b)=>b[1]-a[1])[0];
+    const masCercano = (lado: number) => {
+      const deEseLado = blancos.filter(p => p[0]*lado > 0).sort((a,b)=>b[1]-a[1]);
+      return deEseLado.find(p => p[2] < 1.12*s) ?? deEseLado[0];
+    };
     const elegidos: Vector[] = [masCercano(1) ?? [.24,.20,.8], masCercano(-1) ?? [-.24,.08,.72]];
     const agarres = elegidos.map((centro,i) => {
       const lado = i ? -1 : 1, pieza = superficies.find(p => Math.hypot(...restar(centroSuperior(p),centro)) < 1e-6);
       const caja = pieza && limitesPiezas([pieza]), radio = caja ? (caja.max[1]-caja.min[1])/2 : 0;
       // Un platillo alto se golpea en el canto, desde abajo: así el codo no pasa por encima del hombro.
       desdeAbajo[i] = Boolean(caja && caja.max[2] >= 1.12*s && caja.min[2] >= 1.05 && caja.max[2]-caja.min[2] <= .04);
+      lejano[i] = !desdeAbajo[i] && y-centro[1] > .60*s;
       return desdeAbajo[i] ? agarreDeBaqueta([centro[0],centro[1],(caja!.min[2]+caja!.max[2])/2],radio-.012,lado,y,s,-.15)
+        // Un parche lejano se toca cerca del borde y con la baqueta tomada más atrás, para no estirar el brazo.
+        : lejano[i] ? agarreDeBaqueta(centro,radio*.90,lado,y,s,.04,.33)
         : agarreDeBaqueta(centro,radio*.45,lado,y,s,.095);
     });
     puntas = agarres.map(a => a.golpe) as [Vector,Vector];
@@ -436,7 +456,7 @@ export function montarMusico(e: Elemento, instrumentoOriginal: Pieza[], aMedida:
       : cuerdas ? [-.067*s,-.016*s,.079*s]
       : e.tipo === "acordeon" ? [lado*.10*s,.080*s,0]
       : cajon ? [lado*.01*s,-.043*s,.063*s]
-      : puntas ? sumar(escalarVector(unidad([lado*.27*s-mano[0],y-.02*s-mano[1],0]),(desdeAbajo[i] ? .052 : .066)*s),[0,0,(desdeAbajo[i] ? -.045 : .012)*s]) : arriba ? inclinar([lado*.021,.057*s,.032*s]) : [lado*.011,-.052*s,.018*s]);
+      : puntas ? sumar(escalarVector(unidad([lado*.27*s-mano[0],y-.02*s-mano[1],0]),(desdeAbajo[i] ? .052 : .066)*s),[0,0,(desdeAbajo[i] ? -.045 : lejano[i] ? -.03 : .012)*s]) : arriba ? inclinar([lado*.021,.057*s,.032*s]) : [lado*.011,-.052*s,.018*s]);
     const hombro=sumar([0,y,0],escalarVector(puntoHombro(lado,e.musico?.apariencia,sentado,bajada,postura),s));
     const largoBrazo=(HUMERO+ANTEBRAZO)*.985*s, distanciaMano=Math.hypot(...restar(muñeca,hombro));
     if(puntas && distanciaMano>largoBrazo){

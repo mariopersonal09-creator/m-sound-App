@@ -25,12 +25,12 @@ export interface PosturaEscena {
 export function posturaEscena(tipo:Tipo,sentado=false):PosturaEscena {
   if(tipo==="violonchelo") return {cadera:0,separacion:0,paso:0,pecho:.004,avance:.040,hombros:0,giro:-4,mirada:-14,descenso:14,ladeo:-7};
   if(tipo==="guitarraClasica") return {cadera:0,separacion:0,paso:0,pecho:.006,avance:.070,hombros:2,giro:5,mirada:24,descenso:20,ladeo:3};
-  if(tipo==="teclado" && sentado) return {cadera:0,separacion:0,paso:0,pecho:.004,avance:.060,hombros:0,giro:-3,mirada:-10,descenso:20,ladeo:-2};
+  if(tipo==="teclado" && sentado) return {cadera:0,separacion:0,paso:0,pecho:0,avance:.072,hombros:0,giro:3,mirada:-17,descenso:20,ladeo:1};
   if(sentado){
     const cajon=tipo==="cajon", bateria=tipo.startsWith("bateria");
-    return {cadera:0,separacion:0,paso:0,pecho:bateria ? -.026 : .013,
-      avance:cajon ? .118 : bateria ? .064 : .078,hombros:cajon ? 0 : -3,giro:bateria ? -5 : 2,
-      mirada:bateria ? -13 : 5,descenso:cajon ? 18 : 15,ladeo:2};
+    return {cadera:0,separacion:0,paso:0,pecho:bateria ? 0 : .013,
+      avance:cajon ? .118 : bateria ? .030 : .078,hombros:cajon || bateria ? 0 : -3,giro:bateria ? -6 : 2,
+      mirada:bateria ? -17 : 5,descenso:cajon ? 18 : 15,ladeo:bateria ? 0 : 2};
   }
   switch(tipo){
     case "guitarra": return {cadera:.063,separacion:.051,paso:-.102,pecho:.028,avance:.058,
@@ -51,12 +51,16 @@ export function posturaEscena(tipo:Tipo,sentado=false):PosturaEscena {
     // La quijada baja hacia la mentonera; el peso cae en la pierna izquierda.
     case "violin": case "viola": return {cadera:.045,separacion:.030,paso:.055,pecho:.006,avance:.022,
       apoyo:{pelvis:-4,pies:[10,20],rodillas:[.018,.050]},hombros:-2,giro:6,mirada:tipo==="violin" ? 40 : 34,descenso:tipo==="violin" ? 15 : 13,ladeo:tipo==="violin" ? 9 : 9};
-    case "contrabajo": return {cadera:-.035,separacion:.050,paso:.050,pecho:.014,avance:.040,
-      apoyo:{pelvis:5,pies:[10,18],rodillas:[.022,.060]},hombros:2,giro:8,mirada:10,descenso:12,ladeo:-4};
+    // Todo el cuerpo gira hacia el contrabajo, con el pecho encima de la cadera.
+    case "contrabajo": return {cadera:-.035,separacion:.050,paso:.050,pecho:-.063,avance:.014,
+      apoyo:{pelvis:12,pies:[10,22],rodillas:[.018,.045]},hombros:0,giro:26,mirada:4,descenso:7,ladeo:-6};
     case "clarinete": case "flauta": return {cadera:tipo==="flauta" ? .046 : -.046,separacion:.022,paso:.060,
       apoyo:{pelvis:4,pies:[10,20],rodillas:[.018,.052]},pecho:0,avance:0,hombros:tipo==="flauta" ? 3 : 0,giro:tipo==="flauta" ? 6 : 2,
       mirada:tipo==="flauta" ? 8 : 0,descenso:tipo==="flauta" ? 4 : 6,ladeo:tipo==="flauta" ? -4 : 0,bocaFija:true};
-    case "trompeta": case "trombon": case "saxofon": case "saxofonista":
+    // Erguido, con el pecho hacia el saxo: el instrumento cae junto al cuerpo.
+    case "saxofon": case "saxofonista": return {cadera:.05,separacion:.018,paso:.063,pecho:0,avance:0,
+      apoyo:{pelvis:10,pies:[10,22],rodillas:[.018,.055]},hombros:1,giro:10,mirada:0,descenso:0,ladeo:3,bocaFija:true};
+    case "trompeta": case "trombon":
       return {cadera:tipo==="trompeta" ? -.053 : .05,separacion:.018,paso:tipo==="trombon" ? -.087 : .063,
         apoyo:{pelvis:tipo==="trompeta" ? 5 : -5,pies:[10,20],rodillas:[.018,.055]},
         pecho:0,avance:0,hombros:tipo==="trompeta" ? -4 : 3,giro:2,mirada:0,descenso:0,

@@ -59,4 +59,14 @@ describe("Pre-posiciones y pre-escenarios", () => {
     expect(camisas).not.toContain(undefined);
     expect(new Set(camisas).size).toBe(camisas.length);
   });
+
+  it("el quinteto de jazz trae a los cinco músicos, el pianista sentado y nadie se cruza con otro", () => {
+    const plano = planoDeEscenario(escenarios.find(e => e.id === "quinteto-jazz")!), musicos = plano.elementos.filter(e => tieneMusico(e));
+    expect(musicos.map(e => e.tipo).sort()).toEqual(["bateria", "contrabajo", "saxofonista", "teclado", "voz"]);
+    expect(musicos.find(e => e.tipo === "teclado")!.musico!.postura).toBe("sentado");
+    expect(plano.elementos.flatMap(e => e.entradas)).toHaveLength(10);
+    // La alfombra va debajo de la batería: ese contacto es el único permitido.
+    expect(analizarPlano(plano).cruces.filter(c => ![c.nombreA, c.nombreB].includes("Alfombra de batería"))).toEqual([]);
+    expect(analizarPlano(plano).internos).toEqual([]);
+  });
 });

@@ -12,6 +12,8 @@ export interface PiezaConjunto {
   etiqueta?: string;
   modelo?: string;
   musico?: boolean;
+  /** Solo donde el músico puede tocar de las dos formas. */
+  postura?: "pie" | "sentado";
   /** Camisa y pantalón del músico, solo en piezas que lo muestran. */
   ropa?: Ropa;
   /** Rostro, cabello y corte: cada músico de un escenario es una persona distinta. */
@@ -26,7 +28,7 @@ export const ropa = {
   crema: ["#d3c6a6", "#8597ad"], arena: ["#ada189", "#8395ad"], salvia: ["#9ea98a", "#aa9b7e"], celeste: ["#86a5ba", "#aa9b7e"],
   blanco: ["#e6e2d8", "#969ea9"], guayaba: ["#e6e2d8", "#aa9b7e"], lila: ["#a894b6", "#959da7"], turquesa: ["#7faea6", "#b8aa8c"],
   coral: ["#bb7a66", "#959da7"], rosa: ["#a98a8c", "#8395ad"], ladrillo: ["#a65a4c", "#959da7"], cielo: ["#b3c1ca", "#929cab"], marfil: ["#e4dcc8", "#8395ad"],
-  indigo: ["#5f78a8", "#ece4d0"], aguamarina: ["#a9d3cb", "#b8aa8c"], olivo: ["#9ea98a", "#c4b696"],
+  indigo: ["#5f78a8", "#ece4d0"], aguamarina: ["#a9d3cb", "#b8aa8c"], olivo: ["#9ea98a", "#c4b696"], malva: ["#a894b6", "#ece4d0"],
 } as const satisfies Record<string, Ropa>;
 
 export const personas = {
@@ -49,6 +51,10 @@ export const personas = {
   violonchelista: { piel: "morena", cabello: "corto", colorCabello: "canoso", rostro: "cuadrado", nariz: "aguileña", barba: "barba corta", corte: "camisa", zapatos: "#5b3a24" },
   acordeonero: { piel: "trigueña", cabello: "corto", colorCabello: "canoso", gorro: "sombrero vueltiao", rostro: "redondo", barba: "bigote", corte: "guayabera", zapatos: "#9a6a3a" },
   cajero: { piel: "oscura", cabello: "rapado", colorCabello: "negro", rostro: "ovalado", labios: "gruesos", corte: "guayabera", tela: "flores", zapatos: "#e6e3dc" },
+  pianistaJazz: { piel: "clara", cabello: "ondulado", colorCabello: "canoso", rostro: "fino", nariz: "aguileña", gafas: true, corte: "chaleco", zapatos: "#5b3a24" },
+  contrabajista: { piel: "oscura", cabello: "corto", colorCabello: "negro", rostro: "ovalado", labios: "gruesos", nariz: "ancha", gorro: "boina", barba: "candado", corte: "camisa", zapatos: "#5b3a24" },
+  bateristaJazz: { piel: "trigueña", cabello: "corto", colorCabello: "castaño", rostro: "cuadrado", barba: "barba corta", corte: "camisa", zapatos: "#5b3a24" },
+  cantanteJazz: { silueta: "mujer", piel: "morena", cabello: "recogido", colorCabello: "negro", rostro: "ovalado", labios: "gruesos", nariz: "fina", corte: "elegante", prenda: "vestido", zapatos: "#efe9dc" },
   guacharaquero: { piel: "morena", cabello: "ondulado", colorCabello: "negro", rostro: "fino", nariz: "aguileña", corte: "camisa", tela: "rayas", zapatos: "#5b3a24" },
 } as const satisfies Record<string, Apariencia>;
 
@@ -87,6 +93,19 @@ export const conjuntos: Conjunto[] = [
     { tipo: "di", dx: -0.85, dy: 0.25, etiqueta: "DI teclado", senales: ["Teclado L", "Teclado R"] },
     monitor(0, -0.95, "Monitor teclado"),
   ] },
+  { id: "pianista", nombre: "Pianista sentado", descripcion: "Piano digital con músico en banqueta, DI estéreo y monitor.", piezas: [
+    { tipo: "teclado", dx: 0, dy: 0, musico: true, postura: "sentado", persona: personas.pianistaJazz, ropa: ropa.blanco, etiqueta: "Piano digital" },
+    { tipo: "di", dx: -0.85, dy: 0.25, etiqueta: "DI piano", senales: ["Piano L", "Piano R"] },
+    monitor(0, -0.95, "Monitor piano"),
+  ] },
+  { id: "contrabajista", nombre: "Contrabajista", descripcion: "Contrabajo con músico, micrófono, amplificación, caja DI y monitor.", piezas: [
+    { tipo: "contrabajo", dx: 0, dy: 0, musico: true, persona: personas.contrabajista, ropa: ropa.crema, etiqueta: "Contrabajo" },
+    { tipo: "gabineteBajo", dx: 0, dy: 0.95, etiqueta: "Gabinete de contrabajo" },
+    { tipo: "cabezoteBajo", dx: 0, dy: 0.95, z: 1.22, etiqueta: "Cabezote de contrabajo" },
+    { tipo: "di", dx: 0.55, dy: 0.45, etiqueta: "DI contrabajo", senales: ["Contrabajo DI"] },
+    { tipo: "micInstrumento", dx: -0.10, dy: -0.75, etiqueta: "Mic. contrabajo", modelo: "Shure SM57", senales: ["Contrabajo mic."] },
+    monitor(0.75, -0.85, "Monitor contrabajo"),
+  ] },
   { id: "baterista", nombre: "Batería con micrófonos", descripcion: "Batería con músico sobre alfombra, micrófonos de bombo, redoblante y aéreos, y monitor.", piezas: [
     { tipo: "alfombra", dx: 0, dy: 0, etiqueta: "Alfombra de batería" },
     { tipo: "bateria", dx: 0, dy: 0, musico: true, persona: personas.baterista, ropa: ropa.rosa, etiqueta: "Batería" },
@@ -94,7 +113,7 @@ export const conjuntos: Conjunto[] = [
     { tipo: "micInstrumento", dx: -0.95, dy: -0.6, giro: 40, etiqueta: "Mic. redoblante", modelo: "Shure SM57", senales: ["Redoblante"] },
     { tipo: "micAereo", dx: -0.85, dy: 0.65, giro: -30, etiqueta: "Aéreo izq.", modelo: "Shure SM81", senales: ["Aéreo L"] },
     { tipo: "micAereo", dx: 1.05, dy: 0.8, giro: 30, etiqueta: "Aéreo der.", modelo: "Shure SM81", senales: ["Aéreo R"] },
-    monitor(1.37, 0.2, "Monitor batería"),
+    { ...monitor(1.37, 0.2, "Monitor batería"), giro: 215 },
   ] },
   { id: "percusion-latina", nombre: "Percusión latina", descripcion: "Congas con músico, timbales y bongó con sus micrófonos y monitor.", piezas: [
     { tipo: "congas", dx: 0, dy: 0, musico: true, persona: personas.conguero, ropa: ropa.crema, etiqueta: "Congas" },
@@ -196,6 +215,7 @@ export function crearConjunto(conjunto: Conjunto, plano: Plano, x: number, y: nu
     if (p.modelo) e.modeloComercial = p.modelo;
     if (p.musico !== undefined) e.musico = { visible: p.musico };
     if (p.ropa) e.musico = { ...(e.musico ?? { visible: true }), apariencia: { ...p.persona, camisa: p.ropa[0], pantalon: p.ropa[1] } };
+    if (p.postura && e.musico) e.musico.postura = p.postura;
     e.grupo = grupo;
     for (const senal of p.senales ?? []) {
       const numero = canal();
@@ -305,6 +325,15 @@ export const escenarios: Escenario[] = [
       { conjunto: "guitarrista", x: 2.35, y: 2.45, giro: -10 },
       { conjunto: "tecladista", x: 1.05, y: 4.15, giro: -15 },
       { conjunto: "cantante", x: 3.45, y: 1.35 },
+    ] },
+  { id: "quinteto-jazz", nombre: "Quinteto de jazz", descripcion: "Piano, contrabajo y batería atrás; voz y saxofón al frente. 8 × 5 m.",
+    ancho: 8, fondo: 5, altura: 0.6, pa: "sub", notas: "Piano digital con DI estéreo. Confirmar si la sala ofrece piano acústico y si el contrabajista trae su amplificador.",
+    ubicaciones: [
+      { conjunto: "pianista", x: 1.35, y: 2.95, giro: -35 },
+      { conjunto: "contrabajista", x: 3.75, y: 3.4 },
+      { conjunto: "baterista", x: 6.2, y: 3.6, ropa: ropa.malva, persona: personas.bateristaJazz },
+      { conjunto: "cantante", x: 2.75, y: 1.35, ropa: ropa.turquesa, persona: personas.cantanteJazz },
+      { conjunto: "saxofonista", x: 4.75, y: 1.45, giro: 8, ropa: ropa.cielo, persona: { ...personas.saxofonista, corte: "camisa" } },
     ] },
   { id: "salsa", nombre: "Orquesta de salsa", descripcion: "Percusión al fondo, bajo y piano, vientos a la derecha y dos voces al frente. 10 × 6 m.",
     ancho: 10, fondo: 6, altura: 0.65, pa: "sub", notas: "Orquesta de salsa base. Sumar trompetas o trombones según la nómina.",

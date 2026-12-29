@@ -29,7 +29,7 @@ export function puntoDelSaxo([x, y, z]: Vector, saxo: Variante): Vector {
   const factor = saxo === "tenor" ? 1.23 : 1;
   const dx = (x + .35) * .32 * factor, dy = (y + .11) * .29 * factor, dz = (z - .95) * .73 * factor;
   // El cuerpo del saxo se abre hacia la derecha del músico: el pabellón sale del contorno del torso.
-  return sumar(boquilla, [-.82 * dx + .57 * dy + (saxo === "tenor" ? .30 : .36) * dz, -.57 * dx - .82 * dy + .24 * dz, dz]);
+  return sumar(boquilla, [-.82 * dx + .57 * dy + .22 * dz, -.57 * dx - .82 * dy + .14 * dz, dz]);
 }
 
 export function figuraSaxofonista(e: Elemento, instrumento: Pieza[],detalle=false) {
