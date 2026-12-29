@@ -30,7 +30,8 @@ describe("cuerpo común hecho desde las referencias", () => {
 
   it.each(SEXOS)("%s: prendas sanas, con pesos completos y a ras del piso", s => {
     const { partes, puno } = cuerpos[s];
-    expect([...partes.keys()].sort()).toEqual(["boton", "camisa", "camiseta", "chaleco", "pantalon", "saco", "zapato"]);
+    const comunes = ["boton", "camisa", "camiseta", "chaleco", "pantalon", "saco", "zapato"], deMujer = ["correa", "empeine", "hebilla", "pasador"];
+    expect([...partes.keys()].sort()).toEqual(s === "mujer" ? [...comunes, ...deMujer].sort() : comunes);
     expect(puno).toBeGreaterThan(.3); expect(puno).toBeLessThan(.5);
     for (const q of partes.values()) {
       for (let i = 0; i < q.n; i++) expect(q.pesos[i * 4] + q.pesos[i * 4 + 1] + q.pesos[i * 4 + 2] + q.pesos[i * 4 + 3]).toBe(255);

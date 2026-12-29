@@ -28,6 +28,8 @@ export interface Parte {
   tapa: Map<string, Uint16Array>;
   /** Malla que ya trae sus pliegues: no se subdivide. */
   fina?: boolean;
+  /** Los mismos triángulos con las coordenadas de su lámina de relieve (costuras y pliegues finos). */
+  relieve?: { lamina: string; s: number; origen: Uint16Array; uv: Uint16Array; tri: Uint16Array };
 }
 export interface Rasgo { indices: Uint16Array; delta: Int16Array }
 export interface Persona {
@@ -37,7 +39,7 @@ export interface Persona {
   mano?: number;
 }
 
-interface MetaTrompetista { mallas: Record<string, { n: number; t: number; v: number; tri: number; pesos?: number; huesos?: number }>; puno?: [number, number] }
+interface MetaTrompetista { mallas: Record<string, { n: number; t: number; v: number; tri: number; pesos?: number; huesos?: number; s?: number; sp?: number; uv?: number }>; puno?: [number, number] }
 let delTrompetista: Map<string, Parte> | undefined;
 /** Cuerpo del trompetista: modelo propio, ya con la postura de tocar; solo la cabeza se comparte con los demás. */
 export const trompetista = () => delTrompetista;
@@ -46,9 +48,11 @@ let delViolinista: Map<string, Parte> | undefined;
 export const violinista = () => delViolinista;
 /** Ancho de la tela con dibujo del trompetista, en metros. */
 const PANO = 1.5;
-export function leerTrompetista(meta: MetaTrompetista, datos: ArrayBuffer): Map<string, Parte> {
+export function leerTrompetista(meta: MetaTrompetista, datos: ArrayBuffer, clave = ""): Map<string, Parte> {
   return new Map(Object.entries(meta.mallas).map(([nombre, m]) => {
     const v = Float32Array.from(new Int16Array(datos, m.v, m.n * 3), x => x / 10000), tri = new Uint16Array(datos, m.tri, m.t * 3).slice();
+    const relieve = m.sp === undefined || m.uv === undefined ? undefined : { lamina: `relieve_${clave}_${nombre}`, s: m.s!, origen: new Uint16Array(datos, m.sp, m.s), uv: new Uint16Array(datos, m.uv, m.s! * 2), tri: tri.slice() };
+    if (relieve) tri.forEach((k, i) => { tri[i] = relieve.origen[k]; });
     // La tela da la vuelta al torso: en la espalda se repite un punto a cada lado de la costura.
     const origen: number[] = [], u: number[] = [], vuelta = 2 * Math.PI * .17 / PANO, repetido = new Map<number, number>();
     for (let i = 0; i < m.n; i++) { origen.push(i); u.push(.5 + Math.atan2(v[i * 3], -v[i * 3 + 1]) * .17 / PANO); }
@@ -62,7 +66,7 @@ export function leerTrompetista(meta: MetaTrompetista, datos: ArrayBuffer): Map<
       });
     }
     const uv = Uint16Array.from(origen.flatMap((o, i) => [Math.min(1, u[i]) * 65535, Math.max(0, Math.min(1, v[o * 3 + 2] / PANO)) * 65535]));
-    return [nombre, { nombre, n: m.n, v, fina: true, huesos: m.huesos === undefined ? new Uint8Array(0) : new Uint8Array(datos, m.huesos, m.n * 4), pesos: m.pesos === undefined ? new Uint8Array(0) : new Uint8Array(datos, m.pesos, m.n * 4), s: origen.length, origen: Uint16Array.from(origen), uv, tri, tapa: new Map() }];
+    return [nombre, { nombre, n: m.n, v, fina: true, huesos: m.huesos === undefined ? new Uint8Array(0) : new Uint8Array(datos, m.huesos, m.n * 4), pesos: m.pesos === undefined ? new Uint8Array(0) : new Uint8Array(datos, m.pesos, m.n * 4), s: origen.length, origen: Uint16Array.from(origen), uv, tri, tapa: new Map(), ...(relieve ? { relieve } : {}) }];
   }));
 }
 /** Dibujo tono sobre tono para la tela del trompetista. */
@@ -86,7 +90,7 @@ const cuerpos = new Map<Sexo, Cuerpo>(), cortas = new Map<Sexo, Persona>();
 export const cuerpoDe = (s: Sexo) => cuerpos.get(s);
 /** La misma persona con los brazos y las manos cortos de los músicos rehechos. */
 export const personaCorta = (s: Sexo) => cortas.get(s);
-export const leerCuerpo = (meta: MetaTrompetista, datos: ArrayBuffer): Cuerpo => ({ partes: leerTrompetista(meta, datos), puno: Math.min(...meta.puno!) });
+export const leerCuerpo = (meta: MetaTrompetista, datos: ArrayBuffer, clave = ""): Cuerpo => ({ partes: leerTrompetista(meta, datos, clave), puno: Math.min(...meta.puno!) });
 const personas = new Map<Sexo, Persona>(), laminas = new Map<string, HTMLImageElement>();
 let medias: Record<string, Vector> = {};
 export const persona = (s: Sexo) => personas.get(s);
@@ -115,6 +119,7 @@ export const TEXTURAS = [
   ...["chaqueta", "interior", "saco", "vestir", "corbata", "blanca", "zapato_shoes01", "zapato_shoes05"].map(n => "h_" + n), "m_falda", "m_zapato_shoes03",
   ...["cau", "afr", "asi", "may"].flatMap(p => ["h", "m"].flatMap(s => [`rostro_${s}_${p}`, `piel_${s}_${p}`])),
   "barba_bigote", "barba_candado", "barba_corta", "craneo_h", "craneo_m", "mechon", "ceja_h", "ceja_m", "labio_h", "pestana_l",
+  ...["camisa", "pantalon", "zapato"].map(n => "relieve_m_" + n),
   ...["brown", "brownlight", "green", "lightblue"].map(o => "ojo_" + o),
   ...["short01", "afro01", "braid01", "bob01", "bob02"].map(p => "pelo_" + p),
   ...["h_camisa", "h_camiseta", "m_camisa", "m_camiseta", "m_falda"].flatMap(p => ["rayas", "cuadros", "flores"].map(d => `tela_${p}_${d}`)),
@@ -153,7 +158,7 @@ export function cargarPersonas(): Promise<boolean> {
     medias = m;
     delTrompetista = leerTrompetista(tm, tb);
     delViolinista = leerTrompetista(vm, vb);
-    cuerpos.set("hombre", leerCuerpo(ch, chb)); cuerpos.set("mujer", leerCuerpo(cj, cjb));
+    cuerpos.set("hombre", leerCuerpo(ch, chb)); cuerpos.set("mujer", leerCuerpo(cj, cjb, "m"));
     personas.set("hombre", leerPersona(h, hb)); personas.set("mujer", leerPersona(j, jb));
     for (const [s, p] of personas) cortas.set(s, acortarBrazos(p));
     for (const fn of aviso) fn();

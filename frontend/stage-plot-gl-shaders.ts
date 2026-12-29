@@ -152,7 +152,7 @@ void main() {
     else {
       // Relieve del paño: la lámina guarda la inclinación en rojo y verde, y la luz propia de la tela en azul.
       pintura = tinta * 2. * t.b;
-      pintura = min(pintura, .62 + (pintura - .62) * .35);
+      if (marca == 1.) pintura = min(pintura, .62 + (pintura - .62) * .35);
       vec3 a = cross(py, n), b = cross(n, px), T = a * ux.x + b * uy.x, B = -(a * ux.y + b * uy.y);
       float k = max(dot(T, T), dot(B, B));
       vec2 h = (t.rg - .5) * 2.;

@@ -359,7 +359,7 @@ function vestuario(ap: Required<Apariencia>, azar: (n: number) => number): { pre
 }
 
 /** Lleva la ropa elegida a las prendas del cuerpo nuevo: camisa, manga corta, chaleco, saco abierto, pantalón y zapato. */
-function vestirCuerpo(ap: Required<Apariencia>, prendas: readonly Prenda[]): Prenda[] {
+function vestirCuerpo(ap: Required<Apariencia>, prendas: readonly Prenda[], partes: ReadonlyMap<string, Parte>): Prenda[] {
   const color = (...n: string[]) => prendas.find(q => n.includes(q.parte))?.color, r: Prenda[] = [], pon = (parte: string, c: Vector, f = TELA) => r.push({ parte, lamina: "", color: c, f });
   const abierto = color("chaqueta"), corta = color("camiseta"), chaleco = color("saco", "chaleco"), camisa = color("blanca", "interior", "camisa") ?? color("falda")!;
   if (corta) pon("camiseta", corta); else pon("camisa", camisa);
@@ -368,7 +368,15 @@ function vestirCuerpo(ap: Required<Apariencia>, prendas: readonly Prenda[]): Pre
   else if (!corta && !abierto) pon("boton", mezclar(camisa, [70, 62, 54], .55), { rugosidad: .45, metal: 0, tipo: ACABADO.mate });
   const falda = ap.silueta === "mujer" ? prendas.find(q => q.parte === "falda") : undefined, pantalon = color("jean", "vestir") ?? (falda ? undefined : color("falda"));
   if (pantalon) pon("pantalon", escalar(mezclar(pantalon, [1, 1, 1].map(() => (pantalon[0] + pantalon[1] + pantalon[2]) / 3) as Vector, .30), .96)); else if (falda) r.push(falda);
-  pon("zapato", prendas.at(-1)!.color, CUERO);
+  const zapato = prendas.at(-1)!.color;
+  pon("zapato", zapato, CUERO);
+  if (partes.has("empeine")) pon("empeine", aRgb(tonosPiel[ap.piel]), { rugosidad: .70, metal: 0, tipo: ACABADO.piel });
+  if (pantalon && partes.has("correa")) {
+    // La correa combina con el zapato; si es claro, va en café.
+    pon("correa", (zapato[0] + zapato[1] + zapato[2]) / 3 < 150 ? zapato : [104, 62, 38], CUERO);
+    pon("hebilla", [186, 150, 92], { rugosidad: .30, metal: 1, tipo: ACABADO.metal });
+    pon("pasador", r.find(q => q.parte === "pantalon")!.color);
+  }
   return r;
 }
 
@@ -674,7 +682,7 @@ export function armarFigura(c: Constructor, j: Juntas, instrumento: Pieza[], det
   const propio = modelo ? cuerpoTrompetista(modelo, mujer) : deViolin && cuerpoViolinista(deViolin, mujer, piernasDesnudas);
   const apoyar = apoyoEn(alcance, j.s);
   let { e, faltas } = propio ? { e: posarCabeza(p, j), faltas: {} as Record<string, number> } : posar(p, j, 0, apoyar), retroceso = 0;
-  const ropaPuesta = propio ? [] : vestirCuerpo(ap, prendas), parteDe = (n: string) => n === "falda" ? p.partes.get(n)! : cuerpoNuevo.partes.get(n)!, corta = ropaPuesta.some(q => q.parte === "camiseta"), conFalda = ropaPuesta.some(q => q.parte === "falda");
+  const ropaPuesta = propio ? [] : vestirCuerpo(ap, prendas, cuerpoNuevo.partes), parteDe = (n: string) => n === "falda" ? p.partes.get(n)! : cuerpoNuevo.partes.get(n)!, corta = ropaPuesta.some(q => q.parte === "camiseta"), conFalda = ropaPuesta.some(q => q.parte === "falda");
   const tronco = ropaPuesta.filter(q => ["camisa", "camiseta", "pantalon", "falda"].includes(q.parte)).map(q => parteDe(q.parte));
   const delCuerpo = new Set(["root", "pelvis.L", "pelvis.R", "spine05", "spine04", "spine03", "spine02", "spine01", "upperleg01.L", "upperleg01.R"].map(n => p.indice.get(n)));
   const centrales = (q: Parte, v: Float32Array) => { const r: number[] = []; for (let i = 0; i < q.n; i++) if (delCuerpo.has(q.huesos[i * 4])) r.push(v[i * 3], v[i * 3 + 1], v[i * 3 + 2]); return Float32Array.from(r); };
@@ -697,6 +705,8 @@ export function armarFigura(c: Constructor, j: Juntas, instrumento: Pieza[], det
   // Piel: el tono elegido se logra tiñendo la lámina con su color medio.
   const sexo = ap.silueta === "mujer" ? "m" : "h", base = ap.piel === "oscura" || ap.piel === "morena" ? "afr" : ap.colorCabello === "canoso" ? "may" : (rasgos.get("asia") ?? 0) > .15 && azar(5) < .5 ? "asi" : "cau";
   const media = mediaDePiel(sexo + "_" + base), tono = aRgb(tonosPiel[ap.piel]), tinte = media.map((m, i) => limitar((.35 + .65 * tono[i] / 255 / m) / 2, 0, 1) * 255 * [.97, .93, .90][i]) as Vector;
+  // El empeine toma el tono con que queda la pierna: lámina del cuerpo y piel elegida.
+  for (const q of ropaPuesta) if (q.parte === "empeine") q.color = media.map((m, i) => (.35 * m * 255 + .65 * tono[i]) * [.84, .75, .69][i]) as Vector;
   const PIEL: Fisico = { rugosidad: .70, metal: 0, tipo: ACABADO.piel, marca: 2 };
   const cara = p.partes.get("rostro")!, cuerpo = p.partes.get("piel")!, dCara = mover(p, "rostro", rasgos), dCuerpo = mover(p, "piel", rasgos);
   const sumarA = (v: Float32Array, d: Float32Array) => v.map((x, i) => x + d[i]);
@@ -774,7 +784,9 @@ export function armarFigura(c: Constructor, j: Juntas, instrumento: Pieza[], det
     const tapada = n === "camisa" && encima ? sinCubrir(q, parteDe(encima.parte)) : undefined;
     if (tapada) { const m = normales([{ q, v }])[0]; for (let i = 0; i < q.n; i++) if (tapada.franja[i]) { const l = Math.hypot(m[i * 3], m[i * 3 + 1], m[i * 3 + 2]) || 1; for (let k = 0; k < 3; k++) v[i * 3 + k] -= m[i * 3 + k] / l * .0018 * tapada.franja[i] * j.s; } }
     // Una tela blanca devuelve cerca del 80 % de la luz; más se quema bajo los focos.
-    tender(q, v, normales([{ q, v }])[0], color.map(x => Math.min(x, 206)) as Vector, conTela || n === "falda" ? f : { ...f, marca: 0 }, dibujo, tapada?.ver);
+    // La tela lisa lleva sus costuras y pliegues finos en la lámina de relieve, si la prenda la trae.
+    const relieve = dibujo ? undefined : q.relieve;
+    tender(relieve ? { ...q, ...relieve } : q, v, normales([{ q, v }])[0], color.map(x => Math.min(x, 206)) as Vector, relieve ? { ...f, marca: 3 } : conTela || n === "falda" ? f : { ...f, marca: 0 }, relieve ? laminaImpresa(relieve.lamina) : dibujo, tapada?.ver);
   }
   // Ojos, cejas, pestañas y cabello siguen los rasgos del rostro.
   const seguir = (q: Parte, rigido = false) => {
