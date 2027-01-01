@@ -1,3 +1,4 @@
+import { atajosPasarela, formasPasarela, formasTarima, MAX_PASARELA, MAX_PASARELAS, MIN_PASARELA, nombresAtajo, nombresFormaTarima, nombresPieza, piezasDeAtajo, type FormaTarima, type Pasarela } from "./stage-plot-tarima.ts";
 import "./version-nueva.ts";
 import { ajustarTallaSaxo } from "./stage-plot-biblioteca-musicos.ts";
 import { iniciarPerfiles } from "./stage-plot-editor-musicos.ts";
@@ -3118,6 +3119,7 @@ for (const panel of medidasDeZona) panel.addEventListener("keydown", evento => {
 
 /** Las medidas siguen escritas al apagar una zona, para recuperarlas al encenderla de nuevo. */
 function sincronizarZonas() {
+  sincronizarTarima();
   publicoActivo.checked = Boolean(plano.publico);
   publicoActivo.setAttribute("aria-checked", String(publicoActivo.checked));
   const forma = formaDePublico(plano);
@@ -3286,10 +3288,93 @@ for (const [campo, zona] of [[ladoIzquierdo, "ladoIzquierdo"], [ladoDerecho, "la
   cambiarZonas({ [zona]: campo.valueAsNumber }, "Zona alrededor de la tarima");
 });
 
+const formaTarima = control<HTMLSelectElement>("forma-tarima"), agregarPasarela = control<HTMLSelectElement>("agregar-pasarela"), listaPasarelas = control("lista-pasarelas");
+formaTarima.replaceChildren(...formasTarima.map(f => new Option(nombresFormaTarima[f], f)));
+agregarPasarela.append(...atajosPasarela.map(a => new Option(nombresAtajo[a], a)));
+
+/** Devuelve false si la persona prefiere no perder lo que quedaría fuera. */
+function cambiarTarima(forma: FormaTarima, pasarelas: Pasarela[], hecho: string): boolean {
+  const nueva = { forma: forma === "rectangular" ? undefined : forma, pasarelas: pasarelas.length ? pasarelas : undefined };
+  if (!confirmarReduccion({ ...plano, ...nueva })) { sincronizarTarima(); return false; }
+  aplicarZonas(() => {
+    if (nueva.forma) plano.forma = nueva.forma; else delete plano.forma;
+    if (nueva.pasarelas) plano.pasarelas = nueva.pasarelas; else delete plano.pasarelas;
+  }, hecho);
+  return true;
+}
+
+/** Una ficha por pieza. Si solo cambió una medida se conservan los campos, para no quitar el foco. */
+function sincronizarTarima() {
+  formaTarima.value = plano.forma ?? "rectangular";
+  const piezas = plano.pasarelas ?? [];
+  agregarPasarela.value = "";
+  agregarPasarela.disabled = piezas.length >= MAX_PASARELAS;
+  const medidas = [["x", "Centro en X (m)", 0, plano.ancho], ["ancho", "Ancho (m)", MIN_PASARELA, MAX_PASARELA], ["largo", "Largo (m)", MIN_PASARELA, MAX_PASARELA], ["desde", "Separación del frente (m)", 0, MAX_PASARELA]] as const;
+  if (listaPasarelas.children.length !== piezas.length) listaPasarelas.replaceChildren(...piezas.map((_, i) => {
+    const ficha = document.createElement("fieldset"), titulo = document.createElement("legend"), clase = document.createElement("label"), elegir = document.createElement("select"), quitar = document.createElement("button");
+    titulo.textContent = `Pieza ${i + 1}`;
+    elegir.append(...formasPasarela.map(f => new Option(nombresPieza[f], f)));
+    const actual = () => (plano.pasarelas ?? []).map(p => ({ ...p }));
+    elegir.addEventListener("change", () => {
+      const nuevas = actual();
+      nuevas[i].forma = formasPasarela.find(f => f === elegir.value) ?? "recta";
+      cambiarTarima(plano.forma ?? "rectangular", nuevas, "Pieza del frente cambiada");
+    });
+    clase.append("Forma", elegir);
+    quitar.type = "button";
+    quitar.textContent = "Quitar";
+    quitar.setAttribute("aria-label", `Quitar la pieza ${i + 1}`);
+    quitar.addEventListener("click", () => {
+      if (cambiarTarima(plano.forma ?? "rectangular", actual().filter((__, j) => j !== i), "Pieza del frente quitada")) agregarPasarela.focus();
+    });
+    ficha.append(titulo, clase, quitar, ...medidas.map(([medida, rotulo]) => {
+      const etiqueta = document.createElement("label"), campo = document.createElement("input");
+      campo.type = "number"; campo.step = "0.01"; campo.required = true; campo.dataset.medida = medida;
+      campo.addEventListener("change", () => {
+        const nuevas = actual();
+        if (!campo.validity.valid) {
+          const escrito = campo.value;
+          campo.value = String(nuevas[i][medida] ?? 0);
+          rechazarMedida(campo, escrito, admiteMedida(campo));
+          return;
+        }
+        nuevas[i][medida] = campo.valueAsNumber;
+        if (!nuevas[i].desde) delete nuevas[i].desde;
+        cambiarTarima(plano.forma ?? "rectangular", nuevas, "Pieza del frente cambiada");
+      });
+      etiqueta.append(rotulo, campo);
+      return etiqueta;
+    }));
+    return ficha;
+  }));
+  piezas.forEach((pieza, i) => {
+    const ficha = listaPasarelas.children[i];
+    ficha.querySelector("select")!.value = pieza.forma;
+    for (const [medida, , minimo, maximo] of medidas) {
+      const campo = ficha.querySelector<HTMLInputElement>(`[data-medida="${medida}"]`)!;
+      campo.min = String(minimo); campo.max = String(maximo); campo.value = String(pieza[medida] ?? 0);
+    }
+  });
+}
+
+formaTarima.addEventListener("change", () => {
+  cambiarTarima(formasTarima.find(f => f === formaTarima.value) ?? "rectangular", plano.pasarelas ?? [], "Forma de la tarima cambiada");
+});
+agregarPasarela.addEventListener("change", () => {
+  const atajo = atajosPasarela.find(a => a === agregarPasarela.value), nuevas = atajo ? piezasDeAtajo(atajo, plano) : [];
+  const todas = [...(plano.pasarelas ?? []), ...nuevas];
+  if (todas.length > MAX_PASARELAS) {
+    agregarPasarela.value = "";
+    avisar(`Caben hasta ${MAX_PASARELAS} piezas al frente de la tarima.`);
+    return;
+  }
+  if (atajo) cambiarTarima(plano.forma ?? "rectangular", todas, "Pieza del frente agregada");
+});
+
 const camposZona = ["publico", "formaPublico", "ladoPublico", "anchoPublico", "tipoPublico", "densidadPublico", "pasilloPublico", "preferencial", "ladoIzquierdo", "ladoDerecho", "atras", "adelante"] as const;
 
 function cambiarZonas(medidas: Partial<Zonas>, nombreZona: string) {
-  const { equipos, escuchaFuera } = ajustarPlano(() => {
+  aplicarZonas(() => {
     const nuevo = conZonas(medidas);
     for (const zona of camposZona) {
       if (nuevo[zona] !== undefined) Object.assign(plano, { [zona]: nuevo[zona] });
@@ -3297,7 +3382,12 @@ function cambiarZonas(medidas: Partial<Zonas>, nombreZona: string) {
     }
     // Sin público no se guarda nada de él.
     if (!plano.publico) for (const zona of camposZona.slice(1, 8)) delete plano[zona];
-  });
+  }, `${nombreZona} ${Object.values(medidas).some(Boolean) ? "cambiada" : "quitada"}`);
+}
+
+/** Cambia las zonas o la forma de la tarima y pone al día todo lo que depende de ellas. */
+function aplicarZonas(cambiar: () => void, hecho: string) {
+  const { equipos, escuchaFuera } = ajustarPlano(cambiar);
   sincronizarZonas();
   if (poniendoCota) activarCota(false);
   if (plano.cotas) {
@@ -3311,7 +3401,7 @@ function cambiarZonas(medidas: Partial<Zonas>, nombreZona: string) {
   const movidos = [equipos ? `${equipos} ${equipos === 1 ? "equipo" : "equipos"}` : "", escuchaFuera ? "el punto de escucha" : ""].filter(Boolean).join(" y ");
   const tapado = espacioQueTapaPublico(plano);
   const sinSitio = tapado ? ` El espacio alrededor ocupa ${metros(tapado)} m y no deja sitio al público${!["frontal", "lateral"].includes(formaDePublico(plano)) ? " en todos sus lados" : ""}: escribe más de ${metros(tapado)} en «Hasta».` : "";
-  persistir(movidos || sinSitio ? `${movidos ? `${nombreZona} ${Object.values(medidas).some(Boolean) ? "cambiada" : "quitada"}. Se movió a su borde: ${movidos}. Revisa los retardos; puedes deshacerlo.` : "Borrador guardado."}${sinSitio}` : undefined);
+  persistir(movidos || sinSitio ? `${movidos ? `${hecho}. Se movió a su borde: ${movidos}. Revisa los retardos; puedes deshacerlo.` : "Borrador guardado."}${sinSitio}` : undefined);
 }
 
 function aplicarMedidasDelModelo(elemento: Elemento) {

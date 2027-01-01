@@ -1,4 +1,5 @@
 import { aforoEstimado, esPrincipal, etiquetaElemento, sePisa, sobreTablero, bloquesDeGente, bloquesPreferenciales, densidadDePublico, formaDePublico, formasConAncho, formasConLado, publicoALosLados, limitesEncuadre, limitesPlano, musicoVisible, rectangulosPublico, rectanguloAlrededor, tieneZonas, tipos, type AreaImpresion, type Elemento, type Plano } from "./stage-plot-modelo.ts";
+import { avanceDelCentro, avanceEn, bordeTarima, poligonosTarima, tarimaSimple } from "./stage-plot-tarima.ts";
 import { contiene, giroZ, type Vector } from "./stage-plot-espacio.ts";
 import { colorDePlano, fotoDeEquipo, fotoEnVista, orientables } from "./stage-plot-simbolos.ts";
 import { dibujarSimbolo, esEstructura, marcoDeMusico, minimoVisualPlanta, tamanoDeSimbolo } from "./stage-plot-planta.ts";
@@ -44,10 +45,13 @@ function piesPulgadas(valor: number) {
 export const cota = (valor: number) => (unidadVista === "ft" ? piesPulgadas(valor) : metros(valor));
 /** Medida con su unidad. */
 export const conUnidad = (valor: number) => (unidadVista === "ft" ? piesPulgadas(valor) : `${metros(valor)} m`);
+const clavesForma = { redondeada: "tarimaRedondeada", ovalada: "tarimaOvalada", rombo: "tarimaRombo", octagonal: "tarimaOctagonal" } as const;
+const detalleTarima = (plano: Plano, enDocumento: boolean) => (plano.forma ? ` · ${texto(clavesForma[plano.forma], enDocumento)}` : "")
+  + (plano.pasarelas?.length ? ` · ${texto("tarimaAvance", enDocumento)} ${conUnidad(-avanceEn(plano, -Infinity, Infinity))}` : "");
 /** Ancho × fondo · tarima, para encabezados. */
 export const dimensionesDelPlano = (plano: Plano, enDocumento = false) => (unidadVista === "ft"
   ? `${piesPulgadas(plano.ancho)} × ${piesPulgadas(plano.fondo)} · ${texto("tarima", enDocumento)} ${piesPulgadas(plano.alturaEscenario)}`
-  : `${metros(plano.ancho)} × ${metros(plano.fondo)} m · ${texto("tarima", enDocumento)} ${metros(plano.alturaEscenario)} m`) + (["publico", "ladoIzquierdo", "ladoDerecho", "atras", "adelante"] as const).map(zona => plano[zona] && (zona !== "publico" || rectangulosPublico(plano).length)
+  : `${metros(plano.ancho)} × ${metros(plano.fondo)} m · ${texto("tarima", enDocumento)} ${metros(plano.alturaEscenario)} m`) + detalleTarima(plano, enDocumento) + (["publico", "ladoIzquierdo", "ladoDerecho", "atras", "adelante"] as const).map(zona => plano[zona] && (zona !== "publico" || rectangulosPublico(plano).length)
     ? ` · ${texto(zona, enDocumento)}${zona === "publico" ? " " + descripcionPublico(plano, enDocumento) : ""} ${conUnidad(plano[zona])}${zona === "publico" ? detallePublico(plano, enDocumento) : ""}` : "").join("");
 
 /** Rótulo del borde frontal. Con público lateral el frente no da al público, y no debe decirlo. */
@@ -466,6 +470,14 @@ export function dibujarEscucha(ctx: CanvasRenderingContext2D, x: number, y: numb
   ctx.restore();
 }
 
+/** Trazo del conjunto de la tarima. Todas las piezas giran igual, así que se rellenan como una sola. */
+export function trazarTarima(ctx: CanvasRenderingContext2D, plano: Plano, px: (x: number) => number, py: (y: number) => number) {
+  for (const poligono of poligonosTarima(plano)) {
+    poligono.forEach(([x, y], i) => i ? ctx.lineTo(px(x), py(y)) : ctx.moveTo(px(x), py(y)));
+    ctx.closePath();
+  }
+}
+
 function rejilla(ctx: CanvasRenderingContext2D, vista: Vista, plano: Plano, exportado: boolean, conLineas = true) {
   const { izquierda, arriba, ancho, alto, escala } = vista;
   const frente = arriba + alto;
@@ -476,22 +488,37 @@ function rejilla(ctx: CanvasRenderingContext2D, vista: Vista, plano: Plano, expo
 
   ctx.font = "11px ui-monospace, monospace";
   if (tieneZonas(plano)) zonasDelPlano(ctx, vista, plano, paso, exportado, conLineas);
+  // Con forma propia o pasarelas, la rejilla y el relleno siguen el contorno; la tarima rectangular se dibuja como siempre.
+  const simple = tarimaSimple(plano), px2 = (x: number) => izquierda + x * escala, py2 = (y: number) => frente - y * escala;
+  const contorno = () => { ctx.beginPath(); trazarTarima(ctx, plano, px2, py2); };
   ctx.fillStyle = exportado ? "#f3f7fb" : "#1c1b19";
-  ctx.fillRect(izquierda, arriba, ancho, alto);
+  if (simple) ctx.fillRect(izquierda, arriba, ancho, alto);
+  else { contorno(); ctx.fill(); }
   dibujarRecinto(ctx, plano, x => izquierda + x * escala, y => frente - y * escala, escala);
   ctx.strokeStyle = exportado ? "#dce3e9" : "#2a2825";
   ctx.fillStyle = exportado ? "#415974" : "#aaa69d";
   ctx.textAlign = "center";
+  if (!simple && conLineas) {
+    ctx.save();
+    contorno(); ctx.clip();
+    for (let x = Math.ceil(x0 / paso) * paso; x < x1; x += paso) if (x > 0 && x < plano.ancho) linea(ctx, px2(x), frente, px2(x), py2(y0)); else linea(ctx, px2(x), arriba, px2(x), py2(y0));
+    for (let y = Math.ceil(y0 / paso) * paso; y <= 0; y += paso) linea(ctx, px2(x0), py2(y), px2(x1), py2(y));
+    ctx.restore();
+  }
   // Sin rejilla quedan el contorno, la línea central, el frente y las medidas totales.
+  const dentro = (dibujar: () => void) => {
+    if (simple) return dibujar();
+    ctx.save(); contorno(); ctx.clip(); dibujar(); ctx.restore();
+  };
   for (let x = paso; conLineas && x < plano.ancho; x += paso) {
     const px = izquierda + x * escala;
-    linea(ctx, px, arriba, px, frente);
+    dentro(() => linea(ctx, px, arriba, px, frente));
     if (derecha - px > 23) ctx.fillText(cota(x), px, frente + 16);
   }
   ctx.textAlign = "right";
   for (let y = paso; conLineas && y < plano.fondo; y += paso) {
     const py = frente - y * escala;
-    linea(ctx, izquierda, py, derecha, py);
+    dentro(() => linea(ctx, izquierda, py, derecha, py));
     if (py - arriba > 18 && frente - py > 16) ctx.fillText(cota(y), izquierda - 7, py + 4);
   }
   ctx.save();
@@ -500,13 +527,21 @@ function rejilla(ctx: CanvasRenderingContext2D, vista: Vista, plano: Plano, expo
   linea(ctx, izquierda + ancho / 2, arriba, izquierda + ancho / 2, frente);
   ctx.restore();
   ctx.fillStyle = exportado ? "#0067a51f" : "#4abdff24";
-  ctx.fillRect(izquierda, frente - 5, ancho, 5);
+  if (simple) ctx.fillRect(izquierda, frente - 5, ancho, 5);
   ctx.fillStyle = exportado ? "#415974" : "#aaa69d";
   ctx.strokeStyle = exportado ? "#6e89a5" : "#7d776e";
-  ctx.strokeRect(izquierda, arriba, ancho, alto);
+  if (simple) ctx.strokeRect(izquierda, arriba, ancho, alto);
+  const bordes = simple ? [] : bordeTarima(plano);
+  const bordear = (frontales: boolean) => {
+    ctx.beginPath();
+    for (const { a, b, frente: f } of bordes) if (f === frontales) { ctx.moveTo(px2(a[0]), py2(a[1])); ctx.lineTo(px2(b[0]), py2(b[1])); }
+    ctx.stroke();
+  };
+  if (!simple) bordear(false);
   ctx.strokeStyle = exportado ? "#0067a5" : "#00b4ff";
   ctx.lineWidth = 3;
-  linea(ctx, izquierda, frente, derecha, frente);
+  if (simple) linea(ctx, izquierda, frente, derecha, frente);
+  else { ctx.save(); ctx.lineCap = "round"; bordear(true); ctx.restore(); }
   ctx.lineWidth = 1;
   ctx.textAlign = "center";
   ctx.fillText("0", izquierda, frente + 16);
@@ -517,7 +552,7 @@ function rejilla(ctx: CanvasRenderingContext2D, vista: Vista, plano: Plano, expo
   ctx.font = fuenteOrientacion(exportado);
   ctx.fillText(texto("fondo", exportado), izquierda + ancho / 2, arriba - 10);
   ctx.fillStyle = exportado ? "#004f80" : "#00b4ff";
-  ctx.fillText(rotuloFrente(plano, exportado), izquierda + ancho / 2, frente + distanciaRotuloPublico);
+  ctx.fillText(rotuloFrente(plano, exportado), izquierda + ancho / 2, frente - avanceDelCentro(plano) * escala + distanciaRotuloPublico);
   // Izquierda y derecha se leen desde el público.
   if (ancho > (exportado ? 520 : 300)) {
     ctx.textAlign = "left";
@@ -934,7 +969,7 @@ export function dibujarPlano(ctx: CanvasRenderingContext2D, plano: Plano, ancho:
     ctx.font = fuenteOrientacion(exportado);
     const ancho = ctx.measureText(rotuloFrente(plano, exportado)).width;
     ctx.restore();
-    const base = vista.arriba + vista.alto + distanciaRotuloPublico;
+    const base = vista.arriba + vista.alto - avanceDelCentro(plano) * vista.escala + distanciaRotuloPublico;
     ocupadas.push({ x: vista.izquierda + (vista.ancho - ancho) / 2, y: base - 12, ancho, alto: 16 });
   }
   // El recorte de impresión cambia el origen del plano, así que ahí no se marca la escucha.

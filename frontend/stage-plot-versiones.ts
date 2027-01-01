@@ -1,3 +1,4 @@
+import { nombresFormaTarima, nombresPieza } from "./stage-plot-tarima.ts";
 import { uuid } from "./huella.ts";
 import { densidadDePublico, etiquetaElemento, formaDePublico, formasConLado, leerPlano, tieneMusico, modosSalida, pies, tiposSalida, type Elemento, type Plano } from "./stage-plot-modelo.ts";
 
@@ -75,7 +76,7 @@ const camposPlano: Record<string, string> = {
   logo: "logo", recinto: "plano del recinto", textos: "horarios, repertorio u hospitalidad",
 };
 const tratadosElemento = new Set(["id", "x", "y", "z", "giro", "ancho", "fondo", "alto", "etiqueta", "modeloComercial", "entradas", "grupo", "vatios", "circuito", "notas", "musico", "alturaSoporte"]);
-const tratadosPlano = new Set(["formato", "version", "nombre", "ancho", "fondo", "alturaEscenario", "publico", "formaPublico", "ladoPublico", "anchoPublico", "tipoPublico", "densidadPublico", "pasilloPublico", "preferencial", "ladoIzquierdo", "ladoDerecho", "atras", "adelante", "elementos", "salidas", "energia", "retardos", "notas", "rider", "riderPropio", "canalesVacios", "mostrarMusicos"]);
+const tratadosPlano = new Set(["formato", "version", "nombre", "ancho", "fondo", "alturaEscenario", "forma", "pasarelas", "publico", "formaPublico", "ladoPublico", "anchoPublico", "tipoPublico", "densidadPublico", "pasilloPublico", "preferencial", "ladoIzquierdo", "ladoDerecho", "atras", "adelante", "elementos", "salidas", "energia", "retardos", "notas", "rider", "riderPropio", "canalesVacios", "mostrarMusicos"]);
 
 function otrosCampos(anterior: object, actual: object, tratados: Set<string>, nombres: Record<string, string>): string[] {
   const a = anterior as Record<string, unknown>, b = actual as Record<string, unknown>;
@@ -98,6 +99,10 @@ export function compararPlanos(anterior: Plano, actual: Plano): string[] {
   if (anterior.ancho !== actual.ancho || anterior.fondo !== actual.fondo || anterior.alturaEscenario !== actual.alturaEscenario) {
     cambios.push(`Escenario: ${n(anterior.ancho)} × ${n(anterior.fondo)} m, tarima ${n(anterior.alturaEscenario)} m → ${n(actual.ancho)} × ${n(actual.fondo)} m, tarima ${n(actual.alturaEscenario)} m.`);
   }
+  const formaTarima = (p: Plano) => nombresFormaTarima[p.forma ?? "rectangular"].toLowerCase();
+  if (formaTarima(anterior) !== formaTarima(actual)) cambios.push(`Forma de la tarima: ${formaTarima(anterior)} → ${formaTarima(actual)}.`);
+  const avances = (p: Plano) => p.pasarelas?.map(({ forma, ancho, largo, desde, x }) => `${nombresPieza[forma].toLowerCase()} de ${n(ancho)} × ${n(largo)} m en X ${n(x)}${desde ? `, a ${n(desde)} m del frente` : ""}`).join("; ") || "ninguna";
+  if (avances(anterior) !== avances(actual)) cambios.push(`Pasarelas: ${avances(anterior)} → ${avances(actual)}.`);
   if ((anterior.publico ?? 0) !== (actual.publico ?? 0)) cambios.push(`Zona de público: ${n(anterior.publico ?? 0)} m → ${n(actual.publico ?? 0)} m.`);
   const nombresForma = { frontal: "frontal", lateral: "lateral", alrededor: "alrededor", esquina: "de frente y a la", tresLados: "por tres lados", dosCostados: "a ambos costados" };
   const forma = (p: Plano) => nombresForma[formaDePublico(p)] + (formasConLado.includes(formaDePublico(p)) ? ` ${p.ladoPublico === "izquierda" ? "izquierda" : "derecha"}` : "");

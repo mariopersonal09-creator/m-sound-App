@@ -1,3 +1,4 @@
+import { bordeTarima, honduraEnTarima, tarimaSimple } from "./stage-plot-tarima.ts";
 import { movimiento } from "./stage-plot-dinamica.ts";
 // Banco de pruebas 3D: análisis geométrico del montaje, sin DOM.
 // Detecta cruces entre piezas (GJK sobre la envolvente convexa de cada pieza), piezas bajo el piso
@@ -259,11 +260,14 @@ export function analizarPlano(plano: Plano, musicos = plano.mostrarMusicos ?? tr
       if (total.min[2] < piso - 0.005) informe.avisos.push({ elemento: e.id, nombre, texto: `atraviesa el piso ${Math.round((piso - total.min[2]) * 1000)} mm`, lugar: [e.x, e.y, piso] });
       // Con zonas alrededor, lo que está entero fuera de la tarima o cuelga por encima de las cabezas se compara con los bordes del plano.
       const conZonas = tieneZonas(plano);
-      const entra = Math.min(total.max[0], plano.ancho - total.min[0], total.max[1], plano.fondo - total.min[1]);
+      // Con forma propia o pasarelas se mide cada punto contra el contorno; si no, basta la caja.
+      const borde2 = tarimaSimple(plano) ? undefined : bordeTarima(plano);
+      const honduras = borde2 && piezas.flatMap(p => p.puntos).map(([x, y]) => honduraEnTarima(plano, borde2, x, y));
+      const entra = honduras ? honduras.reduce((a, b) => Math.max(a, b), -Infinity) : Math.min(total.max[0], plano.ancho - total.min[0], total.max[1], plano.fondo - total.min[1]);
       const alrededor = conZonas && entra <= 1e-6;
       const ampliado = alrededor || (conZonas && (Math.max(e.z, total.min[2]) >= ALTURA_COLGADO || plano.alturaEscenario === 0));
       const { x0, x1, y0, y1 } = ampliado ? limitesPlano(plano) : { x0: 0, x1: plano.ancho, y0: 0, y1: plano.fondo };
-      const fuera = Math.max(x0 - total.min[0], y0 - total.min[1], total.max[0] - x1, total.max[1] - y1);
+      const fuera = honduras && !ampliado ? -honduras.reduce((a, b) => Math.min(a, b), Infinity) : Math.max(x0 - total.min[0], y0 - total.min[1], total.max[0] - x1, total.max[1] - y1);
       const borde = !ampliado ? "tarima" : plano.publico && total.max[1] <= 1e-6 ? "zona de público" : "zona que rodea la tarima";
       if (!ampliado && piso < 0 && total.min[2] < -0.01) {
         // Apoyado en el piso de afuera, pero con parte del cuerpo dentro del bloque de la tarima.

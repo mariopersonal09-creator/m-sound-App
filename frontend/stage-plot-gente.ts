@@ -249,8 +249,8 @@ export interface GenteEnEscena extends Gente { mallas: () => readonly Malla[] }
 let ultima: { clave: string; gente: GenteEnEscena } | undefined;
 /** Reparto y mallas de la gente. Se recalculan solo si cambian la zona o los equipos que hay en ella, no al girar la cámara. */
 export function genteDelPlano(plano: Plano): GenteEnEscena {
-  const { ancho, fondo, alturaEscenario, publico, formaPublico, ladoPublico, anchoPublico, tipoPublico, densidadPublico, pasilloPublico, ladoIzquierdo, ladoDerecho, atras, adelante } = plano;
-  const clave = JSON.stringify([ancho, fondo, alturaEscenario, publico, formaPublico, ladoPublico, anchoPublico, tipoPublico, densidadPublico, pasilloPublico, ladoIzquierdo, ladoDerecho, atras, adelante,
+  const { ancho, fondo, alturaEscenario, publico, formaPublico, ladoPublico, anchoPublico, tipoPublico, densidadPublico, pasilloPublico, ladoIzquierdo, ladoDerecho, atras, adelante, pasarelas } = plano;
+  const clave = JSON.stringify([pasarelas, ancho, fondo, alturaEscenario, publico, formaPublico, ladoPublico, anchoPublico, tipoPublico, densidadPublico, pasilloPublico, ladoIzquierdo, ladoDerecho, atras, adelante,
     plano.retardos?.escucha, estorbosDeGente(plano).map(e => [e.tipo, e.x, e.y, e.z, e.giro, e.ancho, e.fondo])]);
   if (ultima?.clave === clave) return ultima.gente;
   const reparto = repartirGente(plano);

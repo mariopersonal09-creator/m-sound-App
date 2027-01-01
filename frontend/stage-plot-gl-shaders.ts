@@ -222,7 +222,8 @@ void main() {
         pintura = mix(pintura, vec3(.72, .80, .88), .20 * max(k.x, k.y));
       }
       // Oscurecer hacia el fondo y las esquinas da profundidad a la caja escénica.
-      vec2 c = (p / u_rejilla.yz - vec2(.5, .42)) * vec2(1., 1.1);
+      // Una pasarela queda fuera de ese marco: toma el tono del borde.
+      vec2 c = clamp((p / u_rejilla.yz - vec2(.5, .42)) * vec2(1., 1.1), vec2(-.5, -.47), vec2(.5, .64));
       pintura *= 1.12 - .75 * dot(c, c);
     }
   }

@@ -1,3 +1,4 @@
+import { bordeTarima, poligonosTarima } from "./stage-plot-tarima.ts";
 import { luzPrincipal } from "./stage-plot-acabado-3d.ts";
 import type { Pieza } from "./stage-plot-equipo.ts";
 import { cruz, escalar, giroZ, producto, restar, sumar, unidad, type Camara, type Lente, type Pantalla, type Vector } from "./stage-plot-espacio.ts";
@@ -607,19 +608,19 @@ class Motor {
 export function construirEscenario(m: Pick<MontajeGl, "plano" | "cables" | "paneles" | "colores">): Malla {
   const c = new Constructor(), rgb = (h: string) => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
   if (m.plano) {
-    const { ancho: a, fondo: b, alturaEscenario: h } = m.plano;
+    const { alturaEscenario: h } = m.plano;
     const tablero = { rugosidad: .5, metal: 0, tipo: ACABADO.tablero }, tela = { rugosidad: .92, metal: 0, tipo: ACABADO.tela };
     const canto = { rugosidad: .55, metal: 1, tipo: ACABADO.metal };
-    c.plano([[0, 0, 0], [a, 0, 0], [a, b, 0], [0, b, 0]], rgb(m.colores.piso), tablero);
+    for (const poligono of poligonosTarima(m.plano)) c.plano(poligono.map(([x, y]): Vector => [x, y, 0]), rgb(m.colores.piso), tablero);
     if (h > 0) {
-      const esquinas: Vector[] = [[0, 0, 0], [a, 0, 0], [a, b, 0], [0, b, 0]], ribete = Math.min(h * .25, .05), paño = rgb(m.colores.losa).map(x => x * .62);
-      esquinas.forEach((p, lado) => {
-        const q = esquinas[(lado + 1) % 4], largo = Math.hypot(q[0] - p[0], q[1] - p[1]), u = unidad(restar(q, p)), n: Vector = [u[1], -u[0], 0];
+      const ribete = Math.min(h * .25, .05), paño = rgb(m.colores.losa).map(x => x * .62);
+      bordeTarima(m.plano).forEach(({ a: [ax, ay], b: [bx, by], frente }) => {
+        const p: Vector = [ax, ay, 0], q: Vector = [bx, by, 0], largo = Math.hypot(q[0] - p[0], q[1] - p[1]), u = unidad(restar(q, p)), n: Vector = [u[1], -u[0], 0];
         const en = (s: number, z: number, sale: number): Vector => [p[0] + u[0] * s + n[0] * sale, p[1] + u[1] * s + n[1] * sale, z];
         // Perfil de aluminio del borde y, al frente, la línea que marca el lado del público.
         c.plano([en(0, -ribete, .006), en(largo, -ribete, .006), en(largo, 0, .006), en(0, 0, .006)], [104, 110, 118], canto);
         c.plano([en(0, 0, .006), en(largo, 0, .006), en(largo, 0, 0), en(0, 0, 0)], [104, 110, 118], canto);
-        if (lado === 0) c.plano([en(0, -ribete * .72, .0075), en(largo, -ribete * .72, .0075), en(largo, -ribete * .28, .0075), en(0, -ribete * .28, .0075)],
+        if (frente) c.plano([en(0, -ribete * .72, .0075), en(largo, -ribete * .72, .0075), en(largo, -ribete * .28, .0075), en(0, -ribete * .28, .0075)],
           rgb(m.colores.frente).map(x => x * .72), { rugosidad: .4, metal: 0, tipo: ACABADO.luz });
         // Pliegues de unos 14 cm que se abren hacia abajo.
         const pliegues = Math.max(2, Math.min(260, Math.round(largo / .14))), pasos = pliegues * 8, filas = [-ribete, -ribete - (h - ribete) * .35, -h];

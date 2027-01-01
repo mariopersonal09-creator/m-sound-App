@@ -153,6 +153,7 @@ function redimensionarPiezas(plano: Plano, cambiar: () => void): number {
   const alturaPrevia = plano.alturaEscenario;
   const previos = plano.elementos.map(e => ({ e, dentro: enEscenario(plano, e.x, e.y), apoyado: Math.abs(zDeApoyo(plano, e) - e.z) < 1e-6 }));
   cambiar();
+  for (const pieza of plano.pasarelas ?? []) pieza.x = Math.min(pieza.x, plano.ancho);
   const { x0, x1, y0, y1 } = limitesPlano(plano);
   let movidos = 0;
   // Un pórtico pasa entero al borde, con el mismo desplazamiento para todas sus piezas.

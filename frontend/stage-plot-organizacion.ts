@@ -1,5 +1,5 @@
 import { escalar, giroZ, producto, restar, sumar, unidad, type Vector } from "./stage-plot-espacio.ts";
-import type { Plano } from "./stage-plot-modelo.ts";
+import { enEscenario, type Plano } from "./stage-plot-modelo.ts";
 import { indiceApoyo } from "./stage-plot-apoyos.ts";
 
 export type Accesorio={tipo:"velcro"|"pasacables"; centro:Vector; eje:Vector; ancho:number; marca?:string};
@@ -44,7 +44,7 @@ export function organizarPiso(plano:Plano,apoyos:Set<number>,rutas:Vector[][]=[]
   const margen=plano.cableado?.margenM??1;
   function libre(centro:Vector,radio:number){
     const [x,y,z]=centro;
-    if(Math.min(x,y,plano.ancho-x,plano.fondo-y)<radio ||
+    if(Math.min(x,y,plano.ancho-x,plano.fondo-y)<radio || (plano.forma && [[-1,0],[1,0],[0,-1],[0,1]].some(([i,j])=>!enEscenario(plano,x+i*radio,y+j*radio))) ||
       ocupados.some(o=>distancia(o.centro,centro)<o.radio+radio)) return false;
     let piso=.009;
     for(const e of tarimas){

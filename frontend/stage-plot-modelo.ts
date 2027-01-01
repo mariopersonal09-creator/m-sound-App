@@ -5,6 +5,7 @@ import { leerHoja, type AjustesHoja } from "./stage-plot-hoja.ts";
 import { MAX_VATIOS, type AjustesEnergia } from "./stage-plot-energia.ts";
 import { MAX_MARGEN_CABLE, MAX_PUERTO, soltarPatchSinCaja, type AjustesCableado, type AsignacionPatch } from "./stage-plot-cableado.ts";
 import { MAX_COTAS, MIN_COTA, cotasEnArea, longitudCota, type CotaPlanta } from "./stage-plot-cotas.ts";
+import { enTarima, formasPasarela, formasTarima, MAX_PASARELA, MAX_PASARELAS, MIN_PASARELA, recortarCuerpo, rectangulosPasarelas, type FormaTarima, type Pasarela, type Punto2, type Tarima } from "./stage-plot-tarima.ts";
 import { aplicarPantalla, leerPantalla, type PantallaLed } from "./stage-plot-modulos.ts";
 import { ALTURA_COLGADO_INICIAL, aplicarArreglo, arregloInicial, esRolPA, leerArreglo, rolesDe, type ArregloLineal, type RolPA } from "./stage-plot-line-array.ts";
 
@@ -527,6 +528,10 @@ export function recortarPlano(plano: Plano): Plano {
     publico: undefined, formaPublico: undefined, ladoPublico: undefined, anchoPublico: undefined,
     tipoPublico: undefined, densidadPublico: undefined, pasilloPublico: undefined, preferencial: undefined,
     ladoIzquierdo: undefined, ladoDerecho: undefined, atras: undefined, adelante: undefined,
+    pasarelas: undefined,
+    // Si el área es la tarima completa, conserva su forma; si es una parte, queda el trozo que cae dentro.
+    ...(plano.forma && !(area.x <= margen && area.y <= margen && area.ancho >= plano.ancho - margen && area.fondo >= plano.fondo - margen)
+      ? { forma: undefined, contornoTarima: recortarCuerpo(plano, area) } : {}),
     ancho: area.ancho,
     fondo: area.fondo,
     ...(plano.cotas ? { cotas: cotasEnArea(plano.cotas, area) } : {}),
@@ -563,6 +568,12 @@ export interface Plano {
   ancho: number;
   fondo: number;
   alturaEscenario: number;
+  /** Forma del cuerpo de la tarima, inscrita en su ancho y su fondo. Sin este campo es rectangular. */
+  forma?: Exclude<FormaTarima, "rectangular">;
+  /** Avances, pasarelas y plataformas que salen hacia el público, a la altura de la tarima. */
+  pasarelas?: Pasarela[];
+  /** Cuerpo recortado por el área de impresión. Solo lo pone `recortarPlano`; no se guarda. */
+  contornoTarima?: Punto2[];
   /**
    * Hasta dónde llega el público, en metros desde el borde de la tarima. Sin este campo no hay zona de público.
    * En la forma frontal queda delante (Y negativa); en la lateral, a un costado; alrededor, por los cuatro lados.
@@ -644,7 +655,7 @@ export const MIN_DENSIDAD = 0.1, MAX_DENSIDAD = 6, MAX_PASILLO = 20;
 export const formaDePublico = (plano: Pick<Plano, "formaPublico">): FormaPublico => plano.formaPublico ?? "frontal";
 
 export type Zonas = Pick<Plano, "publico" | "formaPublico" | "ladoPublico" | "anchoPublico" | "tipoPublico" | "densidadPublico" | "pasilloPublico" | "preferencial" | "ladoIzquierdo" | "ladoDerecho" | "atras" | "adelante">;
-type Contorno = Zonas & Pick<Plano, "ancho" | "fondo">;
+type Contorno = Zonas & Tarima;
 /** Rectángulo en los ejes del plano: X de izquierda a derecha, Y desde el frente (negativa hacia el público) hacia el fondo. */
 export type Rectangulo = { x0: number; x1: number; y0: number; y1: number };
 
@@ -729,11 +740,12 @@ export function bloquesPreferenciales(plano: Contorno): Rectangulo[] {
 export const densidadDePublico = (plano: Zonas) => plano.tipoPublico ? plano.densidadPublico ?? densidades[plano.tipoPublico] : 0;
 
 type ConPistas = Contorno & Partial<Pick<Plano, "elementos">>;
-/** Donde va la gente, sin las pistas de baile. Una pista girada aparta el rectángulo que la contiene. */
+/** Donde va la gente, sin las pistas de baile ni las pasarelas. Una pista girada aparta el rectángulo que la contiene. */
 export function bloquesSinPista(plano: ConPistas): Rectangulo[] {
   let bloques = bloquesDeGente(plano);
-  for (const { tipo, x, y, giro, ancho, fondo } of plano.elementos ?? []) {
-    if (tipo !== "pistaBaile") continue;
+  const ocupan = [...(plano.elementos ?? []).filter(e => e.tipo === "pistaBaile"),
+    ...rectangulosPasarelas(plano).map(r => ({ x: (r.x0 + r.x1) / 2, y: (r.y0 + r.y1) / 2, giro: 0, ancho: r.x1 - r.x0, fondo: r.y1 - r.y0 }))];
+  for (const { x, y, giro, ancho, fondo } of ocupan) {
     const a = giro * Math.PI / 180, c = Math.abs(Math.cos(a)), s = Math.abs(Math.sin(a)), w = (c * ancho + s * fondo) / 2, h = (s * ancho + c * fondo) / 2;
     bloques = bloques.flatMap(r => {
       const x0 = Math.max(r.x0, x - w), x1 = Math.min(r.x1, x + w), y0 = Math.max(r.y0, y - h), y1 = Math.min(r.y1, y + h);
@@ -764,7 +776,7 @@ export function espacioQueTapaPublico(plano: Contorno): number {
 
 /** Extremos del plano: la tarima más las zonas que la rodean. Sin zonas coinciden con la tarima. */
 export function limitesPlano(plano: Contorno): Rectangulo {
-  return envolvente([rectanguloAlrededor(plano), ...rectangulosPublico(plano)]);
+  return envolvente([rectanguloAlrededor(plano), ...rectangulosPasarelas(plano), ...rectangulosPublico(plano)]);
 }
 
 /** Metros que el plano se extiende delante de la tarima. */
@@ -783,10 +795,12 @@ export const esVallaDelFrente = (e: Pick<Elemento, "tipo" | "y">) => (e.tipo ===
  */
 export function limitesEncuadre(plano: Contorno & Partial<Pick<Plano, "elementos">>, conEquipos = false): Rectangulo {
   const base = rectanguloAlrededor(plano), franja = franjaPublico(base);
+  // Delante de una pasarela hace falta más sitio: ahí van el rótulo del frente y el del público.
+  const avance = Math.min(0, ...rectangulosPasarelas(plano).map(r => r.y0)), delante = avance < 0 ? Math.min(base.y0 - franja, avance - Math.max(3, franja)) : base.y0 - franja;
   // Basta la franja del bloque principal (el de delante en el anillo): las demás repetirían lo mismo y achicarían la tarima.
   // Con público a dos costados se ven los dos: con uno solo parecería lateral.
   const recortes = rectangulosPublico(plano).slice(0, formaDePublico(plano) === "dosCostados" ? 2 : 1).map(r => rectangulo(Math.max(r.x0, base.x0 - franja), Math.min(r.x1, base.x1 + franja),
-    Math.max(r.y0, base.y0 - franja), Math.min(r.y1, base.y1 + franja))).filter(tieneArea);
+    Math.max(r.y0, delante), Math.min(r.y1, base.y1 + franja))).filter(tieneArea);
   const limites = limitesPlano(plano);
   const equipos = (plano.elementos ?? []).filter(e => conEquipos || esVallaDelFrente(e)).map(e => {
     // La huella girada, no el lado mayor: una valla de 16 m no ocupa 16 m de fondo.
@@ -794,7 +808,7 @@ export function limitesEncuadre(plano: Contorno & Partial<Pick<Plano, "elementos
     const dx = (e.ancho * c + e.fondo * s) / 2, dy = (e.ancho * s + e.fondo * c) / 2;
     return rectangulo(Math.max(limites.x0, e.x - dx), Math.min(limites.x1, e.x + dx), Math.max(limites.y0, e.y - dy), Math.min(limites.y1, e.y + dy));
   });
-  return envolvente([base, ...recortes, ...equipos]);
+  return envolvente([base, ...rectangulosPasarelas(plano), ...recortes, ...equipos]);
 }
 
 export function cabeEnPlano(plano: Contorno, x: number, y: number): boolean {
@@ -802,7 +816,9 @@ export function cabeEnPlano(plano: Contorno, x: number, y: number): boolean {
   return x >= x0 && x <= x1 && y >= y0 && y <= y1;
 }
 
-export const tieneZonas = ({ publico, ladoIzquierdo, ladoDerecho, atras, adelante }: Zonas) => Boolean(publico || ladoIzquierdo || ladoDerecho || atras || adelante);
+/** El plano tiene sitio fuera de la tarima: zonas, el hueco que deja una forma no rectangular o los lados de una pasarela. */
+export const tieneZonas = ({ publico, ladoIzquierdo, ladoDerecho, atras, adelante, forma, pasarelas }: Zonas & Pick<Plano, "forma" | "pasarelas">) =>
+  Boolean(publico || ladoIzquierdo || ladoDerecho || atras || adelante || forma || pasarelas?.length);
 
 /** Dice si el punto cae en la zona de público (no en la tarima ni en el espacio que la rodea). */
 export const enPublico = (plano: Contorno, x: number, y: number) => rectangulosPublico(plano).some(r => x >= r.x0 && x <= r.x1 && y >= r.y0 && y <= r.y1);
@@ -816,12 +832,10 @@ export function sinLoQueTapaDeFrente<P extends { elementos: Elemento[] }>(plano:
 }
 
 /** Un punto del borde cuenta como parte de la tarima. */
-export function enEscenario({ ancho, fondo }: Pick<Plano, "ancho" | "fondo">, x: number, y: number): boolean {
-  return x >= 0 && x <= ancho && y >= 0 && y <= fondo;
-}
+export const enEscenario = (plano: Tarima, x: number, y: number): boolean => enTarima(plano, x, y);
 
 /** Z del piso en ese punto: 0 sobre la tarima; alrededor, el piso del recinto, que queda por debajo. */
-export function pisoEn(plano: Pick<Plano, "ancho" | "fondo" | "alturaEscenario">, x: number, y: number): number {
+export function pisoEn(plano: Tarima & Pick<Plano, "alturaEscenario">, x: number, y: number): number {
   return enEscenario(plano, x, y) ? 0 : 0 - plano.alturaEscenario;
 }
 export const MAX_FOTO = 22000;
@@ -1189,7 +1203,17 @@ export function leerPlano(contenido: string): Plano {
     ...(publico && anchoPublico ? { anchoPublico } : {}), ...(publico && tipoPublico ? { tipoPublico } : {}), ...(publico && densidadPublico ? { densidadPublico } : {}),
     ...(publico && pasilloPublico ? { pasilloPublico } : {}), ...(publico && preferencial ? { preferencial } : {}), ...(ladoIzquierdo ? { ladoIzquierdo } : {}), ...(ladoDerecho ? { ladoDerecho } : {}),
     ...(atras ? { atras } : {}), ...(adelante ? { adelante } : {}) };
-  const { x0, x1, y0, y1 } = limitesPlano({ ancho, fondo, ...zonas });
+  const formaTarima = base.forma === undefined ? "rectangular" : formasTarima.find(f => f === base.forma);
+  if (!formaTarima) throw new Error("La forma de la tarima no es válida en esta edición de M-Sound.");
+  const pasarelas = base.pasarelas === undefined ? [] : lista(base.pasarelas, "Las pasarelas", MAX_PASARELAS).map((dato, indice): Pasarela => {
+    const campo = `Pasarela ${indice + 1}`, item = registro(dato, campo), clase = formasPasarela.find(f => f === item.forma);
+    if (!clase) throw new Error(`${campo}: forma desconocida.`);
+    const desde = item.desde === undefined ? 0 : numero(item.desde, `${campo}: la separación del frente`, 0, MAX_PASARELA);
+    return { forma: clase, x: Math.min(ancho, numero(item.x, `${campo}: X`, 0, 100)), ancho: numero(item.ancho, `${campo}: el ancho`, MIN_PASARELA, MAX_PASARELA),
+      largo: numero(item.largo, `${campo}: el largo`, MIN_PASARELA, MAX_PASARELA), ...(desde ? { desde } : {}) };
+  });
+  const tarima: Tarima = { ancho, fondo, ...(formaTarima === "rectangular" ? {} : { forma: formaTarima }), ...(pasarelas.length ? { pasarelas } : {}) };
+  const { x0, x1, y0, y1 } = limitesPlano({ ...tarima, ...zonas });
   const ids = new Set<string>();
   const elementos = lista(base.elementos, "Los elementos", MAX_ELEMENTOS).map((dato, indice): Elemento => {
     const campo = `Elemento ${indice + 1}`;
@@ -1223,7 +1247,7 @@ export function leerPlano(contenido: string): Plano {
       throw new Error(`${campo}: modelo comercial incompatible con el tipo de equipo.`);
     const x = numero(item.x, `${campo}: X`, x0, x1), y = numero(item.y, `${campo}: Y`, y0, y1);
     const medidas = anterior ? medidasIniciales(tipo) : {
-      z: numero(item.z, `${campo}: Z`, pisoEn({ ancho, fondo, alturaEscenario }, x, y), MAX_Z),
+      z: numero(item.z, `${campo}: Z`, pisoEn({ ...tarima, alturaEscenario }, x, y), MAX_Z),
       giro: numero(item.giro, `${campo}: el giro`, -360, 360),
       ancho: numero(item.ancho, `${campo}: el ancho`, 0.03, 100),
       fondo: numero(item.fondo, `${campo}: el fondo`, 0.03, 100),
@@ -1387,7 +1411,7 @@ export function leerPlano(contenido: string): Plano {
     ...(base.hoja === undefined ? {} : { hoja: leerHoja(base.hoja) }),
     ...(base.camaras === undefined ? {} : { camaras: leerCamaras(base.camaras) }),
     alturaEscenario,
-    ancho, fondo, ...zonas, rejilla: base.rejilla, notas: texto(base.notas, "Las notas", 2500), elementos: conPatchVigente,
+    ...tarima, ...zonas, rejilla: base.rejilla, notas: texto(base.notas, "Las notas", 2500), elementos: conPatchVigente,
     ...(riderPropio ? { riderPropio } : esRiderBackline(base.rider) ? { rider: base.rider } : {}),
     ...(canalesVacios.length ? { canalesVacios } : {}),
     ...(capas === undefined ? {} : { capas: [...new Set(capas)] }),

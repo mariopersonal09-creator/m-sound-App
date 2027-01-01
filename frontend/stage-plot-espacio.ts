@@ -1,3 +1,4 @@
+import { cuerpoTarima, rectangulosPasarelas, tarimaSimple } from "./stage-plot-tarima.ts";
 import { alturaMontada, limitesEncuadre, tieneZonas, type Plano } from "./stage-plot-modelo.ts";
 
 export type Vector = [number, number, number];
@@ -49,6 +50,16 @@ export function giroZ(punto: Vector, grados: number): Vector {
  */
 export function detrasDeTarima(plano: Plano, camara: Pick<Camara, "posicion" | "haciaCamara">, min: readonly number[], max: readonly number[]): boolean {
   const { posicion, haciaCamara } = camara;
+  if (!tarimaSimple(plano)) {
+    // Manda el cuerpo: lo que está al lado de una pasarela queda delante de él.
+    const cuerpo = cuerpoTarima(plano), esquinas = [[min[0], min[1]], [max[0], min[1]], [max[0], max[1]], [min[0], max[1]]];
+    const separan = cuerpo.flatMap((a, i) => {
+      const b = cuerpo[(i + 1) % cuerpo.length], lejos = (x: number, y: number) => (x - a[0]) * (b[1] - a[1]) - (y - a[1]) * (b[0] - a[0]);
+      if (esquinas.some(([x, y]) => lejos(x, y) < -1e-6)) return [];
+      return [posicion ? lejos(posicion[0], posicion[1]) : haciaCamara ? haciaCamara[0] * (b[1] - a[1]) - haciaCamara[1] * (b[0] - a[0]) : 1];
+    });
+    return separan.length > 0 && separan.every(d => d <= 0);
+  }
   const planos: [boolean, 0 | 1, number, -1 | 1][] = [
     [max[0] <= 1e-6, 0, 0, -1], [min[0] >= plano.ancho - 1e-6, 0, plano.ancho, 1],
     [max[1] <= 1e-6, 1, 0, -1], [min[1] >= plano.fondo - 1e-6, 1, plano.fondo, 1],
@@ -65,6 +76,7 @@ export function detrasDeTarima(plano: Plano, camara: Pick<Camara, "posicion" | "
 export function extremosEscena(plano: Plano, volumenes: Vector[] = [], conZonas = true) {
   const extremos: Vector[] = [];
   for (const x of [0, plano.ancho]) for (const y of [0, plano.fondo]) for (const z of [-plano.alturaEscenario, 0]) extremos.push([x, y, z]);
+  for (const r of rectangulosPasarelas(plano)) for (const x of [r.x0, r.x1]) for (const y of [r.y0, r.y1]) for (const z of [-plano.alturaEscenario, 0]) extremos.push([x, y, z]);
   const cuadro = limitesEncuadre(plano);
   if (conZonas && tieneZonas(plano)) for (const x of [cuadro.x0, cuadro.x1]) for (const y of [cuadro.y0, cuadro.y1]) extremos.push([x, y, -plano.alturaEscenario]);
   const escucha = plano.retardos?.escucha;

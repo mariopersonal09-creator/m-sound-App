@@ -1,4 +1,5 @@
-import type { Camara, Vector } from "./stage-plot-espacio.ts";
+import type { Camara } from "./stage-plot-espacio.ts";
+import type { Lado } from "./stage-plot-tarima.ts";
 
 let textura:HTMLCanvasElement|undefined;
 function goma(){
@@ -30,11 +31,11 @@ function goma(){
 
 /** La textura recorre el tablero por paños. Mantener las juntas dentro
  * de la superficie y omitirlas cuando está activa la cuadrícula de medidas. */
-export function acabadoTablero(ctx:CanvasRenderingContext2D,camara:Camara,ancho:number,fondo:number,guias:boolean){
-  if(typeof document==="undefined" || ancho*fondo>520) return;
+export function acabadoTablero(ctx:CanvasRenderingContext2D,camara:Camara,ancho:number,fondo:number,guias:boolean,x0=0,y0=0){
+  if(typeof document==="undefined" || (ancho-x0)*(fondo-y0)>520) return;
   const fuente=goma();
   if(!fuente) return;
-  for(let y=0;y<fondo;y++) for(let x=0;x<ancho;x+=2){
+  for(let y=Math.floor(y0);y<fondo;y++) for(let x=Math.floor(x0/2)*2;x<ancho;x+=2){
     const a=camara.proyectar([x,y,0]),b=camara.proyectar([x+2,y,0]),
       c=camara.proyectar([x+2,y+1,0]),d=camara.proyectar([x,y+1,0]);
     if(!a || !b || !c || !d) continue;
@@ -58,13 +59,12 @@ export function acabadoTablero(ctx:CanvasRenderingContext2D,camara:Camara,ancho:
 }
 
 /** Acabado visual de las caras existentes de la losa, sin cambiar su volumen. */
-export function vestirTarima(ctx: CanvasRenderingContext2D, camara: Camara, esquinas: Vector[], alto: number) {
+export function vestirTarima(ctx: CanvasRenderingContext2D, camara: Camara, lados: readonly Lado[], alto: number) {
   if (alto <= 0) return;
-  for (const [i,a] of esquinas.entries()) {
-    const b = esquinas[(i+1)%4];
+  for (const {a,b,frente} of lados) {
     const dx = b[0]-a[0], dy = b[1]-a[1];
     const largo = Math.hypot(dx,dy);
-    if (!largo || !camara.visible([dy/largo,-dx/largo,0],a)) continue;
+    if (!largo || !camara.visible([dy/largo,-dx/largo,0],[a[0],a[1],0])) continue;
     const punto = (t: number, z: number) => camara.proyectar([a[0]+t*dx,a[1]+t*dy,z]);
     const izq = punto(0,0), der = punto(1,0), pie = punto(0,-alto), fin = punto(1,-alto);
     if (!izq || !der || !pie || !fin) continue;
@@ -76,7 +76,7 @@ export function vestirTarima(ctx: CanvasRenderingContext2D, camara: Camara, esqu
     for (const p of [der,fin,pie]) ctx.lineTo(p[0],p[1]);
     ctx.closePath();
     ctx.clip();
-    ctx.fillStyle = i === 0 ? "#1d2330" : "#151b26";
+    ctx.fillStyle = frente ? "#1d2330" : "#151b26";
     ctx.fill();
     // Pliegues en coordenadas de la tarima. Al alejarse se agrupan para evitar moiré.
     const n = Math.min(240, Math.round(largo/.155), Math.floor(anchoPx/5));
@@ -96,7 +96,7 @@ export function vestirTarima(ctx: CanvasRenderingContext2D, camara: Camara, esqu
       tela.addColorStop(.62,"#637c9c12");
       tela.addColorStop(.84,"#13192630");
       tela.addColorStop(1,"#080d17a8");
-      ctx.globalAlpha = (.67+.22*Math.sin(j*2.46))*(i===0 ? 1 : .74);
+      ctx.globalAlpha = (.67+.22*Math.sin(j*2.46))*(frente ? 1 : .74);
       ctx.fillStyle = tela;
       ctx.beginPath();
       ctx.moveTo(p[0],p[1]);
@@ -110,7 +110,7 @@ export function vestirTarima(ctx: CanvasRenderingContext2D, camara: Camara, esqu
     ctx.moveTo(izq[0],izq[1]);
     for (const v of [der,q,p]) ctx.lineTo(v[0],v[1]);
     ctx.closePath();
-    ctx.fillStyle = i === 0 ? "#374355" : "#283445";
+    ctx.fillStyle = frente ? "#374355" : "#283445";
     ctx.fill();
     ctx.strokeStyle = "#0b101a";
     ctx.lineWidth = 1;

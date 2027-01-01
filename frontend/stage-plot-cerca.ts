@@ -5,7 +5,8 @@ import { ubicarRotulo, type CajaRotulo } from "./stage-plot-acabado-3d.ts";
 import { cajaDeElementos } from "./stage-plot-camaras.ts";
 import type { Caja3d, ModoCamara } from "./stage-plot-espacio.ts";
 import { doc, idiomaActual, traducirNombre } from "./stage-plot-idioma.ts";
-import { conNumerosDelDocumento, conUnidad, rotuloFrente } from "./stage-plot-lienzo.ts";
+import { conNumerosDelDocumento, conUnidad, rotuloFrente, trazarTarima } from "./stage-plot-lienzo.ts";
+import { bordeTarima, rectangulosPasarelas } from "./stage-plot-tarima.ts";
 import { sinLoQueTapaDeFrente, alturaMontada, enEscenario, esPrincipal, musicoVisible, planoVisible, sePisa, tieneMusico, tipos, type Elemento, type Plano } from "./stage-plot-modelo.ts";
 import { dibujarSimbolo, esEstructura, tamanoDeSimbolo } from "./stage-plot-planta.ts";
 import { colorDePlano } from "./stage-plot-simbolos.ts";
@@ -151,9 +152,10 @@ const ALREDEDOR = 6;
 function cajaDelMontaje(plano: Plano): Caja3d {
   const cerca = plano.elementos.filter(e => e.x > -ALREDEDOR && e.x < plano.ancho + ALREDEDOR && e.y > -ALREDEDOR && e.y < plano.fondo + ALREDEDOR && e.tipo !== "pistaBaile");
   const caja = cajaDeElementos(cerca, plano.mostrarMusicos ?? true);
+  const piezas = rectangulosPasarelas(plano);
   return {
-    min: [Math.min(0, caja?.min[0] ?? 0), Math.min(0, caja?.min[1] ?? 0), Math.min(-plano.alturaEscenario, caja?.min[2] ?? 0)],
-    max: [Math.max(plano.ancho, caja?.max[0] ?? 0), Math.max(plano.fondo, caja?.max[1] ?? 0), Math.max(0, caja?.max[2] ?? 0)],
+    min: [Math.min(0, caja?.min[0] ?? 0, ...piezas.map(r => r.x0)), Math.min(0, caja?.min[1] ?? 0, ...piezas.map(r => r.y0)), Math.min(-plano.alturaEscenario, caja?.min[2] ?? 0)],
+    max: [Math.max(plano.ancho, caja?.max[0] ?? 0, ...piezas.map(r => r.x1)), Math.max(plano.fondo, caja?.max[1] ?? 0), Math.max(0, caja?.max[2] ?? 0)],
   };
 }
 
@@ -167,15 +169,23 @@ function plantaConNombres(plano: Plano, ancho: number, alto: number) {
   const escala = Math.min(w / (max[0] - min[0]), h / (max[1] - min[1]));
   const px = (x: number) => izq + w / 2 + (x - (min[0] + max[0]) / 2) * escala, py = (y: number) => 26 + h / 2 - (y - (min[1] + max[1]) / 2) * escala;
   ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, ancho, alto);
-  ctx.fillStyle = "#f1f5f9"; ctx.fillRect(px(0), py(plano.fondo), plano.ancho * escala, plano.fondo * escala);
+  ctx.fillStyle = "#f1f5f9"; ctx.beginPath(); trazarTarima(ctx, plano, px, py); ctx.fill();
   dibujarRecinto(ctx, plano, px, py, escala);
   ctx.strokeStyle = "#d5dee7"; ctx.lineWidth = 1;
   const linea = (x0: number, y0: number, x1: number, y1: number) => { ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke(); };
-  for (let n = 1; n < plano.fondo; n++) linea(px(0), py(n), px(plano.ancho), py(n));
-  for (let n = Math.ceil(-plano.ancho / 2); n < plano.ancho / 2; n++) linea(px(plano.ancho / 2 + n), py(0), px(plano.ancho / 2 + n), py(plano.fondo));
+  const piezas = rectangulosPasarelas(plano), x0 = Math.min(0, ...piezas.map(r => r.x0)), x1 = Math.max(plano.ancho, ...piezas.map(r => r.x1)), y0 = Math.min(0, ...piezas.map(r => r.y0));
+  ctx.save();
+  ctx.beginPath(); trazarTarima(ctx, plano, px, py); ctx.clip();
+  for (let n = Math.ceil(y0) + 1; n < plano.fondo; n++) linea(px(x0), py(n), px(x1), py(n));
+  for (let n = Math.ceil(x0 - plano.ancho / 2); n < x1 - plano.ancho / 2; n++) linea(px(plano.ancho / 2 + n), py(y0), px(plano.ancho / 2 + n), py(plano.fondo));
+  ctx.restore();
   ctx.strokeStyle = TINTA; ctx.lineWidth = 1.5;
-  ctx.strokeRect(px(0), py(plano.fondo), plano.ancho * escala, plano.fondo * escala);
-  ctx.lineWidth = 4; linea(px(0), py(0), px(plano.ancho), py(0));
+  ctx.lineCap = "round";
+  for (const frontal of [false, true]) {
+    if (frontal) ctx.lineWidth = 4;
+    for (const { a, b, frente } of bordeTarima(plano)) if (frente === frontal) linea(px(a[0]), py(a[1]), px(b[0]), py(b[1]));
+  }
+  ctx.lineCap = "butt";
 
   const capa = (e: Elemento) => e.tipo === "tarima" || sePisa(e.tipo) ? 0 : esEstructura(e.tipo) ? 1 : 2;
   const dibujados = plano.elementos.filter(e => e.x >= min[0] && e.x <= max[0] && e.y >= min[1] && e.y <= max[1] && e.tipo !== "pistaBaile")
@@ -247,6 +257,10 @@ function plantaConNombres(plano: Plano, ancho: number, alto: number) {
   for (const y of [py(0), py(plano.fondo)]) linea(fondo - 5, y, fondo + 5, y);
   ctx.fillText(`${conUnidad(plano.ancho)} ${t("de ancho", "wide")}`, px(plano.ancho / 2), base + 16);
   ctx.save(); ctx.translate(fondo - 9, py(plano.fondo / 2)); ctx.rotate(-Math.PI / 2); ctx.fillText(`${conUnidad(plano.fondo)} ${t("de fondo", "deep")}`, 0, 0); ctx.restore();
+  if (y0 < 0) {
+    linea(fondo, py(0), fondo, py(y0)); linea(fondo - 5, py(y0), fondo + 5, py(y0));
+    ctx.save(); ctx.translate(fondo - 9, py(y0 / 2)); ctx.rotate(-Math.PI / 2); ctx.fillText(`${conUnidad(-y0)} ${t("de avance", "thrust")}`, 0, 0); ctx.restore();
+  }
   ctx.font = `700 14px ${LETRA}`; ctx.fillText(rotuloFrente(plano, true), px(plano.ancho / 2), alto - 6);
   ctx.fillText(t("FONDO", "UPSTAGE"), px(plano.ancho / 2), 16);
   return lienzo;

@@ -3,6 +3,7 @@ import { altoColgado } from "./stage-plot-colgado.ts";
 import { doc, etiquetaDocumento, idiomaActual, traducirNombre } from "./stage-plot-idioma.ts";
 import { conUnidad } from "./stage-plot-lienzo.ts";
 import { tipos, type Elemento, type Plano } from "./stage-plot-modelo.ts";
+import { rectangulosPasarelas } from "./stage-plot-tarima.ts";
 import { colorDePlano } from "./stage-plot-simbolos.ts";
 
 export type LadoElevacion = "frente" | "lateral";
@@ -53,14 +54,26 @@ export function parejaDePA(plano: Plano): [Elemento, Elemento] | undefined {
   return undefined;
 }
 
+/** Cada bloque de la tarima en esa vista: el cuerpo y sus piezas del frente. */
+const bloquesTarima = (plano: Plano, lado: LadoElevacion): [number, number][] => [[0, lado === "frente" ? plano.ancho : plano.fondo],
+  ...rectangulosPasarelas(plano).map((r): [number, number] => lado === "frente" ? [r.x0, r.x1] : [r.y0, r.y1])];
+function alcanceTarima(plano: Plano, lado: LadoElevacion): [number, number] {
+  const bloques = bloquesTarima(plano, lado);
+  return [Math.min(...bloques.map(b => b[0])), Math.max(...bloques.map(b => b[1]))];
+}
+
 function tramosDe(plano: Plano, lado: LadoElevacion): Tramo[] {
   const fin = lado === "frente" ? plano.ancho : plano.fondo;
   const tramos: Tramo[] = [{ desde: 0, hasta: fin, texto: doc("tarima") }];
   const pa = lado === "frente" ? parejaDePA(plano) : undefined;
+  // Lo que la tarima avanza hacia el público, o lo que una pieza se abre más que ella.
+  const [inicio, final] = alcanceTarima(plano, lado);
+  if (lado === "lateral" && inicio < 0) tramos.push({ desde: inicio, hasta: 0, texto: t("Hacia el público", "Towards the audience") });
+  else if (inicio < 0 || final > fin) tramos.push({ desde: inicio, hasta: final, texto: t("Tarima con avances", "Stage with thrust") });
   if (pa) tramos.push({ desde: pa[0].x, hasta: pa[1].x, texto: t("PA, entre centros", "PA, centre to centre") });
   const extremos = plano.elementos.map(e => extension(e, lado));
-  const desde = Math.min(0, ...extremos.map(e => e[0])), hasta = Math.max(fin, ...extremos.map(e => e[1]));
-  if (desde < -0.01 || hasta > fin + 0.01) tramos.push({ desde, hasta, texto: t("Montaje completo", "Whole setup") });
+  const desde = Math.min(inicio, ...extremos.map(e => e[0])), hasta = Math.max(final, ...extremos.map(e => e[1]));
+  if (desde < inicio - 0.01 || hasta > final + 0.01) tramos.push({ desde, hasta, texto: t("Montaje completo", "Whole setup") });
   return tramos;
 }
 
@@ -68,7 +81,7 @@ const escalas = [10, 20, 25, 50, 75, 100, 125, 150, 200, 250, 300, 400, 500];
 const MARGEN_NIVELES = 66, ALTO_TITULO = 9, ALTO_COTA = 6.5, ALTO_CABECERA = 13;
 
 function limites(plano: Plano, lado: LadoElevacion) {
-  const extremos = [[0, lado === "frente" ? plano.ancho : plano.fondo], ...plano.elementos.map(e => extension(e, lado))];
+  const extremos = [alcanceTarima(plano, lado), ...plano.elementos.map(e => extension(e, lado))];
   return { desde: Math.min(...extremos.map(e => e[0])) - 0.15, hasta: Math.max(...extremos.map(e => e[1])) + 0.15,
     alto: Math.max(1, plano.alturaEscenario, ...plano.elementos.map(e => sobreElPiso(plano, e.z + altoColgado(e)))) + 0.1 };
 }
@@ -120,7 +133,7 @@ export function laminaElevaciones(plano: Plano, ancho: number, alto: number, tit
   escribir(datos, 0, 9, 3, TENUE, false, "left", ancho);
   let arriba = ALTO_CABECERA;
   for (const lado of ["frente", "lateral"] as const) {
-    const l = limites(plano, lado), fin = lado === "frente" ? plano.ancho : plano.fondo;
+    const l = limites(plano, lado);
     const anchoDibujo = (l.hasta - l.desde) * mm, izquierda = Math.max(0, (ancho - MARGEN_NIVELES - anchoDibujo) / 2);
     const piso = arriba + ALTO_TITULO + l.alto * mm;
     const X = (v: number) => izquierda + (v - l.desde) * mm, Y = (altura: number) => piso - altura * mm;
@@ -139,8 +152,11 @@ export function laminaElevaciones(plano: Plano, ancho: number, alto: number, tit
     };
     for (const e of orden) if (lejos(e) > limite) pintar(e);
     if (plano.alturaEscenario > 0) {
-      ctx.fillStyle = "#e4eaed"; ctx.fillRect(X(0), Y(plano.alturaEscenario), fin * mm, plano.alturaEscenario * mm);
-      ctx.strokeStyle = TINTA; ctx.lineWidth = 0.25; ctx.strokeRect(X(0), Y(plano.alturaEscenario), fin * mm, plano.alturaEscenario * mm);
+      // Las piezas del frente quedan más cerca de quien mira: van encima del cuerpo.
+      for (const [a, b] of bloquesTarima(plano, lado)) {
+        ctx.fillStyle = "#e4eaed"; ctx.fillRect(X(a), Y(plano.alturaEscenario), (b - a) * mm, plano.alturaEscenario * mm);
+        ctx.strokeStyle = TINTA; ctx.lineWidth = 0.25; ctx.strokeRect(X(a), Y(plano.alturaEscenario), (b - a) * mm, plano.alturaEscenario * mm);
+      }
     }
     for (const e of orden) if (lejos(e) <= limite) pintar(e);
     raya([[izquierda, piso], [izquierda + anchoDibujo, piso]], TINTA, 0.5);

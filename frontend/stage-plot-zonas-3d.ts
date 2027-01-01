@@ -1,3 +1,4 @@
+import { avanceDelCentro, poligonosTarima } from "./stage-plot-tarima.ts";
 import { bloquesDeGente, bloquesPreferenciales, limitesEncuadre, publicoALosLados, rectanguloAlrededor, rectangulosPublico, type Plano, type Rectangulo } from "./stage-plot-modelo.ts";
 import { producto, restar, sumar, escalar, type Camara, type Vector } from "./stage-plot-espacio.ts";
 import { conUnidad, descripcionPublico, letraDibujo, rotuloFrente } from "./stage-plot-lienzo.ts";
@@ -54,7 +55,7 @@ function contorno(rect: Rectangulo, z: number): Vector[] {
   return [[rect.x0, rect.y0, z], [rect.x1, rect.y0, z], [rect.x1, rect.y1, z], [rect.x0, rect.y1, z]];
 }
 
-function trazar(ctx: CanvasRenderingContext2D, camara: Camara, poligono: readonly Vector[]) {
+export function trazar(ctx: CanvasRenderingContext2D, camara: Camara, poligono: readonly Vector[]) {
   const puntos = recortarDelante(camara, poligono).map(camara.proyectar);
   if (puntos.length < 3 || puntos.some(p => !p)) return false;
   ctx.moveTo(puntos[0]![0], puntos[0]![1]);
@@ -135,8 +136,8 @@ function rotulo3d(ctx: CanvasRenderingContext2D, camara: Camara, plano: Plano, b
   ctx.font = `700 12px ${letraDibujo(documento)}`;
   const ancho = ctx.measureText(nombre).width;
   // La tarima se pinta después del piso y taparía el rótulo: se busca un sitio que no pise su silueta.
-  const { ancho: a, fondo: f, alturaEscenario: h } = plano;
-  const tarima = ([[0, 0, 0], [a, 0, 0], [a, f, 0], [0, f, 0], [0, 0, -h], [a, 0, -h], [a, f, -h], [0, f, -h]] as Vector[]).map(camara.proyectar);
+  const { ancho: a, alturaEscenario: h } = plano;
+  const tarima = [0, -h].flatMap(z => poligonosTarima(plano).flat().map(([x, y]): Vector => [x, y, z])).map(camara.proyectar);
   const silueta = tarima.every(p => p !== null) ? envolventeConvexa(tarima.map(p => [p![0], p![1]])) : [];
   // IZQ. y DER. van bajo las esquinas del frente (stage-plot-3d.ts).
   const lados = ([[0, -0.44, -h], [a, -0.44, -h]] as Vector[]).flatMap(p => {
@@ -162,7 +163,7 @@ function rotulo3d(ctx: CanvasRenderingContext2D, camara: Camara, plano: Plano, b
     const x = Math.max(6 + ancho / 2, Math.min(width - 6 - ancho / 2, px));
     let y = py;
     // El rótulo FRENTE se pinta 19 px bajo el borde frontal proyectado (stage-plot-3d.ts); si quedan cerca, el público baja una línea.
-    const frente = camara.proyectar([plano.ancho / 2, -0.44, -plano.alturaEscenario]);
+    const frente = camara.proyectar([plano.ancho / 2, avanceDelCentro(plano) - 0.44, -plano.alturaEscenario]);
     if (frente) {
       const fy = Math.min(height - 9, frente[1] + 19), anchoFrente = ctx.measureText(rotuloFrente(plano, documento)).width + 8;
       if (Math.abs(y - fy) < 16 && Math.abs(x - frente[0]) < (ancho + anchoFrente) / 2) y = fy + 17;

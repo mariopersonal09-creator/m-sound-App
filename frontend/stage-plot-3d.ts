@@ -1,3 +1,4 @@
+import { avanceDelCentro, bordeTarima as bordesDeTarima, poligonosTarima, rectangulosPasarelas, tarimaSimple, tramoDentro, type Lado, type Tarima } from "./stage-plot-tarima.ts";
 import { mapaPiel, texturaPiel } from "./stage-plot-piel.ts";
 import { acabadoCorrea, coserCorrea, detalleCamisa, luzDeHombros, tejerSombrero } from "./stage-plot-vestuario.ts";
 import { pliegueFuelle, redondearCaja } from "./stage-plot-acordeon.ts";
@@ -24,7 +25,7 @@ import { acabadoTablero, vestirTarima } from "./stage-plot-faldon.ts";
 import { esEstructura } from "./stage-plot-planta.ts";
 import { sePisa, esPrincipal, tieneMusico, musicoVisible, etiquetaElemento, limitesEncuadre, pisoEn, enEscenario, tieneZonas, tipos, type Elemento, type Plano } from "./stage-plot-modelo.ts";
 import { dibujarGente, genteDelPlano } from "./stage-plot-gente.ts";
-import { dibujarZonas3d, rotularPublico } from "./stage-plot-zonas-3d.ts";
+import { dibujarZonas3d, rotularPublico, trazar } from "./stage-plot-zonas-3d.ts";
 import { doc, etiquetaDocumento, texto } from "./stage-plot-idioma.ts";
 import { colorDeGrupo, conUnidad, dibujarEscucha, dimensionesDelPlano, letraDibujo, rotuloFrente } from "./stage-plot-lienzo.ts";
 import { adelantarMallas, escenaGl, glActivo } from "./stage-plot-gl.ts";
@@ -1060,14 +1061,23 @@ function tarimaPrincipal(ctx: CanvasRenderingContext2D, camara: Camara, plano: P
   const { ancho, fondo, alturaEscenario } = plano;
   const paso = ancho > 25 || fondo > 25 ? 5 : 1;
   // La losa y el canto frontal delimitan la plataforma principal.
-  if (alturaEscenario > 0) {
+  const simple = tarimaSimple(plano);
+  if (alturaEscenario > 0 && simple) {
     pintarCaras(ctx, superficie(camara, [caja(ancho / 2, fondo / 2, -alturaEscenario, ancho, fondo, alturaEscenario, tonos.losa)]));
   }
   const esquinas: Vector[] = [[0, 0, 0], [ancho, 0, 0], [ancho, fondo, 0], [0, fondo, 0]];
-  vestirTarima(ctx, camara, esquinas, alturaEscenario);
-  const techo = esquinas.map(camara.proyectar);
+  // Los lados más lejanos se pintan primero: una pasarela puede tapar el frente del cuerpo.
+  const lados = bordesDeTarima(plano), hondo = ({ a, b }: Lado) => camara.proyectar([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, 0])?.[2] ?? 0;
+  if (!simple) lados.sort((p, q) => hondo(q) - hondo(p));
+  vestirTarima(ctx, camara, lados, alturaEscenario);
+  const techo = esquinas.map(camara.proyectar), piezas = rectangulosPasarelas(plano);
+  const x0 = Math.min(0, ...piezas.map(r => r.x0)), x1 = Math.max(ancho, ...piezas.map(r => r.x1)), y0 = Math.min(0, ...piezas.map(r => r.y0));
   if (techo.every(punto => punto !== null)) {
-    trazado(ctx, techo as Vector[]);
+    if (simple) trazado(ctx, techo as Vector[]);
+    else {
+      ctx.beginPath();
+      for (const poligono of poligonosTarima(plano)) trazar(ctx, camara, poligono.map(([x, y]): Vector => [x, y, 0]));
+    }
     ctx.fillStyle = tonos.piso[2];
     ctx.fill();
     ctx.save();
@@ -1091,15 +1101,15 @@ function tarimaPrincipal(ctx: CanvasRenderingContext2D, camara: Camara, plano: P
         ctx.restore();
       }
     }
-    acabadoTablero(ctx,camara,ancho,fondo,visible);
+    acabadoTablero(ctx,camara,x1,fondo,visible,x0,y0);
     if (visible) {
-      for (let x = paso; x < ancho; x += paso) linea(ctx, camara, [x, 0, 0], [x, fondo, 0], tonos.lineaPiso, 0.65);
-      for (let y = paso; y < fondo; y += paso) linea(ctx, camara, [0, y, 0], [ancho, y, 0], tonos.lineaPiso, 0.65);
+      for (let x = Math.floor(x0 / paso) * paso + paso; x < x1; x += paso) linea(ctx, camara, [x, y0, 0], [x, fondo, 0], tonos.lineaPiso, 0.65);
+      for (let y = Math.floor(y0 / paso) * paso + paso; y < fondo; y += paso) linea(ctx, camara, [x0, y, 0], [x1, y, 0], tonos.lineaPiso, 0.65);
     }
     pintarSombras(ctx, camara, apoyos, 0);
     ctx.restore();
   }
-  esquinas.forEach((p, i) => linea(ctx, camara, p, esquinas[(i + 1) % 4], i === 0 ? tonos.frente : tonos.borde, i === 0 ? 2.2 : 0.85));
+  for (const { a, b, frente } of lados) linea(ctx, camara, [a[0], a[1], 0], [b[0], b[1], 0], frente ? tonos.frente : tonos.borde, frente ? 2.2 : 0.85);
 }
 
 /** Largo máximo, en píxeles, de la guía de un rótulo en pantalla. Con la tarima lejos, los que no caben cerca se omiten hasta acercar la vista. */
@@ -1281,7 +1291,7 @@ export function dibujarDetalle(ctx:CanvasRenderingContext2D,camara:Camara,piezas
 /** Frente, izquierda y derecha se leen sobre el piso, delante de la tarima. */
 function rotulosDelFrente(ctx: CanvasRenderingContext2D, camara: Camara, plano: Plano, { ancho, alto }: Opciones, enDocumento: boolean): CajaRotulo[] {
   const tonos = TONOS[enDocumento ? "documento" : "pantalla"];
-  const frente = camara.proyectar([plano.ancho / 2, -0.44, -plano.alturaEscenario]);
+  const frente = camara.proyectar([plano.ancho / 2, avanceDelCentro(plano) - 0.44, -plano.alturaEscenario]);
   const reservadas: CajaRotulo[] = [];
   if (frente) {
     ctx.font = `600 11px ${letraDibujo(enDocumento)}`;
@@ -1397,8 +1407,12 @@ export function dibujar3d(ctx: CanvasRenderingContext2D, plano: Plano, vista: Vi
   const obstaculos = plano.cableado?.visible ? mapaApoyos(objetos,-plano.alturaEscenario) : new Set<number>();
   const tendidos = prepararTendidos(plano,objetos,obstaculos);
   const apoyos: Pieza[] = [], apoyosFuera: Pieza[] = [];
-  if (plano.alturaEscenario > 0) apoyosFuera.push(caja(plano.ancho/2, plano.fondo/2,
-    -plano.alturaEscenario, plano.ancho, plano.fondo, plano.alturaEscenario, "#000000"));
+  if (plano.alturaEscenario > 0) for (const poligono of poligonosTarima(plano)) {
+    const n=poligono.length, alto=plano.alturaEscenario;
+    apoyosFuera.push({...caja(0,0,-alto,1,1,alto,"#000000"),
+      vertices:[-alto,0].flatMap(z=>poligono.map(([x,y]):Vector=>[x,y,z])),
+      caras:[poligono.map((_,i)=>n+i),...poligono.map((_,i)=>[i,(i+1)%n,n+(i+1)%n,n+i])]});
+  }
   for (const { elemento, piezas } of objetos) {
     if (sePisa(elemento.tipo)) continue;
     const destino = enEscenario(plano, elemento.x, elemento.y) ? apoyos : apoyosFuera;
@@ -1605,11 +1619,12 @@ function cables3d(ctx: CanvasRenderingContext2D, camara: Camara, plano: Plano, t
 // Recortar cada tramo contra las huellas locales de las tarimas giradas.
 // Dos puntos en el mismo borde representan la caída vertical del cable.
 // Con `escenario`, la tarima principal cuenta como una más y el piso es el que la rodea.
-export function sobreTarimas(camino:Vector[], elementos:Elemento[], escenario?:Pick<Plano,"ancho"|"fondo"|"alturaEscenario">):Vector[] {
+export function sobreTarimas(camino:Vector[], elementos:Elemento[], escenario?:Tarima&Pick<Plano,"alturaEscenario">):Vector[] {
   const tarimas:Pick<Elemento,"x"|"y"|"z"|"giro"|"ancho"|"fondo"|"alto">[]=elementos.filter(e=>e.tipo==="tarima");
   const piso=escenario ? -escenario.alturaEscenario : 0;
-  if (escenario) tarimas.push({x:escenario.ancho/2,y:escenario.fondo/2,z:piso,giro:0,ancho:escenario.ancho,fondo:escenario.fondo,alto:escenario.alturaEscenario});
-  if (!tarimas.length) return camino;
+  const piezas=escenario && !tarimaSimple(escenario) ? poligonosTarima(escenario) : [];
+  if (escenario && !piezas.length) tarimas.push({x:escenario.ancho/2,y:escenario.fondo/2,z:piso,giro:0,ancho:escenario.ancho,fondo:escenario.fondo,alto:escenario.alturaEscenario});
+  if (!tarimas.length && !piezas.length) return camino;
   const ruta:Vector[]=[];
   for (let i=1;i<camino.length;i++) {
     const inicio=camino[i-1], delta=restar(camino[i],inicio);
@@ -1632,6 +1647,12 @@ export function sobreTarimas(camino:Vector[], elementos:Elemento[], escenario?:P
       cortes.add(a);cortes.add(b);
       return [{a,b,z:e.z+e.alto}];
     });
+    for (const pieza of piezas) {
+      const tramo=tramoDentro(pieza,inicio,delta);
+      if (!tramo) continue;
+      tramo.forEach(u=>cortes.add(u));
+      intervalos.push({a:tramo[0],b:tramo[1],z:0});
+    }
     const tramos=[...cortes].sort((a,b)=>a-b);
     for (let j=1;j<tramos.length;j++) {
       const a=tramos[j-1],b=tramos[j],t=(a+b)/2;

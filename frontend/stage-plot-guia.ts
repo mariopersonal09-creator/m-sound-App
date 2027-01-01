@@ -1,3 +1,4 @@
+import { rectangulosPasarelas } from "./stage-plot-tarima.ts";
 import { nombreRiderEnIngles } from "./stage-plot-backline.ts";
 import { inventarioDelRider } from "./stage-plot-rider.ts";
 import { cotaValida, type CotaPlanta } from "./stage-plot-cotas.ts";
@@ -151,6 +152,12 @@ export function pendientesDeGuia(plano: Plano): Pendiente[] {
 /** Medidas que se dibujan solas en la planta: tarima, distancia del centro a cada PA y largo de los truss. Se suman a las tuyas. */
 export function cotasDeMontaje(plano: Plano): CotaPlanta[] {
   const cotas: CotaPlanta[] = [{ a: [0, 0], b: [plano.ancho, 0] }, { a: [0, 0], b: [0, plano.fondo] }];
+  // De cada pieza del frente, su largo y su ancho; si va suelta, también lo que se separa de la tarima.
+  for (const [i, { x0, x1, y0, y1 }] of rectangulosPasarelas(plano).entries()) {
+    // El ancho va donde la pieza lo tiene de verdad, lejos del rótulo del frente.
+    const medio = ["recta", "redonda"].includes(plano.pasarelas![i].forma) ? (y0 + y1) / 2 : y1;
+    cotas.push({ a: [x1, y0], b: [x1, y1] }, { a: [x0, medio], b: [x1, medio] }, ...(y1 < 0 ? [{ a: [x0, y1], b: [x0, 0] } satisfies CotaPlanta] : []));
+  }
   const pa = parejaDePA(plano);
   // Del centro a cada lado: así se marca en el piso, y el rótulo no tapa el ancho de la tarima.
   if (pa) for (const { x, y } of pa) cotas.push({ a: [plano.ancho / 2, y], b: [x, y] });

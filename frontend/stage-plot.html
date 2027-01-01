@@ -35,6 +35,14 @@
       <label class="en-simple">Ancho (m)<input id="ancho-plano" type="number" min="1" max="100" step="0.01" required></label>
       <label class="en-simple">Fondo (m)<input id="fondo-plano" type="number" min="1" max="100" step="0.01" required></label>
       <label>Altura tarima (m)<input id="altura-plano" type="number" min="0" max="3" step="0.01" required></label>
+      <details id="medidas-tarima" class="plot-medidas-zona">
+        <summary>Forma<span class="plot-solo-lector"> de la tarima y pasarelas</span></summary>
+        <div>
+          <label title="La forma queda dentro del ancho y el fondo de la tarima.">Forma de la tarima<select id="forma-tarima"></select></label>
+          <label title="Sale del centro del frente, a la altura de la tarima. Después puedes cambiar sus medidas.">Agregar al frente<select id="agregar-pasarela"><option value="">Elegir pieza…</option></select></label>
+          <div id="lista-pasarelas" class="plot-pasarelas"></div>
+        </div>
+      </details>
       <label class="casilla plot-interruptor" title="Espacio delante de la tarima para refuerzos y punto de escucha. Ahí Y es negativa."><input id="publico-activo" type="checkbox" role="switch" aria-checked="false"> Público</label>
       <details id="medidas-publico" class="campo-publico plot-medidas-zona" hidden>
         <summary>Medidas<span class="plot-solo-lector"> del público</span></summary>
