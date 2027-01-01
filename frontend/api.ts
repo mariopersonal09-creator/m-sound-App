@@ -60,7 +60,7 @@ async function pedir<T>(metodo: string, ruta: string, cuerpo?: unknown): Promise
   if (!respuesta.ok) {
     const e = (datos ?? {}) as RespuestaError;
     const mensaje = e.error ?? (respuesta.status === 404
-      ? "Este servidor no tiene la API. Abre la app con «npm start»."
+      ? "Las cuentas no están disponibles en esta copia. Las herramientas funcionan sin ellas: guarda tu trabajo en archivos."
       : `El servidor respondió con el error ${respuesta.status}.`);
     throw new ErrorApi(respuesta.status, mensaje, e.campo, e.detalles);
   }

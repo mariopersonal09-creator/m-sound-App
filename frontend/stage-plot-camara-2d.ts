@@ -3,7 +3,7 @@ export type Punto2d = readonly [number, number];
  * Rectángulo de la tarima en pantalla. `publico` (todo lo que hay delante), `ladoIzq`, `ladoDer` y `atras` son los píxeles que el plano
  * se extiende más allá de cada borde de la tarima, aunque parte quede fuera del cuadro: sirven para poder desplazarse hasta allá.
  */
-export type VistaPlanta = { izquierda: number; arriba: number; ancho: number; alto: number; escala: number; publico?: number; ladoIzq?: number; ladoDer?: number; atras?: number };
+export type VistaPlanta = { izquierda: number; arriba: number; ancho: number; alto: number; escala: number; publico?: number; ladoIzq?: number; ladoDer?: number; atras?: number; zoom?: number };
 export type CamaraPlanta = { zoom: number; dx: number; dy: number };
 export type RectanguloPantalla = { x: number; y: number; ancho: number; alto: number };
 
@@ -33,6 +33,7 @@ export function aplicarCamara(base: VistaPlanta, ancho: number, alto: number, ca
     izquierda: base.izquierda + base.ancho * (1 - zoom) / 2 + dx,
     arriba: base.arriba + base.alto * (1 - zoom) / 2 + dy,
     ancho: base.ancho * zoom, alto: base.alto * zoom, escala: base.escala * zoom,
+    ...(zoom !== 1 ? { zoom } : {}),
     ...(base.publico ? { publico: base.publico * zoom } : {}),
     ...(base.ladoIzq ? { ladoIzq: base.ladoIzq * zoom } : {}),
     ...(base.ladoDer ? { ladoDer: base.ladoDer * zoom } : {}),

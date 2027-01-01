@@ -1,4 +1,4 @@
-import { aforoEstimado, sePisa, sobreTablero, bloquesDeGente, bloquesPreferenciales, densidadDePublico, formaDePublico, formasConAncho, formasConLado, publicoALosLados, limitesEncuadre, limitesPlano, musicoVisible, rectangulosPublico, rectanguloAlrededor, tieneZonas, tipos, type AreaImpresion, type Elemento, type Plano } from "./stage-plot-modelo.ts";
+import { aforoEstimado, esPrincipal, etiquetaElemento, sePisa, sobreTablero, bloquesDeGente, bloquesPreferenciales, densidadDePublico, formaDePublico, formasConAncho, formasConLado, publicoALosLados, limitesEncuadre, limitesPlano, musicoVisible, rectangulosPublico, rectanguloAlrededor, tieneZonas, tipos, type AreaImpresion, type Elemento, type Plano } from "./stage-plot-modelo.ts";
 import { contiene, giroZ, type Vector } from "./stage-plot-espacio.ts";
 import { colorDePlano, fotoDeEquipo, fotoEnVista, orientables } from "./stage-plot-simbolos.ts";
 import { dibujarSimbolo, esEstructura, marcoDeMusico, minimoVisualPlanta, tamanoDeSimbolo } from "./stage-plot-planta.ts";
@@ -10,6 +10,7 @@ import { ajustesCableado, rutasDeCableado } from "./stage-plot-cableado.ts";
 import { guiasDeArrastre } from "./stage-plot-guias.ts";
 import type { CotaPlanta } from "./stage-plot-cotas.ts";
 import { canalesDeHoja, type ReferenciaHoja } from "./stage-plot-hoja.ts";
+import { dibujarRecinto } from "./stage-plot-imagenes.ts";
 import { referenciaDeEquipo } from "./stage-plot-backline.ts";
 
 const unidades = new Intl.NumberFormat("es-CO", { maximumFractionDigits: 2 });
@@ -152,11 +153,16 @@ export function elementosEnRectangulo(plano: Plano, vista: Vista, caja: Caja): s
     x >= caja.x && x <= caja.x + caja.ancho && y >= caja.y && y <= caja.y + caja.alto).map(({ elemento }) => elemento.id);
 }
 
+/** Una caja directa mide 30 cm: con el mínimo de los demás símbolos parecía de un metro y tapaba a quien toca. */
+const minimoDeEquipo = (e: Elemento, minimo: number, impreso: boolean) => e.tipo === "di" ? minimo * (impreso ? 0.5 : 0.7) : minimo;
+
 function marcasDelPlano(plano: Plano, vista: Vista, impreso: boolean, conFotos: boolean, seleccionado?: string): Marca[] {
   // Con muchos elementos los símbolos pequeños se achican un poco en pantalla. La impresión no cambia.
   const densidad = impreso ? 1 : Math.max(0.78, Math.min(1, 16 / Math.max(1, plano.elementos.length)));
-  const minimo = (impreso ? 40 : vista.ancho < 330 ? 24 : 34) * densidad;
-  const maximo = (impreso ? 150 : vista.ancho < 330 ? 90 : 128) * densidad;
+  // El máximo sigue a la cámara, para que lo grande crezca con el escenario; el mínimo solo se encoge al alejar.
+  const zoom = vista.zoom ?? 1, encuadre = vista.ancho / zoom, alejado = Math.min(1, zoom);
+  const minimo = (impreso ? 40 : encuadre < 330 ? 24 : 34) * densidad * alejado;
+  const maximo = (impreso ? 150 : encuadre < 330 ? 90 : 128) * densidad * zoom;
   const grupos: { ancla: Punto; miembros: { elemento: Elemento; ancla: Punto }[] }[] = [];
   for (const elemento of plano.elementos) {
     const ancla = punto(vista, elemento);
@@ -189,8 +195,8 @@ function marcasDelPlano(plano: Plano, vista: Vista, impreso: boolean, conFotos: 
       const visible = musicoVisible(elemento, mostrarMusicos);
       const recurso = conFotos && !visible && !impreso && elemento.id === seleccionado ? fotoEnVista(elemento, true) : undefined;
       const fotoRotulo = recurso && !recurso.planta ? recurso.imagen : undefined;
-      const piso = impreso ? minimo : minimoVisualPlanta(elemento.tipo, minimo);
-      const limite = orden.length > 1 ? Math.max(minimo * 1.15, piso) : maximo;
+      const piso = minimoDeEquipo(elemento, impreso ? minimo : minimoVisualPlanta(elemento.tipo, minimo), impreso);
+      const limite = orden.length > 1 ? Math.max(minimoDeEquipo(elemento, minimo, impreso) * 1.15, piso) : maximo;
       const dimension: Punto = tamanoDeSimbolo(elemento, vista.escala, piso, limite, mostrarMusicos);
       const angulo = -elemento.giro * Math.PI / 180;
       const margen = orientables.has(elemento.tipo) ? 7 : 3;
@@ -472,6 +478,7 @@ function rejilla(ctx: CanvasRenderingContext2D, vista: Vista, plano: Plano, expo
   if (tieneZonas(plano)) zonasDelPlano(ctx, vista, plano, paso, exportado, conLineas);
   ctx.fillStyle = exportado ? "#f3f7fb" : "#1c1b19";
   ctx.fillRect(izquierda, arriba, ancho, alto);
+  dibujarRecinto(ctx, plano, x => izquierda + x * escala, y => frente - y * escala, escala);
   ctx.strokeStyle = exportado ? "#dce3e9" : "#2a2825";
   ctx.fillStyle = exportado ? "#415974" : "#aaa69d";
   ctx.textAlign = "center";
@@ -843,6 +850,8 @@ interface EdicionPlanta {
   rotulos?: boolean;
   /** Líneas de la rejilla de medidas (en pantalla). Por defecto, sí. */
   rejilla?: boolean;
+  /** Modo Simple: un nombre con canales por músico o instrumento, sin marcos de grupo ni rótulos de accesorios. */
+  esencial?: boolean;
 }
 
 function dibujarReferenciaHoja(ctx: CanvasRenderingContext2D, marca: Marca, letra: string, ancho: number, alto: number, ocupadas: Caja[]) {
@@ -851,7 +860,8 @@ function dibujarReferenciaHoja(ctx: CanvasRenderingContext2D, marca: Marca, letr
   ctx.save();
   ctx.font = "bold 13px Arial";
   const anchoLetra = Math.max(19, ctx.measureText(letra).width + 9);
-  const anchoCanales = canales ? ctx.measureText(canales).width + 11 : 0;
+  // Si la letra ya es el canal, no se repite.
+  const anchoCanales = canales && canales !== letra ? ctx.measureText(canales).width + 11 : 0;
   const w = anchoLetra + anchoCanales, h = 17;
   const caja = situarEtiqueta(x, y, w, h, ancho, { arriba: 2, abajo: alto - 2 }, ocupadas) ?? {
     x: Math.max(1, Math.min(ancho - w, x - w / 2)), y: Math.max(1, Math.min(alto - h, y)), ancho: w, alto: h,
@@ -867,7 +877,7 @@ function dibujarReferenciaHoja(ctx: CanvasRenderingContext2D, marca: Marca, letr
   ctx.textBaseline = "middle";
   ctx.fillStyle = "white";
   ctx.fillText(letra, izq + anchoLetra / 2, cima + h / 2);
-  if (canales) {
+  if (anchoCanales) {
     ctx.fillRect(izq + anchoLetra, cima, anchoCanales, h);
     ctx.strokeRect(izq + anchoLetra, cima + 0.5, anchoCanales - 0.5, h - 1);
     ctx.fillStyle = "#14273a";
@@ -931,7 +941,8 @@ export function dibujarPlano(ctx: CanvasRenderingContext2D, plano: Plano, ancho:
   const escucha = plano.areaImpresion && exportado ? undefined : plano.retardos?.escucha;
   const puntoEscucha = escucha && proyectarEnPlanta(vista, [escucha.x, escucha.y]);
   if (puntoEscucha) ocupadas.push({ x: puntoEscucha[0] - 12, y: puntoEscucha[1] - 18, ancho: 80, alto: 30 });
-  const rotulosDeGrupo = marcosDeGrupos(ctx, vista, plano, marcas, ocupadas, exportado, ancho,
+  const esencial = !exportado && edicion?.esencial === true;
+  const rotulosDeGrupo = esencial ? [] : marcosDeGrupos(ctx, vista, plano, marcas, ocupadas, exportado, ancho,
     { arriba: exportado && !hoja ? 87 : 4, abajo: alto - 4 });
   const elegido = marcas.find(({ elemento }) => elemento.id === seleccionado);
   const capa = (marca: Marca) => (marca.elemento.tipo === "tarima" || sePisa(marca.elemento.tipo) ? 0 : esEstructura(marca.elemento.tipo) ? 1 : 2);
@@ -997,7 +1008,7 @@ export function dibujarPlano(ctx: CanvasRenderingContext2D, plano: Plano, ancho:
     ctx.restore();
     ocupadas.push({ x: medio[0] - 10, y: medio[1] - 10, ancho: 20, alto: 20 });
   }
-  for (const medio of choques) etiqueta(medio, texto("choque", exportado), rojo, exportado ? "#ffffff" : "#121212", true);
+  for (const medio of esencial ? [] : choques) etiqueta(medio, texto("choque", exportado), rojo, exportado ? "#ffffff" : "#121212", true);
   for (const { puntos, canales, color } of pistas) {
     const tramos = puntos.slice(1).map((b, i) => ({ a: puntos[i], b, largo: distanciaEntre(puntos[i], b) }));
     const { a, b } = tramos.reduce((mejor, tramo) => tramo.largo > mejor.largo ? tramo : mejor);
@@ -1015,7 +1026,20 @@ export function dibujarPlano(ctx: CanvasRenderingContext2D, plano: Plano, ancho:
     dibujarEtiqueta(ctx, vista, ancho, alto, elegido, ocupadas, exportado, true);
   }
   const ordenDeRotulos = hoja ? marcas : [...marcas].sort((a, b) => Number(b.elemento.entradas.length > 0) - Number(a.elemento.entradas.length > 0));
-  for (const marca of ordenDeRotulos) {
+  if (esencial && conRotulos) {
+    const nombrados = new Set<string>(elegido?.elemento.grupo ? [elegido.elemento.grupo] : []);
+    for (const marca of [...marcas].sort((a, b) => Number(esPrincipal(b.elemento)) - Number(esPrincipal(a.elemento)))) {
+      const { grupo } = marca.elemento;
+      // Solo instrumentos: lo demás (PA, cuñas, micrófonos, estructuras) se reconoce por su dibujo.
+      if (!esPrincipal(marca.elemento) || (grupo ? nombrados.has(grupo) : marca === elegido)) continue;
+      if (grupo) nombrados.add(grupo);
+      const suyos = grupo ? plano.elementos.filter(e => e.grupo === grupo) : [marca.elemento];
+      const canales = canalesDeHoja(suyos.flatMap(e => e.entradas));
+      const nombre = [grupo ?? etiquetaElemento(marca.elemento), canales].filter(Boolean).join(" · ");
+      etiqueta([marca.centro[0], marca.limites.y + marca.limites.alto + 11], nombre, "#f2f2f2", "#121212", true);
+    }
+  }
+  for (const marca of esencial ? [] : ordenDeRotulos) {
     if (hoja) {
       const letra = hoja.referencias.get(marca.elemento.id)?.letra;
       if (letra) dibujarReferenciaHoja(ctx, marca, letra, ancho, alto, ocupadas);
@@ -1030,6 +1054,18 @@ export function dibujarPlano(ctx: CanvasRenderingContext2D, plano: Plano, ancho:
   }
   if (medicion && !exportado) dibujarMedicion(ctx, vista, medicion, ancho, alto);
   if (area && !exportado) dibujarArea(ctx, vista, area);
+  if (elegido && !exportado && musicoVisible(elegido.elemento,elegido.mostrarMusicos)) {
+    const e = elegido.elemento, margen = (e.musico?.interpretacion?.margen ?? 0)/100;
+    if (margen > 0) {
+      const { min,max } = limitesMontaje(e), s = vista.escala;
+      ctx.save();
+      ctx.translate(...punto(vista,e));
+      ctx.rotate(-e.giro*Math.PI/180);
+      ctx.strokeStyle = "#00b4ff"; ctx.lineWidth = 1.5; ctx.setLineDash([5,4]);
+      ctx.strokeRect((min[0]-margen)*s,(-max[1]-margen)*s,(max[0]-min[0]+2*margen)*s,(max[1]-min[1]+2*margen)*s);
+      ctx.restore();
+    }
+  }
   if (elegido && !exportado && edicion?.mostrarGiro !== false) {
     const { cx, cy, x, y } = manijaGiro(vista, elegido.elemento);
     ctx.save();

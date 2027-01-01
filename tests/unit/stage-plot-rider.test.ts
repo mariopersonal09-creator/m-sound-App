@@ -9,7 +9,7 @@ import { palabrasDeBusqueda } from "../../frontend/stage-plot-line-array.ts";
 import { elementoNuevo, leerPlano, numeroDisponible, planoNuevo, ridersBackline, tipos, type EquipoRider, type Plano, type Tipo } from "../../frontend/stage-plot-modelo.ts";
 import { planoParaCliente } from "../../frontend/stage-plot-presentacion.ts";
 import { revisarPlano } from "../../frontend/stage-plot-revision.ts";
-import { estadoDeFila, canalesLibresDelRider, conCanalesVacios, copiarRider, inventarioDelRider, leerCanales, riderDelPlano, seccionDeTipo, textoDeCanales, tiposDeSeccion } from "../../frontend/stage-plot-rider.ts";
+import { estadoDeFila, canalesLibresDelRider, conCanalesVacios, copiarRider, faltaMicrofono, inventarioDelRider, leerCanales, riderDelPlano, seccionDeTipo, textoDeCanales, tiposDeSeccion } from "../../frontend/stage-plot-rider.ts";
 import { compararPlanos } from "../../frontend/stage-plot-versiones.ts";
 
 const reabrir = (plano: Plano) => leerPlano(JSON.stringify(plano));
@@ -66,7 +66,7 @@ describe("rider propio", () => {
     expect(reabrir({ ...planoNuevo(), riderPropio: copia }).riderPropio).toEqual(copia);
   });
 
-  it("copiar el rider de La Charanga da el mismo conteo", () => {
+  it("copiar el rider de la orquesta da el mismo conteo", () => {
     const plano = planoCharanga(), { rider, ...sinLista } = plano;
     const cuenta = (p: Plano) => Object.fromEntries(inventarioDelRider(p)!.equipos.map(e => [e.nombre, e.colocados]));
     expect(cuenta({ ...sinLista, riderPropio: copiarRider(rider!) })).toEqual(cuenta(plano));
@@ -97,7 +97,7 @@ describe("rider propio", () => {
 });
 
 describe("canales vacíos", () => {
-  it("La Charanga lista los 26 canales, con 6, 7, 8, 21 y 22 vacíos", () => {
+  it("La orquesta lista los 26 canales, con 6, 7, 8, 21 y 22 vacíos", () => {
     const plano = reabrir(planoCharanga());
     const usados = plano.elementos.flatMap(e => e.entradas.map(({ canal }) => ({ canal, fila: canal }))).sort((a, b) => a.canal - b.canal);
     expect(canalesLibresDelRider(plano)).toEqual([6, 7, 8, 21, 22]);
@@ -177,4 +177,14 @@ describe("vistas de cerca", () => {
     expect(canalesDeZona(zona)).toContain("15 Key L · 16 Key R");
   });
   it("un plano vacío no agrega páginas", () => { expect(zonasDeCerca({ ...plano, elementos: [] })).toEqual([]); });
+});
+
+describe("Lista de canales: columna de micrófono o caja directa", () => {
+  const sin = { canal: 1, senal: "Señal" };
+  it("solo marca «por definir» lo que necesita micrófono y no lo tiene", () => {
+    expect(faltaMicrofono(elementoNuevo("guitarra", 1, 1), sin)).toBe(true);
+    expect(faltaMicrofono(elementoNuevo("guitarra", 1, 1), { ...sin, microfono: "Shure SM57" })).toBe(false);
+    expect(faltaMicrofono(elementoNuevo("di", 1, 1), sin)).toBe(false);
+    expect(faltaMicrofono(elementoNuevo("voz", 1, 1), sin)).toBe(false);
+  });
 });

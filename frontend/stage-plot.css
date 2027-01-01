@@ -276,6 +276,7 @@ li[data-gravedad="media"] .plot-gravedad { color: var(--aviso); }
 .plot-entrada input { padding: var(--pl-espacio-1); font-size: var(--pl-texto-normal); }
 .plot-entrada button { padding: var(--pl-espacio-1) var(--pl-espacio-2); }
 .plot-entrada .plot-micro-canal { grid-column: 1 / -1; }
+.plot-entrada .plot-par-pie { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr) 3rem; gap: var(--pl-espacio-1); }
 .plot-entrada select { width: 100%; min-width: 0; }
 .stage-plot .plot-anadir { color: var(--color-accent); }
 .plot-editar { margin-top: var(--pl-espacio-3); padding-top: var(--pl-espacio-3); border-top: 1px solid var(--color-rule); }
@@ -310,13 +311,18 @@ li[data-gravedad="media"] .plot-gravedad { color: var(--aviso); }
 .plot-herramientas { display: contents; }
 .plot-solo-lector { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .plot-salidas table { width: 100%; min-width: 1240px; }
-.plot-salidas th:nth-child(2) { width: 17%; }
-.plot-salidas th:nth-child(3) { width: 12%; }
-.plot-salidas th:nth-child(4) { width: 24%; }
-.plot-salidas th:nth-child(5), .plot-salidas th:nth-child(6) { width: 21%; }
+.plot-salidas th:nth-child(2) { width: 15%; }
+.plot-salidas th:nth-child(3) { width: 11%; }
+.plot-salidas th:nth-child(4) { width: 9%; }
+.plot-salidas th:nth-child(5) { width: 18%; }
+.plot-salidas th:nth-child(6), .plot-salidas th:nth-child(7), .plot-salidas th:nth-child(8) { width: 14%; }
 .plot-salidas td input, .plot-salidas td select { width: 100%; min-width: 7ch; }
 .plot-salidas td:first-child { width: 4ch; text-align: center; font-variant-numeric: tabular-nums; }
 .plot-salidas td button { padding: 0 var(--pl-espacio-3); }
+.plot-documento textarea { margin-top: var(--pl-espacio-1); }
+.plot-documento > label { display: block; margin-top: var(--pl-espacio-3); }
+.plot-imagen-documento { display: flex; flex-wrap: wrap; align-items: center; gap: var(--pl-espacio-2); margin-top: var(--pl-espacio-2); }
+.plot-imagen-documento img { max-width: 160px; max-height: 64px; background: #fff; border-radius: var(--radius); }
 .plot-salidas .plot-anadir { margin-top: var(--pl-espacio-2); }
 .plot-lista, .plot-notas { margin-top: var(--pl-espacio-3); }
 .plot-lista p { margin: var(--pl-espacio-1) 0 0; }
@@ -358,6 +364,7 @@ li[data-gravedad="media"] .plot-gravedad { color: var(--aviso); }
   #dialogo-atajos, #dialogo-atajos::backdrop, #dialogo-rider, #dialogo-rider::backdrop, #dialogo-hoja, #dialogo-hoja::backdrop, #dialogo-cliente, #dialogo-cliente::backdrop, #dialogo-guia, #dialogo-guia::backdrop, #dialogo-nube, #dialogo-nube::backdrop { display: none; }
   :root { color-scheme: light; background: white; }
   #plano-impreso .pagina-planta { page: planta; position: relative; height: calc(var(--alto-hoja) - 1mm); break-after: page; }
+  #plano-impreso .pagina-planta.girada { page: girada; }
   #plano-impreso .pagina-cliente { page: cliente; break-after: page; break-inside: avoid; }
   #plano-impreso .pagina-cliente:last-child { break-after: auto; }
   #plano-impreso .pagina-guia { break-after: page; }
@@ -391,6 +398,10 @@ li[data-gravedad="media"] .plot-gravedad { color: var(--aviso); }
   #plano-impreso .pagina-cerca { page: cerca; break-before: page; break-after: page; }
   html, body.stage-plot { overflow: visible; }
   #plano-impreso .pagina-cerca h2 { margin: 0; }
+  #plano-impreso .pagina-plano { position: relative; }
+  #plano-impreso .logo-documento { position: absolute; top: 0; right: 0; width: 42mm; height: 14mm; }
+  #plano-impreso .pagina-plano:has(.logo-documento) :is(h2, p) { padding-right: 45mm; }
+  #plano-impreso .texto-documento p { white-space: pre-line; }
   #plano-impreso .pagina-cerca:first-child { break-before: auto; }
   #plano-impreso .pagina-cerca img { display: block; width: 100%; height: auto; }
   #plano-impreso .cerca-vistas { display: grid; grid-template-columns: 1fr 1fr; gap: 2mm 3mm; }
@@ -535,12 +546,15 @@ li[data-gravedad="media"] .plot-gravedad { color: var(--aviso); }
 .plot-tabla-rider .rider-seccion th { padding-top: var(--pl-espacio-2); text-align: left; font-weight: 700; }
 /* En el celular la tabla se desliza de lado en vez de partir «Bombo» en dos. */
 #filas-canales td { overflow-wrap: break-word; }
-#tabla-canales table { width: 100%; min-width: 900px; }
-#tabla-canales th:nth-child(1) { width: 10%; }
-#tabla-canales th:nth-child(2) { width: 20%; }
-#tabla-canales th:nth-child(3) { width: 24%; }
-#tabla-canales th:nth-child(4) { width: 22%; }
-#filas-canales td :is(input, select) { width: 100%; min-width: 7ch; }
+#tabla-canales table { width: 100%; min-width: 1040px; }
+#tabla-canales th:nth-child(1) { width: 8%; }
+#tabla-canales th:nth-child(2) { width: 17%; }
+#tabla-canales th:nth-child(3) { width: 20%; }
+#tabla-canales th:nth-child(4) { width: 19%; }
+#tabla-canales th:nth-child(5) { width: 13%; }
+#tabla-canales th:nth-child(6) { width: 6%; }
+#filas-canales td :is(input:not([type="checkbox"]), select) { width: 100%; min-width: 7ch; }
+:is(#filas-canales, .plot-entrada) input[type="checkbox"] { width: 1.5rem; height: 1.5rem; margin: 0; }
 #filas-canales input[aria-invalid="true"] { border-color: var(--color-error); color: var(--color-error); }
 .stage-plot #filas-canales .plot-enlace { text-align: left; color: var(--color-muted); }
 #filas-canales .canal-vacio td { color: var(--color-muted); }
@@ -640,3 +654,140 @@ li[data-gravedad="media"] .plot-gravedad { color: var(--aviso); }
   .plot-encabezado-panel > button { flex: none; white-space: nowrap; }
 }
 @media screen and (max-width: 360px) { .stage-plot .plot-cabecera button { padding-inline: var(--space-2xs); } }
+
+/* Modo Simple (stage-plot-simple.ts): esconde lo que no sale en la hoja impresa. */
+.plot-modo { display: inline-flex; }
+body:not(.modo-simple) .solo-simple { display: none !important; }
+body.modo-simple :is(#abrir-atajos, #abrir-nube, #ir-entrega, #ver-ajustes, .plot-biblioteca, .plot-inventario, .plot-vistas, #seleccion-multiple, .plot-mostrar, #camaras-plano, #mas-opciones, #panel-cotas, #creditos-fotos, #panel-varios, .no-simple, #duplicar-elemento, #duplicar-espejo, .plot-patch:not(.plot-textos)),
+body.modo-simple #ajustes-plano > :not(.plot-nombre, .en-simple),
+body.modo-simple .plot-inspector > label,
+body.modo-simple .plot-lista:not([aria-labelledby="titulo-canales"], .plot-salidas, .plot-textos),
+body.modo-simple .plot-entrega > :not(.plot-notas) { display: none !important; }
+@media print { .solo-simple { display: none !important; } }
+
+/* Simple despejado: en el paso del plano solo van el nombre, los botones, el plano y la ficha de lo elegido. */
+body.modo-simple #ejemplo-plano,
+body.modo-simple .plot-lienzo :is(.plot-encabezado-panel, .plot-vista-pie),
+body.modo-simple #titulo-elemento { display: none !important; }
+body.modo-simple .plot-inspector:has(#propiedades-elemento[hidden]) { visibility: hidden; }
+@media (max-width: 630px) {
+  body.modo-simple .plot-inspector:has(#propiedades-elemento[hidden]) { display: none !important; }
+}
+
+/* El perfil y el puesto comparten el ancho del inspector, incluso en móvil. */
+#biblioteca-musicos { grid-column: 1 / -1; min-width: 0; width: 100%; }
+.ms-perfiles { display: grid; gap: var(--pl-espacio-2); margin-top: var(--pl-espacio-2); grid-template-columns: minmax(0,1fr); }
+.ms-perfiles :is(select, input) { width: 100%; min-width: 0; }
+.ms-perfiles :is(label, details) { min-width: 0; margin: 0; }
+.ms-perfiles details > summary { padding: .45rem 0; font-weight: 600; }
+.ms-perfiles .ms-ajuste { display: grid; grid-template-columns: minmax(0, 1fr) 5.7rem; align-items: center; gap: .45rem; margin-block: .35rem; }
+.ms-medidas { display: grid; gap: .24rem; padding: .6rem; background: color-mix(in srgb, var(--color-accent) 8%, transparent); border-left: 2px solid var(--color-accent); font-variant-numeric: tabular-nums; }
+.ms-medidas small:empty { display: none; }
+body.modo-simple :is(#abrir-plano, #alejar-plano, #acercar-plano) { display: none !important; }
+body.modo-simple #biblioteca-musicos { display: none !important; }
+body.modo-simple #simple-pdf-final { margin-top: var(--pl-espacio-3); }
+
+/* Estudio de intérpretes. Los controles no se superponen a las manos ni a los pedales. */
+#abrir-referencias { width:100%; margin-top:.65rem; border-color:var(--color-accent); }
+#estudio-musicos { box-sizing:border-box; width:min(1100px,96vw); max-width:96vw; max-height:94dvh; padding:0; background:#131b25; border:1px solid #3c5066; border-radius:16px; color:#f3f6f9; color-scheme:dark; overflow:auto; }
+#estudio-musicos::backdrop { background:rgba(5,9,15,.82); }
+#estudio-musicos :is(h2,h3,p,dd,dl) { margin:0; }
+#estudio-musicos button { font:inherit; font-size:.88rem; cursor:pointer; background:#1b2735; color:#e4eef7; border:1px solid #43536a; padding:.62rem .8rem; border-radius:8px; }
+#estudio-musicos button:hover { background:#273d50; }
+#estudio-musicos button[aria-pressed=true] { border-color:#6edaff; background:#133c53; color:#a1eaff; }
+#estudio-musicos #em-usar { background:#70dcff; color:#0c2134; font-weight:700; margin-top:auto; }
+#estudio-musicos :is(h2,h3) { color:#f5f9ff; font-size:clamp(1.1rem,2vw,1.5rem); letter-spacing:-.025em; }
+#estudio-musicos small { font-size:.79rem; color:#b1c3d5; }
+#estudio-musicos .em-cabecera { position:static; display:flex; justify-content:space-between; align-items:center; gap:1rem; background:none; padding:1rem 1.3rem; }
+#estudio-musicos :is(.em-cabecera small,#em-talla) { color:#75dbfa; font-size:.72rem; font-weight:650; letter-spacing:.1em; text-transform:uppercase; }
+#em-tipos:not([hidden]) { display:flex; flex-wrap:wrap; gap:.45rem; padding:0 1.3rem 1rem; }
+#em-tipos button { flex:auto; }
+.em-cuerpo { display:grid; grid-template-columns:minmax(0,1fr) minmax(304px,32%); border-top:1px solid #344256; }
+.em-visor { min-width:0; display:grid; grid-template-rows:minmax(0,1fr) auto; background:#101720; border-right:1px solid #344256; }
+#em-lienzo { display:block; width:100%; height:100%; min-height:0; touch-action:none; cursor:grab; }
+#em-lienzo:active { cursor:grabbing; }
+#em-vistas { display:flex; justify-content:center; gap:.38rem; padding:.7rem .4rem; flex-wrap:wrap; }
+#em-vistas button { font-size:.8rem; padding:.42rem .63rem; }
+.em-ficha { display:flex; flex-direction:column; padding:1.15rem; gap:.65rem; }
+#estudio-musicos #em-pista { font-size:.92rem; line-height:1.48; color:#d0dbea; min-height:5.5em; }
+.em-fase { display:flex; align-items:center; justify-content:space-between; font-variant-numeric:tabular-nums; }
+#estudio-musicos #em-gesto { font-size:.92rem; font-weight:650; color:#f6f8fc; }
+#em-fase { width:100%; accent-color:#70dcff; cursor:pointer; margin:0; padding:0; }
+#em-valor { color:#84dcff; }
+#estudio-musicos #em-medidas { display:grid; grid-template-columns:1fr auto; align-content:start; gap:.48rem; padding-top:.7rem; border-top:1px solid #344256; font-size:.84rem; min-height:8.4em; }
+#em-medidas dt { color:#bbcbda; }
+#em-medidas dd { color:#f4f9ff; font-variant-numeric:tabular-nums; text-align:right; }
+#em-estado { line-height:1.4; }
+@media(max-width:760px) {
+  .em-cuerpo { grid-template-columns:1fr; }
+  .em-visor { grid-template-rows:clamp(260px,42dvh,460px) auto; border:0; }
+  #estudio-musicos #em-pista, #estudio-musicos #em-medidas { min-height:0; }
+  #em-tipos:not([hidden]) { padding:0 .65rem .65rem; }
+  #estudio-musicos button { font-size:.81rem; padding:.5rem; }
+}
+/* Simple: el plano a la izquierda; a la derecha, la lista de instrumentos y debajo la ficha de lo elegido. */
+body.modo-simple .plot-editor { grid-template-columns: minmax(0, 1fr) 268px; grid-template-rows: auto 1fr; grid-template-areas: "lienzo biblioteca" "lienzo inspector"; }
+body.modo-simple #simple-equipos { grid-area: biblioteca; }
+/* La lista de instrumentos sigue al lado aunque la ventana sea angosta; solo en celular pasa abajo. */
+@media (max-width: 860px) {
+  body.modo-simple .plot-editor { grid-template-columns: minmax(0, 1fr) 170px; }
+  body.modo-simple #simple-equipos details > div { grid-template-columns: 1fr; }
+}
+@media (max-width: 520px) {
+  body.modo-simple .plot-editor { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; grid-template-areas: "biblioteca" "lienzo" "inspector"; }
+  /* En celular el panel va arriba del plano; abierto, se desplaza por dentro para no tapar el escenario. */
+  body.modo-simple #simple-equipos { max-height: 34vh; overflow-y: auto; }
+  body.modo-simple #simple-equipos details > div { grid-template-columns: 1fr 1fr; }
+}
+body.modo-simple #simple-equipos summary { margin: var(--pl-espacio-2) 0 var(--pl-espacio-1); font-size: var(--pl-texto-pequeno); }
+body.modo-simple #simple-equipos details > div { display: grid; grid-template-columns: 1fr 1fr; gap: var(--pl-espacio-1); }
+body.modo-simple #simple-equipos button { cursor: grab; }
+body.modo-simple #simple-equipos p { margin: 0; }
+body.modo-simple #lienzo-plano.recibiendo { outline: 2px dashed #00b4ff; outline-offset: -2px; }
+body.modo-simple.con-musico-elegido #quitar-elemento { display: none !important; }
+.simple-guia { position: fixed; z-index: 20; pointer-events: none; overflow: hidden; }
+.simple-guia[hidden] { display: none; }
+.simple-guia::before, .simple-guia::after { content: ""; position: absolute; border: 0 dashed #00b4ff; }
+.simple-guia::before { left: var(--x); top: 0; bottom: 0; border-left-width: 1px; }
+.simple-guia::after { top: var(--y); left: 0; right: 0; border-top-width: 1px; }
+.simple-guia span { position: absolute; left: 8px; top: 8px; padding: 2px 8px; background: #121212; color: #f2f2f2; border: 1px solid #00b4ff; font-size: 12px; }
+@media (max-width: 860px) {
+  body.modo-simple #simple-equipos details > div { grid-template-columns: 1fr; }
+}
+@media (min-width: 521px) and (max-width: 860px) {
+  body.modo-simple #simple-equipos button { min-height: 36px; padding: 0 var(--pl-espacio-1); font-size: var(--pl-texto-pequeno); white-space: nowrap; overflow: hidden; }
+  body.modo-simple #simple-equipos summary, body.modo-simple #simple-equipos p { font-size: var(--pl-texto-pequeno); }
+}
+body.modo-simple #simple-equipos summary { cursor: pointer; padding: var(--pl-espacio-2); border: 1px solid var(--pl-borde); font-weight: 700; }
+body.modo-simple #simple-equipos details[open] > summary { margin-bottom: var(--pl-espacio-1); }
+
+#em-guitarra:not([hidden]) { display:grid; grid-template-columns:1fr 1fr; gap:.6rem; }
+#em-guitarra label { display:grid; gap:.3rem; color:#bbcbda; font-size:.83rem; }
+#em-guitarra select { padding:.45rem; border:1px solid #43536a; background:#1b2735; border-radius:.4rem; color:#f4f9ff; width:100%; }
+
+body.modo-simple #simple-equipos button, body.modo-simple #simple-equipos summary { min-height: 36px; }
+body.modo-simple #simple-equipos summary { box-sizing: border-box; height: 36px; padding: 0 var(--pl-espacio-2); line-height: 34px; }
+body.modo-simple #ajustes-plano .plot-reemplazar { border: 0; padding-inline: 0; margin-inline-start: auto; }
+@media (min-width: 521px) and (max-width: 860px) {
+  body.modo-simple #ajustes-plano { column-gap: var(--pl-espacio-2); }
+  body.modo-simple #ajustes-plano .plot-nombre { flex: 1 1 110px; }
+  body.modo-simple #ajustes-plano input[type="number"] { width: 52px; }
+  body.modo-simple #ajustes-plano input[type="date"] { width: 128px; }
+  body.modo-simple #ajustes-plano label:has(#simple-contacto) { flex: 1 1 100px; }
+  body.modo-simple #simple-contacto { width: 100%; }
+}
+body:not(.modo-simple) .pista-simple, body.modo-simple .pista-avanzada { display: none; }
+@media (max-width: 520px) { body.modo-simple #simple-equipos details > div { grid-template-columns: 1fr 1fr; } }
+@media print {
+  #plano-impreso .tabla-musicos { break-before: page; }
+  #plano-impreso .tabla-musicos table { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: 11pt; }
+  #plano-impreso .tabla-musicos :is(th, td) { padding: 1mm 2mm; text-align: left; vertical-align: top; border: 0; }
+  #plano-impreso .tabla-musicos thead tr { border-bottom: .6mm solid #111; }
+  #plano-impreso .tabla-musicos tbody { break-inside: avoid; border-bottom: .3mm solid #555; }
+  #plano-impreso .tabla-musicos th:nth-child(1) { width: 7%; }
+  #plano-impreso .tabla-musicos th:nth-child(2) { width: 23%; }
+  #plano-impreso .tabla-musicos th:nth-child(3) { width: 8%; }
+  #plano-impreso .tabla-musicos th:nth-child(4) { width: 25%; }
+  #plano-impreso .tabla-musicos th:nth-child(6) { width: 10%; }
+  #plano-impreso .tabla-musicos tbody tr:first-child td:nth-child(-n+2) { font-weight: 700; font-size: 13pt; }
+}

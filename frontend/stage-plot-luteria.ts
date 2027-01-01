@@ -1,4 +1,5 @@
 import type { Pieza } from "./stage-plot-equipo.ts";
+import { EFE, guitarrasElectricas, trazar } from "./stage-plot-guitarras.ts";
 import { cruz, escalar, producto, restar, sumar, unidad, type Vector, type Camara } from "./stage-plot-espacio.ts";
 
 /** Dividir solo la porción de la tapa cuya profundidad varía lo suficiente
@@ -64,8 +65,9 @@ export function pintarCuerda(ctx:CanvasRenderingContext2D,puntos:Vector[],grosor
 // Las coordenadas de la tapa viajan con el instrumento, incluso al tocar de pie.
 const tapas=new Map<string,HTMLCanvasElement>();
 /** `reflejo` pinta la luz del barniz: solo para el dibujo por caras, que no la calcula. */
-export function barniz(bajo:boolean,laca:boolean,color:string,reflejo=true){
-  const clave=String(bajo)+laca+color+reflejo;
+export function barniz(bajo:boolean,laca:boolean,color:string,reflejo=true,modelo=""){
+  const propia=guitarrasElectricas[modelo];
+  const clave=String(bajo)+laca+color+reflejo+modelo;
   const previa=tapas.get(clave);
   if(previa) return previa;
   const lienzo=document.createElement("canvas");
@@ -107,7 +109,16 @@ export function barniz(bajo:boolean,laca:boolean,color:string,reflejo=true){
   const luz=c.createLinearGradient(-.18,.24,.17,.12);
   for(const [x,color] of [[0,"#f9fcff06"],[.18,"#fffaf330"],[.206,"#fffaf34a"],[.22,"#ffffff08"],[.42,"#ffffff00"],[.79,"#0207161e"],[.84,"#ddf0ff16"],[1,"#ddf0ff00"]] as const) luz.addColorStop(x,color);
   if(reflejo){c.fillStyle=luz;c.fillRect(-.25,.05,.5,.5);}
-  if(!bajo){
+  if(propia?.golpeador){
+    c.beginPath();trazar(c,propia.golpeador.puntos);
+    c.lineWidth=.005;c.strokeStyle="#10161a70";c.stroke();
+    c.fillStyle=propia.golpeador.color;c.fill();
+  }
+  if(propia?.efes) for(const lado of [1,-1]){
+    c.beginPath();EFE.forEach(([x,z],i)=>i?c.lineTo(x*lado,z):c.moveTo(x*lado,z));
+    c.lineWidth=.012;c.lineCap=c.lineJoin="round";c.strokeStyle="#150d09";c.stroke();
+  }
+  if(!bajo && !propia){
     // Golpeador de tres capas y tornillos avellanados.
     c.beginPath();c.moveTo(-.038,.363);c.lineTo(.035,.331);
     c.bezierCurveTo(.075,.317,.105,.31,.13,.36);
@@ -137,11 +148,11 @@ export function barniz(bajo:boolean,laca:boolean,color:string,reflejo=true){
   c.fillStyle="#130c1980";
   c.fillRect(-.046,.166,.092,.015);
   c.fillRect(-.029,.356,.058,.18);
-  for(const z of bajo ? [.225,.305] : [.218,.279,.328]){
-    c.fillRect(-.054,z,.108,bajo || z===.218 ? .032 : .013);
+  for(const [z,alto] of propia ? propia.pastillas.map(([z,clase])=>[z,clase==="simple"?.013:.032]) : bajo ? [[.225,.032],[.305,.032]] : [[.218,.032],[.279,.013],[.328,.013]]){
+    c.fillRect(-.054,z,.108,alto);
   }
-  for(const z of bajo ? [.17,.22,.27] : [.205,.26]){
-    c.beginPath();c.ellipse(.112,z,.014,.010,0,0,Math.PI*2);c.fill();
+  for(const [x,z] of propia?.mandos ?? (bajo ? [.17,.22,.27] : [.205,.26]).map(z=>[.112,z])){
+    c.beginPath();c.ellipse(x,z,.014,.010,0,0,Math.PI*2);c.fill();
   }
   c.restore();
   tapas.set(clave,lienzo);
@@ -199,7 +210,7 @@ export function proyectarBarniz(ctx:CanvasRenderingContext2D,pieza:Pieza,puntos:
   const [[,x,y],[,u,v],[,s,t]]=uv.anclas;
   const base=new DOMMatrix([u-x,v-y,s-x,t-y,x,y]);
   const plano=new DOMMatrix([b[0]-a[0],b[1]-a[1],c[0]-a[0],c[1]-a[1],a[0],a[1]]);
-  const textura=barniz(uv.bajo,pieza.material==="laca",pieza.color);
+  const textura=barniz(uv.bajo,pieza.material==="laca",pieza.color,true,uv.modelo);
   const patron=textura && ctx.createPattern(conSombras(textura,pieza,manos),"no-repeat");
   if(!patron?.setTransform) return;
   patron.setTransform(plano.multiply(base.inverse()));
@@ -217,9 +228,9 @@ export function pintarHerraje(ctx:CanvasRenderingContext2D,v:Vector[],tipo:NonNu
   const acero=ctx.createLinearGradient(0,0,0,alto);
   ["#242933","#a0a9b5","#f1f4f5","#606b78","#c8d0d2"].forEach((c,i)=>acero.addColorStop(i/4,c));
   ctx.beginPath();ctx.roundRect(0,0,100,alto,puente?2:5);
-  ctx.fillStyle=puente?acero:bajo?"#10151c":"#ece8d6";ctx.fill();
+  ctx.fillStyle=puente || tipo==="dobleMetal"?acero:bajo || tipo==="dobleNegra"?"#10151c":"#ece8d6";ctx.fill();
   ctx.strokeStyle="#151921bb";ctx.lineWidth=1.4;ctx.stroke();
-  if(tipo==="doble"){ctx.fillStyle="#565656";ctx.fillRect(0,alto/2-1,100,2);}
+  if(tipo.startsWith("doble")){ctx.fillStyle="#565656";ctx.fillRect(0,alto/2-1,100,2);}
   for(let i=0;i<n;i++){
     const x=50+(i/(n-1)-.5)*(puente?72:61);
     if(puente){
@@ -227,7 +238,7 @@ export function pintarHerraje(ctx:CanvasRenderingContext2D,v:Vector[],tipo:NonNu
       ctx.fillStyle="#212935";ctx.fillRect(x-ancho/2,3,ancho,21);
       ctx.fillStyle=acero;ctx.fillRect(x-ancho/2+.8,5+i%3,ancho-1.6,16);
       ctx.fillStyle="#323842";ctx.fillRect(x-1,8,2,13);
-    }else for(const y of tipo==="doble"?[10,28]:[alto/2]){
+    }else for(const y of tipo.startsWith("doble")?[10,28]:[alto/2]){
       ctx.beginPath();ctx.arc(x,y,bajo?4.1:3.2,0,2*Math.PI);
       ctx.fillStyle=acero;ctx.fill();ctx.strokeStyle="#101419";ctx.lineWidth=.9;ctx.stroke();
     }

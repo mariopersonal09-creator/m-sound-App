@@ -1,3 +1,4 @@
+import { EFE, guitarrasElectricas, trazar, type GuitarraElectrica, type Punto } from "./stage-plot-guitarras.ts";
 import type { Tipo } from "./stage-plot-modelo.ts";
 
 const tinta = "#171b20", metal = "#a0a8aa", acero = "#d5d7d3";
@@ -15,7 +16,7 @@ function contorno(ctx: CanvasRenderingContext2D, forma: Path2D, relleno: string 
   }
 }
 
-function silueta(ctx: CanvasRenderingContext2D, datos: string, relleno: string, borde?: string, grosor?: number) {
+function silueta(ctx: CanvasRenderingContext2D, datos: string, relleno: string, borde?: string | null, grosor?: number) {
   contorno(ctx, new Path2D(datos), relleno, borde, grosor);
 }
 
@@ -174,6 +175,112 @@ function guitarraClasica(ctx: CanvasRenderingContext2D) {
   trastes(ctx, 0, 8, -35, 6);
   caja(ctx, -11, 34, 22, 4, 1, "#4a2a18", "#2a1610", .8);
   cuerdas(ctx, 0, -38, 35, 6, 1);
+}
+
+/** Guitarra eléctrica del banco: el cuerpo sale del mismo contorno que su malla 3D. */
+function electrica(ctx: CanvasRenderingContext2D, g: GuitarraElectrica) {
+  ctx.translate(61, 62);
+  ctx.rotate(-.44);
+  const Y = (z: number) => 51 - (z - .073) * 118, mapa = ([x, z]: Punto): Punto => [x * 112, Y(z)];
+  const forma = (puntos: readonly Punto[]) => { const p = new Path2D(); trazar(p, puntos, mapa); return p; };
+  const cuerpo = forma(g.contorno);
+  contorno(ctx, cuerpo, g.color, "#1f1a18", g.filete ? 3.6 : 2);
+  if (g.filete) contorno(ctx, cuerpo, null, g.filete, 1.5);
+  if (g.golpeador) contorno(ctx, forma(g.golpeador.puntos), g.golpeador.color, "#1f1a1888", .8);
+  if (g.efes) for (const lado of [1, -1]) {
+    ctx.beginPath();
+    EFE.forEach(([x, z], i) => { const p = mapa([x * lado, z]); if (i) ctx.lineTo(...p); else ctx.moveTo(...p); });
+    ctx.strokeStyle = "#1d130c"; ctx.lineWidth = 2; ctx.stroke();
+  }
+  silueta(ctx, "M-3.8 -31 L3.8 -31 L5 " + Y(.35) + " L-5 " + Y(.35) + " Z", g.diapason ?? "#48362c", "#201e1b", 1.1);
+  trastes(ctx, 0, 9, -28, Y(.35) - 1);
+  if (g.clavijas === "linea") {
+    silueta(ctx, "M-3.8 -31 L-7.5 -36 L-5 -54 Q-1 -58 3.5 -54 L6.5 -50 L3 -46 L3.8 -31 Z", g.cabeza, "#3a2c20", 1.4);
+    for (let i = 0; i < 6; i++) caja(ctx, -11.4 + i * .5, -37.6 - i * 3.1, 4, 2, .8, acero, "#4a4b47", .6);
+  } else {
+    silueta(ctx, "M-3.8 -31 L-7.5 -36 L-8.5 -53 L-3.5 -55 L0 -53 L3.5 -55 L8.5 -53 L7.5 -36 L3.8 -31 Z", g.cabeza, "#3a2c20", 1.4);
+    for (const y of [-50, -44, -38]) for (const x of [-10, 10]) caja(ctx, x - 2, y - 1.4, 4, 2.8, 1, "#efe6cf", "#4a4b47", .6);
+  }
+  for (const [z, clase] of g.pastillas) {
+    const alto = clase === "simple" ? 3 : 5, color = clase === "dobleMetal" ? "#d9dcdc" : clase === "dobleNegra" ? "#26282b" : "#f6f1e0";
+    caja(ctx, -8, Y(z) - alto, 16, alto, 1, color, "#3b3632", .7);
+  }
+  caja(ctx, -7, Y(.18) - 1.6, 14, 3.2, 1, acero, "#5a5951", .8);
+  if (g.bigsby) {
+    caja(ctx, -8.5, Y(.14) - 1.8, 17, 3.6, 1.6, acero, "#5a5951", .8);
+    linea(ctx, 6, Y(.14), 14, Y(.24), acero, 2);
+  }
+  cuerdas(ctx, 0, -32, Y(.18), 6, 1.05);
+  for (const p of g.mandos) ovalo(ctx, ...mapa(p), 1.8, 1.8, g.filete ? "#e6c069" : "#f6e8c7", "#3b3632", .7);
+}
+
+/** Acústicas del banco: de hombros anchos (dreadnought) o de cintura marcada y con recorte (gran auditorio). */
+function acustica(ctx: CanvasRenderingContext2D, { recorte, tapa, golpeador, filete }: { recorte: boolean; tapa: string; golpeador: string; filete: string }) {
+  ctx.translate(60, 61);
+  ctx.rotate(-.42);
+  const caja6 = recorte
+    ? "M-4 -7 C-13 -9 -18 -4 -17 4 C-16 11 -12 14 -13 19 C-15 23 -24 26 -24 37 C-24 48 -12 51 0 51 C12 51 24 48 24 37 C24 26 15 23 13 19 C12 14 16 11 17 5 C18 1 15 -1 12 1 C9 3 7 4 4 0 L4 -7 Z"
+    : "M0 -8 C12 -9 20 -7 20 2 C20 9 17 13 18 19 C20 24 24 28 24 37 C24 48 13 51 0 51 C-13 51 -24 48 -24 37 C-24 28 -20 24 -18 19 C-17 13 -20 9 -20 2 C-20 -7 -12 -9 0 -8 Z";
+  silueta(ctx, caja6, tapa, "#2a1a12", 3.4);
+  contorno(ctx, new Path2D(caja6), null, filete, 1.3);
+  silueta(ctx, "M6 18 C12 17 15 22 15 28 C14 32 9 31 7 25 Z", golpeador, null);
+  ovalo(ctx, 0, 14, 7, 7, "#1f1612", "#7a5a38", 2);
+  silueta(ctx, "M-3.4 -36 L3.4 -36 L4 9 L-4 9 Z", "#2f2420", "#1f1612", 1);
+  silueta(ctx, "M-3.6 -35 L-6 -39 L-6.5 -55 L6.5 -55 L6 -39 L3.6 -35 Z", recorte ? "#2a2522" : "#6b3a22", "#1f1612", 1.3);
+  for (const y of [-52, -47, -42]) for (const x of [-8.4, 8.4]) caja(ctx, x - 2, y - 1.3, 4, 2.6, 1, acero, "#4a4b47", .6);
+  trastes(ctx, 0, 8, -33, 7);
+  silueta(ctx, "M-10 34 L10 34 L9 38.5 L-9 38.5 Z", "#2f2420", "#1a1310", .8);
+  cuerdas(ctx, 0, -36, 35, 6, 1);
+}
+const acusticas: Record<string, Parameters<typeof acustica>[1]> = {
+  "Taylor 214ce": { recorte: true, tapa: "#bd8743", golpeador: "#54301f", filete: "#f3ead2" },
+  "Taylor 814ce": { recorte: true, tapa: "#d3a869", golpeador: "#6a3523", filete: "#8a5030" },
+  "Martin D-28": { recorte: false, tapa: "#b57f3e", golpeador: "#1e1c1c", filete: "#f3ead2" },
+};
+
+/** Boca en estrella de ocho puntas, como la de las fotos de referencia. */
+function bocaEstrella(ctx: CanvasRenderingContext2D, y: number, radio: number, color: string) {
+  const puntas = Array.from({ length: 16 }, (_, i) => {
+    const r = i % 2 ? radio * .72 : radio, t = i * Math.PI / 8;
+    return `${i ? "L" : "M"}${(r * Math.cos(t)).toFixed(1)} ${(y + r * Math.sin(t)).toFixed(1)}`;
+  });
+  silueta(ctx, puntas.join(" ") + " Z", color, "#2a1a12", 1);
+  ovalo(ctx, 0, y, radio * .5, radio * .5, "#1d130c", "#e9d9ac", 1.4);
+}
+
+/** Vihuela mexicana: caja corta, mástil breve, cinco cuerdas, boca redonda con roseta y filete claro. */
+function vihuela(ctx: CanvasRenderingContext2D) {
+  ctx.translate(60, 62);
+  ctx.rotate(-.42);
+  const caja5 = "M0 -2 C14 -3 21 5 19 14 C18 19 17 21 19 25 C30 34 27 52 0 52 C-27 52 -30 34 -19 25 C-17 21 -18 19 -19 14 C-21 5 -14 -3 0 -2 Z";
+  silueta(ctx, caja5, "#e9d3a0", "#3a2212", 3);
+  ctx.save();
+  ctx.setLineDash([2.2, 2.2]);
+  ctx.strokeStyle = "#f4ead2"; ctx.lineWidth = 1.5; ctx.stroke(new Path2D(caja5));
+  ctx.restore();
+  silueta(ctx, "M-4 -30 L4 -30 L4.6 5 L-4.6 5 Z", "#7a4526", "#1f1612", 1);
+  silueta(ctx, "M-4.4 -29 L-7 -46 Q0 -50 7 -46 L4.4 -29 Z", "#9a5a34", "#4a2a18", 1.4);
+  for (const [x, y] of [[-9, -42], [-9, -36], [9, -42], [9, -36], [9, -31]]) caja(ctx, x - 2, y - 1.3, 4, 2.6, 1, "#efe6cf", "#6b5a44", .6);
+  trastes(ctx, 0, 9, -27, 6);
+  ovalo(ctx, 0, 18, 10.5, 10.5, "#4a2d18", "#e9d9ac", 1.6);
+  ovalo(ctx, 0, 18, 6.5, 6.5, "#1d130c", "#3b2416", 1);
+  caja(ctx, -10, 39, 20, 4, 1, "#6b3f1f", "#2a1610", .8);
+  cuerdas(ctx, 0, -30, 40, 5, 1.1);
+}
+
+/** Requinto: guitarra pequeña de seis cuerdas, con recorte, clavijero calado y boca en estrella. */
+function requinto(ctx: CanvasRenderingContext2D) {
+  ctx.translate(60, 61);
+  ctx.rotate(-.42);
+  silueta(ctx, "M-2 -2 C-12 -3 -16 3 -14 11 C-13 15 -11 17 -13 21 C-21 26 -23 48 0 48 C23 48 21 26 13 21 C11 17 12 15 14 11 C15 7 14 5 11 5 C8 6 7 9 5 7 L5 -2 Z", "#eeddb2", "#1f160f", 3);
+  silueta(ctx, "M-3.4 -32 L3.4 -32 L4 9 L-4 9 Z", "#7a3f22", "#1f1612", 1);
+  silueta(ctx, "M-4.4 -31 L-5.8 -50 Q0 -53 5.8 -50 L4.4 -31 Z", "#6b3018", "#3a1f10", 1.4);
+  for (const x of [-2.4, 2.4]) caja(ctx, x - 1.1, -48, 2.2, 14, 1, "#2a1610", null);
+  for (const y of [-46, -41, -36]) for (const x of [-7.8, 7.8]) caja(ctx, x - 2, y - 1.3, 4, 2.6, 1, "#efe6cf", "#6b5a44", .6);
+  trastes(ctx, 0, 8, -29, 7);
+  bocaEstrella(ctx, 17, 13, "#a8842e");
+  caja(ctx, -10, 34, 20, 4, 1, "#5a2f18", "#2a1610", .8);
+  cuerdas(ctx, 0, -32, 35, 6, 1);
 }
 
 function clarinete(ctx: CanvasRenderingContext2D) {
@@ -337,12 +444,53 @@ function bateriaElectronica(ctx: CanvasRenderingContext2D, deMalla: boolean) {
   caja(ctx, 58, 84, 7, 10, 1.5, "#333a3d", "#969fa1", 1.3);
 }
 
+/** Bombardino: campana ancha hacia arriba, codo grande abajo y pistones en el centro. */
+function bombardino(ctx: CanvasRenderingContext2D) {
+  const laton = "#d9a04a", borde = "#4a3012", bomba = (d: string, ancho: number) => {
+    const forma = new Path2D(d);
+    ctx.strokeStyle = borde; ctx.lineWidth = ancho + 2.4; ctx.stroke(forma);
+    ctx.strokeStyle = laton; ctx.lineWidth = ancho; ctx.stroke(forma);
+  };
+  bomba("M80 74 L80 46 Q80 38 73 38 Q66 38 66 46 L66 66", 5.5);
+  bomba("M42 66 L42 84 A19 19 0 0 0 80 84 L80 62", 9.5);
+  silueta(ctx, "M18 12 Q35 22 37 46 L36.5 70 L47.5 70 L47 46 Q49 22 66 12 Z", laton, borde, 1.8);
+  ovalo(ctx, 42, 12, 24, 5, "#8a5a1e", borde, 1.8);
+  for (const x of [52, 57.5, 63]) {
+    caja(ctx, x - 2.4, 49, 4.8, 33, 1.6, "#e8bd70", borde, 1);
+    linea(ctx, x, 49, x, 44, acero, 1.6);
+    caja(ctx, x - 2.6, 42, 5.2, 2.6, 1.2, acero, "#4a4b47", .8);
+  }
+  linea(ctx, 66, 33, 90, 30, borde, 4.4); linea(ctx, 66, 33, 88, 30.3, laton, 2.4);
+  caja(ctx, 88, 26, 7, 8, 2, acero, "#4a4b47", 1);
+}
+
+/** Banjo de cinco cuerdas: parche redondo, aro con ganchos y la clavija de la quinta a mitad del mástil. */
+function banjo(ctx: CanvasRenderingContext2D) {
+  ctx.translate(60, 62);
+  ctx.rotate(-.42);
+  ovalo(ctx, 0, 27, 24, 24, "#6a3a22", "#24130a", 2.4);
+  ovalo(ctx, 0, 27, 20.6, 20.6, "#a3a9ad", "#3f4448", 1);
+  tornillos(ctx, 0, 27, 20, 16, "#4a4f53", 1);
+  ovalo(ctx, 0, 27, 18, 18, "#efe3c4", "#70767a", 1.2);
+  silueta(ctx, "M-3.2 -36 L3.2 -36 L3.8 11 L-3.8 11 Z", "#33261d", "#1f1612", 1);
+  silueta(ctx, "M-4 -35 L-5.4 -51 Q0 -54 5.4 -51 L4 -35 Z", "#6a3a22", "#2c170c", 1.4);
+  for (const y of [-47, -41]) for (const x of [-7.4, 7.4]) caja(ctx, x - 2, y - 1.3, 4, 2.6, 1, "#efe6cf", "#6b5a44", .6);
+  caja(ctx, -8.6, -16, 5, 2.8, 1, "#efe6cf", "#6b5a44", .7);
+  trastes(ctx, 0, 10, -33, 9);
+  caja(ctx, -7, 33, 14, 2.6, .8, "#9a6a3a", "#3a2212", .7);
+  cuerdas(ctx, 0, -36, 43, 5, 1);
+}
+
 type Ilustracion = readonly [pintar: (ctx: CanvasRenderingContext2D) => void, x: number, y: number, ancho: number, alto: number];
 const ilustraciones: Partial<Record<Tipo, Ilustracion>> = {
   bateria: [bateria, 5, 20, 110, 83],
   bateriaCompacta: [ctx => bateriaElectronica(ctx, false), 10, 24, 98, 72],
   bateriaMalla: [ctx => bateriaElectronica(ctx, true), 10, 24, 98, 72],
   guitarra: [guitarra, 25, 7, 71, 111],
+  vihuela: [vihuela, 25, 7, 71, 111],
+  requinto: [requinto, 25, 7, 71, 111],
+  banjo: [banjo, 25, 7, 71, 111],
+  bombardino: [bombardino, 14, 4, 84, 108],
   bajo: [bajo, 24, 0, 67, 114],
   violin: [ctx => conArco(ctx, 15, 46, 0, "#a4532c"), 22, 8, 76, 104],
   viola: [ctx => conArco(ctx, 18, 42, 0, "#8d4526"), 20, 8, 82, 104],
@@ -362,9 +510,17 @@ const ilustraciones: Partial<Record<Tipo, Ilustracion>> = {
   cajaVallenata: [cajaVallenata, 29, 32, 62, 62],
 };
 
+function ilustracionDeModelo(tipo: Tipo, modelo: string): Ilustracion | undefined {
+  if (tipo === "guitarra" && guitarrasElectricas[modelo]) return [ctx => electrica(ctx, guitarrasElectricas[modelo]), 21, 7, 78, 110];
+  if (tipo === "guitarraClasica" && acusticas[modelo]) return [ctx => acustica(ctx, acusticas[modelo]), 20, 6, 80, 108];
+}
+
+/** El modelo tiene dibujo propio: la foto genérica de su tipo lo haría ver igual a los demás. */
+export const tieneSilueta = (e: { tipo: Tipo; modeloComercial?: string }) => Boolean(ilustracionDeModelo(e.tipo, e.modeloComercial ?? ""));
+
 /** Ajusta la silueta a su espacio sin alterar sus proporciones ni las medidas del plano. */
-export function dibujarIlustracion(ctx: CanvasRenderingContext2D, tipo: Tipo, ancho: number, alto: number): boolean {
-  const ilustracion = ilustraciones[tipo];
+export function dibujarIlustracion(ctx: CanvasRenderingContext2D, tipo: Tipo, ancho: number, alto: number, modelo = ""): boolean {
+  const ilustracion = ilustracionDeModelo(tipo, modelo) ?? ilustraciones[tipo];
   if (!ilustracion) return false;
   const [pintar, x, y, anchoArte, altoArte] = ilustracion;
   const escala = Math.min(ancho / anchoArte, alto / altoArte);

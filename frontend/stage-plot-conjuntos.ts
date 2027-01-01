@@ -1,6 +1,6 @@
-import { alturaParalInicial, arregloDeModelo, medidasDBR12, medidasDeFabricante } from "./stage-plot-marcas.ts";
+import { alturaParalInicial, arregloDeModelo, fichaComercial, medidasDBR12, medidasDeFabricante } from "./stage-plot-marcas.ts";
 import { aplicarArreglo, arregloInicial, type MontajeArreglo } from "./stage-plot-line-array.ts";
-import { MAX_CANAL, elementoNuevo, planoNuevo, type Apariencia, type Elemento, type Plano, type Tipo } from "./stage-plot-modelo.ts";
+import { MAX_CANAL, MAX_ELEMENTOS, elementoNuevo, planoNuevo, tipos, type Apariencia, type Elemento, type Plano, type Tipo } from "./stage-plot-modelo.ts";
 
 /** Una pieza de un conjunto, relativa a su ancla: dx a la derecha vista desde el público, dy hacia el fondo. */
 export interface PiezaConjunto {
@@ -111,8 +111,8 @@ export const conjuntos: Conjunto[] = [
     { tipo: "bateria", dx: 0, dy: 0, musico: true, persona: personas.baterista, ropa: ropa.rosa, etiqueta: "Batería" },
     { tipo: "micJirafaCorta", dx: 0.02, dy: -1.02, giro: 180, etiqueta: "Mic. bombo", modelo: "AKG D112 MkII", senales: ["Bombo"] },
     { tipo: "micInstrumento", dx: 0.55, dy: 0.19, giro: 295, etiqueta: "Mic. redoblante", modelo: "Shure SM57", senales: ["Redoblante"] },
-    { tipo: "micAereo", dx: -0.85, dy: 0.65, giro: 30, etiqueta: "Aéreo izq.", modelo: "Shure SM81", senales: ["Aéreo L"] },
-    { tipo: "micAereo", dx: 1.05, dy: 0.8, giro: -30, etiqueta: "Aéreo der.", modelo: "Shure SM81", senales: ["Aéreo R"] },
+    { tipo: "micAereo", dx: -0.75, dy: 0.35, giro: 30, etiqueta: "Aéreo izq.", modelo: "Shure SM81", senales: ["Aéreo L"] },
+    { tipo: "micAereo", dx: 0.8, dy: 0.4, giro: -30, etiqueta: "Aéreo der.", modelo: "Shure SM81", senales: ["Aéreo R"] },
     { ...monitor(1.37, 0.2, "Monitor batería"), giro: 215 },
   ] },
   { id: "percusion-latina", nombre: "Percusión latina", descripcion: "Congas con músico, timbales y bongó con sus micrófonos y monitor.", piezas: [
@@ -225,6 +225,107 @@ export function crearConjunto(conjunto: Conjunto, plano: Plano, x: number, y: nu
   });
 }
 
+/** Instrumentos cuyo micrófono o DI ya está definido en un conjunto: [conjunto, etiquetas de sus piezas con señal]. */
+const captacion: Partial<Record<Tipo, [conjunto: string, piezas: string[]]>> = {
+  guitarra: ["guitarrista", ["Mic. amplificador"]], bajo: ["bajista", ["DI bajo"]], teclado: ["tecladista", ["DI teclado"]],
+  contrabajo: ["contrabajista", ["DI contrabajo", "Mic. contrabajo"]],
+  bateria: ["baterista", ["Mic. bombo", "Mic. redoblante", "Aéreo izq.", "Aéreo der."]],
+  congas: ["percusion-latina", ["Mic. congas"]], timbales: ["percusion-latina", ["Mic. timbales"]], bongo: ["percusion-latina", ["Mic. bongó"]],
+  saxofonista: ["saxofonista", ["Mic. saxo"]], trompeta: ["vientos", ["Mic. trompeta"]], trombon: ["vientos", ["Mic. trombón"]],
+  violin: ["cuarteto-cuerdas", ["Mic. violín 1"]], viola: ["cuarteto-cuerdas", ["Mic. viola"]], violonchelo: ["cuarteto-cuerdas", ["Mic. violonchelo"]],
+  cajaVallenata: ["caja-guacharaca", ["Mic. caja"]], guacharaca: ["caja-guacharaca", ["Mic. guacharaca"]],
+};
+/** El resto de instrumentos: un micrófono delante. */
+const conMicrofono: Tipo[] = ["percusion", "congasTres", "campana", "saxofon", "guitarraClasica", "clarinete", "flauta", "bombardino", "banjo", "cajon", "tamborAlegre",
+  "djembe", "cortinilla", "toys", "bombo", "bomboAlto", "tom", "tomPiso", "redoblante", "redoblanteAlto", "timbalSolo", "platillo", "hiHat"];
+const electronicos: Tipo[] = ["bateriaCompacta", "bateriaMalla", "pad"];
+
+const esElectroacustica = (e: Elemento) => /electroac[uú]stic/i.test(`${e.etiqueta} ${fichaComercial(e.modeloComercial)?.uso ?? ""}`) || /\btaylor\b/i.test(e.etiqueta);
+
+function piezasDeCaptacion(e: Elemento): PiezaConjunto[] {
+  const propia = captacion[e.tipo];
+  if (propia) {
+    const piezas = conjuntoPorId(propia[0])!.piezas;
+    // La pieza ancla es el instrumento de ese conjunto; los micrófonos se miden desde ella.
+    const ancla = piezas.find(p => p.tipo === e.tipo)!;
+    return piezas.filter(p => propia[1].includes(p.etiqueta ?? "")).map(p => ({ ...p, dx: p.dx - ancla.dx, dy: p.dy - ancla.dy }));
+  }
+  const nombre = tipos[e.tipo].nombre;
+  // Vihuela y requinto van por caja directa, como los pide un rider.
+  if (e.tipo === "vihuela" || e.tipo === "requinto") return [{ tipo: "di", dx: .6, dy: -.2, etiqueta: "DI " + nombre, senales: [nombre] }];
+  // La electroacústica trae previo y salida de línea: va por caja directa. La acústica o clásica, con micrófono.
+  if (e.tipo === "guitarraClasica" && esElectroacustica(e)) return [{ tipo: "di", dx: .6, dy: -.2, etiqueta: "DI guitarra electroacústica", senales: ["Guitarra electroacústica"] }];
+  if (electronicos.includes(e.tipo)) return [{ tipo: "di", dx: -0.85, dy: 0.25, etiqueta: "DI " + nombre, senales: [nombre + " L", nombre + " R"] }];
+  if (conMicrofono.includes(e.tipo)) return [{ tipo: "micInstrumento", dx: 0, dy: -0.7, etiqueta: "Mic. " + nombre, modelo: "Shure SM57", senales: [nombre] }];
+  return [];
+}
+
+/** «Teclado 2 L» → nombre «Teclado», lado « L». */
+const partesDeSenal = (senal: string) => {
+  const [, nombre, lado = ""] = /^(.*?)(?: \d+)?( [LR])?$/.exec(senal)!;
+  return { nombre, lado };
+};
+
+/** Como en un rider: lo que se repite va numerado, siguiendo lo que ya haya en el plano. */
+function numerarSenales(nuevos: Elemento[], plano: Plano) {
+  const contar = (elementos: Elemento[]) => {
+    const total = new Map<string, number>();
+    for (const e of elementos) for (const { senal = "" } of e.entradas) {
+      const { nombre, lado } = partesDeSenal(senal);
+      if (lado !== " R") total.set(nombre, (total.get(nombre) ?? 0) + 1);
+    }
+    return total;
+  };
+  const previas = contar(plano.elementos), ahora = contar(nuevos), puestas = new Map(previas);
+  for (const e of nuevos) for (const entrada of e.entradas) {
+    const { nombre, lado } = partesDeSenal(entrada.senal ?? "");
+    if ((previas.get(nombre) ?? 0) + (ahora.get(nombre) ?? 0) < 2) continue;
+    // El canal derecho lleva el mismo número que su izquierdo.
+    const n = (puestas.get(nombre) ?? 0) + (lado === " R" ? 0 : 1);
+    puestas.set(nombre, n);
+    entrada.senal = `${nombre} ${n}${lado}`;
+  }
+}
+
+/**
+ * Completa unos equipos pedidos por su nombre como en el modo Simple: cada instrumento con su micrófono o DI
+ * y cada entrada con el siguiente canal libre. No agrega monitores ni amplificadores, que se piden aparte.
+ */
+export function conMicrofonos(nuevos: Elemento[], plano: Plano): Elemento[] {
+  const canal = canalesLibres(plano);
+  const todos: Elemento[] = [];
+  const entrada = (e: Elemento, senal: string) => {
+    const numero = canal();
+    if (numero !== undefined) e.entradas.push({ canal: numero, senal });
+  };
+  for (const e of nuevos) {
+    todos.push(e);
+    if (e.entradas.length) continue;
+    if (tipos[e.tipo].grupo === "microfonia") { entrada(e, e.tipo === "voz" && e.etiqueta === tipos.voz.nombre ? "Voz" : e.etiqueta); continue; }
+    if (e.tipo === "acordeon") { entrada(e, "Acordeón"); continue; }
+    const piezas = piezasDeCaptacion(e);
+    if (!piezas.length) continue;
+    // Comparten grupo para moverse juntos.
+    e.grupo ??= nombreDeGrupoLibre({ ...plano, elementos: [...plano.elementos, ...todos] }, e.etiqueta);
+    for (const p of piezas) {
+      const [ox, oy] = girar(p.dx, p.dy, e.giro);
+      const dentro = (v: number, max: number) => +Math.min(max - 0.15, Math.max(0.15, v)).toFixed(3);
+      const mic = elementoNuevo(p.tipo, dentro(e.x + ox, plano.ancho), dentro(e.y + oy, plano.fondo));
+      mic.giro = ((((p.giro ?? 0) + e.giro) % 360) + 540) % 360 - 180;
+      if (p.z !== undefined) mic.z = p.z;
+      if (p.etiqueta) mic.etiqueta = p.etiqueta;
+      if (p.modelo) mic.modeloComercial = p.modelo;
+      mic.grupo = e.grupo;
+      for (const senal of p.senales ?? []) entrada(mic, senal);
+      todos.push(mic);
+    }
+  }
+  if (plano.elementos.length + todos.length > MAX_ELEMENTOS)
+    throw new Error(`Con sus micrófonos, el pedido tiene ${todos.length} elementos y quedan ${MAX_ELEMENTOS - plano.elementos.length} espacios en el plano.`);
+  numerarSenales(todos, plano);
+  return todos;
+}
+
 /** PA estéreo con subgraves en las esquinas del frente. */
 function sistemaPA(plano: Plano, dbr12: boolean): Elemento[] {
   const piezas: Elemento[] = [];
@@ -310,7 +411,7 @@ export interface Escenario {
 
 export const escenarios: Escenario[] = [
   { id: "vallenato", nombre: "Conjunto vallenato", descripcion: "Acordeón y cantante al frente, caja, guacharaca y bajo. 6 × 4 m.",
-    ancho: 6, fondo: 4, altura: 0.6, pa: "sub", notas: "Conjunto vallenato tradicional con bajo. Confirmar si el acordeonero canta.",
+    ancho: 6, fondo: 4, altura: 0.6, pa: "sub", notas: "Conjunto vallenato tradicional con bajo. El acordeonero canta.",
     ubicaciones: [
       { conjunto: "cantante", x: 2.65, y: 1.3, ropa: ropa.guayaba, persona: personas.cantanteVallenato },
       { conjunto: "acordeonero", x: 1.5, y: 1.9, giro: -10 },

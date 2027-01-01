@@ -14,7 +14,7 @@ type Trazado = { silueta: [number, number][][]; profundidad: number }[];
 const t = (es: string, en: string) => idiomaActual() === "en" ? en : es;
 /** Metros desde el piso del lugar: la Z del plano se mide desde la tarima. */
 export const sobreElPiso = (plano: Plano, z: number) => z + plano.alturaEscenario;
-const acotados = new Set<string>(["lineArray", "led"]);
+const acotados = new Set<string>(["lineArray", "led", "carpa", "carpaCerrada", "casaConsolas", "techoDosAguas", "techoArco", "techoInclinado", "torreSonido", "torreLuces", "arcoEntrada", "marcoPantalla"]);
 export const seAcota = (e: Elemento) => acotados.has(e.tipo) || (e.tipo === "truss" && e.ancho > e.alto);
 
 /** Extremos del equipo a lo ancho (frente) o a lo hondo (lateral), con su giro. */
@@ -35,7 +35,7 @@ export function nivelesDe(plano: Plano, lado: LadoElevacion): Nivel[] {
   const niveles: Nivel[] = plano.alturaEscenario > 0 ? [{ texto: doc("tarima"), altura: plano.alturaEscenario, desde: lado === "frente" ? plano.ancho : plano.fondo }] : [];
   for (const iguales of grupos.values()) {
     const [e] = iguales, desde = Math.max(...iguales.map(i => extension(i, lado)[1]));
-    const nombre = iguales.length > 1 ? `${traducirNombre(tipos[e.tipo].nombre)} ×${iguales.length}` : etiquetaDocumento(e, false, false);
+    const nombre = iguales.length > 1 ? `${traducirNombre(tipos[e.tipo].nombre)} ×${iguales.length}` : etiquetaDocumento(e);
     const cima = e.arreglo?.montaje === "volado" ? altoColgado(e) : e.alto;
     niveles.push({ texto: `${nombre} · ${t("abajo", "bottom")}`, altura: sobreElPiso(plano, e.z), desde },
       { texto: `${nombre} · ${t("arriba", "top")}`, altura: sobreElPiso(plano, e.z + cima), desde });

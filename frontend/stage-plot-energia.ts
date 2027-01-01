@@ -45,7 +45,7 @@ export function cargasPorCircuito(plano: Plano): CargaDeCircuito[] {
     });
 }
 
-const conConsumo = new Set<Tipo>(["pa", "lineArray", "sub", "monitor", "led", "cabezoteBajo", "ampliGuitarra"]);
+const conConsumo = new Set<Tipo>(["pa", "lineArray", "sub", "monitor", "led", "cabezoteBajo", "ampliGuitarra", "chispas", "lanzallamas"]);
 
 /** Equipos que suelen ir a la corriente y no tienen su consumo anotado. */
 export const equiposSinConsumo = (plano: Plano) =>

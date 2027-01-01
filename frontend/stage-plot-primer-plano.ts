@@ -25,7 +25,7 @@ export function encuadresDetalle(e:Elemento,musicos:boolean){
     agregar("Puente",piezas.filter(p=>p.detalleArreglo==="puente").slice(0,1),68,6,2.6);
   }
   if(montaje){
-    const teclado=e.tipo==="teclado", tambor=e.tipo==="cajaVallenata" || e.tipo==="congas";
+    const teclado=e.tipo==="teclado" || e.tipo==="pianoCola", tambor=e.tipo==="cajaVallenata" || e.tipo==="congas";
     agregar("Instrumento",montaje.instrumento,-12,teclado ? 38 : tambor ? 27 : 14,1.19);
     agregar("Rostro",piezas.filter(p=>p.acabado==="rostro" || p.acabado==="pelo"),12,5,1.43);
     const palmas=piezas.filter(p=>p.unionMuneca==="inicio");

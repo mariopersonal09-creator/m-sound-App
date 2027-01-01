@@ -30,6 +30,10 @@ const conocidos: Partial<Record<`${Tipo}:${Pose}`, Desviacion>> = {
   "bateriaCompacta:sentado": { medidas: { fondo: 1.4712 }, motivo: "El banco y el baterista se extienden por detrás del rack." },
   "bateriaMalla:sentado": { medidas: { fondo: 1.7071 }, motivo: "El banco y el baterista se extienden por detrás del rack." },
   "guitarra:pie": { medidas: { ancho: 0.9997, alto: 1.7428 }, motivo: "El codo derecho y el mástil amplían la huella del guitarrista de pie." },
+  "vihuela:pie": { medidas: { alto: 1.7428 }, motivo: "El músico de pie mide más que la casilla del instrumento, como en la guitarra." },
+  "requinto:pie": { medidas: { alto: 1.7428 }, motivo: "El músico de pie mide más que la casilla del instrumento, como en la guitarra." },
+  "banjo:pie": { medidas: { ancho: 0.9909, alto: 1.7428 }, motivo: "El codo derecho y el mástil amplían la huella, como en la guitarra." },
+  "bombardino:pie": { medidas: { ancho: 0.6408, fondo: 0.5833, alto: 1.7617 }, motivo: "El catálogo mide el bombardino en su soporte; en las manos lo abrazan los dos brazos." },
   "bajo:pie": { medidas: { ancho: 1.0852, alto: 1.7463 }, motivo: "El codo derecho y el mástil amplían la huella del bajista." },
   "teclado:pie": { medidas: { fondo: 1.0403, alto: 1.7464 }, motivo: "El tecladista añade fondo al quedar detrás de las teclas y altura sobre el teclado." },
   "acordeon:pie": { medidas: { ancho: 0.6993, fondo: 0.5680, alto: 1.7488 }, motivo: "Los codos van junto a la caja y apenas la amplían. El dedo medio derecho arqueado delimita el frente." },
@@ -45,6 +49,7 @@ const conocidos: Partial<Record<`${Tipo}:${Pose}`, Desviacion>> = {
   "timbales:pie": { medidas: { fondo: 0.9272, alto: 1.7494 }, motivo: "El timbalero se ubica detrás de los timbales." },
   "pad:pie": { medidas: { ancho: 0.786, fondo: 0.8817, alto: 1.7494 }, motivo: "El percusionista se ubica detrás del multipad; las manos van por fuera de las baquetas." },
   "teclado:sentado": { medidas: { fondo: 1.0866, alto: 1.3608 }, motivo: "La banqueta y el tecladista se extienden por detrás de las teclas." },
+  "pianoCola:sentado": { medidas: { fondo: 2.4085 }, motivo: "La banqueta y el pianista se extienden por detrás de las teclas." },
   "violin:pie": { medidas: { ancho: 0.7992, fondo: 0.659, alto: 1.8186 }, motivo: "El catálogo mide el violín en su soporte; en las manos va en diagonal con el arco." },
   "viola:pie": { medidas: { ancho: 0.8027, fondo: 0.8231, alto: 1.7467 }, motivo: "El catálogo mide la viola en su soporte; en las manos va en diagonal con el arco." },
   "violonchelo:sentado": { medidas: { ancho: 0.8401, fondo: 1.1894 }, motivo: "El arco sobresale a un lado; la silla queda detrás y la pica, adelante." },
@@ -119,7 +124,7 @@ describe("Banco 3D · catálogo completo", () => {
     expect(manos.map(m => m.que)).toEqual(caso.pose === "sin músico" || caso.tipo === "voz" ? [] : ["mano 1 → contacto", "mano 2 → contacto"]);
     for (const mano of manos) expect(mano.distancia, mano.que).toBeLessThanOrEqual(0.03);
     const boquillas = informe.contactos.filter(c => c.que === "boquilla");
-    expect(boquillas).toHaveLength(caso.pose !== "sin músico" && ["trompeta", "trombon", "saxofonista", "saxofon", "clarinete", "flauta"].includes(caso.tipo) ? 1 : 0);
+    expect(boquillas).toHaveLength(caso.pose !== "sin músico" && ["trompeta", "bombardino", "trombon", "saxofonista", "saxofon", "clarinete", "flauta"].includes(caso.tipo) ? 1 : 0);
     for (const boquilla of boquillas) expect(boquilla.distancia).toBeLessThanOrEqual(0.03);
   });
 });

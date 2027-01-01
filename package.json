@@ -13,6 +13,7 @@
     "contrato": "tsc -p tsconfig.contrato.json",
     "build": "npm run contrato && tsc -p tsconfig.app.json && node scripts/portatil.mjs",
     "build:app": "npm run build",
+    "build:vercel": "npm run build && node scripts/vercel.mjs",
     "start": "node backend/servidor.ts",
     "app": "npm run build && npm start",
     "test": "vitest run",

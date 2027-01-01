@@ -13,6 +13,10 @@ export const tipos = {
   bateria: { nombre: "Batería", grupo: "backline", sigla: "BAT", color: "#f7c46b" },
   guitarra: { nombre: "Guitarra", grupo: "backline", sigla: "GTR", color: "#f7c46b" },
   bajo: { nombre: "Bajo", grupo: "backline", sigla: "BJO", color: "#f7c46b" },
+  vihuela: { nombre: "Vihuela", grupo: "backline", sigla: "VIH", color: "#f7c46b" },
+  requinto: { nombre: "Requinto", grupo: "backline", sigla: "RQT", color: "#f7c46b" },
+  banjo: { nombre: "Banjo", grupo: "backline", sigla: "BJO", color: "#f7c46b" },
+  pianoCola: { nombre: "Piano de cola", grupo: "backline", sigla: "GPN", color: "#dbbc79" },
   teclado: { nombre: "Teclado", grupo: "backline", sigla: "KEY", color: "#f7c46b" },
   percusion: { nombre: "Percusión", grupo: "backline", sigla: "PRC", color: "#f7c46b" },
   bateriaCompacta: { nombre: "Batería electrónica compacta", grupo: "backline", sigla: "E4", color: "#f7c46b" },
@@ -28,6 +32,7 @@ export const tipos = {
   guacharaca: { nombre: "Guacharaca", grupo: "backline", sigla: "GCH", color: "#f7c46b" },
   trompeta: { nombre: "Trompeta", grupo: "backline", sigla: "TPT", color: "#f7c46b" },
   trombon: { nombre: "Trombón", grupo: "backline", sigla: "TBN", color: "#f7c46b" },
+  bombardino: { nombre: "Bombardino", grupo: "backline", sigla: "BDN", color: "#f7c46b" },
   saxofon: { nombre: "Saxofón", grupo: "backline", sigla: "SAX", color: "#f7c46b" },
   saxofonista: { nombre: "Saxofonista", grupo: "backline", sigla: "MUS", color: "#f7c46b" },
   violin: { nombre: "Violín", grupo: "backline", sigla: "VLN", color: "#f7c46b" },
@@ -49,6 +54,23 @@ export const tipos = {
   tarima: { nombre: "Tarima auxiliar", grupo: "montaje", sigla: "TAR", color: "#a3daa3" },
   led: { nombre: "Pantalla LED", grupo: "montaje", sigla: "LED", color: "#a6a6ff" },
   truss: { nombre: "Truss", grupo: "montaje", sigla: "TRS", color: "#a3daa3" },
+  escalera: { nombre: "Escalera de tarima", grupo: "montaje", sigla: "ESC", color: "#a3daa3" },
+  rampa: { nombre: "Rampa", grupo: "montaje", sigla: "RMP", color: "#a3daa3" },
+  baranda: { nombre: "Baranda", grupo: "montaje", sigla: "BAR", color: "#a3daa3" },
+  vallaPublico: { nombre: "Valla de público", grupo: "montaje", sigla: "VAL", color: "#a3daa3" },
+  vallaPeatonal: { nombre: "Valla peatonal", grupo: "montaje", sigla: "VPT", color: "#a3daa3" },
+  casaConsolas: { nombre: "Casa de consolas (FOH)", grupo: "montaje", sigla: "FOH", color: "#a3daa3" },
+  carpa: { nombre: "Carpa", grupo: "montaje", sigla: "CRP", color: "#a3daa3" },
+  carpaCerrada: { nombre: "Carpa cerrada", grupo: "montaje", sigla: "CCL", color: "#a3daa3" },
+  camaraVideo: { nombre: "Cámara de video", grupo: "montaje", sigla: "CAM", color: "#a6a6ff" },
+  switcher: { nombre: "Mezclador de video (switcher)", grupo: "montaje", sigla: "SWT", color: "#a6a6ff" },
+  techoDosAguas: { nombre: "Techo a dos aguas", grupo: "montaje", sigla: "T2A", color: "#a3daa3" },
+  techoArco: { nombre: "Techo en arco", grupo: "montaje", sigla: "TAC", color: "#a3daa3" },
+  techoInclinado: { nombre: "Techo inclinado", grupo: "montaje", sigla: "TIN", color: "#a3daa3" },
+  torreSonido: { nombre: "Torre para line array", grupo: "montaje", sigla: "TPA", color: "#a3daa3" },
+  torreLuces: { nombre: "Torre elevadora de luces", grupo: "montaje", sigla: "ELV", color: "#a3daa3" },
+  arcoEntrada: { nombre: "Arco de entrada", grupo: "montaje", sigla: "ARC", color: "#a3daa3" },
+  marcoPantalla: { nombre: "Marco para pantalla", grupo: "montaje", sigla: "MRC", color: "#a3daa3" },
   micInstrumento: { nombre: "Micrófono de instrumento con jirafa", grupo: "microfonia", sigla: "JIR", color: "#72dce2" },
   micJirafaCorta: { nombre: "Micrófono con jirafa corta", grupo: "microfonia", sigla: "MIN", color: "#72dce2" },
   micAereo: { nombre: "Micrófono aéreo", grupo: "microfonia", sigla: "OH", color: "#72dce2" },
@@ -60,6 +82,17 @@ export const tipos = {
   wash: { nombre: "Cabeza móvil Wash", grupo: "iluminacion", sigla: "WSH", color: "#b4a6ff" },
   blinder: { nombre: "Blinder de cuatro lámparas", grupo: "iluminacion", sigla: "BLD", color: "#b4a6ff" },
   barraLed: { nombre: "Barra LED", grupo: "iluminacion", sigla: "BAR", color: "#b4a6ff" },
+  leko: { nombre: "Leko (elipsoidal)", grupo: "iluminacion", sigla: "LKO", color: "#b4a6ff" },
+  seguidor: { nombre: "Seguidor", grupo: "iluminacion", sigla: "SEG", color: "#b4a6ff" },
+  maquinaHumo: { nombre: "Máquina de humo", grupo: "iluminacion", sigla: "HUM", color: "#b4a6ff" },
+  consolaLuces: { nombre: "Consola de luces", grupo: "iluminacion", sigla: "CLU", color: "#b4a6ff" },
+  criojet: { nombre: "Criojet de CO2", grupo: "efectos", sigla: "CO2", color: "#ff9d7a" },
+  lanzallamas: { nombre: "Lanzallamas", grupo: "efectos", sigla: "FGO", color: "#ff9d7a" },
+  chispas: { nombre: "Máquina de chispas frías", grupo: "efectos", sigla: "CHF", color: "#ff9d7a" },
+  venturi: { nombre: "Venturi de papel", grupo: "efectos", sigla: "VEN", color: "#ff9d7a" },
+  canonConfeti: { nombre: "Cañón de confeti", grupo: "efectos", sigla: "CNF", color: "#ff9d7a" },
+  pirotecnia: { nombre: "Pirotecnia", grupo: "efectos", sigla: "PIR", color: "#ff9d7a" },
+  cilindroCO2: { nombre: "Cilindro de CO2", grupo: "efectos", sigla: "GAS", color: "#ff9d7a" },
   bombo: { nombre: "Bombo", grupo: "backline", sigla: "BD", color: "#f7c46b" },
   bomboAlto: { nombre: "Bombo con base alta", grupo: "backline", sigla: "BDA", color: "#f7c46b" },
   tom: { nombre: "Rack tom", grupo: "backline", sigla: "TOM", color: "#f7c46b" },
@@ -97,20 +130,22 @@ export const tipos = {
 export type Tipo = keyof typeof tipos;
 /** Lo que se pone en el piso y se pisa: otros equipos pueden ir encima sin que cuente como cruce. */
 export const sePisa = (tipo: Tipo) => tipo === "alfombra" || tipo === "pistaBaile";
+/** Carpas y techos: cubren a otros, así que se quedan en el piso y no se suben a lo que tienen debajo. */
+export const esCubierta = (tipo: Tipo) => ["carpa", "carpaCerrada", "casaConsolas", "techoDosAguas", "techoArco", "techoInclinado"].includes(tipo);
 export type GrupoEquipo = (typeof tipos)[Tipo]["grupo"];
 export const gruposEquipo: Record<GrupoEquipo, string> = {
-  backline: "Instrumentos", microfonia: "Micrófonos", iluminacion: "Iluminación", audio: "Audio y monitoreo", montaje: "Montaje y video",
+  backline: "Instrumentos", microfonia: "Micrófonos", iluminacion: "Iluminación", efectos: "Efectos especiales", audio: "Audio y monitoreo", montaje: "Montaje y video",
 };
 
 const dimensiones: Record<Tipo, readonly [number, number, number]> = {
-  voz: [0.53, 0.55, 1.7], bateria: [2, 1.6, 1.65], guitarra: [0.85, 0.65, 1.15], bajo: [0.88, 0.68, 1.28],
-  teclado: [1.45, 0.58, 1.05], percusion: [0.96, 0.54, 1.15], monitor: [0.59, 0.47, 0.31], pa: [0.55, 0.50, 1.32], lineArray: [0.70, 0.45, 1.80],
+  voz: [0.53, 0.55, 1.7], bateria: [2, 1.6, 1.65], guitarra: [0.85, 0.65, 1.15], bajo: [0.88, 0.68, 1.28], vihuela: [0.85, 0.65, 1.15], requinto: [0.85, 0.65, 1.15], banjo: [0.85, 0.65, 1.15],
+  pianoCola: [1.49, 1.86, 1.65], teclado: [1.45, 0.58, 1.05], percusion: [0.96, 0.54, 1.15], monitor: [0.59, 0.47, 0.31], pa: [0.55, 0.50, 1.32], lineArray: [0.70, 0.45, 1.80],
   di: [0.23, 0.30, 0.09], caja: [0.46, 0.37, 0.21], energia: [0.46, 0.25, 0.13], otro: [0.74, 0.68, 0.65],
   sub: [0.78, 0.65, 0.48], tarima: [2.5, 1.8, 0.30], led: [4.25, 0.18, 1.60], truss: [4.65, 0.33, 0.33], luz: [0.32, 0.32, 0.34],
   bateriaCompacta: [1.45, 1.25, 1.27], bateriaMalla: [1.95, 1.55, 1.55], pad: [0.69, 0.52, 1.11],
   congas: [0.88, 0.48, 1.1], congasTres: [1.14, 0.86, 1.1], timbales: [1.16, 0.63, 1.43], bongo: [0.62, 0.48, 1.0],
   campana: [0.19, 0.28, 0.15], cajaVallenata: [0.36, 0.36, 0.43],
-  acordeon: [0.53, 0.24, 0.41], guacharaca: [0.13, 0.12, 0.57], trompeta: [0.31, 0.34, 0.63], trombon: [0.27, 1.08, 0.40],
+  acordeon: [0.53, 0.24, 0.41], guacharaca: [0.13, 0.12, 0.57], trompeta: [0.31, 0.34, 0.63], trombon: [0.27, 1.08, 0.40], bombardino: [0.42, 0.36, 0.72],
   saxofon: [0.31, 0.25, 0.71], inEar: [0.31, 0.31, 0.25], micInstrumento: [0.48, 0.83, 1.05],
   saxofonista: [0.62, 0.74, 1.75],
   violin: [0.24, 0.28, 0.71], viola: [0.27, 0.30, 0.80], violonchelo: [0.46, 0.46, 1.32], contrabajo: [0.69, 0.62, 1.90],
@@ -118,6 +153,7 @@ const dimensiones: Record<Tipo, readonly [number, number, number]> = {
   micJirafaCorta: [0.36, 0.62, 0.57], micAereo: [0.56, 0.96, 2.05],
   micPinza: [0.10, 0.14, 0.19], micInalambrico: [0.055, 0.055, 0.25],
   parLed: [0.29, 0.31, 0.36], beam: [0.43, 0.36, 0.55], wash: [0.45, 0.36, 0.48], blinder: [0.67, 0.25, 0.41], barraLed: [0.98, 0.15, 0.13],
+  leko: [0.32, 0.68, 0.56], seguidor: [0.6, 1.3, 1.7], maquinaHumo: [0.35, 0.6, 0.26], consolaLuces: [1.2, 0.7, 1.1],
   bombo: [0.60, 0.49, 0.63], bomboAlto: [0.68, 0.53, 1.16], tom: [0.31, 0.31, 0.28], tomPiso: [0.43, 0.43, 0.71],
   redoblante: [0.38, 0.38, 0.63], redoblanteAlto: [0.43, 0.43, 0.99], timbalSolo: [0.42, 0.42, 1.10],
   platillo: [0.50, 0.50, 1.30], hiHat: [0.42, 0.46, 0.93], cajon: [0.32, 0.32, 0.49], tamborAlegre: [0.33, 0.33, 0.74], djembe: [0.44, 0.44, 0.98], cortinilla: [0.64, 0.40, 1.30], toys: [0.42, 0.28, 0.17],
@@ -126,6 +162,11 @@ const dimensiones: Record<Tipo, readonly [number, number, number]> = {
   baseHiHat: [0.45, 0.45, 0.90], pedalBombo: [0.22, 0.35, 0.38], sillaBateria: [0.47, 0.47, 0.61], alfombra: [2, 2, 0.03], pistaBaile: [5, 5, 0.04],
   pedalSustain: [0.095, 0.22, 0.055], baseTeclado: [1.04, 0.56, 0.94], baseGuitarra: [0.44, 0.46, 0.64],
   mesaPercusion: [0.66, 0.49, 0.92], atril: [0.52, 0.48, 1.35], baseCongas: [0.76, 0.57, 0.86],
+  escalera: [1.0, 0.9, 0.6], rampa: [1.2, 2.4, 0.3], baranda: [2.0, 0.05, 1.1], vallaPublico: [1.035, 1.25, 1.186], vallaPeatonal: [2.3, 0.45, 1.1],
+  criojet: [0.232, 0.196, 0.125], lanzallamas: [0.371, 0.33, 0.305], chispas: [0.2, 0.215, 0.285], venturi: [0.6, 0.8, 1.1], canonConfeti: [0.6, 0.8, 0.86],
+  pirotecnia: [0.2, 0.2, 0.3], cilindroCO2: [0.23, 0.23, 1.5],
+  casaConsolas: [3, 3, 2.8], carpa: [3, 3, 3], carpaCerrada: [3, 3, 3], camaraVideo: [1.1, 1.15, 1.75], switcher: [1.2, 0.7, 1.25], techoDosAguas: [8, 6, 5], techoArco: [8, 6, 5], techoInclinado: [8, 6, 5],
+  torreSonido: [1.6, 2.2, 6], torreLuces: [1.5, 1.3, 3.5], arcoEntrada: [6, 0.35, 4], marcoPantalla: [4.85, 1, 3],
 };
 
 export interface MedidasElemento {
@@ -136,14 +177,64 @@ export interface MedidasElemento {
   alto: number;
 }
 
+/** Con qué se para el micrófono de un canal. */
+export const pies = { jirafa: "Jirafa", jirafaCorta: "Jirafa corta", recto: "Recto", mesa: "De mesa", pinza: "Pinza", ninguno: "Sin pie" } as const;
+export type Pie = keyof typeof pies;
+export const esPie = (valor: unknown): valor is Pie => typeof valor === "string" && Object.hasOwn(pies, valor);
+
 export interface Entrada {
   canal: number;
   senal: string;
   microfono?: string;
+  /** Sin este campo vale el que trae el propio micrófono del plano, si lo dice su nombre. */
+  pie?: Pie;
+  /** El canal necesita 48 V. Sin este campo no se ha pedido. */
+  fantasma?: boolean;
   patch?: AsignacionPatch;
 }
 
+const pieDelTipo: Partial<Record<Tipo, Pie>> = { micInstrumento: "jirafa", micJirafaCorta: "jirafaCorta", micPinza: "pinza" };
+/** El pie que ya trae el equipo: «Micrófono de instrumento con jirafa». */
+export const pieDelElemento = (elemento: Pick<Elemento, "tipo">): Pie | undefined => pieDelTipo[elemento.tipo];
+
+/** Correcciones locales sobre la digitación y la pose propias del instrumento.
+ * Centímetros salvo complexión (%) y correcciones de manos y dedos (mm). */
+export const limitesInterpretacion = {
+  posicionTraste: [1, 7], pulsacion: [0, 3], fase: [0, 100], complexion: [-18, 22], avance: [-4, 6], margen: [0, 100],
+  distancia: [2, 60], lateral: [-40, 40], altura: [-30, 30],
+  izquierdaX: [-35, 35], izquierdaY: [-35, 35], izquierdaZ: [-35, 35],
+  derechaX: [-35, 35], derechaY: [-35, 35], derechaZ: [-35, 35],
+  izquierda0: [-15, 15], izquierda1: [-15, 15], izquierda2: [-15, 15], izquierda3: [-15, 15], izquierda4: [-15, 15],
+  derecha0: [-15, 15], derecha1: [-15, 15], derecha2: [-15, 15], derecha3: [-15, 15], derecha4: [-15, 15],
+} as const;
+export type Ajuste = keyof typeof limitesInterpretacion;
+export const puntosGuitarra = ["traste12", "roseta", "puente"] as const;
+export type PuntoGuitarra = typeof puntosGuitarra[number];
+export const tiposReferencia = ["guitarraClasica", "violin", "trompeta", "bateria", "voz"] as const;
+export type TipoReferencia = typeof tiposReferencia[number];
+export const admiteEnsayo = (tipo: Tipo): tipo is TipoReferencia => tiposReferencia.some(t => t === tipo);
+export type Interpretacion = Partial<Record<Ajuste, number>> & { micro?: "boca" | "pecho" | "instrumento" | PuntoGuitarra };
+
+function leerInterpretacion(valor: unknown, campo: string, tipo: Tipo): Interpretacion {
+  const dato = registro(valor, campo + ": interpretación"), salida: Interpretacion = {};
+  for (const k of Object.keys(limitesInterpretacion) as Ajuste[]) {
+    const [min, max] = limitesInterpretacion[k];
+    if (dato[k] !== undefined) salida[k] = numero(dato[k], campo + ": " + k, min, max, true);
+  }
+  if ((salida.posicionTraste !== undefined || salida.pulsacion !== undefined) && tipo !== "guitarraClasica") throw new Error(campo + ": digitación exclusiva de guitarra clásica.");
+  if (salida.fase !== undefined && !admiteEnsayo(tipo)) throw new Error(campo + ": instrumento sin gesto de referencia.");
+  if (tipo === "guitarraClasica" && puntosGuitarra.some(p => p === dato.micro)) {
+    salida.micro = dato.micro as PuntoGuitarra;
+  } else if (dato.micro !== undefined) {
+    if (dato.micro !== "boca" && (tipo === "voz" || (dato.micro !== "pecho" && dato.micro !== "instrumento")))
+      throw new Error(campo + ": referencia de micrófono no permitida.");
+    salida.micro = dato.micro;
+  }
+  return salida;
+}
+
 export interface Musico {
+  interpretacion?: Interpretacion;
   visible?: boolean;
   postura?: "pie" | "sentado";
   estatura?: number;
@@ -217,6 +308,8 @@ const vestuarios: Vestuario[] = [
   { nombre: "Salsa (mujer)", apariencia: { corte: "elegante", tela: "flores", silueta: "mujer", piel: "morena", cabello: "rizos definidos", colorCabello: "castaño", gorro: "ninguno", gafas: false, prenda: "vestido", camisa: "#d0563f", pantalon: "#8d8577", zapatos: "#c9a34a" } },
   { nombre: "Gala (mujer)", apariencia: { corte: "elegante", silueta: "mujer", piel: "media", cabello: "recogido", colorCabello: "castaño", gorro: "ninguno", gafas: false, prenda: "vestido", camisa: "#6386a6", pantalon: "#8d8577", zapatos: "#c9a34a" } },
   { nombre: "Casual (mujer)", apariencia: { corte: "camiseta", silueta: "mujer", piel: "clara", cabello: "cola alta", colorCabello: "rubio", rostro: "redondo", gorro: "ninguno", gafas: true, prenda: "pantalón", camisa: "#c7963a", pantalon: "#8597ad", zapatos: "#e6e3dc" } },
+  // El de la guitarra acústica: sus colores son los del músico modelado de pie.
+  { nombre: "Acústico", apariencia: { corte: "camisa", silueta: "hombre", piel: "clara", cabello: "corto", colorCabello: "castaño", gorro: "ninguno", gafas: false, prenda: "pantalón", camisa: "#dad0bd", pantalon: "#76859a", zapatos: "#5b3a24" } },
 ];
 export const disenosMusico = vestuarios.map(({nombre,apariencia})=>({nombre,apariencia:{...aparienciaInicial,...apariencia}}));
 /** Combinaciones que recorre la tecla U, en orden: la inicial y los diseños listos. */
@@ -226,19 +319,30 @@ export const corteDe = (a: Apariencia): Corte => a.prenda === "vestido" ? "camis
 export const aparienciaCompleta = (a?: Apariencia): Required<Apariencia> => ({ ...aparienciaInicial, ...a });
 const colorHex = /^#[0-9a-f]{6}$/i;
 
+/** Vihuela, requinto y banjo son instrumentos propios: cambian la caja y se tocan con la postura de la guitarra. */
+export const comoGuitarra = <E extends { tipo: Tipo }>(e: E): E => e.tipo === "vihuela" || e.tipo === "requinto" || e.tipo === "banjo" ? { ...e, tipo: "guitarra" } : e;
+
 /** Batería acústica o electrónica: el músico va sentado detrás del kit. */
 export const esBateria = (tipo: Tipo) => tipo === "bateria" || tipo === "bateriaMalla" || tipo === "bateriaCompacta";
 
 export function posturaDeMusico(tipo: Tipo): "pie" | "sentado" | "ambas" | undefined {
   switch (tipo) {
     case "bateria": case "bateriaMalla": case "bateriaCompacta": case "cajaVallenata": case "tamborAlegre": case "cajon":
-    case "violonchelo": case "guitarraClasica": return "sentado";
+    case "pianoCola": case "violonchelo": case "guitarraClasica": return "sentado";
     case "congas": case "congasTres": case "percusion": case "bongo": case "teclado": return "ambas";
-    case "guitarra": case "bajo": case "acordeon": case "trompeta": case "saxofonista": case "voz":
+    case "guitarra": case "vihuela": case "requinto": case "banjo": case "bajo": case "acordeon": case "trompeta": case "saxofonista": case "voz":
     case "trombon": case "saxofon": case "guacharaca": case "campana": case "toys": case "timbales": case "pad":
-    case "violin": case "viola": case "contrabajo": case "clarinete": case "flauta": return "pie";
+    case "violin": case "viola": case "contrabajo": case "clarinete": case "flauta": case "bombardino": return "pie";
   }
 }
+
+/** Acústica de cuerdas de metal: la Taylor, la Martin o una electroacústica sin modelo. La clásica de nailon no cuenta. */
+export const esAcusticaDeMetal = (e: { tipo: Tipo; modeloComercial?: string; etiqueta?: string }) =>
+  e.tipo === "guitarraClasica" && (/^(Taylor|Martin) /.test(e.modeloComercial ?? "") || !e.modeloComercial && /electroac[uú]stic|\b(taylor|martin)\b/i.test(e.etiqueta ?? ""));
+/** Posturas de un elemento concreto: la acústica de metal se toca de pie o sentado; la clásica, siempre sentado. */
+export const posturasDe = (e: Parameters<typeof esAcusticaDeMetal>[0]) => esAcusticaDeMetal(e) ? "ambas" as const : posturaDeMusico(e.tipo);
+/** De pie y con correa, salvo que se pida sentado o se esté ensayando un gesto de la guitarra clásica. */
+export const acusticaDePie = (e: Elemento) => esAcusticaDeMetal(e) && e.musico?.postura !== "sentado" && e.musico?.interpretacion?.fase === undefined;
 
 /** Los saxofonistas y las voces con SM58 traen músico si el plano no tiene una preferencia. */
 export function tieneMusico(e: Elemento): boolean {
@@ -254,7 +358,7 @@ export function musicoVisible(e: Elemento, mostrarMusicos = true): boolean {
 }
 
 /** Instrumentos de `stage-plot-orquesta.ts`: cuerdas, guitarra clásica y maderas. */
-export const instrumentosOrquesta = ["violin", "viola", "violonchelo", "contrabajo", "guitarraClasica", "clarinete", "flauta"] as const satisfies readonly Tipo[];
+export const instrumentosOrquesta = ["violin", "viola", "violonchelo", "contrabajo", "guitarraClasica", "clarinete", "flauta", "bombardino"] as const satisfies readonly Tipo[];
 export type InstrumentoOrquesta = typeof instrumentosOrquesta[number];
 export const esDeOrquesta = (tipo: Tipo): tipo is InstrumentoOrquesta => (instrumentosOrquesta as readonly Tipo[]).includes(tipo);
 
@@ -265,7 +369,9 @@ export const estaturaMaxima = 2.2;
 export const piezasPortico = ["torreIzquierda", "torreDerecha", "travesano"] as const;
 /** Lo que un cubo suma al pórtico de adelante: el de atrás y las dos vigas que los unen. */
 export const piezasDeAtras = ["torreIzquierdaAtras", "torreDerechaAtras", "travesanoAtras", "lateralIzquierdo", "lateralDerecho"] as const;
-export type PiezaPortico = typeof piezasPortico[number] | typeof piezasDeAtras[number];
+/** Refuerzos opcionales: una torre al centro del pórtico o una viga a la mitad del techo del cubo. */
+export const piezasIntermedias = ["torreCentro", "travesanoMedio"] as const;
+export type PiezaPortico = typeof piezasPortico[number] | typeof piezasDeAtras[number] | typeof piezasIntermedias[number];
 
 export interface Elemento extends MedidasElemento {
   id: string;
@@ -315,6 +421,22 @@ export const tiposSalida = {
 } as const;
 export type TipoSalida = keyof typeof tiposSalida;
 
+export const modosSalida = { estereo: "Estéreo", mono: "Mono" } as const;
+export type ModoSalida = keyof typeof modosSalida;
+export function esModoSalida(valor: unknown): valor is ModoSalida {
+  return typeof valor === "string" && Object.hasOwn(modosSalida, valor);
+}
+
+/** Salidas de consola de cada mezcla, en orden: la estéreo gasta dos («3–4»). Así cuadra con un rider que las numera por separado. */
+export function salidasDeConsola(salidas: readonly Pick<Salida, "modo">[]): string[] {
+  let siguiente = 1;
+  return salidas.map(({ modo }) => {
+    const n = siguiente;
+    siguiente += modo === "estereo" ? 2 : 1;
+    return modo === "estereo" ? `${n}–${n + 1}` : String(n);
+  });
+}
+
 export const seccionesRider = ["backline", "microfonia", "audio", "luces", "video", "montaje"] as const;
 export type SeccionRider = typeof seccionesRider[number];
 export interface EquipoRider {
@@ -336,9 +458,13 @@ export interface Salida {
   id: string;
   nombre: string;
   tipo: TipoSalida;
+  /** Estéreo o mono, como lo pide el rider. Sin él, no se ha dicho. */
+  modo?: ModoSalida;
   destino: string;
   /** Equipo del escenario al que va la mezcla (la cuña, el in-ear o el instrumento del músico), si se eligió uno. */
   elementoId?: string;
+  /** Canales que lleva la mezcla, en orden. Sin ellos, no se ha dicho. */
+  canales?: number[];
   notas: string;
 }
 
@@ -351,6 +477,23 @@ export function salidaNueva(numero: number): Salida {
 export function esTipoSalida(valor: unknown): valor is TipoSalida {
   return typeof valor === "string" && Object.hasOwn(tiposSalida, valor);
 }
+
+/** Al cambiar el número de un canal, las mezclas que lo llevan siguen a la misma señal. Se llama después del cambio. */
+export function moverCanalEnMezclas(plano: Plano, antes: number, ahora: number): void {
+  // Si otra entrada sigue en el número anterior, no se sabe a cuál de las dos se refería la mezcla.
+  if (antes === ahora || plano.elementos.some(e => e.entradas.some(x => x.canal === antes))) return;
+  for (const salida of plano.salidas ?? []) if (salida.canales?.includes(antes))
+    salida.canales = [...new Set(salida.canales.map(c => c === antes ? ahora : c))].sort((a, b) => a - b);
+}
+
+/** Plano o foto del recinto puesto a escala debajo de la planta. `x` y `y` son el centro de la imagen, en metros del plano. */
+export interface Recinto { imagen: string; x: number; y: number; ancho: number; giro: number; opacidad: number }
+export const MAX_RECINTO = 180000;
+
+/** Textos del documento que no son de montaje. */
+export const textosDocumento = ["horarios", "repertorio", "hospitalidad"] as const;
+export type TextoDocumento = typeof textosDocumento[number];
+export const MAX_TEXTO_DOCUMENTO = 2500;
 
 /** Rectángulo del escenario que se imprime o exporta en planta. Sus medidas están en metros desde la esquina frontal izquierda. */
 export interface AreaImpresion {
@@ -387,6 +530,7 @@ export function recortarPlano(plano: Plano): Plano {
     ancho: area.ancho,
     fondo: area.fondo,
     ...(plano.cotas ? { cotas: cotasEnArea(plano.cotas, area) } : {}),
+    ...(plano.recinto ? { recinto: { ...plano.recinto, x: redondear(plano.recinto.x - area.x), y: redondear(plano.recinto.y - area.y) } } : {}),
     elementos: plano.elementos
       .filter(elemento => elemento.x >= area.x - margen && elemento.x <= area.x + area.ancho + margen && elemento.y >= area.y - margen && elemento.y <= area.y + area.fondo + margen)
       .map(elemento => ({ ...elemento, x: redondear(elemento.x - area.x), y: redondear(elemento.y - area.y) })),
@@ -464,10 +608,14 @@ export interface Plano {
   ocultarCotas?: boolean;
   mostrarMusicos?: boolean;
   cableado?: AjustesCableado;
+  /** Logo del artista o la empresa, para el documento. */
+  logo?: string;
+  recinto?: Recinto;
+  textos?: Partial<Record<TextoDocumento, string>>;
   elementos: Elemento[];
 }
 
-export const MAX_ELEMENTOS = 100;
+export const MAX_ELEMENTOS = 250;
 export const MAX_ENTRADAS = 32;
 export const MAX_CANAL = 999;
 export const MAX_ETIQUETA = 70;
@@ -625,6 +773,9 @@ export const largoAlFrente = (plano: Contorno) => -limitesPlano(plano).y0;
 /** Franja de público que entra en el encuadre: lo bastante para leer que ahí empieza, sin achicar la tarima. */
 export const franjaPublico = (base: Rectangulo) => Math.min(4, Math.max(1, 0.15 * Math.max(base.x1 - base.x0, base.y1 - base.y0)));
 
+/** La valla que separa al público de la tarima es parte del montaje: siempre entra en el cuadro. */
+export const esVallaDelFrente = (e: Pick<Elemento, "tipo" | "y">) => (e.tipo === "vallaPublico" || e.tipo === "vallaPeatonal") && e.y < 0 && e.y > -6;
+
 /**
  * Lo que debe verse al encuadrar: la tarima, el espacio alrededor y una franja del público; el resto del público puede quedar fuera del cuadro.
  * En pantalla se llega a él desplazando la vista. En los documentos (`conEquipos`) también entran los equipos que estén en el público,
@@ -637,9 +788,11 @@ export function limitesEncuadre(plano: Contorno & Partial<Pick<Plano, "elementos
   const recortes = rectangulosPublico(plano).slice(0, formaDePublico(plano) === "dosCostados" ? 2 : 1).map(r => rectangulo(Math.max(r.x0, base.x0 - franja), Math.min(r.x1, base.x1 + franja),
     Math.max(r.y0, base.y0 - franja), Math.min(r.y1, base.y1 + franja))).filter(tieneArea);
   const limites = limitesPlano(plano);
-  const equipos = (conEquipos ? plano.elementos ?? [] : []).map(e => {
-    const radio = Math.max(e.ancho, e.fondo) / 2;
-    return rectangulo(Math.max(limites.x0, e.x - radio), Math.min(limites.x1, e.x + radio), Math.max(limites.y0, e.y - radio), Math.min(limites.y1, e.y + radio));
+  const equipos = (plano.elementos ?? []).filter(e => conEquipos || esVallaDelFrente(e)).map(e => {
+    // La huella girada, no el lado mayor: una valla de 16 m no ocupa 16 m de fondo.
+    const giro = (e.giro ?? 0) * Math.PI / 180, c = Math.abs(Math.cos(giro)), s = Math.abs(Math.sin(giro));
+    const dx = (e.ancho * c + e.fondo * s) / 2, dy = (e.ancho * s + e.fondo * c) / 2;
+    return rectangulo(Math.max(limites.x0, e.x - dx), Math.min(limites.x1, e.x + dx), Math.max(limites.y0, e.y - dy), Math.min(limites.y1, e.y + dy));
   });
   return envolvente([base, ...recortes, ...equipos]);
 }
@@ -653,6 +806,14 @@ export const tieneZonas = ({ publico, ladoIzquierdo, ladoDerecho, atras, adelant
 
 /** Dice si el punto cae en la zona de público (no en la tarima ni en el espacio que la rodea). */
 export const enPublico = (plano: Contorno, x: number, y: number) => rectangulosPublico(plano).some(r => x >= r.x0 && x <= r.x1 && y >= r.y0 && y <= r.y1);
+
+/** Metros delante de la tarima desde los que un equipo ya está entre el público. */
+const EN_EL_PUBLICO = 4;
+
+/** En la vista de frente impresa, lo que está entre el público (house mix, torres de retardo) taparía la tarima. */
+export function sinLoQueTapaDeFrente<P extends { elementos: Elemento[] }>(plano: P): P {
+  return { ...plano, elementos: plano.elementos.filter(e => e.y > -EN_EL_PUBLICO) };
+}
 
 /** Un punto del borde cuenta como parte de la tarima. */
 export function enEscenario({ ancho, fondo }: Pick<Plano, "ancho" | "fondo">, x: number, y: number): boolean {
@@ -674,8 +835,8 @@ export function recortarTexto(texto: string, maximo: number): string {
   return texto.slice(0, fin);
 }
 
-export function esFotoLocal(foto: unknown): foto is string {
-  return typeof foto === "string" && foto.length <= MAX_FOTO && /^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/=]+$/.test(foto);
+export function esFotoLocal(foto: unknown, maximo = MAX_FOTO): foto is string {
+  return typeof foto === "string" && foto.length <= maximo && /^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/=]+$/.test(foto);
 }
 
 export function medidasIniciales(tipo: Tipo): MedidasElemento {
@@ -824,13 +985,16 @@ export function girarGrupo(plano: Plano, elemento: Elemento, grados: number): bo
 export const cimaDe = (tarima: Elemento) => Math.round((tarima.z + tarima.alto) * 1e6) / 1e6 + 0;
 
 /** Z con la que `elemento` queda apoyado donde está: la cima de la tarima auxiliar más alta bajo él o el piso. Una tarima siempre va al piso. */
+/** Alto de la sobretarima que trae la casa de consolas, en metros. */
+export const BASE_CASA = 0.15;
+const pisoPropio = (e: Elemento) => e.tipo === "tarima" ? cimaDe(e) : e.tipo === "casaConsolas" ? e.z + BASE_CASA : undefined;
+
 export function zDeApoyo(plano: Plano, elemento: Elemento): number {
   let z = pisoEn(plano, elemento.x, elemento.y);
-  if (elemento.tipo === "tarima") return z;
+  if (elemento.tipo === "tarima" || esCubierta(elemento.tipo)) return z;
   for (const tarima of plano.elementos) {
-    if (tarima.tipo !== "tarima" || tarima.id === elemento.id) continue;
-    const cima = cimaDe(tarima);
-    if (cima <= MAX_Z && sobreTablero(tarima, elemento.x, elemento.y)) z = Math.max(z, cima);
+    const cima = tarima.id === elemento.id ? undefined : pisoPropio(tarima);
+    if (cima !== undefined && cima <= MAX_Z && sobreTablero(tarima, elemento.x, elemento.y)) z = Math.max(z, cima);
   }
   return z;
 }
@@ -841,7 +1005,7 @@ export function zDeApoyo(plano: Plano, elemento: Elemento): number {
  */
 export function zSobreTarima(plano: Plano, elemento: Elemento): number | undefined {
   const niveles = [0, 0 - plano.alturaEscenario];
-  if (elemento.tipo !== "tarima") for (const otro of plano.elementos) if (otro.tipo === "tarima" && otro !== elemento) niveles.push(cimaDe(otro));
+  if (elemento.tipo !== "tarima") for (const otro of plano.elementos) if (otro !== elemento && pisoPropio(otro) !== undefined) niveles.push(pisoPropio(otro)!);
   const bajoElPiso = elemento.z < pisoEn(plano, elemento.x, elemento.y);
   if (!bajoElPiso && !niveles.some(nivel => Math.abs(nivel - elemento.z) < 1e-6)) return undefined;
   const nueva = zDeApoyo(plano, elemento);
@@ -1041,13 +1205,14 @@ export function leerPlano(contenido: string): Plano {
       if (!permitida) throw new Error(`${campo}: este tipo no admite mostrar músico.`);
       const dato = registro(item.musico, campo + ": músico");
       const postura = dato.postura;
-      if (postura !== undefined && ((postura !== "pie" && postura !== "sentado") || (permitida !== "ambas" && postura !== permitida)))
+      if (postura !== undefined && ((postura !== "pie" && postura !== "sentado") || (permitida !== "ambas" && tipo !== "guitarraClasica" && postura !== permitida)))
         throw new Error(`${campo}: postura del músico no permitida para este instrumento.`);
       if (dato.visible !== undefined && typeof dato.visible !== "boolean")
         throw new Error(`${campo}: el interruptor del músico debe estar activado o desactivado.`);
       musico = {
         ...(dato.visible === undefined ? {} : { visible: dato.visible }),
         ...(postura === undefined ? {} : { postura }),
+        ...(dato.interpretacion === undefined ? {} : { interpretacion: leerInterpretacion(dato.interpretacion, campo, tipo) }),
         ...(dato.estatura === undefined ? {} : { estatura: numero(dato.estatura, campo + ": la estatura del músico", estaturaMinima, estaturaMaxima) }),
         ...(dato.apariencia === undefined ? {} : { apariencia: leerApariencia(dato.apariencia, campo) }),
       };
@@ -1079,7 +1244,7 @@ export function leerPlano(contenido: string): Plano {
     let estructura: Elemento["estructura"];
     if (item.estructura !== undefined) {
       const dato = registro(item.estructura, `${campo}: la estructura`);
-      const pieza = [...piezasPortico, ...piezasDeAtras].find(nombre => nombre === dato.pieza);
+      const pieza = [...piezasPortico, ...piezasDeAtras, ...piezasIntermedias].find(nombre => nombre === dato.pieza);
       if (tipo !== "truss" || !pieza) throw new Error(`${campo}: la pieza de la estructura no es válida.`);
       estructura = { id: texto(dato.id, `${campo}: el ID de la estructura`, 80), pieza };
     }
@@ -1117,7 +1282,9 @@ export function leerPlano(contenido: string): Plano {
         if (asignacion && !asignacion.cajaId.trim()) throw new Error(`${campo}: falta la caja de escenario.`);
         return { canal: numero(entrada.canal, `${campo}: el canal`, 1, MAX_CANAL, true), senal: texto(entrada.senal, `${campo}: la señal`, 70),
           ...(asignacion ? { patch: asignacion } : {}),
-          ...(typeof entrada.microfono === "string" ? { microfono: entrada.microfono } : {}) };
+          ...(typeof entrada.microfono === "string" ? { microfono: entrada.microfono } : {}),
+          ...(esPie(entrada.pie) ? { pie: entrada.pie } : {}),
+          ...(entrada.fantasma === true ? { fantasma: true } : {}) };
       }),
     };
   });
@@ -1186,6 +1353,22 @@ export function leerPlano(contenido: string): Plano {
     const dato = registro(base.energia, "La energía");
     energia = { voltaje: numero(dato.voltaje, "El voltaje", 90, 480), breaker: numero(dato.breaker, "El breaker", 1, 400) };
   }
+  if (base.logo !== undefined && !esFotoLocal(base.logo)) throw new Error(`El logo debe ser un JPEG local de hasta ${MAX_FOTO} caracteres.`);
+  let recinto: Recinto | undefined;
+  if (base.recinto !== undefined) {
+    const dato = registro(base.recinto, "El recinto");
+    if (!esFotoLocal(dato.imagen, MAX_RECINTO)) throw new Error(`El plano del recinto debe ser un JPEG local de hasta ${MAX_RECINTO} caracteres.`);
+    recinto = { imagen: dato.imagen, x: numero(dato.x, "El centro X del recinto", -500, 500), y: numero(dato.y, "El centro Y del recinto", -500, 500),
+      ancho: numero(dato.ancho, "El ancho del recinto", 1, 500), giro: numero(dato.giro, "El giro del recinto", -360, 360), opacidad: numero(dato.opacidad, "La opacidad del recinto", 0.1, 1) };
+  }
+  const textos: NonNullable<Plano["textos"]> = {};
+  if (base.textos !== undefined) {
+    const dato = registro(base.textos, "Los textos del documento");
+    for (const clave of textosDocumento) {
+      const valor = dato[clave] === undefined ? "" : texto(dato[clave], `El texto de ${clave}`, MAX_TEXTO_DOCUMENTO);
+      if (valor.trim()) textos[clave] = valor;
+    }
+  }
   const idsSalidas = new Set<string>();
   const salidas = base.salidas === undefined ? [] : lista(base.salidas, "Las salidas", MAX_SALIDAS).map((dato, indice): Salida => {
     const campo = `Salida ${indice + 1}`;
@@ -1195,7 +1378,9 @@ export function leerPlano(contenido: string): Plano {
     idsSalidas.add(id);
     if (!esTipoSalida(item.tipo)) throw new Error(`${campo}: tipo de salida desconocido.`);
     const vinculo = typeof item.elementoId === "string" && ids.has(item.elementoId) ? { elementoId: item.elementoId } : {};
-    return { id, tipo: item.tipo, ...vinculo, nombre: texto(item.nombre, `${campo}: el nombre`, 70), destino: texto(item.destino ?? "", `${campo}: el destino`, 70), notas: texto(item.notas ?? "", `${campo}: las notas`, 240) };
+    if (item.modo !== undefined && !esModoSalida(item.modo)) throw new Error(`${campo}: modo de mezcla desconocido.`);
+    const canales = item.canales === undefined ? [] : [...new Set(lista(item.canales, `${campo}: los canales`, MAX_CANAL).map(c => numero(c, `${campo}: cada canal`, 1, MAX_CANAL, true)))].sort((a, b) => a - b);
+    return { id, tipo: item.tipo, ...(item.modo ? { modo: item.modo } : {}), ...vinculo, ...(canales.length ? { canales } : {}), nombre: texto(item.nombre, `${campo}: el nombre`, 70), destino: texto(item.destino ?? "", `${campo}: el destino`, 70), notas: texto(item.notas ?? "", `${campo}: las notas`, 240) };
   });
   return {
     formato: base.formato, version: 3, nombre: texto(base.nombre, "El nombre", 120),
@@ -1214,5 +1399,8 @@ export function leerPlano(contenido: string): Plano {
     ...(ocultarCotas !== undefined ? { ocultarCotas } : {}),
     ...(base.mostrarMusicos === undefined ? {} : { mostrarMusicos: base.mostrarMusicos }),
     ...(cableado ? { cableado } : {}),
+    ...(esFotoLocal(base.logo) ? { logo: base.logo } : {}),
+    ...(recinto ? { recinto } : {}),
+    ...(Object.keys(textos).length ? { textos } : {}),
   };
 }

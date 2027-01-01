@@ -6,7 +6,7 @@
 
 import { analizarPlano, nombreDe } from "./banco3d-analisis.ts";
 import { filasDePatch } from "./stage-plot-cableado.ts";
-import { altoColgado, colgar, enEjesDe, excesoDelTramo, soporteDe } from "./stage-plot-colgado.ts";
+import { colgar, excesoDelTramo, separacionDeGancho, soporteDe } from "./stage-plot-colgado.ts";
 import { esLuz, lucesDe, lucesQueSeTocan, porDondeChoca, repartirLuces, textoDeLado } from "./stage-plot-sitio.ts";
 import { desnivelDeTorres, editarPortico, estaArmado, piezasDe, porticoDe, porticosDe } from "./stage-plot-portico.ts";
 import { cargasPorCircuito, equiposSinConsumo } from "./stage-plot-energia.ts";
@@ -65,7 +65,7 @@ const voces = new Set<Tipo>(["voz", "micInalambrico"]);
 /** Instrumentos que alguien toca aunque el plano no dibuje su figura. */
 const tocados = new Set<Tipo>(["cajaVallenata", "guacharaca", "timbales", "bongo", "congasTres", "trombon", "cajon",
   "tamborAlegre", "djembe", "percusion", "pad", "saxofon", "timbalSolo", "violin", "viola", "violonchelo", "contrabajo", "guitarraClasica",
-  "clarinete", "flauta"]);
+  "clarinete", "flauta", "bombardino"]);
 
 const vuelta = (g: number) => ((g % 360) + 360) % 360;
 const distancia = (a: [number, number], b: [number, number]) => Math.hypot(a[0] - b[0], a[1] - b[1]);
@@ -152,6 +152,28 @@ export function encajeDeMezcla(tipo: TipoSalida, e: Elemento): "altavoz" | "musi
   if (permitidos ? permitidos.has(e.tipo) : tipos[e.tipo].grupo === "audio") return "altavoz";
   if (voces.has(e.tipo) || posturaDeMusico(e.tipo) || tocados.has(e.tipo)) return "musico";
   return undefined;
+}
+
+/** Mezclas que piden un canal que no está en la lista: se renumeró, se quitó o se escribió mal. */
+function revisarCanalesDeMezclas(plano: Plano): Hallazgo[] {
+  const hay = new Set(plano.elementos.flatMap(e => e.entradas.map(x => x.canal)));
+  return (plano.salidas ?? []).flatMap((salida, indice): Hallazgo[] => {
+    const faltan = (salida.canales ?? []).filter(c => !hay.has(c));
+    if (!faltan.length) return [];
+    const uno = faltan.length === 1;
+    return [{
+      control: "mezcla-canal-inexistente", gravedad: "media",
+      mensaje: `La mezcla «${salida.nombre.trim() || `Mezcla ${indice + 1}`}» lleva ${uno ? "el canal" : "los canales"} ${faltan.join(", ")}, que no ${uno ? "está" : "están"} en la lista.`,
+      elementos: salida.elementoId ? [salida.elementoId] : [],
+      correccion: {
+        texto: uno ? "Quitarlo de la mezcla" : "Quitarlos de la mezcla",
+        aplicar: p => {
+          const s = p.salidas?.find(x => x.id === salida.id), quedan = s?.canales?.filter(c => !faltan.includes(c));
+          if (s) { if (quedan?.length) s.canales = quedan; else delete s.canales; }
+        },
+      },
+    }];
+  });
 }
 
 /** Mezclas vinculadas a un equipo que no puede reproducirlas ni es de un músico. */
@@ -407,7 +429,7 @@ function revisarEstructuras(plano: Plano): Hallazgo[] {
       if (equipo && base) colgar(p, equipo, base);
     } } } : {};
     const exceso = excesoDelTramo(plano, soporte, e);
-    const separado = Math.max(Math.abs(soporte.z - e.z - altoColgado(e)), Math.abs(enEjesDe(soporte, e.x, e.y)[1]));
+    const separado = separacionDeGancho(soporte, e);
     if (exceso > 0.01) hallazgos.push({ control: "colgado-fuera-del-tramo", gravedad: "media",
       mensaje: `${nombre(e)} se sale ${cm(exceso)} del tramo libre de ${nombre(soporte)}.`, elementos: [e.id, soporte.id], ...volver("Meterlo en el tramo libre") });
     else if (separado > 0.01) hallazgos.push({ control: "colgado-separado", gravedad: "media",
@@ -477,7 +499,7 @@ export const paresEncimados = (hallazgos: readonly Hallazgo[]): ParEncimado[] =>
 
 /** Revisa el plano completo. No lo modifica. */
 export function revisarPlano(plano: Plano): Hallazgo[] {
-  return [...revisarCanales(plano), ...revisarEspacio(plano), ...revisarEstructuras(plano), ...revisarMonitores(plano), ...revisarMezclas(plano), ...revisarPA(plano), ...revisarPublico(plano), ...revisarCableYEnergia(plano), ...revisarFaltantes(plano)]
+  return [...revisarCanales(plano), ...revisarEspacio(plano), ...revisarEstructuras(plano), ...revisarMonitores(plano), ...revisarMezclas(plano), ...revisarCanalesDeMezclas(plano), ...revisarPA(plano), ...revisarPublico(plano), ...revisarCableYEnergia(plano), ...revisarFaltantes(plano)]
     .sort((a, b) => orden[a.gravedad] - orden[b.gravedad]);
 }
 

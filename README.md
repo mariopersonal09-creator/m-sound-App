@@ -53,6 +53,38 @@ El navegador ejecuta los servicios TypeScript de campo sin red. FastAPI permite 
 | `docs/` | Convenciones, fórmulas, casos de aceptación y, en `docs/revisiones/`, las capturas de las revisiones |
 | `datos/` | Lo que guarda el backend (usuarios, sesiones, planos y escenarios). Se crea solo y no se sube a Git |
 
+## Publicar la interfaz en Vercel
+
+A Vercel va solo la interfaz (sitio estático, sin backend). Las herramientas calculan en el navegador y
+guardan en el equipo; **Mi cuenta** y el guardado en el servidor no están disponibles allí.
+`vercel.json` corre `npm run build:vercel`, que deja en `publico/` solo lo que se publica.
+
+Desde esta carpeta, la primera vez (la sesión se inicia en el navegador; no pegues claves en ningún chat):
+
+```powershell
+npx vercel@latest login
+```
+
+```powershell
+npx vercel@latest link
+```
+
+Cada actualización: `npm run check`, luego una vista previa y, si se ve bien, producción:
+
+```powershell
+npx vercel@latest
+```
+
+```powershell
+npx vercel@latest --prod
+```
+
+El plan Hobby (gratis) es solo para uso personal o no comercial
+([Términos, «Hobby Plan»](https://vercel.com/legal/terms#hobby-plan)). Si la app se cobra, pasa a Pro.
+La ropa del hombre sale de las prendas de MakeHuman (CC0). Las mallas hechas con Hunyuan3D-2.1 del trompetista,
+el violinista y el hombre se retiraron el 30 de diciembre de 2026; las de la mujer vienen de TripoSG (MIT).
+El historial de Git todavía conserva las mallas anteriores.
+
 ## Etapas
 
 - **Etapa 0:** base, archivos patrón y núcleo portado del prototipo con comportamiento idéntico.

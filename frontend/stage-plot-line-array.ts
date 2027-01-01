@@ -209,14 +209,19 @@ export const palabrasDeBusqueda: Partial<Record<string, string>> = {
   pa: "sistema PA principal front fill out fill delay side fill drum fill altavoz cabina",
   sub: "subwoofer subs subgraves bajos sistema PA",
   monitor: "cuña wedge side fill drum fill monitoreo",
-  truss: "estructura torre viga",
+  truss: "estructura torre viga", escalera: "peldaños gradas acceso", rampa: "acceso carga", baranda: "barandilla pasamanos seguridad",
+  vallaPublico: "valla antiavalancha barricada mojo público seguridad muro de contención", vallaPeatonal: "valla cerramiento policía perímetro separador",
+  criojet: "co2 cryo jet criojet humo chorro efectos", lanzallamas: "fuego llama flame pirotecnia", chispas: "sparkular sparkula chispa fría fuente", venturi: "ventury papel metalizado confeti soplador co2",
+  canonConfeti: "streamer serpentina papel disparo", pirotecnia: "pólvora mina gerb comet cascada volcán kraken", cilindroCO2: "pipeta botella tanque gas", casaConsolas: "foh control consola carpa operador house mix", carpaCerrada: "toldo lona área de trabajo encerrada", camaraVideo: "circuito cerrado trípode grabación transmisión", switcher: "mezclador de video circuito cerrado consola de video", carpa: "toldo techo lona",
+  techoDosAguas: "cubierta techo lona escenario", techoArco: "cubierta domo curvo lona escenario", techoInclinado: "cubierta techo lona escenario",
+  torreSonido: "torre pa volar colgar layher", torreLuces: "elevador paral trípode t par led", arcoEntrada: "portal ingreso truss curvo", marcoPantalla: "estructura led colgar pantalla",
   caja: "stage box stagebox snake medusa cajetín patch", di: "caja directa DI box activa pasiva inyección",
   energia: "toma corriente eléctrica enchufe 110 V 220 V",
   inEar: "in ear IEM monitoreo personal",
   violin: "cuerdas orquesta violinista cuarteto arco", viola: "cuerdas orquesta violista cuarteto arco",
   violonchelo: "chelo cello cuerdas orquesta violonchelista cuarteto arco", contrabajo: "cuerdas orquesta contrabajista bajo acústico arco pizzicato",
   guitarraClasica: "guitarra acústica española nylon cuerdas", clarinete: "vientos madera orquesta banda clarinetista",
-  flauta: "vientos madera orquesta flautista traversa",
+  flauta: "vientos madera orquesta flautista traversa", bombardino: "eufonio euphonium vientos metal banda papayera vallenato bombardinista", banjo: "cuerdas cinco cuerdas folk country bluegrass",
 };
 
 /** Equipos de PA que llevan la nota de esquema en la lámina y en la hoja. */

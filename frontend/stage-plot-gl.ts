@@ -235,6 +235,13 @@ class Motor {
     return g;
   }
 
+  /** Las poses del estudio son temporales. No retener una malla de alta
+   * resolución por fotograma hasta la limpieza general del visor. */
+  liberarPiezas(piezas: Pieza[]) {
+    for (const g of this.mallas.get(piezas)?.values() ?? []) if (this.vivas.has(g)) this.soltar(g);
+    this.mallas.delete(piezas);
+  }
+
   /** Al llegar los músicos nuevos, las mallas ya hechas se arman otra vez. */
   rehacer() { this.mallas = new WeakMap(); }
 
@@ -698,6 +705,7 @@ export function adelantarMallas(objetos: readonly { piezas: Pieza[] }[], detalle
   return true;
 }
 
+export function liberarPose(piezas: Pieza[]) { unico?.liberarPiezas(piezas); }
 export function rehacerMallas() { unico?.rehacer(); }
 
 /** Equipo más cercano bajo el cursor: rayo contra los triángulos. */

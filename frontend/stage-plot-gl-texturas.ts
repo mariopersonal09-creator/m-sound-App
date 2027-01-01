@@ -134,7 +134,7 @@ export function panelDeCara(p: Pieza, v: Vector[], cara: number[], plano?: numbe
     if (tipo) return hornear(tipo, v, disco ? 128 : tipo === "marfil" || tipo === "ebano" ? 96 : tipo === "pad" ? 160 : 1024, (ctx, k) => pintarSuperficie(ctx, k, tipo));
   }
   if (p.panel3d) return hornear("panel-" + p.panel3d, v, p.panel3d === "esquina" ? 64 : 384, (ctx, k) => pintarPanel(ctx, k, p.panel3d));
-  if (p.herraje && cara[0] === 0 && cara[1] === 1) return hornear("herraje-" + p.herraje, v, 320, (ctx, k) => pintarHerraje(ctx, k, p.herraje!));
+  if (p.herraje && p.herraje !== "puenteMadera" && cara[0] === 0 && cara[1] === 1) return hornear("herraje-" + p.herraje, v, 320, (ctx, k) => pintarHerraje(ctx, k, p.herraje!));
   if (disco && p.mandoInstrumento && cara[0] === p.ladosCilindro) return hornear("perilla", v, 96, (ctx, k) => detallePanel(ctx, "perilla", k));
   if (disco && p.frente && p.frente !== "rejilla" && p.frente !== "tejido" && (!p.ladosCilindro || cara[0] === p.ladosCilindro))
     return hornear(p.frente, v, p.frente === "respiradero" ? 160 : 96, (ctx, k) => detallePanel(ctx, p.frente, k));
@@ -171,8 +171,8 @@ export function texturaDeTapa(p: Pieza, v: Vector[], cara: number[]): Impresion 
   const [[a, x, y], [b, u, w], [c, s, t]] = p.tapa.anclas, origen = p.vertices[a];
   const e = restar(p.vertices[b], origen), f = restar(p.vertices[c], origen), normal = cruz(e, f), area = producto(normal, normal);
   if (area < 1e-14) return;
-  const { bajo } = p.tapa, laca = p.material === "laca";
-  return { textura: impreso(`tapa|${bajo}|${laca}|${p.color}`, () => barniz(bajo, laca, p.color, false)), uv: v.map(q => {
+  const { bajo, modelo } = p.tapa, laca = p.material === "laca";
+  return { textura: impreso(`tapa|${bajo}|${laca}|${p.color}|${modelo ?? ""}`, () => barniz(bajo, laca, p.color, false, modelo)), uv: v.map(q => {
     const d = restar(q, origen), i = producto(normal, cruz(d, f)) / area, j = producto(normal, cruz(e, d)) / area;
     return [(x + i * (u - x) + j * (s - x)) / 768, (y + i * (w - y) + j * (t - y)) / 768] as const;
   }) };

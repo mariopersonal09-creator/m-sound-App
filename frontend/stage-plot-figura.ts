@@ -1,5 +1,6 @@
+import { volumenTorso } from "./stage-plot-postura.ts";
 import { apoyoEn, type Apoyo } from "./stage-plot-contacto.ts";
-import { aparienciaCompleta, coloresCabello, corteDe, esTraje, tonosPiel, type Apariencia } from "./stage-plot-modelo.ts";
+import { acusticaDePie, aparienciaCompleta, coloresCabello, corteDe, esTraje, tonosPiel, type Apariencia, type Elemento } from "./stage-plot-modelo.ts";
 import { ACABADO, type Fisico } from "./stage-plot-gl-acabado.ts";
 import type { Constructor } from "./stage-plot-gl-malla.ts";
 import type { Impreso } from "./stage-plot-gl-texturas.ts";
@@ -7,15 +8,20 @@ import type { Pieza } from "./stage-plot-equipo.ts";
 import type { PosturaEscena } from "./stage-plot-postura.ts";
 import { cruz, escalar, producto, restar, sumar, unidad, type Vector } from "./stage-plot-espacio.ts";
 import { aplicar, doblezYTorsion, Esqueleto, girar, lleva, parte, por, QUIETO, traspuesta, type Giro } from "./stage-plot-esqueleto.ts";
+import { dibujarGuitarrista, sirveGuitarrista } from "./stage-plot-guitarrista.ts";
 import { ANTEBRAZO_VIOLINISTA, cuerpoViolinista, doblarBrazo, doblarMangas, encogerMano, manosDelViolinista } from "./stage-plot-violinista.ts";
 import { pielALaVista, sinCubrir } from "./stage-plot-cuerpo.ts";
-import { cuerpoDe, trajeDe, personaCorta, panoDibujado, trompetista, violinista, rostroPintado, laminaImpresa, laminaPareja, telaDibujada, mediaDePiel, persona, type Parte, type Persona } from "./stage-plot-personas.ts";
+import { cuerpoDe, trajeDe, personaCorta, panoDibujado, trompetista, violinista, rostroPintado, laminaImpresa, laminasListas, archivoDePelo, peinadoDe, telaDibujada, mediaDePiel, persona, type GrupoMusicos, type Parte, type Persona } from "./stage-plot-personas.ts";
 import type { Busto } from "./stage-plot-correas.ts";
 import { bandaGorro, tocadoDe } from "./stage-plot-tocado.ts";
 
 /** Articulaciones que resuelve la postura de cada instrumento, en metros y en el marco del equipo. */
 export interface Juntas {
-  s: number; sentado: boolean; apariencia?: Apariencia; gesto: string; conBoquilla: boolean; modelo?: "violin"; postura?: PosturaEscena;
+  torsoPersonalizado?: boolean;
+  inclinaciones?: number[];
+  fase?: number;
+  guitarra?: Record<import("./stage-plot-modelo.ts").PuntoGuitarra, Vector>;
+  s: number; sentado: boolean; apariencia?: Apariencia; gesto: string; conBoquilla: boolean; modelo?: "violin" | "guitarrista" | "guitarrista con su guitarra"; postura?: PosturaEscena;
   zapatos: Pieza[]; piernas: { cadera: Vector; rodilla: Vector; tobillo: Vector }[];
   hombros: Vector[]; codos: Vector[]; muñecas: Vector[]; manos: Pieza[][];
   boca: Vector; coronilla: Vector; frente: Vector; pelvis: Vector;
@@ -271,6 +277,11 @@ function pieDe(j: Juntas, i: number, alto: number): { tobillo: Vector; punta: Ve
   let punta: Vector = [Math.cos(g), Math.sin(g), 0];
   const tobillo = medio(v.slice(-(j.zapatos[i].anilloSuave ?? 10)));
   if (producto(punta, restar(tobillo, c)) > 0) punta = escalar(punta, -1);
+  const angulo = j.inclinaciones?.[i];
+  if (angulo) {
+    const c = Math.cos(angulo);
+    return { tobillo: escalar(j.piernas[i].tobillo,1/j.s), punta:[punta[0]*c,punta[1]*c,Math.sin(angulo)] };
+  }
   const suelo = Math.min(...v.map(q => q[2]));
   return { tobillo: [tobillo[0] / j.s, tobillo[1] / j.s, suelo / j.s + alto + .016], punta };
 }
@@ -304,14 +315,16 @@ function alisarEntrepierna(q: Parte, v: Float32Array): Float32Array {
   return v;
 }
 
-function vestirHuesos(q: Parte, reposo: Float32Array, e: Esqueleto, s: number): Float32Array {
+function vestirHuesos(q: Parte, reposo: Float32Array, e: Esqueleto, s: number, complexion = 0): Float32Array {
   const r = new Float32Array(reposo.length), n = e.huesos.length, M = new Float64Array(n * 12);
   for (let i = 0; i < n; i++) {
     const g = e.giro[i], o = e.huesos[i][2], d = restar(e.puesto[i], aplicar(g, o));
     for (let f = 0; f < 3; f++) { M[i * 12 + f * 4] = g[f][0]; M[i * 12 + f * 4 + 1] = g[f][1]; M[i * 12 + f * 4 + 2] = g[f][2]; M[i * 12 + f * 4 + 3] = d[f]; }
   }
   for (let i = 0; i < q.n; i++) {
-    const x = reposo[i * 3], y = reposo[i * 3 + 1], z = reposo[i * 3 + 2];
+    const z = reposo[i * 3 + 2], dx = reposo[i * 3], dy = reposo[i * 3 + 1];
+    const d = complexion && volumenTorso(dx,z,complexion);
+    const x = dx*(1+d), y = dy+(dy-.06)*d*.75;
     let X = 0, Y = 0, Z = 0;
     for (let k = 0; k < 4; k++) {
       const w = q.pesos[i * 4 + k] / 255;
@@ -415,6 +428,7 @@ function vestirCuerpo(ap: Required<Apariencia>, prendas: readonly Prenda[], part
   if (corta) pon("camiseta", corta); else pon("camisa", camisa);
   if (abierto) pon("saco", abierto, partes.has("solapa") ? PANO : TELA);
   if (abierto && partes.has("solapa")) pon("solapa", mezclar(abierto, [255, 255, 255], .08), PANO);
+  if (chaleco && partes.has("botonadura")) pon("botonadura", escalar(chaleco, .5), { rugosidad: .45, metal: 0, tipo: ACABADO.mate });
   if (chaleco) pon("chaleco", chaleco);
   else if (!corta && !abierto) pon("boton", mezclar(camisa, [70, 62, 54], .55), { rugosidad: .45, metal: 0, tipo: ACABADO.mate });
   const falda = ap.silueta === "mujer" ? prendas.find(q => q.parte === "falda") : undefined, pantalon = color("jean", "vestir") ?? (falda ? undefined : color("falda"));
@@ -444,7 +458,7 @@ const identidad = (ap: Required<Apariencia>) => [ap.silueta, ap.piel, ap.cabello
 /** De 0..1 a -1..1, con pocos valores cerca del cero: así nadie queda con la cara media. */
 const rareza = (x: number) => { const v = x * 2 - 1; return Math.sign(v) * Math.abs(v) ** .7; };
 
-export function rasgosDe(ap: Required<Apariencia>, j: Pick<Juntas, "gesto" | "conBoquilla">, azar = semilla(identidad(ap))): Map<string, number> {
+export function rasgosDe(ap: Required<Apariencia>, j: Pick<Juntas, "gesto" | "conBoquilla" | "fase">, azar = semilla(identidad(ap))): Map<string, number> {
   const r = new Map<string, number>(), mas = (n: string, v: number) => r.set(n, (r.get(n) ?? 0) + v);
   if (ap.piel === "oscura") mas("afro", .95); else if (ap.piel === "morena") mas("afro", .6); else if (ap.piel === "trigueña") { mas("afro", .22); mas("asia", .18); } else if (ap.piel === "media") mas("asia", .12);
   if (ap.colorCabello === "canoso") mas("edad", 1); else mas("edad", azar(1) * .35);
@@ -463,7 +477,13 @@ export function rasgosDe(ap: Required<Apariencia>, j: Pick<Juntas, "gesto" | "co
   // Los párpados pesados y los surcos solo suman: al revés borrarían la expresión.
   mas("parpadoPesado", azar(50) ** 2 * .9); mas("surcos", (ap.colorCabello === "canoso" ? .8 : 0) + azar(51) * .6);
   const auto = ap.expresion === "automática", canta = j.gesto === "voz";
-  if (canta) mas("canto", .46);
+  if (canta) {
+    mas("canto", j.fase === undefined ? .46 : .16 + .64 * j.fase / 100);
+    if (j.fase !== undefined) {
+      if (ap.expresion === "sonriente") mas("sonrisa", .45);
+      if (ap.expresion === "concentrada") mas("foco", .48);
+    }
+  }
   else if (j.conBoquilla) mas("embocadura", 1);
   else if (ap.expresion === "sonriente" || (auto && (j.gesto === "botones" || j.gesto === "parche" || j.gesto === "cajon"))) mas("sonrisa", ap.expresion === "sonriente" ? 1 : .6);
   else if (ap.expresion === "concentrada") mas("foco", .55);
@@ -721,16 +741,70 @@ function cuerpoTrompetista(base: Map<string, Parte>, mujer: boolean): Map<string
   return r;
 }
 
-export interface FiguraArmada { faltas: Record<string, number>; retroceso: number; busto: Busto }
+type Azar = (n: number) => number;
+/** Familia de láminas de piel y rostro. */
+const pielBase = (ap: Required<Apariencia>, rasgos: Map<string, number>, azar: Azar) => ap.piel === "oscura" || ap.piel === "morena" ? "afr" : ap.colorCabello === "canoso" ? "may" : (rasgos.get("asia") ?? 0) > .15 && azar(5) < .5 ? "asi" : "cau";
+const irisDe = (ap: Required<Apariencia>, azar: Azar) => ap.piel === "clara" ? ["brownlight", "brown", "lightblue", "brown", "green"][Math.floor(azar(7) * 5)] : azar(7) < .3 ? "brownlight" : "brown";
+const barbaDe = (ap: Required<Apariencia>) => ({ "sin barba": "", bigote: "barba_bigote", candado: "barba_candado", "barba corta": "barba_corta" }[ap.barba]);
+/** Sombra de afeitado: casi nadie lleva la mejilla del todo lisa. */
+const conSombra = (ap: Required<Apariencia>, azar: Azar) => barbaDe(ap) !== "barba_corta" && azar(9) < .6;
+/** El pelo largo se abre en la coronilla: debajo van los mechones peinados hacia atrás. */
+const capasDePelo = (peinado?: string) => peinado === "largo" ? [peinado, "cola"] : peinado ? [peinado] : [];
+const laminaDePelo = (nombre: string) => MECHONES.has(nombre) ? "mechon" : "pelo_" + nombre;
+const laminaDeTela = (ap: Required<Apariencia>, lamina: string) => ap.tela !== "lisa" && ap.prenda === "vestido" ? `tela_${lamina}_${ap.tela}` : undefined;
+
+/** Las láminas de rostro, cabello y tela que usa este músico, con su peinado si viaja aparte, y nada más. */
+export function laminasDe(apariencia?: Apariencia): string[] {
+  const ap = aparienciaCompleta(apariencia), mujer = ap.silueta === "mujer", sexo = mujer ? "m" : "h", azar = semilla(identidad(ap));
+  const base = pielBase(ap, rasgosDe(ap, { gesto: "", conBoquilla: false }, azar), azar), pelo = PELO[ap.silueta][ap.cabello], r = [`rostro_${sexo}_${base}`, `piel_${sexo}_${base}`, "ceja_" + sexo, "ojo_" + irisDe(ap, azar)];
+  if (ap.cabello !== "sin cabello") r.push("craneo_" + sexo);
+  if (pelo) r.push(laminaDePelo(pelo));
+  for (const nombre of capasDePelo(pelo)) { const archivo = archivoDePelo(ap.silueta, nombre); if (archivo) r.push(archivo); }
+  if (mujer) {
+    r.push("m_pestana");
+    const conRelieve = new Set(["camisa", "pantalon", "zapato"]);
+    for (const { parte, lamina } of vestirCuerpo(ap, vestuario(ap, azar).prendas, new Map())) {
+      const tela = laminaDeTela(ap, lamina);
+      if (parte === "falda") r.push(lamina, ...(tela ? [tela] : []));
+      else if (conRelieve.has(parte) && !(parte === "camisa" && (ap.tela !== "lisa" || esTraje(corteDe(ap))))) r.push("relieve_m_" + parte);
+    }
+  } else {
+    r.push("labio_h", "pestana_l");
+    const barba = barbaDe(ap);
+    if (barba) r.push(barba);
+    if (conSombra(ap, azar)) r.push("barba_corta");
+  }
+  return [...new Set(r)];
+}
+
+/** Modelos y láminas que hacen falta para dibujar a los músicos de estos puestos. */
+export function pedidoDeMusicos(puestos: readonly Elemento[]): { grupos: GrupoMusicos[]; laminas: string[] } {
+  const grupos = new Set<GrupoMusicos>(), laminas = new Set<string>();
+  for (const e of puestos) {
+    const apariencia = e.musico?.apariencia, { silueta } = aparienciaCompleta(apariencia);
+    grupos.add(silueta);
+    if (silueta === "hombre" && acusticaDePie(e)) grupos.add("guitarrista");
+    for (const n of laminasDe(apariencia)) laminas.add(n);
+  }
+  return { grupos: [...grupos], laminas: [...laminas] };
+}
+
+/** `completa`: la malla ya trae la correa, o también la guitarra, y esas piezas no se dibujan. */
+export interface FiguraArmada { faltas: Record<string, number>; retroceso: number; busto: Busto; completa?: "correa" | "guitarra" }
 
 /** Dibuja al músico completo. Devuelve lo que quedó sin alcanzar, para revisarlo. */
 export function armarFigura(c: Constructor, j: Juntas, instrumento: Pieza[], detalle: number, alcance: readonly Pieza[] = instrumento): FiguraArmada | undefined {
-  const ap = aparienciaCompleta(j.apariencia), cuerpoNuevo = esTraje(corteDe(ap)) ? trajeDe(ap.silueta) : cuerpoDe(ap.silueta), conCuerpoPropio = j.gesto === "pistones" && trompetista() || j.modelo === "violin" && violinista();
+  if (j.modelo?.startsWith("guitarrista") && sirveGuitarrista(j)) {
+    const conGuitarra = j.modelo !== "guitarrista";
+    dibujarGuitarrista(c, j, detalle, conGuitarra);
+    return { faltas: {}, retroceso: 0, busto: { ropa: { vertices: [], caras: [], color: "#000000" }, punto: (x, y, z) => [x * j.s, y * j.s, z * j.s] }, completa: conGuitarra ? "guitarra" : "correa" };
+  }
+  const ap = aparienciaCompleta(j.apariencia), cuerpoNuevo = esTraje(corteDe(ap)) ? trajeDe(ap.silueta) : cuerpoDe(ap.silueta), conCuerpoPropio = !j.torsoPersonalizado && (j.gesto === "pistones" && trompetista() || j.modelo === "violin" && violinista());
   const p = conCuerpoPropio ? persona(ap.silueta) : personaCorta(ap.silueta);
-  if (!p || !cuerpoNuevo) return;
+  if (!p || !cuerpoNuevo || !laminasListas(laminasDe(ap))) return;
   const azar = semilla(identidad(ap)), { prendas, tapas } = vestuario(ap, azar), rasgos = rasgosDe(ap, j);
   // El trompetista tiene su propio cuerpo; de la persona modelada solo usa la cabeza y el cuello.
-  const mujer = ap.silueta === "mujer", modelo = j.gesto === "pistones" ? trompetista() : undefined, deViolin = j.modelo === "violin" ? violinista() : undefined;
+  const mujer = ap.silueta === "mujer", modelo = conCuerpoPropio && j.gesto === "pistones" ? trompetista() : undefined, deViolin = conCuerpoPropio && j.modelo === "violin" ? violinista() : undefined;
   const propio = modelo ? cuerpoTrompetista(modelo, mujer) : deViolin && cuerpoViolinista(deViolin, mujer, piernasDesnudas);
   const apoyar = apoyoEn(alcance, j.s);
   let { e, faltas } = propio ? { e: posarCabeza(p, j), faltas: {} as Record<string, number> } : posar(p, j, 0, apoyar), retroceso = 0;
@@ -740,7 +814,7 @@ export function armarFigura(c: Constructor, j: Juntas, instrumento: Pieza[], det
   const centrales = (q: Parte, v: Float32Array) => { const r: number[] = []; for (let i = 0; i < q.n; i++) if (delCuerpo.has(q.huesos[i * 4])) r.push(v[i * 3], v[i * 3 + 1], v[i * 3 + 2]); return Float32Array.from(r); };
   const cuelga = !j.postura?.bocaFija && (j.gesto === "cuerdas" || j.gesto === "botones");
   if (!j.postura?.bocaFija) {
-    retroceso = contactoConInstrumento(tronco.map(q => centrales(q, vestirHuesos(q, q.v, e, j.s))), instrumento, cuelga && !j.sentado, j.s) / j.s;
+    retroceso = contactoConInstrumento(tronco.map(q => centrales(q, vestirHuesos(q, q.v, e, j.s, j.postura?.complexion))), instrumento, cuelga && !j.sentado, j.s) / j.s;
     if (Math.abs(retroceso) > .001) ({ e, faltas } = posar(p, j, retroceso, apoyar));
   }
   const tender = (q: Parte, v: Float32Array, n: Float32Array, color: Vector, f: Fisico, textura: Impreso | undefined, sirve?: (i: number) => boolean) => {
@@ -755,7 +829,7 @@ export function armarFigura(c: Constructor, j: Juntas, instrumento: Pieza[], det
     c.superficie(V, N, V.map((_, i) => tono(q.origen[i])), uv, f, [{ textura, indices }]);
   };
   // Piel: el tono elegido se logra tiñendo la lámina con su color medio.
-  const sexo = ap.silueta === "mujer" ? "m" : "h", base = ap.piel === "oscura" || ap.piel === "morena" ? "afr" : ap.colorCabello === "canoso" ? "may" : (rasgos.get("asia") ?? 0) > .15 && azar(5) < .5 ? "asi" : "cau";
+  const sexo = ap.silueta === "mujer" ? "m" : "h", base = pielBase(ap, rasgos, azar);
   const media = mediaDePiel(sexo + "_" + base), tono = aRgb(tonosPiel[ap.piel]), tinte = media.map((m, i) => limitar((.35 + .65 * tono[i] / 255 / m) / 2, 0, 1) * 255 * [.97, .93, .90][i]) as Vector;
   // El empeine toma el tono con que queda la pierna: lámina del cuerpo y piel elegida.
   for (const q of ropaPuesta) if (q.parte === "empeine") q.color = media.map((m, i) => (.35 * m * 255 + .65 * tono[i]) * [.84, .75, .69][i]) as Vector;
@@ -763,7 +837,7 @@ export function armarFigura(c: Constructor, j: Juntas, instrumento: Pieza[], det
   const cara = p.partes.get("rostro")!, cuerpo = p.partes.get("piel")!, dCara = mover(p, "rostro", rasgos), dCuerpo = mover(p, "piel", rasgos);
   const sumarA = (v: Float32Array, d: Float32Array) => v.map((x, i) => x + d[i]);
   const conCuello = !propio && !corta && ropaPuesta.some(q => q.parte === "camisa"), reposo = (q: Parte, d: Float32Array) => { const v = sumarA(q.v, d); return conCuello ? recogerCuello(v, e.cabeza0("neck01")[1]) : v; };
-  const vCara = vestirHuesos(cara, reposo(cara, dCara), e, j.s), vCuerpo = vestirHuesos(cuerpo, reposo(cuerpo, dCuerpo), e, j.s);
+  const vCara = vestirHuesos(cara, reposo(cara, dCara), e, j.s, j.postura?.complexion), vCuerpo = vestirHuesos(cuerpo, reposo(cuerpo, dCuerpo), e, j.s, j.postura?.complexion);
   if (deViolin) {
     // La nuca que se abre hacia los hombros se recoge para salir por la abertura del saco; el mentón no se toca.
     const nuca = p.huesos[p.indice.get("neck02")!][2][1] - .03;
@@ -784,10 +858,9 @@ export function armarFigura(c: Constructor, j: Juntas, instrumento: Pieza[], det
   if (sexo === "h") {
     // Labio de hombre: más cercano a la piel que la lámina, que lo trae rosado.
     capas.push({ mascara: "labio_h", color: [tono[0] * .80, tono[1] * .60, tono[2] * .55], fuerza: .55 }, { mascara: "pestana_l", color: [38, 27, 22], fuerza: .9 });
-    const barba = { "sin barba": "", bigote: "barba_bigote", candado: "barba_candado", "barba corta": "barba_corta" }[ap.barba];
+    const barba = barbaDe(ap);
     if (barba) capas.push({ mascara: barba, color: escalar(vello, .85), fuerza: .9 });
-    // Sombra de afeitado: casi nadie lleva la mejilla del todo lisa.
-    if (barba !== "barba_corta" && azar(9) < .6) capas.push({ mascara: "barba_corta", color: escalar(vello, .7), fuerza: .10 + azar(4) * .14 });
+    if (conSombra(ap, azar)) capas.push({ mascara: "barba_corta", color: escalar(vello, .7), fuerza: .10 + azar(4) * .14 });
   }
   // Dentro del sombrero no se dibuja ni cabello ni cráneo: así nada atraviesa la copa.
   const banda = bandaGorro(ap), ref0 = referencias(p), kz = (ref0.coronilla[2] - ref0.boca[2]) / .175;
@@ -836,12 +909,12 @@ export function armarFigura(c: Constructor, j: Juntas, instrumento: Pieza[], det
   const tendida = new Map<string, Float32Array>(), puesta = (n: string): Float32Array => {
     let v = tendida.get(n);
     if (v) return v;
-    const q = parteDe(n); v = vestirHuesos(q, q.v, e, j.s);
+    const q = parteDe(n); v = vestirHuesos(q, q.v, e, j.s, j.postura?.complexion);
     if (n === "pantalon") v = alisarEntrepierna(q, v);
     if (n === "saco" && ropaPuesta.some(x => x.parte === "solapa") && ropaPuesta.some(x => x.parte === "pantalon")) v = caerSaco(q, v, parteDe("pantalon"), puesta("pantalon"), j.s);
     if (q.sobre) {
       // Lo cosido sigue a la tela de abajo cuando esta se apoya en las piernas.
-      const saco = parteDe("saco"), base = vestirHuesos(saco, saco.v, e, j.s), tela = puesta("saco");
+      const saco = parteDe("saco"), base = vestirHuesos(saco, saco.v, e, j.s, j.postura?.complexion), tela = puesta("saco");
       for (let i = 0; i < q.n * 3; i++) { const o = q.sobre[Math.floor(i / 3)] * 3 + i % 3; v[i] += tela[o] - base[o]; }
     }
     tendida.set(n, v);
@@ -849,7 +922,7 @@ export function armarFigura(c: Constructor, j: Juntas, instrumento: Pieza[], det
   };
   for (const { parte: n, lamina, color, f } of ropaPuesta) {
     const q = parteDe(n), v = puesta(n), conTela = ap.tela !== "lisa" && /^(camisa|camiseta)$/.test(n);
-    const dibujo = n === "falda" ? (ap.tela !== "lisa" && ap.prenda === "vestido" ? telaDibujada(lamina, `tela_${lamina}_${ap.tela}`) : laminaImpresa(lamina)) : conTela ? panoDibujado(ap.tela) : undefined;
+    const tela = laminaDeTela(ap, lamina), dibujo = n === "falda" ? (tela ? telaDibujada(lamina, tela) : laminaImpresa(lamina)) : conTela ? panoDibujado(ap.tela) : undefined;
     const tapada = n === "camisa" && encima && !ropaPuesta.some(x => x.parte === "solapa") ? sinCubrir(q, parteDe(encima.parte)) : undefined;
     if (tapada) { const m = normales([{ q, v }])[0]; for (let i = 0; i < q.n; i++) if (tapada.franja[i]) { const l = Math.hypot(m[i * 3], m[i * 3 + 1], m[i * 3 + 2]) || 1; for (let k = 0; k < 3; k++) v[i * 3 + k] -= m[i * 3 + k] / l * .0018 * tapada.franja[i] * j.s; } }
     // Sentado, la punta de adelante del saco y las tapas de bolsillo quedan dentro del doblez de la cadera.
@@ -868,18 +941,17 @@ export function armarFigura(c: Constructor, j: Juntas, instrumento: Pieza[], det
       for (let i = 0; i < q.n; i++) if (q.v[i * 3] * lado > 0) { n++; for (let h = 0; h < 3; h++) m[h] += d[i * 3 + h]; }
       for (let i = 0; i < q.n; i++) if (q.v[i * 3] * lado > 0) for (let h = 0; h < 3; h++) d[i * 3 + h] = m[h] / n;
     }
-    return vestirHuesos(q, sumarA(q.v, d), e, j.s);
+    return vestirHuesos(q, sumarA(q.v, d), e, j.s, j.postura?.complexion);
   };
   const poner = (n: string, lamina: string, color: Vector, f: Fisico, rigido = false) => { const q = p.partes.get(n)!, v = seguir(q, rigido); tender(q, v, normales([{ q, v }])[0], color, f, laminaImpresa(lamina)); };
-  const iris = ap.piel === "clara" ? ["brownlight", "brown", "lightblue", "brown", "green"][Math.floor(azar(7) * 5)] : azar(7) < .3 ? "brownlight" : "brown";
-  poner("ojos", "ojo_" + iris, [255, 255, 255], { rugosidad: .25, metal: 0, tipo: ACABADO.ojo }, true);
+  poner("ojos", "ojo_" + irisDe(ap, azar), [255, 255, 255], { rugosidad: .25, metal: 0, tipo: ACABADO.ojo }, true);
   const RECORTE: Fisico = { rugosidad: .8, metal: 0, tipo: ACABADO.mate, marca: 2 };
   // En el hombre la pestaña es solo la línea oscura del párpado, pintada en el rostro.
   if (sexo === "m") poner("pestana", sexo + "_pestana", [62, 48, 40], RECORTE);
   const peinado = PELO[ap.silueta][ap.cabello];
   // El pelo largo se abre en la coronilla: debajo van los mechones peinados hacia atrás, solo en esa zona.
-  for (const nombre of peinado === "largo" ? [peinado, "cola"] : peinado ? [peinado] : []) {
-    const relleno = nombre !== peinado, q = p.partes.get("pelo_" + nombre);
+  for (const nombre of capasDePelo(peinado)) {
+    const relleno = nombre !== peinado, q = peinadoDe(ap.silueta, nombre);
     if (!q) continue;
     const v = seguir(q), n = normales([{ q, v }])[0], g = e.de("head"), centro = escalar(sumar(e.en("head"), aplicar(g, [0, .02, .10])), j.s);
     const libre = bajoBanda(q, .010) || undefined, arriba = (i: number) => q.v[i * 3 + 2] > ref0.coronilla[2] - .055 && Math.abs(q.v[i * 3]) < .05;
@@ -888,7 +960,7 @@ export function armarFigura(c: Constructor, j: Juntas, instrumento: Pieza[], det
       const a = unidad([v[i] - centro[0], v[i + 1] - centro[1], v[i + 2] - centro[2]]), l = Math.hypot(n[i], n[i + 1], n[i + 2]) || 1, w: Vector = [n[i] / l, n[i + 1] / l, n[i + 2] / l], s = producto(a, w) < 0 ? -.55 : .55;
       for (let k = 0; k < 3; k++) n[i + k] = a[k] + w[k] * s;
     }
-    tender(q, v, n, pelo, { rugosidad: .66, metal: 0, tipo: ACABADO.pelo, marca: 2 }, laminaImpresa(MECHONES.has(nombre) ? "mechon" : "pelo_" + nombre), relleno ? i => (!libre || libre(i)) && arriba(i) : libre);
+    tender(q, v, n, pelo, { rugosidad: .66, metal: 0, tipo: ACABADO.pelo, marca: 2 }, laminaImpresa(laminaDePelo(nombre)), relleno ? i => (!libre || libre(i)) && arriba(i) : libre);
   }
   // Sombrero y gafas: se modelan sobre una cabeza de referencia y se llevan a la nueva.
   if (ap.gorro !== "ninguno" || ap.gafas) {
@@ -900,7 +972,7 @@ export function armarFigura(c: Constructor, j: Juntas, instrumento: Pieza[], det
   // Pecho y espalda sin las mangas, para apoyar la correa.
   const ropa: Pieza = { vertices: [], caras: [], color: "#000000" };
   for (const q of tronco) if (q.nombre !== "pantalon") {
-    const v = vestirHuesos(q, q.v, e, j.s), base = ropa.vertices.length, sirve = (i: number) => Math.abs(q.v[i * 3]) < .205 && q.v[i * 3 + 2] > .95;
+    const v = vestirHuesos(q, q.v, e, j.s, j.postura?.complexion), base = ropa.vertices.length, sirve = (i: number) => Math.abs(q.v[i * 3]) < .205 && q.v[i * 3 + 2] > .95;
     for (let i = 0; i < q.n; i++) ropa.vertices.push([v[i * 3], v[i * 3 + 1], v[i * 3 + 2]]);
     for (let i = 0; i < q.tri.length; i += 3) { const t = [q.origen[q.tri[i]], q.origen[q.tri[i + 1]], q.origen[q.tri[i + 2]]]; if (t.every(sirve)) ropa.caras.push(t.map(k => k + base)); }
   }

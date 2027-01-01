@@ -1,20 +1,22 @@
 // Rider propio: el que se escribe en la app y viaja dentro del plano. Lógica sin pantalla.
 import { inventarioRider, listasBackline, referenciaDeEquipo } from "./stage-plot-backline.ts";
 import { inventarioPlano, listaCanales, MAX_CANAL, MAX_ETIQUETA, nombreReferencia, seccionesRider, tipos,
-  type Elemento, type EquipoRider, type Plano, type RiderBackline, type RiderPropio, type SeccionRider, type Tipo } from "./stage-plot-modelo.ts";
+  type Elemento, type Entrada, type EquipoRider, type Plano, type RiderBackline, type RiderPropio, type SeccionRider, type Tipo } from "./stage-plot-modelo.ts";
 
 export const titulosSeccion: Record<SeccionRider, readonly [es: string, en: string]> = {
   backline: ["Backline", "Backline"], microfonia: ["Micrófonos", "Microphones"], audio: ["PA y monitoreo", "PA and monitoring"],
   luces: ["Luces", "Lighting"], video: ["Video", "Video"], montaje: ["Montaje y energía", "Staging and power"],
 };
 
-const montajePuro = new Set<Tipo>(["tarima", "truss", "energia", "pistaBaile"]);
+const montajePuro = new Set<Tipo>(["tarima", "truss", "energia", "pistaBaile", "escalera", "rampa", "baranda", "vallaPublico", "vallaPeatonal", "casaConsolas", "carpa", "carpaCerrada",
+  "techoDosAguas", "techoArco", "techoInclinado", "torreSonido", "torreLuces", "arcoEntrada", "marcoPantalla"]);
 /** Sección en la que se pide un tipo de equipo. Los soportes van con el backline, que es quien los trae. */
 export function seccionDeTipo(tipo: Tipo): SeccionRider {
   const { grupo } = tipos[tipo];
   if (grupo === "iluminacion") return "luces";
   if (grupo === "audio" || grupo === "microfonia") return grupo;
-  if (tipo === "led") return "video";
+  if (grupo === "efectos") return "montaje";
+  if (tipo === "led" || tipo === "camaraVideo" || tipo === "switcher") return "video";
   return tipo === "otro" || montajePuro.has(tipo) ? "montaje" : "backline";
 }
 
@@ -40,6 +42,10 @@ export function riderDelPlano(plano: Plano): RiderPropio {
       elementos.reduce((suma, e) => suma + unidades(e), 0))));
   return { nombre: plano.nombre.trim(), equipos };
 }
+
+/** Señal captada sin micrófono ni caja directa elegidos: la lista lo dice en vez de poner el instrumento en esa columna. */
+export const faltaMicrofono = (elemento: Elemento, entrada: Entrada) =>
+  !entrada.microfono?.trim() && tipos[elemento.tipo].grupo !== "microfonia" && elemento.tipo !== "di";
 
 const clave = (nombre: string) => nombre.trim().toLocaleLowerCase("es");
 

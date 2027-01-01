@@ -1,5 +1,5 @@
 import { uuid } from "./huella.ts";
-import { densidadDePublico, etiquetaElemento, formaDePublico, formasConLado, leerPlano, tieneMusico, tiposSalida, type Elemento, type Plano } from "./stage-plot-modelo.ts";
+import { densidadDePublico, etiquetaElemento, formaDePublico, formasConLado, leerPlano, tieneMusico, modosSalida, pies, tiposSalida, type Elemento, type Plano } from "./stage-plot-modelo.ts";
 
 export const estadosVersion = { borrador: "Borrador", enviada: "Enviada", aprobada: "Aprobada" } as const;
 export type EstadoVersion = keyof typeof estadosVersion;
@@ -54,8 +54,12 @@ export function leerVersiones(texto: string | null): Version[] {
 const numeros = new Intl.NumberFormat("es-CO", { maximumFractionDigits: 2 });
 const n = (valor: number) => numeros.format(valor);
 
+function datosDeCaptacion({ microfono, pie, fantasma }: Elemento["entradas"][number]) {
+  const datos = [microfono?.trim(), pie && `pie: ${pies[pie].toLowerCase()}`, fantasma && "48 V"].filter(Boolean);
+  return datos.length ? ` (${datos.join(", ")})` : "";
+}
 function resumenEntradas(elemento: Elemento) {
-  return elemento.entradas.map(entrada => `${entrada.canal} ${entrada.senal.trim() || "sin señal"}${entrada.microfono?.trim() ? ` (${entrada.microfono.trim()})` : ""}`).join(", ") || "sin canales";
+  return elemento.entradas.map(entrada => `${entrada.canal} ${entrada.senal.trim() || "sin señal"}${datosDeCaptacion(entrada)}`).join(", ") || "sin canales";
 }
 
 const igual = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
@@ -68,6 +72,7 @@ const camposElemento: Record<string, string> = {
 const camposPlano: Record<string, string> = {
   rejilla: "ajuste a la rejilla", hoja: "hoja de impresión", capas: "capas visibles", areaImpresion: "área de impresión",
   camaras: "cámaras de presentación", cotas: "cotas", ocultarCotas: "visibilidad de las cotas", cableado: "cableado y stage box",
+  logo: "logo", recinto: "plano del recinto", textos: "horarios, repertorio u hospitalidad",
 };
 const tratadosElemento = new Set(["id", "x", "y", "z", "giro", "ancho", "fondo", "alto", "etiqueta", "modeloComercial", "entradas", "grupo", "vatios", "circuito", "notas", "musico", "alturaSoporte"]);
 const tratadosPlano = new Set(["formato", "version", "nombre", "ancho", "fondo", "alturaEscenario", "publico", "formaPublico", "ladoPublico", "anchoPublico", "tipoPublico", "densidadPublico", "pasilloPublico", "preferencial", "ladoIzquierdo", "ladoDerecho", "atras", "adelante", "elementos", "salidas", "energia", "retardos", "notas", "rider", "riderPropio", "canalesVacios", "mostrarMusicos"]);
@@ -132,6 +137,7 @@ export function compararPlanos(anterior: Plano, actual: Plano): string[] {
     }
     if ((viejo.alturaSoporte ?? 0) !== (nuevo.alturaSoporte ?? 0)) cambios.push(`Altura del soporte de ${nombre}: ${viejo.alturaSoporte ? `${n(viejo.alturaSoporte)} m` : "sin soporte"} → ${nuevo.alturaSoporte ? `${n(nuevo.alturaSoporte)} m` : "sin soporte"}.`);
     if (describirMusico(viejo) !== describirMusico(nuevo)) cambios.push(`Músico de ${nombre}: ${describirMusico(viejo)} → ${describirMusico(nuevo)}.`);
+    else if (!igual(viejo.musico?.interpretacion, nuevo.musico?.interpretacion)) cambios.push(`Interpretación o espacio del músico de ${nombre} modificados.`);
     else if (!igual(viejo.musico, nuevo.musico)) cambios.push(`Apariencia del músico de ${nombre} modificada.`);
     if (!igual(viejo.entradas.map(e => e.patch), nuevo.entradas.map(e => e.patch))) cambios.push(`Patch de ${nombre} modificado.`);
     const otros = otrosCampos(viejo, nuevo, tratadosElemento, camposElemento);
@@ -142,7 +148,7 @@ export function compararPlanos(anterior: Plano, actual: Plano): string[] {
   }
   const textoSalidas = ({ salidas = [], elementos }: Plano) => salidas.map(salida => {
     const equipo = elementos.find(elemento => elemento.id === salida.elementoId);
-    return `${salida.nombre} (${tiposSalida[salida.tipo]}, ${salida.destino || "sin destino"}${equipo ? `, equipo ${etiquetaElemento(equipo)}` : ""})`;
+    return `${salida.nombre} (${tiposSalida[salida.tipo]}${salida.modo ? " " + modosSalida[salida.modo].toLowerCase() : ""}, ${salida.destino || "sin destino"}${salida.canales?.length ? `, canales ${salida.canales.join(", ")}` : ""}${equipo ? `, equipo ${etiquetaElemento(equipo)}` : ""})`;
   }).join("; ") || "ninguna";
   if (textoSalidas(anterior) !== textoSalidas(actual)) cambios.push(`Salidas de monitor: ${textoSalidas(anterior)} → ${textoSalidas(actual)}.`);
   if (JSON.stringify(anterior.energia ?? null) !== JSON.stringify(actual.energia ?? null)) cambios.push("Ajustes de energía (voltaje o breaker) modificados.");

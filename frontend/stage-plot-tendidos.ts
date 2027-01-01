@@ -60,7 +60,7 @@ function salida({elemento:e,piezas}:Objeto, canal:number):Terminal|undefined {
     if(modulo?.salidasModulo) return trasera(modulo,modulo.salidasModulo[canal % modulo.salidasModulo.length]);
   }
   if(e.modeloComercial==="Roland SPD-SX") return trasera(piezas[0],.76-.055*canal);
-  if(e.tipo==="guitarra" || e.tipo==="bajo"){
+  if(["guitarra","vihuela","requinto","banjo","bajo"].includes(e.tipo)){
     const cuerpo=piezas.find(p=>p.ejeVeta);
     if(cuerpo){
       const [a,b]=cuerpo.ejeVeta!;
@@ -355,7 +355,7 @@ export function prepararTendidos(plano:Plano,objetos:Objeto[],apoyos?:Set<number
       const conexion=salida(fuente,i);
       let origen:Vector[]=[];
       if(conexion){
-        const jack=["guitarra","bajo","pad","bateriaMalla","bateriaCompacta","teclado"].includes(equipo.tipo);
+        const jack=["guitarra","vihuela","requinto","banjo","bajo","pad","bateriaMalla","bateriaCompacta","teclado"].includes(equipo.tipo);
         const micro=fuente.piezas.some(p=>p.conectorMicro);
         const a=enchufe(fuente.piezas,conexion,jack ? .007 : .010,carril?.marca,micro);
         let avance=giroZ([.042*i,-.28,0],equipo.giro);

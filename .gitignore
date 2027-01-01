@@ -11,3 +11,7 @@ datos/
 app/dist/
 .env
 respaldos/
+# Sitio estático generado (npm run build:vercel) y vínculo local con Vercel
+publico/
+.vercel
+.env*

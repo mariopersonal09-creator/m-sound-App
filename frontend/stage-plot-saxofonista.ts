@@ -33,7 +33,7 @@ export function puntoDelSaxo([x, y, z]: Vector, saxo: Variante): Vector {
 }
 
 export function figuraSaxofonista(e: Elemento, instrumento: Pieza[],detalle=false) {
-  const postura=detalle ? posturaEscena(e.tipo) : undefined;
+  const postura=detalle ? posturaEscena(e.tipo,false,e.musico?.interpretacion) : undefined;
   const saxo = e.saxo ?? "alto";
   const contactos = [.70, .44].map(z => puntoDelSaxo(alFrenteDelTubo([-.128,-.062,z]), saxo));
   const brazos = [1, -1].map((lado, i) => {
@@ -63,7 +63,7 @@ export function figuraSaxofonista(e: Elemento, instrumento: Pieza[],detalle=fals
     hombros: aEscala(j.hombros), codos: aEscala(j.codos), muñecas: aEscala(j.muñecas), boca: escalar(j.boca), coronilla: escalar(j.coronilla), frente: escalar(j.frente), pelvis: escalar(j.pelvis) };
   return {
     juntas, ojal: escalar(ojal),
-    cuerpo: persona.cuerpo.map(escalarPieza), manos: persona.manos.map(escalarPieza), correa: correa.map(escalarPieza),
+    cuerpo: persona.cuerpo.map(escalarPieza), manos: juntas.manos.flat(), correa: correa.map(escalarPieza),
     instrumento: instrumento.map(p => ({ ...p, vertices: p.vertices.map(v => escalar(puntoDelSaxo(v,saxo))) })),
     coronilla: escalar(persona.coronilla), boca: escalar(persona.boca), boquilla: escalar(boquilla),
     manosCentro: brazos.map(b => escalar(b.mano)), contactos: contactos.map(escalar), asiento: [], baquetas: [], puntas: undefined,

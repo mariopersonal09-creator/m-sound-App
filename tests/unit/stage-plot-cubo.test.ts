@@ -33,7 +33,7 @@ describe("cubo por medidas", () => {
       expect(estaArmado(cubo)).toBe(true);
       expect(deEstructura(plano)).toEqual([]);
       const medidas = medidasDePortico(cubo);
-      for (const [clave, valor] of Object.entries({ ...pedido, giro, ...cambios })) expect(medidas[clave as keyof PedidoPortico], clave).toBeCloseTo(valor, 4);
+      for (const [clave, valor] of Object.entries({ ...pedido, giro, ...cambios })) expect(medidas[clave as keyof PedidoPortico], clave).toBeCloseTo(valor as number, 4);
     }
   });
 

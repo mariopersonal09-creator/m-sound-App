@@ -1,5 +1,6 @@
 import { impreso, type Impreso } from "./stage-plot-gl-texturas.ts";
 import type { Vector } from "./stage-plot-espacio.ts";
+import { leerGuitarrista, ponerGuitarrista, type MetaGuitarrista } from "./stage-plot-guitarrista.ts";
 import { acortarBrazos, definirCodos, type Cuerpo } from "./stage-plot-cuerpo.ts";
 
 // Cuerpos, prendas y cabello modelados en Blender sobre la malla libre de MakeHuman (CC0).
@@ -13,6 +14,7 @@ interface MallaMeta {
 interface Meta {
   sexo: Sexo; huesos: [string, number, Vector, Vector][]; mallas: Record<string, MallaMeta>;
   rasgos: Record<string, Record<string, [number, number, number]>>;
+  filtro?: Filtro; peinados?: Record<string, { malla: MallaMeta; filtro: Filtro }>;
 }
 /** Una prenda, un peinado o una parte del cuerpo en reposo. */
 export interface Parte {
@@ -102,74 +104,225 @@ export const persona = (s: Sexo) => personas.get(s);
 /** Color medio de la mejilla de cada piel: permite llevarla al tono elegido. */
 export const mediaDePiel = (clave: string): Vector => medias[clave] ?? [.85, .67, .55];
 
-export function leerPersona(meta: Meta, datos: ArrayBuffer): Persona {
-  const partes = new Map<string, Parte>();
-  for (const [nombre, m] of Object.entries(meta.mallas)) {
-    const v = Float32Array.from(new Int16Array(datos, m.v, m.n * 3), x => x / 10000);
-    partes.set(nombre, {
-      nombre, n: m.n, v, huesos: new Uint8Array(datos, m.hi, m.n * 4), pesos: new Uint8Array(datos, m.hp, m.n * 4),
-      s: m.s, origen: new Uint16Array(datos, m.sp, m.s), uv: new Uint16Array(datos, m.uv, m.s * 2), tri: new Uint16Array(datos, m.tri, m.t * 3),
-      ...(m.ai === undefined || m.ap === undefined ? {} : { ata: new Uint16Array(datos, m.ai, m.n * 4), ataPeso: new Uint8Array(datos, m.ap, m.n * 4) }),
-      ...(m.tono === undefined ? {} : { tono: new Uint8Array(datos, m.tono, m.n * 3) }),
-      tapa: new Map(Object.entries(m.tapa ?? {}).map(([k, i]) => [k.replace("Delete.", ""), new Uint16Array(datos, i, m.tapaN![k])])),
-    });
+/** Bloque reordenado para comprimir mejor: posición, filas, columnas y bytes por número. */
+type Filtro = [number, number, number, number][];
+/** Deshace el reordenado: cada número viaja como diferencia con el de la fila anterior, columna por columna. */
+export function desempacar(datos: ArrayBuffer, filtro: Filtro = []): ArrayBuffer {
+  if (!filtro.length) return datos;
+  const r = datos.slice(0);
+  for (const [i, filas, k, bytes] of filtro) {
+    const total = filas * k, de = new Uint8Array(datos, i, total * bytes), a = bytes === 2 ? new Uint16Array(r, i, total) : new Uint8Array(r, i, total);
+    for (let c = 0; c < k; c++) for (let f = 0, x = 0; f < filas; f++) {
+      const o = c * filas + f, z = bytes === 2 ? de[o] | de[total + o] << 8 : de[o];
+      a[f * k + c] = x += bytes === 2 ? z >>> 1 ^ -(z & 1) : z;
+    }
   }
+  return r;
+}
+
+function leerParte(nombre: string, m: MallaMeta, datos: ArrayBuffer): Parte {
+  const v = Float32Array.from(new Int16Array(datos, m.v, m.n * 3), x => x / 10000);
+  return {
+    nombre, n: m.n, v, huesos: new Uint8Array(datos, m.hi, m.n * 4), pesos: new Uint8Array(datos, m.hp, m.n * 4),
+    s: m.s, origen: new Uint16Array(datos, m.sp, m.s), uv: new Uint16Array(datos, m.uv, m.s * 2), tri: new Uint16Array(datos, m.tri, m.t * 3),
+    ...(m.ai === undefined || m.ap === undefined ? {} : { ata: new Uint16Array(datos, m.ai, m.n * 4), ataPeso: new Uint8Array(datos, m.ap, m.n * 4) }),
+    ...(m.tono === undefined ? {} : { tono: new Uint8Array(datos, m.tono, m.n * 3) }),
+    tapa: new Map(Object.entries(m.tapa ?? {}).map(([k, i]) => [k.replace("Delete.", ""), new Uint16Array(datos, i, m.tapaN![k])])),
+  };
+}
+/** Un peinado llega en su propio archivo; su descripción viene con la persona. */
+export const leerPeinado = (meta: Meta, nombre: string, datos: ArrayBuffer): Parte => {
+  const { malla, filtro } = meta.peinados![nombre];
+  return leerParte("pelo_" + nombre, malla, desempacar(datos, filtro));
+};
+
+export function leerPersona(meta: Meta, empacados: ArrayBuffer): Persona {
+  const partes = new Map<string, Parte>(), datos = desempacar(empacados, meta.filtro);
+  for (const [nombre, m] of Object.entries(meta.mallas)) partes.set(nombre, leerParte(nombre, m, datos));
   const rasgos = new Map(Object.entries(meta.rasgos).map(([nombre, por]) => [nombre, new Map(Object.entries(por).map(([parte, [i, d, n]]) =>
     [parte, { indices: new Uint16Array(datos, i, n), delta: new Int16Array(datos, d, n * 3) }]))]));
   return { sexo: meta.sexo, huesos: meta.huesos, indice: new Map(meta.huesos.map(([n], i) => [n, i])), partes, rasgos };
 }
 
+/** La ropa del hombre sale de las prendas de MakeHuman (CC0) que la app ya trae. */
+export function ropaDeHombre(hp: Persona): Cuerpo {
+  const de = (a: string) => hp.partes.get(a)!;
+  return { ...hp, puno: .45, partes: new Map<string, Parte>(([["camisa", "camisa"], ["camiseta", "camiseta"], ["saco", "chaqueta"], ["pantalon", "vestir"], ["zapato", "zapato_shoes01"], ["boton", "boton"]] as const).map(([n, o]) => [n, de(o)])).set("chaleco", chalecoDe(de("camisa"), hp.huesos)).set("camisa", camisaPorDentro(de("camisa"))).set("botonadura", botonesDe(de("boton"))).set("zapato", zapatoBajo(de("zapato_shoes01"))) };
+}
+
+/** Chaleco sacado de la camisa (MakeHuman, CC0): sin mangas, con escote en V y ruedo en la cintura, 7 mm por fuera. */
+function chalecoDe(camisa: Parte, huesos: Meta["huesos"]): Parte {
+  const brazo = huesos.map(([n]) => /^(upperarm|lowerarm|wrist|finger|metacarpal)/.test(n));
+  const { n, origen } = camisa, o = camisa.v, normal = new Float32Array(n * 3);
+  for (let k = 0; k < camisa.tri.length; k += 3) {
+    const [a, b, d] = [0, 1, 2].map(j => origen[camisa.tri[k + j]] * 3);
+    const u = [0, 1, 2].map(j => o[b + j] - o[a + j]), w = [0, 1, 2].map(j => o[d + j] - o[a + j]);
+    for (const i of [a, b, d]) for (let j = 0; j < 3; j++) normal[i + j] += u[(j + 1) % 3] * w[(j + 2) % 3] - u[(j + 2) % 3] * w[(j + 1) % 3];
+  }
+  const tramo = (z: number, z0: number, z1: number, a: number, b: number) => a + (b - a) * Math.max(0, Math.min(1, (z - z0) / (z1 - z0)));
+  const sisa = (z: number) => z < 1.27 ? .23 : z < 1.36 ? tramo(z, 1.27, 1.36, .23, .158) : tramo(z, 1.36, 1.47, .158, .128);
+  const ruedo = (x: number, y: number) => y < -.02 ? .975 - .045 * Math.max(0, 1 - Math.abs(Math.abs(x) - .045) / .045) : .99;
+  const techo = (x: number, y: number) => y < -.02 ? Math.min(1.5, 1.17 + Math.abs(x) * 3.4) : 1.5;
+  const fuera = new Uint8Array(n), delBrazo = new Uint8Array(n), v = o.slice();
+  for (let i = 0; i < n; i++) {
+    const x = o[i * 3], y = o[i * 3 + 1], z = o[i * 3 + 2];
+    let peso = 0;
+    for (let k = 0; k < 4; k++) if (brazo[camisa.huesos[i * 4 + k]]) peso += camisa.pesos[i * 4 + k] / 255;
+    delBrazo[i] = +(peso > .65);
+    fuera[i] = +(peso > .5 || Math.abs(x) > sisa(z) || z < ruedo(x, y) || z > techo(x, y));
+    // Los puntos que se pasan del borde se traen a él, para que el corte salga limpio.
+    if (Math.abs(x) > sisa(z)) v[i * 3] = Math.sign(x) * sisa(z);
+    v[i * 3 + 2] = Math.max(ruedo(x, y), Math.min(techo(x, y), z));
+    // La camisa abre por delante; el chaleco cierra: los dos bordes se juntan en el centro.
+    if (y < -.02 && z < 1.17 && Math.abs(x) < .025) v[i * 3] = 0;
+    const l = Math.hypot(normal[i * 3], normal[i * 3 + 1], normal[i * 3 + 2]) || 1;
+    for (let j = 0; j < 3; j++) v[i * 3 + j] += normal[i * 3 + j] / l * .007;
+  }
+  // Solo quedan los puntos que se dibujan: lo que recorta la camisa de debajo mira todos los de la prenda de encima.
+  const punto = new Map<number, number>(), dibujo = new Map<number, number>(), tri: number[] = [];
+  for (let k = 0; k < camisa.tri.length; k += 3) {
+    const t3 = [camisa.tri[k], camisa.tri[k + 1], camisa.tri[k + 2]];
+    if (t3.every(s => fuera[origen[s]]) || t3.some(s => delBrazo[origen[s]])) continue;
+    for (const s of t3) {
+      if (!punto.has(origen[s])) punto.set(origen[s], punto.size);
+      if (!dibujo.has(s)) dibujo.set(s, dibujo.size);
+      tri.push(dibujo.get(s)!);
+    }
+  }
+  const elegir = <T extends Float32Array | Uint8Array | Uint16Array>(de: T, por: number, indices: Iterable<number>, a: T) => { let i = 0; for (const x of indices) a.set(de.subarray(x * por, x * por + por), i++ * por); return a; };
+  return { nombre: "chaleco", n: punto.size, v: elegir(v, 3, punto.keys(), new Float32Array(punto.size * 3)),
+    huesos: elegir(camisa.huesos, 4, punto.keys(), new Uint8Array(punto.size * 4)), pesos: elegir(camisa.pesos, 4, punto.keys(), new Uint8Array(punto.size * 4)),
+    s: dibujo.size, origen: Uint16Array.from(dibujo.keys(), s => punto.get(origen[s])!), uv: elegir(camisa.uv, 2, dibujo.keys(), new Uint16Array(dibujo.size * 2)),
+    tri: Uint16Array.from(tri), tapa: new Map() };
+}
+
+/** La camisa va por dentro del pantalón y cerrada hasta el cuello. */
+function camisaPorDentro(camisa: Parte): Parte {
+  const v = camisa.v.slice();
+  for (let i = 0; i < camisa.n; i++) {
+    const x = v[i * 3], y = v[i * 3 + 1], z = v[i * 3 + 2];
+    if (Math.abs(x) < .2 && z < 1.0) { v[i * 3] *= .9; v[i * 3 + 1] = -.01 + (y + .01) * .88; v[i * 3 + 2] = 1.0; }
+    else if (y < -.02 && z < 1.41 && Math.abs(x) < .022) v[i * 3] = 0;
+  }
+  return { ...camisa, v };
+}
+/** Los botones de la camisa, llevados sobre el chaleco (bajo el escote). */
+function botonesDe(boton: Parte): Parte {
+  const v = boton.v.slice(), tri: number[] = [];
+  for (let i = 0; i < boton.n; i++) v[i * 3 + 1] -= .0095;
+  for (let k = 0; k < boton.tri.length; k += 3) {
+    const t3 = [boton.tri[k], boton.tri[k + 1], boton.tri[k + 2]];
+    if (t3.every(s => { const z = boton.v[boton.origen[s] * 3 + 2]; return z > .99 && z < 1.17; })) tri.push(...t3);
+  }
+  return { ...boton, nombre: "botonadura", v, tri: Uint16Array.from(tri) };
+}
+
+/** La caña del zapato va tapada por el pantalón; se recorta para que no lo atraviese. */
+function zapatoBajo(zapato: Parte): Parte {
+  const tri: number[] = [];
+  for (let k = 0; k < zapato.tri.length; k += 3) {
+    const t3 = [zapato.tri[k], zapato.tri[k + 1], zapato.tri[k + 2]];
+    if (t3.every(s => zapato.v[zapato.origen[s] * 3 + 2] < .13)) tri.push(...t3);
+  }
+  return { ...zapato, tri: Uint16Array.from(tri) };
+}
+
+/** Todas las láminas que algún músico puede usar. La ropa común no lleva lámina propia: solo la falda y el relieve de la mujer. */
 export const TEXTURAS = [
-  ...["camisa", "camiseta", "chaleco", "jean", "pestana"].flatMap(n => ["h_" + n, "m_" + n]),
-  ...["chaqueta", "interior", "saco", "vestir", "corbata", "blanca", "zapato_shoes01", "zapato_shoes05"].map(n => "h_" + n), "m_falda", "m_zapato_shoes03",
+  "guitarrista_color", "guitarrista_relieve", "guitarrista_cabello", "guitarrista_pestana", "guitarrista_guitarra",
   ...["cau", "afr", "asi", "may"].flatMap(p => ["h", "m"].flatMap(s => [`rostro_${s}_${p}`, `piel_${s}_${p}`])),
-  "barba_bigote", "barba_candado", "barba_corta", "craneo_h", "craneo_m", "mechon", "ceja_h", "ceja_m", "labio_h", "pestana_l",
+  "barba_bigote", "barba_candado", "barba_corta", "craneo_h", "craneo_m", "mechon", "ceja_h", "ceja_m", "labio_h", "pestana_l", "m_pestana", "m_falda",
   ...["camisa", "pantalon", "zapato"].map(n => "relieve_m_" + n),
   ...["brown", "brownlight", "green", "lightblue"].map(o => "ojo_" + o),
   ...["short01", "afro01", "braid01", "bob01", "bob02"].map(p => "pelo_" + p),
-  ...["h_camisa", "h_camiseta", "m_camisa", "m_camiseta", "m_falda"].flatMap(p => ["rayas", "cuadros", "flores"].map(d => `tela_${p}_${d}`)),
+  ...["rayas", "cuadros", "flores"].map(d => "tela_m_falda_" + d),
 ];
+
+export const PEINADOS_APARTE = ["corto", "ondulado", "largo", "cola", "chongo", "short01", "afro01", "braid01"].map(n => "hombre_pelo_" + n);
 
 /** Los modelos viajan comprimidos (gzip) y se abren en el navegador. */
 const descomprimir = (r: Response) => new Response(r.body!.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer();
 
-let carga: Promise<boolean> | undefined;
-const aviso = new Set<() => void>();
-/** Avisa una vez cuando los músicos quedan listos para dibujarse. */
-export function alCargarPersonas(fn: () => void) { if (personas.size === 2) fn(); else aviso.add(fn); }
+/** Lo que se baja junto. El guitarrista de pie es un modelo propio, aparte del hombre y la mujer comunes. */
+export type GrupoMusicos = Sexo | "guitarrista";
+let paquete: Record<string, string> | null | undefined;
+/** Archivos de la versión portátil, o null si se piden al servidor. */
+function archivosLocales() {
+  if (paquete === undefined) {
+    const texto = document.getElementById("personas-portatiles")?.textContent;
+    paquete = texto ? (JSON.parse(texto) as { archivos: Record<string, string> }).archivos : null;
+  }
+  return paquete;
+}
+const rutaDe = (nombre: string) => archivosLocales()?.[nombre] ?? new URL("../../personas/", import.meta.url).href + nombre;
+async function pedir(nombre: string) {
+  const r = await fetch(rutaDe(nombre));
+  if (!r.ok) throw new Error("No se encontró " + nombre);
+  return r;
+}
+const pedirJson = (nombre: string) => pedir(nombre).then(r => r.json());
+const metas = new Map<Sexo, Promise<Meta>>();
+const pedirMeta = (s: Sexo) => { let m = metas.get(s); if (!m) metas.set(s, m = pedirJson(s + ".json")); return m; };
+const pedirDatos = (nombre: string) => pedir(nombre).then(descomprimir);
+/** Los peinados del hombre viajan aparte porque son lo que más pesa; los de la mujer vienen con ella. */
+const PEINADO = "hombre_pelo_", peinados = new Map<string, Parte>();
+/** Archivo del peinado, si viaja aparte. */
+export const archivoDePelo = (s: Sexo, nombre: string) => s === "hombre" ? PEINADO + nombre : undefined;
+export const peinadoDe = (s: Sexo, nombre: string) => peinados.get(archivoDePelo(s, nombre) ?? "") ?? persona(s)?.partes.get("pelo_" + nombre);
+const pedidas = new Map<string, Promise<void>>();
+/** Cada lámina o peinado se baja una sola vez, la primera vez que un músico la necesita. */
+function pedirLamina(n: string) {
+  let pedido = pedidas.get(n);
+  if (!pedido) pedidas.set(n, pedido = (async () => {
+    if (n.startsWith(PEINADO)) {
+      const [meta, datos] = await Promise.all([pedirMeta("hombre"), pedirDatos(n + ".bin")]);
+      peinados.set(n, leerPeinado(meta, n.slice(PEINADO.length), datos));
+      return;
+    }
+    const imagen = new Image();
+    imagen.src = rutaDe(n + ".webp");
+    await imagen.decode();
+    laminas.set(n, imagen);
+  })());
+  return pedido;
+}
+let hizoFalta = false;
+/** ¿Ya llegaron estas láminas y peinados? Mientras falte una, el músico se dibuja con el modelo sencillo. */
+export function laminasListas(nombres: readonly string[]): boolean {
+  const listas = nombres.every(n => laminas.has(n) || peinados.has(n));
+  if (!listas) hizoFalta = true;
+  return listas;
+}
+/** ¿Algún músico se armó sin sus láminas desde la última vez? Entonces hay que rehacer su malla. */
+export function faltaronLaminas(): boolean { const r = hizoFalta; hizoFalta = false; return r; }
 
-export function cargarPersonas(): Promise<boolean> {
-  return carga ??= (async () => {
-    if (typeof document === "undefined") return false;
-    const paquete = document.getElementById("personas-portatiles")?.textContent;
-    const local = paquete ? JSON.parse(paquete) as { archivos: Record<string, string> } : undefined;
-    const ruta = local ? "" : new URL("../../personas/", import.meta.url).href;
-    const pedir = async (nombre: string) => {
-      const r = await fetch(local?.archivos[nombre] ?? ruta + nombre);
-      if (!r.ok) throw new Error("No se encontró " + nombre);
-      return r;
-    };
-    const [m, h, hb, j, jb, tm, tb, vm, vb, ch, chb, cj, cjb] = await Promise.all([pedir("medias.json").then(r => r.json()), pedir("hombre.json").then(r => r.json()), pedir("hombre.bin").then(descomprimir),
-      pedir("mujer.json").then(r => r.json()), pedir("mujer.bin").then(descomprimir),
-      pedir("trompetista.json").then(r => r.json()), pedir("trompetista.bin").then(descomprimir),
-      pedir("violinista.json").then(r => r.json()), pedir("violinista.bin").then(descomprimir),
-      pedir("cuerpo-hombre.json").then(r => r.json()), pedir("cuerpo-hombre.bin").then(descomprimir), pedir("cuerpo-mujer.json").then(r => r.json()), pedir("cuerpo-mujer.bin").then(descomprimir),
-      ...TEXTURAS.map(async n => {
-        const imagen = new Image();
-        imagen.src = local?.archivos[n + ".webp"] ?? ruta + n + ".webp";
-        await imagen.decode();
-        laminas.set(n, imagen);
-      })]) as [Record<string, Vector>, Meta, ArrayBuffer, Meta, ArrayBuffer, MetaTrompetista, ArrayBuffer, MetaTrompetista, ArrayBuffer, MetaTrompetista, ArrayBuffer, MetaTrompetista, ArrayBuffer];
-    medias = m;
-    delTrompetista = leerTrompetista(tm, tb);
-    delViolinista = leerTrompetista(vm, vb);
-    cuerpos.set("hombre", leerCuerpo(ch, chb)); cuerpos.set("mujer", leerCuerpo(cj, cjb, "m"));
-    personas.set("hombre", leerPersona(h, hb)); personas.set("mujer", leerPersona(j, jb));
-    for (const [s, p] of personas) { cortas.set(s, acortarBrazos(p)); trajes.set(s, definirCodos(cortas.get(s)!, cuerpos.get(s)!)); }
-    for (const fn of aviso) fn();
-    aviso.clear();
-    return true;
-  })().catch(error => { console.warn("Músicos 3D no disponibles:", error); return false; });
+let comunes: Promise<unknown> | undefined;
+const cargas = new Map<GrupoMusicos, Promise<boolean>>();
+async function cargarPersona(s: Sexo) {
+  comunes ??= pedirJson("medias.json").then(m => { medias = m; });
+  const [meta, datos, cuerpo] = await Promise.all([pedirMeta(s), pedirDatos(s + ".bin"),
+    s === "mujer" ? Promise.all([pedirJson("cuerpo-mujer.json") as Promise<MetaTrompetista>, pedirDatos("cuerpo-mujer.bin")]) : undefined, comunes]);
+  const p = leerPersona(meta, datos), c = cuerpo ? leerCuerpo(...cuerpo, "m") : ropaDeHombre(p), corta = acortarBrazos(p);
+  cuerpos.set(s, c);
+  cortas.set(s, corta);
+  trajes.set(s, definirCodos(corta, c));
+  personas.set(s, p);
+}
+
+async function cargarGuitarrista() {
+  const [meta, datos] = await Promise.all([pedirJson("guitarrista.json") as Promise<MetaGuitarrista>, pedirDatos("guitarrista.bin"), ...TEXTURAS.filter(n => n.startsWith("guitarrista_")).map(pedirLamina)]);
+  ponerGuitarrista(leerGuitarrista(meta, datos));
+}
+
+/** Trae solo los modelos y las láminas pedidos; cada uno se baja una vez. Si falta uno, los demás llegan igual. */
+export async function cargarPersonas(grupos: readonly GrupoMusicos[] = ["hombre", "mujer", "guitarrista"], nombres: readonly string[] = [...TEXTURAS, ...PEINADOS_APARTE]): Promise<boolean> {
+  if (typeof document === "undefined") return false;
+  const sueltas = nombres.map(n => pedirLamina(n).then(() => true, error => { console.warn(`Lámina no disponible (${n}):`, error); return false; }));
+  const llegadas = await Promise.all([...sueltas, ...grupos.map(g => {
+    if (!cargas.has(g)) cargas.set(g, (g === "guitarrista" ? cargarGuitarrista() : cargarPersona(g)).then(() => true, error => { console.warn(`Músicos 3D no disponibles (${g}):`, error); return false; }));
+    return cargas.get(g)!;
+  })]);
+  return llegadas.includes(true);
 }
 
 export const lamina = (nombre: string) => laminas.get(nombre);
@@ -193,7 +346,6 @@ export function laminaPareja(base: string, fuerza: number): Impreso {
 
 /** Tela con dibujo tono sobre tono: la lámina de la prenda conserva sus pliegues y solo cambia su luz. */
 export function telaDibujada(base: string, dibujo: string): Impreso {
-  if (!laminas.has(dibujo)) return laminaImpresa(base);
   return impreso(`persona|${base}|${dibujo}`, () => {
     const imagen = laminas.get(base), mascara = laminas.get(dibujo);
     if (!imagen || !mascara) return;

@@ -70,7 +70,11 @@ it("en celular, el botón de editar queda debajo del plano y no lo empuja al toc
 
 it("el plano vacío nombra paneles que existen en pantalla", () => {
   const html = readFileSync(new URL("../../frontend/stage-plot.html", import.meta.url), "utf8");
-  const nombres = [...html.match(/id="pista-vacia"[\s\S]*?<\/p>/)![0].matchAll(/«([^»]+)»/g)].map(([, nombre]) => nombre);
-  expect(nombres).toHaveLength(2);
-  for (const nombre of nombres) expect(html, nombre).toMatch(new RegExp(`<(h2|summary)[^>]*>${nombre}`));
+  const texto = (clase: string) => html.match(new RegExp(`<span class="${clase}">([^<]+)</span>`))![1];
+  const citados = (clase: string) => [...texto(clase).matchAll(/«([^»]+)»/g)].map(([, nombre]) => nombre);
+  expect(citados("pista-avanzada")).toHaveLength(2);
+  for (const nombre of citados("pista-avanzada")) expect(html, nombre).toMatch(new RegExp(`<(h2|summary)[^>]*>${nombre}`));
+  // El modo Simple arma sus grupos desde el código.
+  const simple = readFileSync(new URL("../../frontend/stage-plot-simple.ts", import.meta.url), "utf8");
+  for (const nombre of citados("pista-simple")) expect(simple, nombre).toContain(`["${nombre}", [`);
 });

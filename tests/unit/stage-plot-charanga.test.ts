@@ -6,7 +6,7 @@ import { leerPlano, listaCanales, musicoVisible, rectangulosPublico } from "../.
 import { parejaDe } from "../../frontend/stage-plot-pareja.ts";
 import { revisarPlano } from "../../frontend/stage-plot-revision.ts";
 
-describe("La Charanga del Sur: montaje de su rider", () => {
+describe("Orquesta tropical: montaje desde un rider", () => {
   const plano = planoCharanga();
 
   it("se abre de nuevo igual y la revisión solo pide lo que el rider no trae", () => {

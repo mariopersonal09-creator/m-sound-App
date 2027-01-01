@@ -1,3 +1,4 @@
+import { tieneSilueta } from "./stage-plot-ilustraciones.ts";
 import { esFotoLocal, tipos, type Elemento, type Tipo } from "./stage-plot-modelo.ts";
 import { referenciaDeEquipo } from "./stage-plot-backline.ts";
 
@@ -20,13 +21,13 @@ const fotosModelo = new Map<string, Foto>();
 const fotosPropias = new WeakMap<Elemento, Partial<Record<"foto" | "fotoPlanta", { datos: string; imagen: HTMLImageElement }>>>();
 let carga: Promise<void> | undefined;
 const ruta = "./fotos-equipo/";
-const tinta = { audio: "#086391", backline: "#875315", montaje: "#2b714f", microfonia: "#087280", iluminacion: "#6549a0" };
+const tinta = { audio: "#086391", backline: "#875315", montaje: "#2b714f", microfonia: "#087280", iluminacion: "#6549a0", efectos: "#a1401f" };
 
 export function colorDePlano(tipo: Tipo, impreso: boolean) {
   return impreso ? tinta[tipos[tipo].grupo] : tipos[tipo].color;
 }
 
-export const orientables = new Set<Tipo>(["pa", "monitor", "led", "luz", "parLed", "beam", "wash", "blinder", "barraLed", "teclado", "bateria"]);
+export const orientables = new Set<Tipo>(["pa", "monitor", "led", "luz", "parLed", "beam", "wash", "blinder", "barraLed", "leko", "seguidor", "teclado", "pianoCola", "bateria"]);
 
 export function cargarFotos(): Promise<void> {
   carga ??= (async () => {
@@ -36,7 +37,7 @@ export function cargarFotos(): Promise<void> {
       recursos?.catalogo ?? await (await fetch(ruta + "catalogo.json")).json();
     const pendientes = new Map<string, Promise<HTMLImageElement>>();
     async function cargar<T extends string>(clave: T, credito: CreditoFoto, destino: Map<T, Foto>) {
-      if (!/^[a-z0-9-]+\.(png|jpg)$/.test(credito.archivo)) return;
+      if (!/^[a-z0-9-]+\.(webp|png|jpg)$/.test(credito.archivo)) return;
       let imagen = pendientes.get(credito.archivo);
       if (!imagen) {
         const recurso = new Image();
@@ -63,6 +64,7 @@ export function fotoDeEquipo(elemento: Elemento, planta = false) {
     return { imagen: propias.fotoPlanta.imagen, propia: true, planta: true };
   }
   if (propias?.foto && propias.foto.datos === elemento.foto) return { imagen: propias.foto.imagen, propia: true, planta: false };
+  if (tieneSilueta(elemento)) return;
   const cenital = planta && !elemento.referencia ? fotosPlanta.get(elemento.tipo) : undefined;
   const modelo = referenciaDeEquipo(elemento)?.modelo;
   const foto = cenital || (modelo && fotosModelo.get(modelo)) || fotos.get(elemento.tipo);

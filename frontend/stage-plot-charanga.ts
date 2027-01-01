@@ -1,4 +1,4 @@
-// Montaje de La Charanga del Sur según su rider técnico (páginas 1.2 a 1.4, 2 y 3).
+// Montaje de ejemplo de una orquesta tropical, hecho a partir de un rider técnico (páginas 1.2 a 1.4, 2 y 3).
 //
 // Del rider salen los equipos, los canales, las mezclas y las tomas. El dibujo del stage plot no trae medidas: su piso está hecho de
 // módulos en proporción 2,44 × 1,22 m, y con esa rejilla se sacaron la tarima (5 × 7 módulos), el practicable (3 × 2) y las posiciones.
@@ -22,10 +22,10 @@ const musico = ([persona, [camisa, pantalon]]: Vestido, postura?: "pie" | "senta
 export function planoCharanga(): Plano {
   const plano = planoNuevo();
   Object.assign(plano, {
-    nombre: "La Charanga del Sur", ancho: ANCHO, fondo: FONDO, alturaEscenario: ALTURA, rider: "charanga", canalesVacios: [6, 7, 8, 21, 22],
+    nombre: "Orquesta tropical", ancho: ANCHO, fondo: FONDO, alturaEscenario: ALTURA, rider: "charanga", canalesVacios: [6, 7, 8, 21, 22],
     ladoIzquierdo: 4, ladoDerecho: 4, adelante: 2.5, publico: 22, tipoPublico: "dePie",
     notas: [
-      "Montaje según el rider de La Charanga del Sur. El rider no da medidas de tarima: 12,20 × 8,54 m y practicable de 7,32 × 2,44 × 0,60 m salen de los módulos de su dibujo.",
+      "Montaje de ejemplo de una orquesta tropical. El rider no da medidas de tarima: 12,20 × 8,54 m y practicable de 7,32 × 2,44 × 0,60 m salen de los módulos de su dibujo.",
       "Canales 6, 7, 8, 21 y 22 vacíos en el rider. Mezcla 13 libre.",
       "PA, subgraves, estructuras y zona de público son una propuesta. El rider solo exige line array profesional, estéreo, con mínimo 110 dB en el público y 105 dB en lo más lejano.",
       "Tomas de 110 V con polo a tierra: 2 en piano, bajo, violín, keytar y flauta.",
@@ -44,7 +44,7 @@ export function planoCharanga(): Plano {
     sumar(elementoNuevo(tipo, +(CENTRO + x).toFixed(3), y), { etiqueta, ...extra });
   const delRider = (nombre: string, x: number, y: number, extra: Partial<Elemento> = {}) => {
     const equipo = listasBackline.charanga.equipos.find(e => e.nombre === nombre);
-    if (!equipo) throw new Error(`«${nombre}» no está en el backline de La Charanga.`);
+    if (!equipo) throw new Error(`«${nombre}» no está en el backline de la orquesta tropical.`);
     return sumar(elementoBackline("charanga", equipo, +(CENTRO + x).toFixed(3), y), extra);
   };
   const canal = (numero: number, senal: string, microfono?: string): Entrada[] => [{ canal: numero, senal, ...(microfono ? { microfono } : {}) }];
@@ -163,7 +163,7 @@ export function planoCharanga(): Plano {
 
 /** Tarjeta de la pestaña Escenarios. */
 export const montajeCharanga = {
-  nombre: "La Charanga del Sur",
+  nombre: "Orquesta tropical",
   descripcion: "Rider completo: 11 músicos, 26 canales, 16 mezclas, line arrays en torres, bajos adelante y público. 12,2 × 8,54 m.",
   crear: planoCharanga,
 };

@@ -1,14 +1,16 @@
 import "./version-nueva.ts";
+import { ajustarTallaSaxo } from "./stage-plot-biblioteca-musicos.ts";
+import { iniciarPerfiles } from "./stage-plot-editor-musicos.ts";
 import { uuid } from "./huella.ts";
-import { musicoVisible,
-  CLAVE_PLANO, sePisa, MAX_CANAL, MAX_CANTIDAD_RIDER, MAX_EQUIPOS_RIDER, MAX_ETIQUETA, seccionesRider, type EquipoRider, type RiderPropio, type SeccionRider, MAX_ELEMENTOS, MAX_ENTRADAS, MAX_FOTO, MAX_SALIDAS, MAX_Z, PASO_REJILLA, capaVisible, cabeEnPlano, coordenada, elementoNuevo, limitesPlano, pisoEn,
+import { sinLoQueTapaDeFrente, musicoVisible,
+  CLAVE_PLANO, esCubierta, sePisa, MAX_CANAL, MAX_CANTIDAD_RIDER, MAX_EQUIPOS_RIDER, MAX_ETIQUETA, seccionesRider, type EquipoRider, type RiderPropio, type SeccionRider, MAX_ELEMENTOS, MAX_ENTRADAS, MAX_FOTO, MAX_SALIDAS, MAX_Z, PASO_REJILLA, capaVisible, cabeEnPlano, coordenada, elementoNuevo, limitesPlano, pisoEn,
   esFotoLocal, esRiderBackline, etiquetaElemento, gruposEquipo, inventarioPlano, leerPlano, listaCanales, numeroDisponible, planoDemostracion3d,
-  AREA_MINIMA, areaValida, girarGrupo, planoNuevo, planoVisible, recortarPlano, salidaNueva, esTipoSalida, tipos, tiposSalida, type Elemento, type Entrada, type GrupoEquipo, type Plano, type Tipo,
-  estaturaInicial, posturaDeMusico, tieneMusico, zDeApoyo, nombreReferencia,
-  aparienciaCompleta, aparienciaInicial, aparienciasRapidas, barbas, coloresCabello, coloresZapatos, disenosMusico, estilosCabello, expresiones, formasLabios, formasOjos, formasRostro, cortes, gorros, narices, prendas, siluetas, telas, tonosPiel,
+  AREA_MINIMA, areaValida, girarGrupo, planoNuevo, planoVisible, recortarPlano, salidaNueva, salidasDeConsola, esTipoSalida, esModoSalida, modosSalida, tipos, tiposSalida, type Elemento, type Entrada, type GrupoEquipo, type Plano, type Tipo,
+  MAX_RECINTO, moverCanalEnMezclas, textosDocumento, esPie, pieDelElemento, pies, estaturaInicial, posturaDeMusico, posturasDe, tieneMusico, zDeApoyo, nombreReferencia,
+  acusticaDePie, aparienciaCompleta, aparienciaInicial, aparienciasRapidas, barbas, coloresCabello, coloresZapatos, disenosMusico, estilosCabello, expresiones, formasLabios, formasOjos, formasRostro, cortes, gorros, narices, prendas, siluetas, telas, tonosPiel,
   type Apariencia, type PuntoEscucha, enEscenario, densidadDePublico, densidades, espacioQueTapaPublico, esTipoPublico, formaDePublico, formasConAncho, formasConLado, formasPublico, type Zonas, recortarTexto,
 } from "./stage-plot-modelo.ts";
-import { aligerarPaginas, paginasDeCerca, zonasDeCerca } from "./stage-plot-cerca.ts";
+import { puestos, aligerarPaginas, desdeElCentro, paginasDeCerca, zonasDeCerca } from "./stage-plot-cerca.ts";
 import { conNumerosDelDocumento, coordenadasEscenario, conUnidad as medidaConUnidad, dibujarPlano, distanciaEntre, type Medicion, elementoEnPunto, elementosEnRectangulo, dimensionesDelPlano, manijaGiro, textoAforo, metros, usarUnidad, vistaPlano } from "./stage-plot-lienzo.ts";
 import { acercarCamara, aplicarCamara, camaraEncuadrada, centroYDistancia, factorDeRueda, limitarCamara, rectanguloEntre, zoomMaximo, zoomMinimo, type Punto2d } from "./stage-plot-camara-2d.ts";
 import { agruparSeleccion, bloqueDeSeleccion, copiarEnEspejo, duplicarSeleccion, eliminarSeleccion, moverSeleccion, ordenarSeleccion, unidadesDeSeleccion, type Alineacion, type Eje } from "./stage-plot-seleccion.ts";
@@ -19,8 +21,11 @@ import { cargueCsv, construirGuia, identificarGuia, listaDeCargue, reconocerVers
 import { avisoEscala, laminasPlanta } from "./stage-plot-lamina.ts";
 import { dibujar3d } from "./stage-plot-3d.ts";
 import { glDisponible, rehacerMallas, usarGl } from "./stage-plot-gl.ts";
-import { cargarPersonas } from "./stage-plot-personas.ts";
-import { doc, pantalla, idiomaActual, etiquetaDocumento, nombreEnListaDeCanales, tipoDeSalida, traducirNombre, usarIdioma, type Idioma } from "./stage-plot-idioma.ts";
+import { pedidoDeMusicos } from "./stage-plot-figura.ts";
+import { cargarPersonas, faltaronLaminas, type GrupoMusicos } from "./stage-plot-personas.ts";
+import { csvDeConsola } from "./stage-plot-consola.ts";
+import { cargarImagenesDelPlano } from "./stage-plot-imagenes.ts";
+import { doc, pantalla, idiomaActual, etiquetaDocumento, nombreEnListaDeCanales, pieEnDocumento, tipoDeSalida, traducirNombre, usarIdioma, type Idioma } from "./stage-plot-idioma.ts";
 import { vistaInicial, type Vista3d } from "./stage-plot-espacio.ts";
 import { cajaDeElementos, camaraDe, clavesCamara, copiarVista, nombresCamara, type ClaveCamara } from "./stage-plot-camaras.ts";
 import { juntarLaminas, laminaCliente, orientacionPresentacion, type Opcion } from "./stage-plot-presentacion.ts";
@@ -37,17 +42,20 @@ import { crearPortico, nombreDeEstructura, desnivelDeTorres, editarPortico, erro
 import { analizarPlano } from "./banco3d-analisis.ts";
 import { repartirPersonas } from "./stage-plot-reparto.ts";
 import { Historial } from "./stage-plot-historial.ts";
+import { aplicarListaDeCanales } from "./stage-plot-lista.ts";
 import { VisorStage3d } from "./stage-plot-visor.ts";
+import { dibujarIlustracion, tieneSilueta } from "./stage-plot-ilustraciones.ts";
 import { cargarFotos, cargarFotosPropias, creditosDeFotos, fotoDeEquipo, type CreditoFoto } from "./stage-plot-simbolos.ts";
-import { conjuntos, crearConjunto, crearSistemaPA, escenarios, planoDeEscenario, sistemasPA } from "./stage-plot-conjuntos.ts";
+import { conjuntos, conMicrofonos, crearConjunto, crearSistemaPA, escenarios, planoDeEscenario, sistemasPA } from "./stage-plot-conjuntos.ts";
 import { montajeCharanga } from "./stage-plot-charanga.ts";
 import { nombreRiderEnIngles, elementoBackline, listasBackline, referenciaDeEquipo } from "./stage-plot-backline.ts";
-import { estadoDeFila, canalesLibresDelRider, conCanalesVacios, copiarRider, inventarioDelRider, leerCanales, riderDelPlano, textoDeCanales, tiposDeSeccion, titulosSeccion, type FilaRider } from "./stage-plot-rider.ts";
+import { estadoDeFila, canalesLibresDelRider, conCanalesVacios, copiarRider, faltaMicrofono, inventarioDelRider, leerCanales, riderDelPlano, textoDeCanales, tiposDeSeccion, titulosSeccion, type FilaRider } from "./stage-plot-rider.ts";
 import { alturaParalInicial, arregloDeModelo, catalogoComercial, conParal, esDBR12, fichaComercial, medidasDBR12, medidasDeFabricante, nombreComercial } from "./stage-plot-marcas.ts";
 import { LIMITE_FICHA, leerFicha, proponerFicha, type FichaMusico } from "./stage-plot-ficha.ts";
-import { EquipoSinCatalogo, prepararAdiciones } from "./stage-plot-asistente.ts";
+import { ampliarAlFrente, EquipoSinCatalogo, prepararAdiciones } from "./stage-plot-asistente.ts";
 import { encajeDeMezcla, esHallazgoDeCanales, paresEncimados, resumenRevision, revisarPlano, type Gravedad, type Hallazgo, type ParEncimado } from "./stage-plot-revision.ts";
 import { conectarNube } from "./stage-plot-nube.ts";
+import { enModoSimple, iniciarModoSimple } from "./stage-plot-simple.ts";
 import { detalleArreglo, repartoDeCajas, esSistemaPA, rolesPAEnIngles, ALTURA_COLGADO_INICIAL, AVISO_ESQUEMA_PA, MAX_CAJAS_ARREGLO, arregloInicial, clonarArreglo, conCajas, esRolPA, etiquetaConRol, geometriaArreglo, leerAngulos, palabrasDeBusqueda, rolesDe, rolesPA, textoAngulos, tieneRoles } from "./stage-plot-line-array.ts";
 
 function control<T extends HTMLElement>(id: string): T {
@@ -202,6 +210,8 @@ function recuperarBorrador() {
   return { plano: planoDemostracion3d(), borrador: false };
 }
 
+// Se llena al final, cuando ya existen las funciones que necesita.
+let modoSimple: { refrescar(): void } | undefined;
 const inicio = recuperarBorrador();
 const historial = new Historial();
 let restaurando = false;
@@ -311,23 +321,40 @@ function elementoActual() {
   return plano.elementos.find(elemento => elemento.id === idSeleccionado);
 }
 
-let musicosPedidos: Promise<void> | undefined;
-/** Los músicos modelados pesan unos 9 MB: se piden solo cuando el plano muestra alguno. Mientras llegan se ve el dibujo anterior y al llegar se cambian solos. */
-function pedirMusicos() {
-  if (musicosPedidos || !plano.elementos.some(e => musicoVisible(e, plano.mostrarMusicos ?? true)) || !glDisponible()) return;
-  visor.esperandoMusicos = true;
+let arrancado = false;
+let musicosPedidos: Promise<unknown> = Promise.resolve();
+const gruposPedidos = new Set<GrupoMusicos>(), laminasPedidas = new Set<string>(), esperas = new Set<symbol>();
+function musicosQueFaltan(planos: readonly Plano[]) {
+  const { grupos, laminas } = pedidoDeMusicos(planos.flatMap(p => p.elementos.filter(e => musicoVisible(e, p.mostrarMusicos ?? true))));
+  return { grupos: grupos.filter(g => !gruposPedidos.has(g)), laminas: laminas.filter(n => !laminasPedidas.has(n)) };
+}
+const faltanMusicos = (planos: readonly Plano[]) => Object.values(musicosQueFaltan(planos)).some(x => x.length > 0);
+/** Los músicos modelados pesan varios MB: se piden al ver el 3D o al preparar un documento, y solo los que el plano muestre: hombre, mujer o guitarrista,
+ * cada uno con las láminas de su rostro, su cabello y su ropa. Mientras llegan se ve el dibujo anterior y al llegar se cambian solos. */
+function pedirMusicos(enDocumento = false, planos: readonly Plano[] = [plano]): Promise<unknown> {
+  if (lienzo3d.hidden && !enDocumento) return musicosPedidos;
+  const { grupos, laminas } = musicosQueFaltan(planos);
+  if (!grupos.length && !laminas.length || !glDisponible()) return musicosPedidos;
+  // Se espera la primera vez y cuando solo faltan láminas, que son livianas. Si luego se agrega alguien distinto, aparece de una vez con el dibujo anterior.
+  const espera = !gruposPedidos.size || !grupos.length ? Symbol() : undefined;
+  const soltar = () => { if (espera) esperas.delete(espera); visor.esperandoMusicos = esperas.size > 0; };
+  for (const g of grupos) gruposPedidos.add(g);
+  for (const n of laminas) laminasPedidas.add(n);
+  if (espera) esperas.add(espera);
+  visor.esperandoMusicos = esperas.size > 0;
   // Con una conexión lenta se muestra el dibujo realista sin esperarlos más.
-  const tope = setTimeout(() => { visor.esperandoMusicos = false; }, 5000);
-  musicosPedidos = cargarPersonas().then(listos => {
+  const tope = espera ? setTimeout(soltar, 5000) : undefined;
+  const pedido = cargarPersonas(grupos, laminas).then(listos => {
     clearTimeout(tope);
-    visor.esperandoMusicos = false;
-    if (listos) rehacerMallas();
+    soltar();
+    if (listos && (faltaronLaminas() || grupos.length)) rehacerMallas();
     repintar();
   });
+  return musicosPedidos = Promise.all([musicosPedidos, pedido]);
 }
 
 function repintar() {
-  if (musicosPedidos === undefined) pedirMusicos();
+  if (arrancado) void pedirMusicos();
   control("pista-vacia").hidden = plano.elementos.length + previaPortico.length > 0;
   control("lectura-portico").textContent = previaPortico.length ? `Vista previa · ${control("aviso-portico").textContent}` : "";
   if (!lienzo3d.hidden) {
@@ -350,7 +377,7 @@ function repintar() {
   dibujarPlano(ctx, planoEnPantalla(), width, height, idSeleccionado, false, visor.fotos, medicion, rectanguloDeArea(), {
     camara: camaraPlanta, seleccion: new Set([...seleccion.map(equipo => equipo.id), ...piezasResaltadas()]), mostrarGiro: !marcados.size && !modoMultiple,
     rectangulo: gestoPlanta?.tipo === "seleccion" && gestoPlanta.movido ? rectanguloEntre(gestoPlanta.inicio, gestoPlanta.ultimo) : undefined,
-    arrastrados: arrastre, inicioCota, rotulos: visor.etiquetas, rejilla: visor.guias,
+    arrastrados: arrastre, inicioCota, rotulos: visor.etiquetas, rejilla: visor.guias, esencial: enModoSimple(),
     cotaPrevia: inicioCota && cursorCota && distanciaEntre(inicioCota, cursorCota) > 0 ? { a: inicioCota, b: cursorCota } : undefined,
   }, undefined, encimados.filter(par => par.firma === firmaDePar(par.ids)).map(par => par.ids));
 }
@@ -467,6 +494,33 @@ function selectorDeMicrofono(elemento: Elemento, entrada: Entrada, alCambiar: ()
   return micro;
 }
 
+/** Pie y 48 V de un canal. Los usan el panel del elemento y la lista de canales. */
+function selectorDePie(elemento: Elemento, entrada: Entrada, alCambiar: () => void) {
+  const pie = document.createElement("select"), propio = pieDelElemento(elemento);
+  pie.add(new Option(propio ? `Del elemento · ${pies[propio]}` : "Sin definir", ""));
+  for (const [clave, nombre] of Object.entries(pies)) pie.add(new Option(nombre, clave));
+  pie.value = entrada.pie ?? "";
+  pie.addEventListener("change", () => {
+    if (esPie(pie.value)) entrada.pie = pie.value;
+    else delete entrada.pie;
+    alCambiar();
+    persistir();
+  });
+  return pie;
+}
+function casillaDeFantasma(entrada: Entrada, alCambiar: () => void) {
+  const casilla = document.createElement("input");
+  casilla.type = "checkbox";
+  casilla.checked = entrada.fantasma === true;
+  casilla.addEventListener("change", () => {
+    if (casilla.checked) entrada.fantasma = true;
+    else delete entrada.fantasma;
+    alCambiar();
+    persistir();
+  });
+  return casilla;
+}
+
 function actualizarEntradas(elemento: Elemento) {
   entradas.replaceChildren();
   botonAgregarEntrada.disabled = elemento.entradas.length >= MAX_ENTRADAS || numeroDisponible(plano) === undefined;
@@ -485,7 +539,10 @@ function actualizarEntradas(elemento: Elemento) {
         avisar(`Ingresa un canal entero entre 1 y ${MAX_CANAL}.`, true);
         return;
       }
+      const antes = entrada.canal;
       entrada.canal = canal.valueAsNumber;
+      moverCanalEnMezclas(plano, antes, entrada.canal);
+      actualizarSalidas();
       actualizarLista();
       repintar();
       botonAgregarEntrada.disabled = elemento.entradas.length >= MAX_ENTRADAS || numeroDisponible(plano) === undefined;
@@ -515,7 +572,10 @@ function actualizarEntradas(elemento: Elemento) {
     const micro = selectorDeMicrofono(elemento, entrada, actualizarLista);
     const microCanal = campoEntrada("Micrófono del canal", micro);
     microCanal.className = "plot-micro-canal";
-    fila.append(microCanal, controlesDePatch(elemento, entrada));
+    const conPie = document.createElement("div");
+    conPie.className = "plot-par-pie";
+    conPie.append(campoEntrada("Pie", selectorDePie(elemento, entrada, actualizarLista)), campoEntrada("48 V", casillaDeFantasma(entrada, actualizarLista)));
+    fila.append(microCanal, conPie, controlesDePatch(elemento, entrada));
     entradas.append(fila);
   });
 }
@@ -573,6 +633,7 @@ control("volver-escenario").addEventListener("click", () => {
 });
 
 function mostrarInspector() {
+  modoSimple?.refrescar();
   mostrarCamaras();
   actualizarSelector();
   const elemento = elementoActual();
@@ -583,6 +644,7 @@ function mostrarInspector() {
   control("propiedades-elemento").hidden = !elemento || varios;
   control("elemento-vacio").hidden = Boolean(elemento);
   actualizarAccesoInspector(varios ? undefined : elemento);
+  editorMusicos.refrescar(varios ? undefined : elemento,visor.musicos);
   if (!elemento || varios) return;
   etiqueta.value = elemento.etiqueta;
   actualizarGrupos(elemento);
@@ -592,7 +654,7 @@ function mostrarInspector() {
   control("campo-modelo-comercial").hidden = !opciones.length || Boolean(elemento.referencia);
   control("campo-saxo").hidden = elemento.tipo !== "saxofonista";
   control<HTMLSelectElement>("saxo-musico").value = elemento.saxo ?? "alto";
-  const posturas = posturaDeMusico(elemento.tipo);
+  const posturas = posturasDe(elemento);
   const conMusico = tieneMusico(elemento);
   control("campo-mostrar-musico").hidden = !posturas;
   for (const [id, valor] of [["con-musico", true], ["sin-musico", false]] as const) {
@@ -603,9 +665,8 @@ function mostrarInspector() {
   control("aviso-musicos").hidden = visor.musicos;
   control("campo-postura-musico").hidden = !visor.musicos || !conMusico || posturas !== "ambas";
   control<HTMLSelectElement>("postura-musico").value = elemento.musico?.postura ?? "pie";
-  // El saxofonista independiente conserva su estatura en Dimensiones del modelo.
-  control("campo-estatura-musico").hidden = !visor.musicos || !conMusico || elemento.tipo === "saxofonista";
-  control<HTMLInputElement>("estatura-musico").value = String(elemento.musico?.estatura ?? estaturaInicial);
+  control("campo-estatura-musico").hidden = !visor.musicos || !conMusico || !posturas;
+  control<HTMLInputElement>("estatura-musico").value = String(elemento.musico?.estatura ?? (elemento.tipo === "saxofonista" ? elemento.alto : estaturaInicial));
   control("campo-apariencia-musico").hidden = !visor.musicos || !conMusico || !posturas;
   const apariencia = aparienciaCompleta(elemento.musico?.apariencia);
   mostrarApariencia(apariencia);
@@ -690,7 +751,7 @@ function mostrarCreditos() {
 }
 
 async function refrescarFotos() {
-  await Promise.all([cargarFotos(), cargarFotosPropias(plano.elementos)]);
+  await Promise.all([cargarFotos(), cargarFotosPropias(plano.elementos), cargarImagenesDelPlano(plano)]);
   ponerMiniaturas();
   actualizarFotoEnInspector();
   mostrarCreditos();
@@ -698,7 +759,7 @@ async function refrescarFotos() {
   if (dialogoHoja.open) actualizarPrevia();
 }
 
-async function jpegLocal(archivo: File): Promise<string> {
+async function jpegLocal(archivo: File, tamanos = [320, 250, 190, 145, 100], limite = MAX_FOTO): Promise<string> {
   if (!/^image\/(jpeg|png|webp)$/.test(archivo.type) || archivo.size > 15 * 1024 * 1024) {
     throw new Error("Elige una foto JPG, PNG o WebP de hasta 15 MB.");
   }
@@ -707,7 +768,7 @@ async function jpegLocal(archivo: File): Promise<string> {
   const ctx = lienzoFoto.getContext("2d");
   try {
     if (!ctx || !foto.width || !foto.height) throw new Error("No se pudo leer la foto.");
-    for (const maximo of [320, 250, 190, 145, 100]) {
+    for (const maximo of tamanos) {
       const escala = Math.min(1, maximo / Math.max(foto.width, foto.height));
       lienzoFoto.width = Math.max(1, Math.round(foto.width * escala));
       lienzoFoto.height = Math.max(1, Math.round(foto.height * escala));
@@ -715,13 +776,80 @@ async function jpegLocal(archivo: File): Promise<string> {
       ctx.fillRect(0, 0, lienzoFoto.width, lienzoFoto.height);
       ctx.drawImage(foto, 0, 0, lienzoFoto.width, lienzoFoto.height);
       const jpeg = lienzoFoto.toDataURL("image/jpeg", 0.76);
-      if (jpeg.length <= MAX_FOTO && esFotoLocal(jpeg)) return jpeg;
+      if (esFotoLocal(jpeg, limite)) return jpeg;
     }
     throw new Error("La foto es demasiado pesada para guardarla en el plano.");
   } finally {
     foto.close();
   }
 }
+
+/** Muestra en los paneles el logo, los textos y la imagen del recinto que tiene el plano. */
+function sincronizarDocumento() {
+  const vista = control<HTMLImageElement>("vista-logo");
+  vista.hidden = control("quitar-logo").hidden = !plano.logo;
+  if (plano.logo) vista.src = plano.logo; else vista.removeAttribute("src");
+  control("poner-logo").textContent = plano.logo ? "Cambiar logo" : "Poner logo";
+  for (const clave of textosDocumento) control<HTMLTextAreaElement>(`texto-${clave}`).value = plano.textos?.[clave] ?? "";
+  const r = plano.recinto;
+  control("ajustes-recinto").hidden = control("quitar-recinto").hidden = !r;
+  control("poner-recinto").textContent = r ? "Cambiar imagen" : "Poner imagen";
+  if (r) for (const campo of camposRecinto) control<HTMLInputElement>(`recinto-${campo}`).value = String(campo === "opacidad" ? Math.round(r.opacidad * 100) : r[campo]);
+}
+const camposRecinto = ["ancho", "x", "y", "giro", "opacidad"] as const;
+for (const clave of textosDocumento) {
+  const area = control<HTMLTextAreaElement>(`texto-${clave}`);
+  area.addEventListener("input", () => {
+    const textos = { ...plano.textos, [clave]: area.value };
+    if (!area.value.trim()) delete textos[clave];
+    if (Object.keys(textos).length) plano.textos = textos; else delete plano.textos;
+    persistir();
+  });
+}
+for (const campo of camposRecinto) {
+  const entrada = control<HTMLInputElement>(`recinto-${campo}`);
+  entrada.addEventListener("change", () => {
+    if (!plano.recinto) return;
+    if (!entrada.validity.valid) { sincronizarDocumento(); avisar(entrada.validationMessage || "Revisa esa medida.", true); return; }
+    plano.recinto = { ...plano.recinto, [campo]: campo === "opacidad" ? entrada.valueAsNumber / 100 : entrada.valueAsNumber };
+    persistir();
+    repintar();
+  });
+}
+/** Abre el archivo, lo reduce y lo deja en el plano que estaba abierto al elegirlo. */
+function alElegirImagen(cual: "logo" | "recinto", reducir: (archivo: File) => Promise<string>, poner: (imagen: string) => void) {
+  const entrada = control<HTMLInputElement>(`archivo-${cual}`);
+  control(`poner-${cual}`).addEventListener("click", () => entrada.click());
+  entrada.addEventListener("change", async () => {
+    const archivo = entrada.files?.[0], destino = plano;
+    entrada.value = "";
+    if (!archivo) return;
+    try {
+      const imagen = await reducir(archivo);
+      if (destino !== plano) return;
+      poner(imagen);
+      await cargarImagenesDelPlano(plano);
+      sincronizarDocumento();
+      persistir();
+      repintar();
+    } catch (error) {
+      avisar(error instanceof Error ? error.message : "No se pudo cargar la imagen.", true);
+    }
+  });
+  control(`quitar-${cual}`).addEventListener("click", () => {
+    delete plano[cual];
+    sincronizarDocumento();
+    control(`poner-${cual}`).focus();
+    persistir();
+    repintar();
+  });
+}
+alElegirImagen("logo", archivo => jpegLocal(archivo), imagen => { plano.logo = imagen; });
+alElegirImagen("recinto", archivo => jpegLocal(archivo, [1600, 1280, 1000, 800, 600, 400], MAX_RECINTO), imagen => {
+  // De entrada cubre la tarima y un poco más; el ancho real lo da quien conoce el sitio.
+  plano.recinto = { ...(plano.recinto ?? { x: plano.ancho / 2, y: plano.fondo / 2, ancho: Math.round(plano.ancho * 1.5), giro: 0, opacidad: 0.5 }), imagen };
+});
+sincronizarDocumento();
 
 const archivoFoto = control<HTMLInputElement>("archivo-foto");
 let destinoFoto: { elemento: Elemento; campo: "foto" | "fotoPlanta" } | undefined;
@@ -781,7 +909,10 @@ function filaDeCanal(elemento: Elemento, entrada: Entrada) {
       avisar(`Ingresa un canal entero entre 1 y ${MAX_CANAL}.`, true);
       return;
     }
+    const antes = entrada.canal;
     entrada.canal = canal.valueAsNumber;
+    moverCanalEnMezclas(plano, antes, entrada.canal);
+    actualizarSalidas();
     enPanel();
     repintar();
     persistir();
@@ -803,6 +934,8 @@ function filaDeCanal(elemento: Elemento, entrada: Entrada) {
   ir.addEventListener("click", () => irAlEquipo(elemento.id));
   fila.insertCell().append(ir);
   poner(selectorDeMicrofono(elemento, entrada, enPanel), "Micrófono", "microfono");
+  poner(selectorDePie(elemento, entrada, enPanel), "Pie", "pie");
+  poner(casillaDeFantasma(entrada, enPanel), "48 V", "fantasma");
   const notas = document.createElement("input");
   notas.maxLength = notasElemento.maxLength > 0 ? notasElemento.maxLength : 240;
   notas.value = elemento.notas;
@@ -838,14 +971,14 @@ function actualizarLista() {
     filas.replaceChildren(...conCanalesVacios(deEquipos, vacios, canal => {
       const fila = document.createElement("tr");
       fila.className = "canal-vacio";
-      for (const dato of [canal, "Vacío", "—", "—", ""]) fila.insertCell().textContent = String(dato);
+      for (const dato of [canal, "Vacío", "—", "—", "—", "", ""]) fila.insertCell().textContent = String(dato);
       return fila;
     }));
   }
   const campoEnfocado = enfocado && filas.querySelector<HTMLElement>(`[data-campo="${CSS.escape(enfocado)}"]`);
   if (campoEnfocado) {
     campoEnfocado.focus();
-    if (campoEnfocado instanceof HTMLInputElement) campoEnfocado.select();
+    if (campoEnfocado instanceof HTMLInputElement && campoEnfocado.type !== "checkbox") campoEnfocado.select();
   }
   control("canales-vacio").hidden = canales.length + vacios.length > 0;
   control("tabla-canales").hidden = canales.length + vacios.length === 0;
@@ -865,14 +998,19 @@ function filasCanalesDocumento() {
   const filas = listaCanales(plano).map(({ elemento, entrada }) => {
     const equipo = nombreEnListaDeCanales(elemento, idiomaActual());
     const microfono = entrada.microfono || (tipos[elemento.tipo].grupo === "microfonia" ? elemento.modeloComercial : "");
+    const pie = entrada.pie ?? pieDelElemento(elemento);
     return { canal: entrada.canal, fila: {
+      pie: pie ? pieEnDocumento(pie) : "", fantasma: entrada.fantasma ? doc("si") : "",
       canal: canalesDeHoja([entrada]), letra: letras.get(elemento.id) ?? "—", senal: entrada.senal.trim() || equipo,
-      equipo, microfono: microfono || "—", notas: elemento.notas.trim(),
+      equipo, microfono: microfono || "—", sinMicro: faltaMicrofono(elemento, entrada), notas: elemento.notas.trim(),
     } };
   });
   return conCanalesVacios(filas, canalesLibresDelRider(plano), canal =>
-    ({ canal: canalesDeHoja([{ canal }]), letra: "—", senal: doc("canalVacio"), equipo: "—", microfono: "—", notas: "" }));
+    ({ canal: canalesDeHoja([{ canal }]), letra: "—", senal: doc("canalVacio"), equipo: "—", microfono: "—", pie: "", fantasma: "", sinMicro: false, notas: "" }));
 }
+/** «SM57 · Jirafa corta · 48 V», para las hojas que no tienen una columna por dato. */
+const conPieY48 = (microfono: string, { pie, fantasma }: { pie: string; fantasma: string }) =>
+  [microfono, pie, fantasma && doc("fantasma")].filter(Boolean).join(" · ").replace(/^— · /, "");
 
 function datosPatch(documento: boolean) {
   const nombre = documento ? etiquetaDocumento : etiquetaElemento;
@@ -965,6 +1103,18 @@ function actualizarSalidas() {
       persistir();
     });
     tipo.append(selector);
+    const modo = document.createElement("td");
+    const selectorModo = document.createElement("select");
+    selectorModo.setAttribute("aria-label", `Modo de la mezcla ${indice + 1}`);
+    selectorModo.add(new Option("—", ""));
+    for (const [clave, nombre] of Object.entries(modosSalida)) selectorModo.add(new Option(nombre, clave));
+    selectorModo.value = salida.modo ?? "";
+    selectorModo.addEventListener("change", () => {
+      if (esModoSalida(selectorModo.value)) salida.modo = selectorModo.value;
+      else delete salida.modo;
+      persistir();
+    });
+    modo.append(selectorModo);
     const equipo = document.createElement("td");
     const selectorEquipo = document.createElement("select");
     selectorEquipo.setAttribute("aria-label", `Equipo de la mezcla ${indice + 1}`);
@@ -1010,7 +1160,23 @@ function actualizarSalidas() {
       persistir(`Se quitó la mezcla ${indice + 1}.`);
     });
     quitar.append(boton);
-    fila.append(campoTexto(salida.nombre, "Nombre", 70, "nombre"), tipo, equipo, campoTexto(salida.destino, "Destino", 70, "destino"), campoTexto(salida.notas, "Notas", 240, "notas"), quitar);
+    const canales = document.createElement("td"), campoCanales = document.createElement("input");
+    campoCanales.value = textoDeCanales(salida.canales ?? []);
+    campoCanales.placeholder = "1-4, 8";
+    campoCanales.setAttribute("aria-label", `Canales que lleva la mezcla ${indice + 1}`);
+    campoCanales.addEventListener("change", () => {
+      try {
+        const numeros = leerCanales(campoCanales.value);
+        if (numeros.length) salida.canales = numeros; else delete salida.canales;
+        campoCanales.value = textoDeCanales(numeros);
+        persistir();
+      } catch (error) {
+        campoCanales.value = textoDeCanales(salida.canales ?? []);
+        avisar(error instanceof Error ? error.message : "Revisa los canales de la mezcla.", true);
+      }
+    });
+    canales.append(campoCanales);
+    fila.append(campoTexto(salida.nombre, "Nombre", 70, "nombre"), tipo, modo, equipo, campoTexto(salida.destino, "Destino", 70, "destino"), canales, campoTexto(salida.notas, "Notas", 240, "notas"), quitar);
     filas.append(fila);
   });
   control("salidas-vacio").hidden = salidas.length > 0;
@@ -1177,10 +1343,11 @@ function mostrarErrorPortico(campos: Map<CampoPortico, HTMLInputElement>, aviso:
   nota.textContent = error?.mensaje ?? "";
 }
 const formaPortico = control<HTMLSelectElement>("forma-portico");
-const esCubo = () => formaPortico.value === "cubo";
+const esCubo = () => formaPortico.value.startsWith("cubo");
+const conRefuerzo = () => formaPortico.value.endsWith("Refuerzo");
 /** El fondo exterior solo existe en la estructura con techo. */
 const mostrarFondoExterior = (campos: Map<CampoPortico, HTMLInputElement>, visible: boolean) => { campos.get("fondoExterior")!.closest("label")!.hidden = !visible; };
-const leerPedidoPortico = () => Object.fromEntries([...camposCrear].filter(([clave]) => clave !== "fondoExterior" || esCubo()).map(([clave, campo]) => [clave, campo.valueAsNumber])) as unknown as PedidoPortico;
+const leerPedidoPortico = (): PedidoPortico => ({ ...(conRefuerzo() ? { intermedia: true } : {}), ...Object.fromEntries([...camposCrear].filter(([clave]) => clave !== "fondoExterior" || esCubo()).map(([clave, campo]) => [clave, campo.valueAsNumber])) as unknown as PedidoPortico });
 function ponerPedidoPortico(pedido: Partial<PedidoPortico>) {
   for (const [clave, valor] of Object.entries(pedido)) camposCrear.get(clave as CampoPortico)!.value = String(valor);
 }
@@ -1264,7 +1431,7 @@ control("ver-portico").addEventListener("click", () => {
   if (!previaPortico.length) { [...camposCrear.values()].find(campo => campo.ariaInvalid === "true")?.focus(); return; }
   mostrarAccionesPortico(true);
   control("titulo-escenario").closest("section")?.scrollIntoView({ block: "nearest", behavior: "smooth" });
-  avisar(`Vista previa: ${nombreDeEstructura(esCubo()).toLowerCase()}. Arrástrala para ubicarla; nada cambia en el plano hasta que la crees.`);
+  avisar(`Vista previa: ${nombreDeEstructura(esCubo()).toLowerCase()}${conRefuerzo() ? " con refuerzo" : ""}. Arrástrala para ubicarla; nada cambia en el plano hasta que la crees.`);
 });
 for (const [clave, campo] of camposCrear) campo.addEventListener("input", () => {
   if (clave === "x" || clave === "y" || clave === "giro") planoDelSitio = medidasDelPlano();
@@ -1431,7 +1598,7 @@ control("separar-portico").addEventListener("click", () => {
   mostrarInspector();
   actualizarLista();
   repintar();
-  persistir(`«${portico.grupo}» quedó en ${portico.atras ? "ocho" : "tres"} piezas sueltas, en el mismo sitio.`);
+  persistir(`«${portico.grupo}» quedó en ${piezasDe(portico).length} piezas sueltas, en el mismo sitio.`);
 });
 control<HTMLSelectElement>("colgado-de").addEventListener("change", evento => {
   const elemento = elementoActual(), id = (evento.currentTarget as HTMLSelectElement).value;
@@ -1673,6 +1840,7 @@ function refrescarPlano() {
   sincronizarZonas();
   rejilla.checked = plano.rejilla;
   notas.value = plano.notas;
+  sincronizarDocumento();
   // Si se quitó el filtro del rider, deshacer un cambio no lo vuelve a poner.
   if (riderFiltrado !== plano.rider) {
     riderFiltrado = plano.rider;
@@ -2181,6 +2349,12 @@ function insertarDelCatalogo(elemento: Elemento) {
     insertar(elemento, `Pista de ${metros(elemento.ancho)} × ${metros(elemento.fondo)} m frente a la tarima. Cambia sus medidas en el panel del elemento.`);
     return;
   }
+  // Un techo nace del tamaño del escenario y centrado sobre él.
+  if (esCubierta(elemento.tipo) && elemento.tipo.startsWith("techo")) {
+    Object.assign(elemento, { ancho: plano.ancho, fondo: plano.fondo, x: plano.ancho / 2, y: plano.fondo / 2 });
+    insertar(elemento, `${etiquetaElemento(elemento)} de ${metros(elemento.ancho)} × ${metros(elemento.fondo)} m sobre el escenario. Cambia sus medidas en el panel del elemento.`);
+    return;
+  }
   const elegido = elementoActual(), soporte = elegido && soporteElegido(plano, elegido);
   armarPantallaNueva(elemento, soporte);
   if (soporte && puedeColgar(elemento)) {
@@ -2210,22 +2384,27 @@ function aplicarPedido(admitirPersonalizados = false) {
   respuestaAsistente.hidden = false;
   personalizadosAsistente.hidden = true;
   try {
-    const { elementos, resumen, pendientes } = prepararAdiciones(pedidoAsistente.value, plano, admitirPersonalizados, true);
+    const pedido = prepararAdiciones(pedidoAsistente.value, plano, admitirPersonalizados, true);
+    const { resumen, pendientes } = pedido;
+    const elementos = conMicrofonos(pedido.elementos, plano);
+    const canales = elementos.reduce((n, e) => n + e.entradas.length, 0);
+    const detalle = resumen + (canales ? ` (con ${canales} ${canales === 1 ? "canal" : "canales"})` : "");
     if (pendientes.length) {
       pedidoAsistente.value = pendientes.join("\n");
       personalizadosAsistente.hidden = false;
       respuestaAsistente.dataset.error = String(!elementos.length);
-      respuestaAsistente.textContent = (elementos.length ? "Agregado al escenario · " + resumen + ". " : "")
+      respuestaAsistente.textContent = (elementos.length ? "Agregado al escenario · " + detalle + ". " : "")
         + "No encontré en «Agregar equipos» " + pendientes.map(p => "«" + p + "»").join(", ")
         + ". ¿Quieres corregir lo pendiente o usar modelos genéricos?";
       if (!elementos.length) { pedidoAsistente.focus({ preventScroll: true }); return; }
     } else {
       respuestaAsistente.dataset.error = "false";
-      respuestaAsistente.textContent = "Agregado al escenario · " + resumen;
+      respuestaAsistente.textContent = "Agregado al escenario · " + detalle;
       pedidoAsistente.value = "";
     }
     for (const elemento of elementos) { aplicarMedidasDelModelo(elemento); armarPantallaNueva(elemento); if (elemento.tipo === "pistaBaile") ubicarPista(plano, elemento); }
     capasAntesDelPedido = plano.capas?.slice();
+    if (ampliarAlFrente(plano, elementos)) sincronizarZonas();
     insertarVarios(elementos);
     capasDespuesDelPedido = JSON.stringify(plano.capas);
     ultimoPedido = new Set(elementos.map(e => e.id));
@@ -2242,6 +2421,22 @@ asistente.addEventListener("submit", evento => {
   aplicarPedido();
 });
 personalizadosAsistente.addEventListener("click", () => aplicarPedido(true));
+control<HTMLFormElement>("lista-rider").addEventListener("submit", evento => {
+  evento.preventDefault();
+  const texto = control<HTMLTextAreaElement>("texto-lista"), respuesta = control<HTMLParagraphElement>("respuesta-lista");
+  respuesta.hidden = false;
+  try {
+    const { nuevos, creados, actualizados, ignoradas } = aplicarListaDeCanales(texto.value, plano);
+    const detalle = `Lista cargada: ${creados} ${creados === 1 ? "canal nuevo" : "canales nuevos"} y ${actualizados} ${actualizados === 1 ? "actualizado" : "actualizados"}.`;
+    respuesta.dataset.error = "false";
+    respuesta.textContent = detalle + (ignoradas.length ? ` Sin número de canal, no entraron: ${ignoradas.map(l => "«" + l + "»").join(", ")}.` : "");
+    if (nuevos.length) insertarVarios(nuevos, detalle);
+    else { actualizarLista(); persistir(detalle); }
+  } catch (error) {
+    respuesta.dataset.error = "true";
+    respuesta.textContent = error instanceof Error ? error.message : "No se pudo cargar la lista.";
+  }
+});
 deshacerAsistente.addEventListener("click", () => {
   plano.elementos = plano.elementos.filter(e => !ultimoPedido.has(e.id));
   if (JSON.stringify(plano.capas) === capasDespuesDelPedido) {
@@ -2441,6 +2636,17 @@ function ponerMiniaturas() {
     if (!icono) continue;
     const muestra = elementoNuevo(boton.dataset.fotoTipo as Tipo, 0, 0);
     if (boton.dataset.fotoModelo) muestra.modeloComercial = boton.dataset.fotoModelo;
+    if (tieneSilueta(muestra)) {
+      const lienzo = document.createElement("canvas"), ctx = lienzo.getContext("2d");
+      if (!ctx) continue;
+      lienzo.width = lienzo.height = 96;
+      lienzo.className = "plot-tipo-foto";
+      lienzo.setAttribute("aria-hidden", "true");
+      ctx.translate(48, 48);
+      dibujarIlustracion(ctx, muestra.tipo, 92, 92, muestra.modeloComercial);
+      icono.replaceWith(lienzo);
+      continue;
+    }
     const foto = fotoDeEquipo(muestra);
     if (!foto) continue;
     const imagen = new Image();
@@ -2452,9 +2658,28 @@ function ponerMiniaturas() {
   }
 }
 
+/** Tarimas de medidas habituales: el mismo elemento, ya con su tamaño y su nombre. */
+const tarimasListas = [
+  { nombre: "Praticable 2,44 × 1,22", etiqueta: "Praticable", medidas: { ancho: 2.44, fondo: 1.22, alto: 0.4 }, busqueda: "tarima modular modulo riser" },
+  { nombre: "Ala para PA", etiqueta: "Ala PA", medidas: { ancho: 2, fondo: 1.5, alto: 0.6 }, busqueda: "tarima lateral sonido wing" },
+];
+
+function botonDeTarima({ nombre, etiqueta, medidas, busqueda }: (typeof tarimasListas)[number]) {
+  const boton = document.createElement("button");
+  boton.type = "button";
+  boton.className = "plot-tipo";
+  boton.dataset.busqueda = textoBusqueda(`${nombre} ${busqueda} ${gruposEquipo.montaje}`);
+  boton.append(iconoDeTipo("tarima"), nombre);
+  boton.addEventListener("click", () => {
+    const posicion = posicionInicial();
+    insertarDelCatalogo(Object.assign(elementoNuevo("tarima", posicion.x, posicion.y), medidas, { etiqueta }));
+  });
+  return boton;
+}
+
 /** Entrada del catálogo que abre la vista previa de una estructura con sus medidas sugeridas. */
-function botonDeEstructura(forma: "portico" | "cubo") {
-  const boton = document.createElement("button"), conTecho = forma === "cubo";
+function botonDeEstructura(forma: "portico" | "porticoRefuerzo" | "cubo" | "cuboRefuerzo") {
+  const boton = document.createElement("button"), conTecho = forma.startsWith("cubo"), refuerzo = forma.endsWith("Refuerzo");
   boton.type = "button";
   boton.className = "plot-tipo";
   boton.dataset.estructura = forma;
@@ -2465,7 +2690,7 @@ function botonDeEstructura(forma: "portico" | "cubo") {
   icono.style.setProperty("--tipo-color", tipos.truss.color);
   icono.setAttribute("aria-hidden", "true");
   icono.innerHTML = `<svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="${conTecho ? "M3 21V9h12v12M3 9l6-5h12l-6 5M21 4v12M9 4v5" : "M4 20V6h16v14"}"/></svg>`;
-  boton.append(icono, `${nombreDeEstructura(conTecho)} (${conTecho ? 4 : 2} torres)`);
+  boton.append(icono, `${nombreDeEstructura(conTecho)} (${conTecho ? refuerzo ? "4 torres y viga central" : "4 torres" : refuerzo ? "3 torres" : "2 torres"})`);
   boton.addEventListener("click", () => {
     cerrarPrevia();
     formaPortico.value = forma;
@@ -2485,7 +2710,8 @@ for (const [grupo, titulo] of Object.entries(gruposEquipo)) {
   encabezado.textContent = titulo;
   panel.append(encabezado);
   biblioteca.append(panel);
-  if (grupo === "montaje") for (const forma of ["portico", "cubo"] as const) panel.append(botonDeEstructura(forma));
+  if (grupo === "montaje") for (const forma of ["portico", "porticoRefuerzo", "cubo", "cuboRefuerzo"] as const) panel.append(botonDeEstructura(forma));
+  if (grupo === "montaje") panel.append(...tarimasListas.map(botonDeTarima));
   for (const [tipo, ficha] of Object.entries(tipos).filter(([, ficha]) => ficha.grupo === grupo)) {
     const boton = document.createElement("button");
     boton.type = "button";
@@ -2628,10 +2854,15 @@ function dibujarMiniaturas(contenedor: HTMLElement) {
     const ctx = lienzoMini.getContext("2d");
     if (!ctx) continue;
     ctx.scale(2, 2);
-    try {
-      dibujar3d(ctx, crear(), { modo: "perspectiva", azimut: 0.42, elevacion: 0.5, zoom: 1 },
-        { ancho, alto, etiquetas: false, guias: false, haces: false, fotos: false, musicos: true });
-    } catch { /* La tarjeta sigue sirviendo sin dibujo. */ }
+    const muestra = crear(), pintar = () => {
+      try {
+        dibujar3d(ctx, muestra, { modo: "perspectiva", azimut: 0.42, elevacion: 0.5, zoom: 1 },
+          { ancho, alto, etiquetas: false, guias: false, haces: false, fotos: false, musicos: true });
+      } catch { /* La tarjeta sigue sirviendo sin dibujo. */ }
+    };
+    // Con los modelos ya en uso, la miniatura espera las láminas de sus músicos; no baja modelos nuevos.
+    const laminas = gruposPedidos.size ? pedidoDeMusicos(muestra.elementos.filter(e => musicoVisible(e) && gruposPedidos.has(aparienciaCompleta(e.musico?.apariencia).silueta))).laminas : [];
+    if (laminas.length) void cargarPersonas([], laminas).then(pintar); else pintar();
   }
 }
 
@@ -2781,6 +3012,10 @@ control("quitar-rider").addEventListener("click", () => {
 });
 
 nombre.addEventListener("input", () => { plano.nombre = nombre.value; persistir(); });
+control("csv-consola").addEventListener("click", () => {
+  if (!listaCanales(plano).length) { avisar("Todavía no hay canales en la lista.", true); return; }
+  descargar(new Blob([csvDeConsola(plano)], { type: "text/csv;charset=utf-8" }), `${nombreArchivo()}-canales.csv`);
+});
 notas.addEventListener("input", () => { plano.notas = notas.value; persistir(); });
 rejilla.addEventListener("change", () => { plano.rejilla = rejilla.checked; persistir(); });
 unidadVista.addEventListener("change", () => {
@@ -2984,6 +3219,40 @@ for (const campo of [publico, anchoPublico, formaPublico, ladoPublico, tipoPubli
     return;
   }
   cambiarZonas(medidas, "Zona de público");
+  // Quien elige el tipo de público espera verlo: se enciende la casilla «Gente» de la vista 3D.
+  const gente = control<HTMLInputElement>("gente-3d");
+  if (campo === tipoPublico && plano.tipoPublico && !gente.checked) gente.click();
+});
+
+// El panel de medidas de una zona se corre a la izquierda cuando no cabe en la ventana.
+for (const panel of medidasDeZona) panel.addEventListener("toggle", () => {
+  const caja = panel.querySelector<HTMLElement>(":scope > div")!;
+  caja.style.left = "";
+  if (!panel.open) return;
+  const sobra = caja.getBoundingClientRect().right - document.documentElement.clientWidth + 8;
+  if (sobra > 0) caja.style.left = `${-sobra}px`;
+});
+
+// P abre las medidas del público (y lo enciende si estaba apagado); otra vez, las cierra.
+window.addEventListener("keydown", evento => {
+  if (evento.key.toLowerCase() !== "p" || evento.repeat || evento.ctrlKey || evento.altKey || evento.metaKey || evento.isComposing) return;
+  const panel = control<HTMLDetailsElement>("medidas-publico");
+  const foco = evento.target;
+  // Vale también recién abierta la página y desde el interruptor o el propio panel.
+  if (!teclaDeAtajo(evento) && !(foco === document.body || foco === publicoActivo || (foco instanceof Node && panel.contains(foco)))) return;
+  if (document.querySelector("dialog[open]")) return;
+  evento.preventDefault();
+  if (panel.open) {
+    panel.open = false;
+    (lienzo3d.hidden ? lienzo : lienzo3d).focus({ preventScroll: true });
+    return;
+  }
+  // El modo Simple no muestra el público: se pasa a Avanzado.
+  if (enModoSimple()) control("modo-avanzado").click();
+  if (!publicoActivo.checked) publicoActivo.click();
+  if (!plano.publico) return;
+  panel.open = true;
+  tipoPublico.focus();
 });
 
 alrededorActivo.addEventListener("change", () => {
@@ -3225,6 +3494,16 @@ control("ir-line-array").addEventListener("click", () => {
 });
 
 seleccion.addEventListener("change", () => seleccionar(seleccion.value));
+const editorMusicos = iniciarPerfiles({
+  control, actual: elementoActual, avisar,
+  insertar: e => {
+    if (plano.elementos.length >= MAX_ELEMENTOS) { avisar("No caben más elementos en el plano.",true); return; }
+    Object.assign(e,posicionInicial());
+    if (!visor.musicos) { plano.mostrarMusicos = true; sincronizarMusicos(); }
+    insertar(e);
+  },
+  guardar: () => { repintar(); persistir(); },
+});
 const posturaMusico = control<HTMLSelectElement>("postura-musico");
 const estaturaMusico = control<HTMLInputElement>("estatura-musico");
 for (const [id, otro, visible] of [["con-musico", "sin-musico", true], ["sin-musico", "con-musico", false]] as const) {
@@ -3249,20 +3528,26 @@ for (const [id, otro, visible] of [["con-musico", "sin-musico", true], ["sin-mus
 }
 posturaMusico.addEventListener("change", () => {
   const e = elementoActual();
-  if (!e?.musico || posturaDeMusico(e.tipo) !== "ambas") return;
+  if (!e?.musico || posturasDe(e) !== "ambas") return;
   e.musico.postura = posturaMusico.value === "sentado" ? "sentado" : "pie";
+  editorMusicos.medidas(e);
   repintar();
   persistir();
 });
 estaturaMusico.addEventListener("change", () => {
   const e = elementoActual();
-  if (!e?.musico) return;
+  if (!e || !tieneMusico(e)) return;
   if (!estaturaMusico.validity.valid) {
-    estaturaMusico.value = String(e.musico.estatura ?? estaturaInicial);
+    estaturaMusico.value = String(e.musico?.estatura ?? (e.tipo === "saxofonista" ? e.alto : estaturaInicial));
     avisar("Ingresa una estatura entre 1,20 y 2,20 m.", true);
     return;
   }
-  e.musico.estatura = estaturaMusico.valueAsNumber;
+  e.musico = { ...e.musico, estatura: estaturaMusico.valueAsNumber };
+  if (e.tipo === "saxofonista") {
+    ajustarTallaSaxo(e,estaturaMusico.valueAsNumber);
+    mostrarInspector();
+  }
+  editorMusicos.medidas(e);
   repintar();
   persistir();
 });
@@ -3296,6 +3581,7 @@ function cambiarApariencia(cambio: Apariencia) {
   if (!e || !posturaDeMusico(e.tipo)) return;
   e.musico = { ...e.musico, apariencia: { ...e.musico?.apariencia, ...cambio } };
   mostrarApariencia(aparienciaCompleta(e.musico.apariencia));
+  editorMusicos.medidas(e);
   repintar();
 }
 for (const [id, clave] of camposApariencia) {
@@ -3392,6 +3678,7 @@ function girarA(grados: number, guardar: boolean) {
     mostrarPosicion(elemento);
   }
   mostrarGiro(elemento);
+  editorMusicos.medidas(elemento);
   repintar();
   if (guardar) persistir();
 }
@@ -3444,6 +3731,11 @@ for (const [campo, eje] of [[x, "x"], [y, "y"], ...propiedades3d] as const) {
       }
     } else if (eje === "x" || eje === "y") elemento[eje] = campo.valueAsNumber;
     else conColgados(plano, () => { elemento[eje] = campo.valueAsNumber; });
+    if (eje === "alto" && elemento.tipo === "saxofonista") {
+      if (elemento.musico) delete elemento.musico.estatura;
+      estaturaMusico.value = String(elemento.alto);
+    }
+    editorMusicos.medidas(elemento);
     let mensaje: string | undefined;
     if (eje === "x" || eje === "y") {
       moverEnGrupo(plano, elemento, x0, y0);
@@ -3525,11 +3817,20 @@ function quitarSeleccion() {
   const varios = !soloFrente() && (marcados.size > 0 || modoMultiple);
   const ids = varios ? bloqueDeSeleccion(plano, idsSeleccionados(), false).map(equipo => equipo.id)
     : idSeleccionado ? piezasJuntas(idSeleccionado) : [];
+  quitarEquipos(ids);
+}
+
+function quitarEquipos(ids: string[]) {
   if (!ids.length) return;
   const huerfanos = plano.elementos.filter(e => !ids.includes(e.id) && e.colgadoDe && ids.includes(e.colgadoDe)).length;
   const mensaje = (ids.length === 1 ? "Se quitó el equipo del escenario." : 'Se quitaron ' + ids.length + ' equipos del escenario.')
     + (huerfanos ? ` ${huerfanos === 1 ? "Queda 1 equipo que colgaba" : `Quedan ${huerfanos} equipos que colgaban`} de ahí, sin soporte: mira la revisión del plano.` : "");
   plano.elementos = eliminarSeleccion(plano, new Set(ids));
+  // En Simple la mezcla nació con la cuña: se va con ella.
+  if (enModoSimple() && plano.salidas) {
+    plano.salidas = plano.salidas.filter(s => !s.elementoId || !ids.includes(s.elementoId));
+    actualizarSalidas();
+  }
   recargarFotosPropias();
   seleccionar();
   actualizarLista();
@@ -4095,7 +4396,7 @@ function lienzoExportadoSinFormato(montaje3d = false, incluirCreditos = false, v
   if (!ctx) throw new Error("El navegador no pudo preparar la imagen del plano.");
   ctx.scale(2, 2);
   const ancho = imagen.width / 2, alto = 720;
-  if (montaje3d) dibujar3d(ctx, visible, vista3d, { ancho, alto, etiquetas: visor.etiquetas, soloPrincipales: !visor.todosLosNombres, guias: visor.guias, haces: visor.haces, gente: visor.gente,
+  if (montaje3d) dibujar3d(ctx, vista3d.modo === "frente" ? sinLoQueTapaDeFrente(visible) : visible, vista3d, { ancho, alto, etiquetas: visor.etiquetas, soloPrincipales: !visor.todosLosNombres, guias: visor.guias, haces: visor.haces, gente: visor.gente,
     fotos: visor.fotos, titulo: plano.nombre.trim() || doc("tituloPlano") });
   else dibujarPlano(ctx, recortarPlano(visible), ancho, alto, undefined, true, visor.fotos, undefined, undefined, undefined, undefined, paresEncimados(revisarPlano(plano)));
   if (altoCapas || altoCreditos) {
@@ -4172,8 +4473,8 @@ idiomaDocumento.addEventListener("change", () => {
 });
 const modoExportar = control<HTMLSelectElement>("modo-exportar");
 const notasExportar: Record<string, string> = {
-  vista: "Vistas, planta 2D, rider y canales.",
-  detalle: "Lo del PDF corto y vistas de cerca por grupo.",
+  vista: "Plano desde arriba, canales, monitores y corriente. Para imprimir.",
+  detalle: "Lo del PDF corto, vistas 3D y de cerca por grupo.",
   hoja: "Planta con letras y todas las listas.",
 };
 function mostrarNotaExportar() { control("nota-exportar").textContent = notasExportar[modoExportar.value] ?? ""; }
@@ -4260,6 +4561,9 @@ async function actualizarCliente() {
   if (!claves.length) { control("origen-camaras").textContent = ""; aviso.textContent = "Elige al menos una cámara."; return; }
   try {
     const opciones = opcionesCliente(), listas: HTMLCanvasElement[] = [];
+    aviso.textContent = "Preparando los músicos…";
+    await pedirMusicos(true, opciones.map(o => o.plano));
+    if (turno !== turnoCliente || !dialogoCliente.open) return;
     const dueno = (clave: ClaveCamara) => opciones.findIndex(o => o.plano.camaras?.[clave]);
     control("origen-camaras").textContent = claves.map(clave => {
       const i = dueno(clave);
@@ -4642,14 +4946,15 @@ function hojaCompletaPngSinFormato() {
   if (canales.length) {
     // Mismos datos que la lista impresa: la letra de la planta va junto al canal para no añadir columnas.
     bloques.push({ texto: tituloDeAnexo("canales"), titulo: true }, { texto: "", columnas: [`${doc("canal")} · ${doc("referencia")}`, doc("senal"), doc("equipo"), doc("microfono")], encabezado: true });
-    for (const fila of canales) bloques.push({ texto: "", columnas: [`${fila.canal} · ${fila.letra}`, fila.senal, fila.equipo, fila.microfono] });
+    for (const fila of canales) bloques.push({ texto: "", columnas: [`${fila.canal} · ${fila.letra}`, fila.senal, fila.equipo, conPieY48(fila.microfono, fila)] });
   }
   if (plano.salidas?.length) {
-    bloques.push({ texto: doc("salidas"), titulo: true }, { texto: "", columnas: [doc("mezcla"), doc("nombre"), doc("tipo"), doc("equipoYDestino")], encabezado: true });
+    bloques.push({ texto: doc("salidas"), titulo: true }, { texto: "", columnas: [`${doc("mezcla")} · ${doc("salidaConsola")}`, doc("nombre"), doc("tipo"), doc("equipoYDestino")], encabezado: true });
+    const consola = salidasDeConsola(plano.salidas);
     plano.salidas.forEach((salida, i) => {
       const equipoVinculado = plano.elementos.find(elemento => elemento.id === salida.elementoId);
       const destino = [equipoVinculado ? etiquetaDocumento(equipoVinculado) : "", salida.destino].filter(Boolean).join(" · ");
-      bloques.push({ texto: "", columnas: [String(i + 1), salida.nombre, tipoDeSalida(salida.tipo), destino || "—"] });
+      bloques.push({ texto: "", columnas: [`${i + 1} · ${consola[i]}`, salida.nombre, tipoDeSalida(salida.tipo, true, salida.modo), destino || "—"] });
     });
   }
   const patch = datosPatch(true);
@@ -4738,7 +5043,7 @@ control("exportar-png").addEventListener("click", async () => {
   if (!aceptarAvisosAltos()) return;
   if (modoExportar.value === "hoja") {
     try {
-      await refrescarFotos();
+      await Promise.all([refrescarFotos(), pedirMusicos(true)]);
       hojaCompletaPng().toBlob(imagen => {
         if (!imagen) { avisar("No se pudo exportar la hoja.", true); return; }
         descargar(imagen, `${nombreArchivo()}-hoja.png`);
@@ -4753,6 +5058,7 @@ control("exportar-png").addEventListener("click", async () => {
     const montaje3d = !lienzo3d.hidden;
     const destino = `${nombreArchivo()}${montaje3d ? visor.vista.modo === "frente" ? "-frente" : "-3d" : ""}.png`;
     if (!montaje3d || visor.fotos) await refrescarFotos();
+    if (montaje3d) await pedirMusicos();
     lienzoExportado(montaje3d, true).toBlob(imagen => {
       if (!imagen) {
         avisar("No se pudo exportar el PNG.", true);
@@ -4791,6 +5097,47 @@ function listaSencilla(nombre: string, columnas: string[], filas: string[][]) {
   seccion.append(titulo, tabla);
   return seccion;
 }
+/** Un bloque por músico, con el mismo número de la planta: sus canales, con qué se captan y su monitor. */
+function tablaDeMusicos(filas: ReturnType<typeof filasCanalesDocumento>) {
+  const en = idiomaActual() === "en", seccion = document.createElement("section"), titulo = document.createElement("h2"), tabla = document.createElement("table");
+  seccion.className = "tabla-musicos";
+  titulo.textContent = en ? "Who is who" : "Quién es quién";
+  const cabeza = tabla.createTHead().insertRow();
+  for (const columna of [en ? "No." : "N.º", en ? "Musician" : "Músico", doc("canal"), doc("instrumento"), doc("microfonoODi"), "Monitor"]) {
+    const celda = document.createElement("th");
+    celda.scope = "col";
+    celda.textContent = columna;
+    cabeza.append(celda);
+  }
+  const usadas = new Set<(typeof filas)[number]>();
+  const bloque = (numero: string, nombre: string, suyas: typeof filas, monitor: string) => {
+    const cuerpo = tabla.createTBody();
+    const renglones = suyas.map(({ canal, senal, equipo, microfono, sinMicro, notas, ...captacion }) =>
+      [String(canal), senal, [conPieY48(sinMicro ? doc("porDefinir") : microfono === "—" ? equipo : microfono, captacion), notas].filter(n => n && n !== "—").join(" · ") || "—"]);
+    if (!renglones.length) renglones.push(["—", "—", "—"]);
+    renglones.forEach((datos, i) => {
+      const fila = cuerpo.insertRow();
+      const unida = (texto: string) => {
+        const celda = fila.insertCell();
+        celda.rowSpan = renglones.length;
+        celda.textContent = texto;
+      };
+      if (!i) { unida(numero); unida(nombre); }
+      for (const dato of datos) fila.insertCell().textContent = dato;
+      if (!i) unida(monitor);
+    });
+  };
+  for (const puesto of puestos(planoVisible(plano))) {
+    const suyas = filas.filter(f => puesto.canales.includes(Number(String(f.canal).replace(/\D/g, ""))) && !usadas.has(f));
+    for (const f of suyas) usadas.add(f);
+    bloque(String(puesto.numero), traducirNombre(puesto.nombre), suyas, puesto.mezclas.join(", ") || "—");
+  }
+  // Canales vacíos u otros sin equipo en el escenario.
+  const resto = filas.filter(f => !usadas.has(f));
+  if (resto.length) bloque("—", "—", resto, "—");
+  seccion.append(titulo, tabla);
+  return seccion;
+}
 /** El PDF sencillo ya trae una planta con nombres: la de letras solo sale si se delimitó un área o si no hay músicos ni instrumentos. */
 const imprimePlanta = () => lienzo3d.hidden && (Boolean(plano.areaImpresion) || !zonasDeCerca(planoVisible(plano)).length);
 function prepararImpresion() {
@@ -4810,6 +5157,7 @@ function prepararImpresionSinFormato() {
       @bottom-right { content: "${doc("pagina")} " counter(page) " / " counter(pages); font: 9pt Arial, sans-serif; }
     }
     @page planta { @bottom-right { content: none; } }
+    @page girada { size: ${plano.hoja?.papel === "carta" ? "letter" : "A4"} ${horizontal ? "portrait" : "landscape"}; margin: 10mm; @bottom-right { content: none; } }
     @page cerca { size: ${plano.hoja?.papel === "carta" ? "letter" : "A4"} landscape; }
   `;
   impresion.replaceChildren();
@@ -4823,6 +5171,12 @@ function prepararImpresionSinFormato() {
       lamina.className = "lamina-planta";
       const pagina = document.createElement("section");
       pagina.className = "pagina-planta";
+      // Una lámina con otra orientación que el resto va en su propio tipo de página.
+      if (lamina.dataset.orientacion && (lamina.dataset.orientacion === "horizontal") !== horizontal) {
+        pagina.classList.add("girada");
+        pagina.style.setProperty("--ancho-hoja", lamina.width / 2 + "px");
+        pagina.style.setProperty("--alto-hoja", lamina.height / 2 + "px");
+      }
       // Relación exacta 2:1 entre píxeles del canvas y píxeles CSS al imprimir.
       lamina.style.width = lamina.width / 2 + "px";
       lamina.style.height = lamina.height / 2 + "px";
@@ -4855,12 +5209,21 @@ function prepararImpresionSinFormato() {
       const fila = document.createElement("p");
       const encabezado = document.createElement("strong");
       encabezado.textContent = `${traducirNombre(grupo.nombre)}. `;
-      const equipos = grupo.modelos.map(modelo => {
+      // En la hoja corta no se le pide a nadie lo que trae el músico.
+      const pedidos = grupo.modelos.filter(modelo => completa || modelo.tipo !== "acordeon");
+      if (!pedidos.length) continue;
+      const equipos = pedidos.map(modelo => {
         const nombres = [repartoDeCajas(modelo.arreglos, idiomaActual()), repartoDeModulos(modelo.pantallas, idiomaActual()), ...nombresPersonalizados(modelo)].filter(Boolean);
-        return `${conParal(rotuloRider(modelo.nombre), modelo.elementos[0], idiomaActual())} ×${modelo.unidades}${nombres.length ? ` (${nombres.join(", ")})` : ""}`;
+        // En la hoja corta basta con qué y cuántos: el dónde está en la tabla.
+        return `${conParal(rotuloRider(modelo.nombre), modelo.elementos[0], idiomaActual())} ×${modelo.unidades}${completa && nombres.length ? ` (${nombres.join(", ")})` : ""}`;
       });
       fila.append(encabezado, equipos.join(" · "));
       inventario.append(fila);
+    }
+    if (!completa && plano.elementos.some(e => e.tipo === "acordeon")) {
+      const propio = document.createElement("p");
+      propio.textContent = idiomaActual() === "en" ? "The band brings its own accordion." : "El acordeón lo llevan los músicos.";
+      inventario.append(propio);
     }
     impresion.append(inventario);
   }
@@ -4872,14 +5235,15 @@ function prepararImpresionSinFormato() {
   const canales = listaCanales(plano), filasDeCanales = filasCanalesDocumento();
   if (filasDeCanales.length && !completa) {
     // Tres columnas, como en los riders de los artistas. La hoja completa conserva equipo, referencia y notas aparte.
-    impresion.append(listaSencilla(tituloDeAnexo("canales"), [doc("canal"), doc("instrumento"), doc("microfonoODi")], filasDeCanales.map(({ canal, senal, equipo, microfono, notas }) =>
-      [canal, senal, [microfono === "—" ? equipo : microfono, notas].filter(n => n && n !== "—").join(" · ") || "—"])));
+    impresion.append(tablaDeMusicos(filasDeCanales));
   }
   if (filasDeCanales.length && completa) {
     const anexo = document.createElement("section");
     anexo.className = "canales-impresos";
     // Las letras de referencia solo se entienden con la planta al lado.
-    const campos = (["canal", "referencia", "senal", "equipo", "microfono", "notas"] as const).filter(campo => d || campo !== "referencia");
+    const campos = (["canal", "referencia", "senal", "equipo", "microfono", "pie", "fantasma", "notas"] as const)
+      // El pie y los 48 V solo ocupan columna si algún canal los dice.
+      .filter(campo => campo === "referencia" ? d : campo === "pie" || campo === "fantasma" ? filasDeCanales.some(f => f[campo]) : true);
     const tabla = document.createElement("table");
     const encabezado = tabla.createTHead();
     const membrete = document.createElement("div");
@@ -4905,28 +5269,38 @@ function prepararImpresionSinFormato() {
     // El modelo ya tiene su columna.
     const sinMicrofono = (equipo: string, microfono: string) => microfono && equipo.endsWith(` · ${microfono}`) ? equipo.slice(0, -microfono.length - 3) : equipo;
     const cuerpo = tabla.createTBody();
-    for (const { canal, letra, senal, equipo, microfono, notas } of filasDeCanales) {
+    for (const datos of filasDeCanales) {
       const fila = cuerpo.insertRow();
-      for (const dato of d ? [canal, letra, senal, sinMicrofono(equipo, microfono), microfono, notas] : [canal, senal, sinMicrofono(equipo, microfono), microfono, notas]) fila.insertCell().textContent = dato;
+      for (const campo of campos) fila.insertCell().textContent = String(campo === "equipo" ? sinMicrofono(datos.equipo, datos.microfono) : datos[campo === "referencia" ? "letra" : campo]);
     }
     // El título va fuera de la tabla: si la lista sigue en otra hoja, solo se repiten los nombres de las columnas.
     anexo.append(membrete, tabla);
     impresion.append(anexo);
   }
-  if (plano.salidas?.length && !completa) {
+  // Con canales, las mezclas ya van en el renglón de cada músico.
+  if (plano.salidas?.length && !completa && !filasDeCanales.length) {
     impresion.append(listaSencilla(doc("salidas"), [doc("mezcla"), doc("nombre"), doc("tipo")], plano.salidas.map((salida, i) =>
-      [String(i + 1), salida.nombre, [tipoDeSalida(salida.tipo), salida.destino, salida.notas].filter(Boolean).join(" · ")])));
+      [`M${i + 1}`, salida.nombre, [tipoDeSalida(salida.tipo, true, salida.modo), salida.destino, salida.notas].filter(Boolean).join(" · ")])));
   }
+  // El músico o quien mezcla monitores lee qué va en cada mezcla sin cruzar dos tablas.
+  const conCanales = (plano.salidas ?? []).flatMap((salida, i) => salida.canales?.length ? [{ salida, i }] : []);
+  if (conCanales.length) {
+    const nombres = new Map(listaCanales(plano).map(({ elemento, entrada }) => [entrada.canal, entrada.senal.trim() || etiquetaDocumento(elemento)]));
+    impresion.append(listaSencilla(doc("canalesPorMezcla"), [doc("mezcla"), doc("nombre"), doc("canalesDeMezcla")], conCanales.map(({ salida, i }) =>
+      [`M${i + 1}`, [salida.nombre, salida.destino].filter(Boolean).join(" · "), salida.canales!.map(c => `${c} ${nombres.get(c) ?? ""}`.trim()).join(", ")])));
+  }
+  if (!completa) impresion.append(corrienteSencilla());
   if (plano.salidas?.length && completa) {
     const titulo = document.createElement("h2");
     titulo.textContent = doc("salidas");
     const tabla = document.createElement("table");
-    tabla.innerHTML = `<thead><tr>${(["mezcla", "nombre", "tipo", "equipo", "destino", "notas"] as const).map(clave => `<th>${doc(clave)}</th>`).join("")}</tr></thead>`;
+    tabla.innerHTML = `<thead><tr>${(["mezcla", "salidaConsola", "nombre", "tipo", "equipo", "destino", "notas"] as const).map(clave => `<th>${doc(clave)}</th>`).join("")}</tr></thead>`;
     const cuerpo = document.createElement("tbody");
+    const consola = salidasDeConsola(plano.salidas);
     plano.salidas.forEach((salida, indice) => {
       const fila = document.createElement("tr");
       const equipoVinculado = plano.elementos.find(elemento => elemento.id === salida.elementoId);
-      for (const dato of [indice + 1, salida.nombre, tipoDeSalida(salida.tipo), equipoVinculado ? etiquetaDocumento(equipoVinculado) : "—", salida.destino || "—", salida.notas]) {
+      for (const dato of [indice + 1, consola[indice], salida.nombre, tipoDeSalida(salida.tipo, true, salida.modo), equipoVinculado ? etiquetaDocumento(equipoVinculado) : "—", salida.destino || "—", salida.notas]) {
         const celda = document.createElement("td");
         celda.textContent = String(dato);
         fila.append(celda);
@@ -4995,6 +5369,39 @@ function prepararImpresionSinFormato() {
       impresion.append(parrafo);
     }
   }
+  for (const clave of textosDocumento) {
+    const contenido = plano.textos?.[clave]?.trim();
+    if (!contenido) continue;
+    const seccion = document.createElement("section"), titulo = document.createElement("h2"), parrafo = document.createElement("p");
+    seccion.className = "texto-documento";
+    titulo.textContent = doc(clave);
+    parrafo.textContent = contenido;
+    seccion.append(titulo, parrafo);
+    impresion.append(seccion);
+  }
+  // En el PDF corto el backline va al final: primero lo que se usa al conectar.
+  const porTraer = completa ? null : impresion.querySelector(".plot-inventario-impreso");
+  if (porTraer) impresion.append(porTraer);
+}
+
+/** Dónde queda cada punto de corriente y, si hay consumos anotados, la carga de cada circuito. */
+function corrienteSencilla() {
+  const tomas = plano.elementos.filter(e => e.tipo === "energia");
+  const titulo = idiomaActual() === "en" ? "Power points" : "Puntos de corriente";
+  const seccion = listaSencilla(titulo, idiomaActual() === "en" ? ["Point", "Where (seen by the audience)", "Circuit"] : ["Punto", "Dónde (visto desde el público)", "Circuito"],
+    tomas.map((e, i) => [String(i + 1), `${desdeElCentro(plano, e.x)} · ${medidaConUnidad(e.y)} ${idiomaActual() === "en" ? "from the front" : "del frente"}`, e.circuito || "—"]));
+  if (!tomas.length) {
+    const aviso = document.createElement("p");
+    aviso.textContent = idiomaActual() === "en" ? "No power points drawn on the plan." : "No hay puntos de corriente dibujados en el plano.";
+    seccion.querySelector("table")!.replaceWith(aviso);
+  }
+  const cargas = cargasPorCircuito(plano);
+  if (cargas.length) {
+    const resumen = document.createElement("p");
+    resumen.textContent = `${doc("energia")}: ${cargas.map(c => `${c.circuito || doc("sinCircuito")} ${c.vatios} W`).join(" · ")}. ${doc("avisoEnergia")}`;
+    seccion.append(resumen);
+  }
+  return seccion;
 }
 
 /** Las vistas de cerca ya aligeradas. Si se imprime con Ctrl+P no están y se dibujan en el momento. */
@@ -5006,7 +5413,7 @@ async function imprimirDocumento(desdeHoja: boolean) {
   }
   if (!aceptarAvisosAltos()) return;
   if (dialogoHoja.open) dialogoHoja.close();
-  await Promise.all([refrescarFotos(), musicosPedidos]);
+  await Promise.all([refrescarFotos(), pedirMusicos(true)]);
   imprimirDesdeHoja = desdeHoja;
   if (!desdeHoja) {
     avisar("Preparando las vistas del montaje…");
@@ -5023,6 +5430,13 @@ imprimir.addEventListener("click", () => {
 });
 window.addEventListener("afterprint", () => { imprimirDesdeHoja = false; cercaPreparadas = undefined; });
 window.addEventListener("beforeprint", prepararImpresion);
+// El navegador no espera al imprimir con Ctrl+P: si faltan los músicos, primero se traen.
+window.addEventListener("keydown", evento => {
+  if (evento.key.toLowerCase() !== "p" || !(evento.ctrlKey || evento.metaKey) || evento.altKey || evento.shiftKey || !faltanMusicos([plano]) || !glDisponible()) return;
+  evento.preventDefault();
+  avisar("Preparando las vistas del montaje…");
+  void pedirMusicos(true).then(() => { avisar("Documento listo."); window.print(); });
+});
 
 const vistas = [["vista-3d", "perspectiva"], ["vista-frente", "frente"], ["vista-planta", "planta"]] as const;
 for (const [id, modo] of vistas) control(id).addEventListener("click", () => {
@@ -5162,7 +5576,6 @@ casillaRealista.addEventListener("change", () => {
   repintar();
 });
 avisarRespaldo(lienzo3d.hidden === true);
-pedirMusicos();
 if (!visor.fotos || !visor.etiquetas || !visor.guias || visor.gente || visor.todosLosNombres) { mostrarCreditos(); repintar(); }
 const interruptorMusicos = control<HTMLInputElement>("musicos-escenario");
 function sincronizarMusicos() {
@@ -5235,8 +5648,35 @@ revisarPlanoActual();
 // Conserva los enlaces guardados antes del cambio de navegación.
 if (location.hash === "#conectar") control("titulo-canales").scrollIntoView();
 if (location.hash === "#entregar") control("titulo-revision").scrollIntoView();
+modoSimple = iniciarModoSimple({
+  plano: () => plano,
+  seleccionado: elementoActual,
+  elegir: seleccionar,
+  quitar: quitarEquipos,
+  puntoEnPlano: (clientX, clientY) => {
+    const caja = lienzo.getBoundingClientRect();
+    const { x, y } = coordenadasEscenario(marcoPlanta().vista, clientX - caja.left, clientY - caja.top);
+    return { x: coordenada(x, plano.ancho, plano.rejilla), y: coordenada(y, plano.fondo, plano.rejilla) };
+  },
+  repintar,
+  insertar(elementos) {
+    repartirPersonas(plano.elementos, elementos, true);
+    insertarVarios(elementos);
+  },
+  guardar() {
+    actualizarSalidas();
+    persistir();
+    modoSimple?.refrescar();
+    repintar();
+  },
+});
+
 // El estado con el que se abre la página es el primer punto del historial.
 anotarCambio();
+
+// Ya se sabe si abre en planta o en 3D.
+arrancado = true;
+void pedirMusicos();
 
 // El dibujo usa DM Sans: se repinta cuando la letra ya está lista.
 void Promise.all(["600", "700"].map(peso => document.fonts.load(`${peso} 12px 'DM Sans'`))).then(repintar);

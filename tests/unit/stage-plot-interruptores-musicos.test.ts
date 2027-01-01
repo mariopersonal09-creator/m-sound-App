@@ -46,8 +46,7 @@ describe("Interruptores de músicos", () => {
     expect(visible.max[2]).toBeCloseTo(1.75);
     expect(oculto.max[2]).toBeLessThan(1);
     expect(limitesDeHuella(e, "x", false)[1]).toBeLessThan(limitesDeHuella(e, "x", true)[1]);
-    expect(etiquetaDocumento(e, false, false)).toBe("Noysiman · alto");
-    expect(etiquetaDocumento(e)).toBe("Noysiman · alto · con músico");
+    expect(etiquetaDocumento(e)).toBe("Noysiman · alto");
     expect(proyeccionesDelMontaje(e, false).every(p => !p.humano)).toBe(true);
     expect(e).toEqual(original);
   });

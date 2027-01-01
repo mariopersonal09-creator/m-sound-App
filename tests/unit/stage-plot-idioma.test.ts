@@ -59,4 +59,16 @@ describe("idioma del documento", () => {
   it("todos los tipos tienen nombre en inglés distinto de vacío", () => {
     for (const tipo of Object.keys(tipos) as Tipo[]) expect(tiposEnIngles[tipo].trim().length).toBeGreaterThan(2);
   });
+
+  it("el documento impreso no dice «con músico», en ningún idioma", () => {
+    for (const idioma of ["es", "en"] as const) {
+      usarIdioma(idioma);
+      for (const tipo of ["bateria", "acordeon", "trompeta", "teclado"] as const) {
+        const e = { ...elementoNuevo(tipo, 1, 1), musico: {} };
+        expect(etiquetaDocumento(e)).toBe(etiquetaDocumento({ ...e, musico: undefined }));
+        expect(etiquetaDocumento(e)).not.toMatch(/músico|musician/i);
+      }
+    }
+    usarIdioma("es");
+  });
 });

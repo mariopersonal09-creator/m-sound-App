@@ -41,7 +41,7 @@ const piezasCountry = ['Bombo DW Design 22 × 18″', 'Tom DW Design 10″', 'To
 
 export const listasBackline = {
   pipe: {
-    nombre: "Pipe Bueno",
+    nombre: "Banda completa con batería",
     equipos: [
       item("Yamaha Live Custom Oak · 5 piezas", "bateria", 1, {
         modelo: "yamaha", medidas: medidasKit.yamaha,
@@ -79,7 +79,7 @@ export const listasBackline = {
     ],
   },
   samuel: {
-    nombre: "Samuel Morales",
+    nombre: "Percusión tropical de pie",
     equipos: [
       item("Congas LP Classic con parche sintético", "congas"), item("Timbales LP Tito Puente", "timbales"),
       item("Bombo con base alta", "bomboAlto", 1, { medidas: [0.60, 0.50, 0.56], alturaSoporte: 0.48, notaMedidas: "Altura de apoyo inicial editable. El rider no especifica cotas." }),
@@ -87,7 +87,7 @@ export const listasBackline = {
     ],
   },
   country: {
-    nombre: "Combarranquilla Country · Lil Silvio / Chatella",
+    nombre: "Banda con batería y congas",
     equipos: [
       item("Batería DW Design Series", "bateria", 1, {
         modelo: "dw", medidas: medidasKit.dw,
@@ -110,7 +110,7 @@ export const listasBackline = {
     ],
   },
   elder: {
-    nombre: "Elder Dayán y Carlos Rueda",
+    nombre: "Banda con percusión ampliada",
     equipos: [
       item("Par de congas LP Giovanni Hidalgo con base de árbol", "congas"),
       item("Djembe con base", "djembe", 1, { notaMedidas: "Parche de 13″ a 98 cm del piso como referencia. El rider no especifica cotas." }),
@@ -135,7 +135,7 @@ export const listasBackline = {
     ],
   },
   charanga: {
-    nombre: "La Charanga del Sur",
+    nombre: "Orquesta tropical",
     equipos: [
       item('Congas LP Classic, Galaxy o Giovanni 11¾″ y 12½″', "congas", 1, { incluye: [["Stand LP de ruedas o poteras", 1]] }),
       item("Stand LP de ruedas o poteras", "baseCongas"),
@@ -214,6 +214,11 @@ const nombresRiderEnIngles: Record<string, string> = {
   "Soporte para congas LP290B": "LP290B conga stand",
   "Amplificador Fender Hot Rod DeVille": "Fender Hot Rod DeVille guitar amplifier",
   "Percusión folclórica": "Folk percussion",
+  "Banda completa con batería": "Full band with drum kit",
+  "Percusión tropical de pie": "Standing tropical percussion",
+  "Banda con batería y congas": "Band with drums and congas",
+  "Banda con percusión ampliada": "Band with extended percussion",
+  "Orquesta tropical": "Tropical orchestra",
   "Par de congas LP Giovanni Hidalgo con base de árbol": "Pair of LP Giovanni Hidalgo congas with tree stand",
   "Djembe con base": "Djembe with stand",
   "Bongó con base": "Bongos with stand",

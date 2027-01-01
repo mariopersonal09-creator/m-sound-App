@@ -1,14 +1,17 @@
+import { boquillasDe } from "./stage-plot-efectos.ts";
+import { modulosDeValla, PARED_VALLA } from "./stage-plot-estructuras.ts";
 import { musicoVisible, tipos, type Elemento, type Tipo } from "./stage-plot-modelo.ts";
 import { limitesMontaje, proyeccionesDelMontaje, usaProyeccionMusico } from "./stage-plot-equipo.ts";
 import { dibujarIlustracion } from "./stage-plot-ilustraciones.ts";
 import { esDBR12, huellaDBR12, piesParal } from "./stage-plot-marcas.ts";
 import { geometriaArreglo } from "./stage-plot-line-array.ts";
+import { peldanosDe } from "./stage-plot-estructuras.ts";
 
 /** Símbolos técnicos vistos desde arriba para la Planta 2D. A 0° el frente queda hacia abajo, hacia el público. */
 export type Familia =
   | "bateria" | "tambor" | "tambores" | "platillo" | "cajon" | "guitarra" | "teclado" | "altavoz" | "lineArray" | "sub" | "monitor"
   | "musico" | "microfono" | "amplificador" | "luz" | "barraLuz" | "tarima" | "pantalla" | "truss" | "energia" | "acordeon"
-  | "viento" | "percusionMenor" | "soporte" | "conexion" | "caja";
+  | "viento" | "percusionMenor" | "soporte" | "conexion" | "caja" | "escalera" | "rampa" | "baranda" | "cubierta" | "torre" | "efecto" | "video";
 
 const familias: Partial<Record<Tipo, Familia>> = {
   bateria: "bateria", bateriaCompacta: "bateria", bateriaMalla: "bateria",
@@ -16,24 +19,28 @@ const familias: Partial<Record<Tipo, Familia>> = {
   timbalSolo: "tambor", tamborAlegre: "tambor", djembe: "tambor", cajaVallenata: "tambor",
   congas: "tambores", congasTres: "tambores", timbales: "tambores", bongo: "tambores",
   platillo: "platillo", hiHat: "platillo", cajon: "cajon",
-  guitarra: "guitarra", bajo: "guitarra", teclado: "teclado",
+  guitarra: "guitarra", bajo: "guitarra", vihuela: "guitarra", requinto: "guitarra", banjo: "guitarra", teclado: "teclado",
   pa: "altavoz", lineArray: "lineArray", sub: "sub", monitor: "monitor",
   voz: "microfono", micInstrumento: "microfono", micJirafaCorta: "microfono", micAereo: "microfono", micPinza: "microfono", micInalambrico: "microfono",
   ampliGuitarra: "amplificador", gabineteBajo: "amplificador", cabezoteBajo: "amplificador",
-  luz: "luz", parLed: "luz", beam: "luz", wash: "luz", blinder: "barraLuz", barraLed: "barraLuz",
+  luz: "luz", parLed: "luz", beam: "luz", wash: "luz", blinder: "barraLuz", barraLed: "barraLuz", leko: "luz", seguidor: "luz", maquinaHumo: "luz", consolaLuces: "luz",
   tarima: "tarima", alfombra: "tarima", pistaBaile: "tarima", led: "pantalla", truss: "truss", energia: "energia", acordeon: "acordeon",
   violin: "guitarra", viola: "guitarra", violonchelo: "guitarra", contrabajo: "guitarra", guitarraClasica: "guitarra", clarinete: "viento", flauta: "viento",
-  trompeta: "viento", trombon: "viento", saxofon: "viento", saxofonista: "musico",
+  trompeta: "viento", trombon: "viento", bombardino: "viento", saxofon: "viento", saxofonista: "musico",
   campana: "percusionMenor", guacharaca: "percusionMenor", toys: "percusionMenor", cortinilla: "percusionMenor", percusion: "percusionMenor", pad: "percusionMenor",
   basePlatillo: "soporte", baseRedoblante: "soporte", soporteTom: "soporte", pataTom: "soporte", baseHiHat: "soporte",
   pedalBombo: "soporte", sillaBateria: "soporte", pedalSustain: "soporte", baseTeclado: "soporte", baseGuitarra: "soporte",
   mesaPercusion: "soporte", atril: "soporte", baseCongas: "soporte", di: "conexion", caja: "conexion", inEar: "conexion",
+  escalera: "escalera", rampa: "rampa", baranda: "baranda", vallaPublico: "baranda", vallaPeatonal: "baranda",
+  criojet: "efecto", lanzallamas: "efecto", chispas: "efecto", venturi: "efecto", canonConfeti: "efecto", pirotecnia: "efecto", cilindroCO2: "efecto", arcoEntrada: "truss", marcoPantalla: "truss",
+  carpa: "cubierta", carpaCerrada: "cubierta", camaraVideo: "video", switcher: "video", casaConsolas: "cubierta", techoDosAguas: "cubierta", techoArco: "cubierta", techoInclinado: "cubierta",
+  torreSonido: "torre", torreLuces: "torre",
 };
 
 export const familiaDe = (tipo: Tipo): Familia => familias[tipo] ?? "caja";
 
 /** Estructuras que se dibujan a su tamaño real, debajo de los equipos. */
-export const esEstructura = (tipo: Tipo) => ["tarima", "pantalla", "truss"].includes(familiaDe(tipo));
+export const esEstructura = (tipo: Tipo) => ["tarima", "pantalla", "truss", "escalera", "rampa", "baranda", "cubierta", "torre"].includes(familiaDe(tipo));
 
 export function minimoVisualPlanta(tipo: Tipo, minimo: number): number {
   return familiaDe(tipo) === "microfono" || tipo === "inEar" ? Math.round(minimo * 1.45) : minimo;
@@ -174,7 +181,7 @@ export function dibujarSimbolo(ctx: CanvasRenderingContext2D, elemento: Elemento
   if (usaProyeccionMusico(elemento, mostrarMusicos)) return dibujarMontaje(ctx, elemento, ancho, alto, impreso, mostrarMusicos);
   if (elemento.tipo === "saxofonista") return dibujarMusico(ctx, ancho, alto, elemento.saxo === "tenor");
   if (esDBR12(elemento)) return dibujarDBR12(ctx, elemento, ancho, alto, impreso);
-  if (dibujarIlustracion(ctx, elemento.tipo, ancho, alto)) return;
+  if (dibujarIlustracion(ctx, elemento.tipo, ancho, alto, elemento.modeloComercial)) return;
   const familia = familiaDe(elemento.tipo);
   const w = ancho / 2, h = alto / 2, r = Math.min(w, h);
   const relleno = materiales[familia] ?? "#454e54";
@@ -342,6 +349,18 @@ export function dibujarSimbolo(ctx: CanvasRenderingContext2D, elemento: Elemento
         disco(0, 0, .86);
         disco(0, 0, .64, fondo);
         for (const [x, y] of [[0, -.32], [-.28, .14], [.28, .14], [0, .34]]) disco(x, y, .14, "#bbc3bc");
+      } else if (tipo === "leko" || tipo === "seguidor") {
+        bloque(-.38, -.90, .76, .70);
+        bloque(-.24, -.20, .48, .62, suave);
+        bloque(tipo === "leko" ? -.44 : -.32, .42, tipo === "leko" ? .88 : .64, .48, fondo);
+        if (tipo === "seguidor") for (const x of [-.72, .72]) segmento(0, -.10, x, -.62);
+      } else if (tipo === "maquinaHumo") {
+        bloque(-.72, -.70, 1.44, 1.10);
+        for (const [x, r] of [[-.24, .16], [0, .24], [.28, .18]]) disco(x, .66, r, "#bbc3bc");
+      } else if (tipo === "consolaLuces") {
+        bloque(-.92, -.72, 1.84, 1.44);
+        for (const x of [-.6, -.3, 0, .3, .6]) segmento(x, -.55, x, -.05);
+        for (const x of [-.72, .08]) bloque(x, .18, .64, .38, fondo);
       } else if (tipo === "luz") {
         bloque(-.60, -.76, 1.20, 1.44);
         for (const x of [-.69, .69]) segmento(x, -.38, x, .57);
@@ -404,6 +423,114 @@ export function dibujarSimbolo(ctx: CanvasRenderingContext2D, elemento: Elemento
       const paso = Math.max(8, alto);
       ctx.lineWidth = 1;
       for (let x = -w, i = 0; x < w - 1; x += paso, i++) raya(x, i % 2 ? h : -h, Math.min(w, x + paso), i % 2 ? -h : h);
+      break;
+    }
+    case "escalera": {
+      // Peldaños y flecha hacia donde sube, que es el fondo.
+      ctx.strokeStyle = impreso ? "#68767c" : "#8796a0";
+      caja(-w, -h, ancho, alto, 1, impreso ? "#c3c6c533" : "#707d8430");
+      ctx.lineWidth = 1;
+      const n = peldanosDe(elemento.alto);
+      for (let i = 1; i < n; i++) raya(-w, -h + alto * i / n, w, -h + alto * i / n);
+      raya(0, h * .7, 0, -h * .7); raya(-w * .18, -h * .4, 0, -h * .7); raya(w * .18, -h * .4, 0, -h * .7);
+      break;
+    }
+    case "rampa":
+      ctx.strokeStyle = impreso ? "#68767c" : "#8796a0";
+      caja(-w, -h, ancho, alto, 1, impreso ? "#c3c6c533" : "#707d8430");
+      ctx.lineWidth = 1;
+      // El lado alto queda al fondo.
+      raya(-w, h, 0, -h); raya(w, h, 0, -h);
+      break;
+    case "baranda": {
+      ctx.strokeStyle = impreso ? "#515c62" : "#aeb9c2";
+      const frente = elemento.tipo === "vallaPublico" ? -alto * PARED_VALLA : 0, n = elemento.tipo === "vallaPublico" ? modulosDeValla(elemento.ancho) : elemento.tipo === "vallaPeatonal" ? Math.max(1, Math.round(elemento.ancho / 2.3)) : Math.max(1, Math.round(elemento.ancho));
+      if (elemento.tipo === "vallaPublico") caja(-w, -h, ancho, alto, 1, impreso ? "#c3c6c526" : "#707d8420");
+      ctx.lineWidth = 2;
+      raya(-w, frente, w, frente);
+      for (let i = 0; i <= n; i++) raya(-w + ancho * i / n, elemento.tipo === "vallaPublico" ? -h : frente - 3, -w + ancho * i / n, frente + 3);
+      break;
+    }
+    case "efecto": {
+      const n = boquillasDe(elemento), paso = 2 / n;
+      const cada = (dibujo: (x: number) => void) => { for (let i = 0; i < n; i++) dibujo(-1 + paso * (i + 0.5)); };
+      const claro = "#d7dcdb", oro = "#e0b436", fuego = "#d9633d";
+      /** Estrella de destellos alrededor de la boquilla. */
+      const rayos = (x: number, y: number, cuantos: number, r0: number, r1: number) => {
+        for (let i = 0; i < cuantos; i++) { const a = Math.PI * 2 * i / cuantos; raya(w * x + r * r0 * Math.cos(a), h * y + r * r0 * Math.sin(a), w * x + r * r1 * Math.cos(a), h * y + r * r1 * Math.sin(a)); }
+      };
+      switch (elemento.tipo) {
+        case "criojet":
+          bloque(-.94, -.62, 1.88, 1.5);
+          cada(x => { for (const [dx, dy, t] of [[-.30, -.30, .30], [.30, -.30, .30], [0, -.62, .34], [0, .02, .26]]) disco(x + dx / n, dy, t / Math.sqrt(n), claro); disco(x, -.16, .16 / Math.sqrt(n), fondo); });
+          break;
+        case "lanzallamas":
+          bloque(-.94, -.94, 1.88, 1.88);
+          cada(x => { const k = 1 / n; silueta([[x, -.78], [x + .34 * k, -.22], [x + .46 * k, .24], [x + .24 * k, .66], [x - .24 * k, .66], [x - .46 * k, .24], [x - .18 * k, -.10]], fuego); silueta([[x, -.02], [x + .20 * k, .30], [x + .10 * k, .56], [x - .10 * k, .56], [x - .20 * k, .30]], oro); });
+          break;
+        case "chispas":
+          bloque(-.90, -.90, 1.80, 1.80);
+          cada(x => { const k = 1 / Math.sqrt(n); silueta(Array.from({ length: 16 }, (_, i): [number, number] => { const a = Math.PI * i / 8, q = (i % 2 ? .26 : .74) * k; return [x + q * r / w * Math.cos(a), q * r / h * Math.sin(a)]; }), oro); disco(x, 0, .14 * k, claro); });
+          break;
+        case "venturi":
+          bloque(-.84, -.20, 1.68, 1.10);
+          silueta([[-.34, .62], [.34, .62], [.56, -.50], [-.56, -.50]], suave);
+          for (const [x, y, c] of [[-.52, -.80, fuego], [-.10, -.92, claro], [.34, -.78, oro], [.70, -.94, claro]] as const) caja(w * x - r * .07, h * y - r * .07, r * .18, r * .14, 0, c);
+          break;
+        case "canonConfeti":
+          bloque(-.80, .10, 1.60, .80);
+          for (const x of [-.42, .42]) silueta([[x - .22, .50], [x + .22, .50], [x + .28, -.60], [x - .28, -.60]], suave);
+          for (const [x, y, c] of [[-.55, -.84, oro], [-.05, -.80, fuego], [.50, -.88, claro]] as const) caja(w * x - r * .07, h * y - r * .07, r * .18, r * .14, 0, c);
+          break;
+        case "pirotecnia":
+          bloque(-.94, -.94, 1.88, 1.88, suave);
+          cada(x => { disco(x, 0, .46 / Math.sqrt(n), fuego); disco(x, 0, .20 / Math.sqrt(n), fondo); rayos(x, 0, 8, .52 / Math.sqrt(n), .78 / Math.sqrt(n)); });
+          break;
+        default:
+          disco(0, 0, .92, "#8f999f"); disco(0, 0, .40, oro); segmento(0, 0, 0, -.70);
+      }
+      break;
+    }
+    case "video":
+      if (elemento.tipo === "camaraVideo") {
+        for (const [x, y] of [[-.88, .78], [.88, .78], [0, -.92]]) { segmento(0, 0, x, y); disco(x, y, .09); }
+        bloque(-.30, -.28, .60, .82);
+        silueta([[-.20, -.28], [.20, -.28], [.38, -.74], [-.38, -.74]], "#7acde8");
+        disco(.02, .12, .13, "#c8402f");
+      } else {
+        bloque(-.96, -.90, 1.92, 1.80);
+        for (const x of [-.82, -.36]) bloque(x, -.76, .42, .46, "#7acde8");
+        bloque(-.82, -.08, .88, .78, fondo);
+        for (const y of [.14, .46]) for (const x of [-.66, -.48, -.30, -.12]) disco(x, y, .09, y < .3 ? "#68b57c" : "#c8402f");
+        bloque(.24, -.40, .58, .84, suave);
+      }
+      break;
+    case "cubierta": {
+      // Contorno punteado con sus columnas y la cumbrera: lo de abajo se ve.
+      ctx.strokeStyle = impreso ? "#68767c" : "#8796a0";
+      ctx.setLineDash([7, 5]);
+      caja(-w, -h, ancho, alto, 1, impreso ? "#c3c6c50d" : "#707d840a");
+      ctx.lineWidth = 1;
+      if (elemento.tipo === "carpaCerrada" || elemento.tipo === "casaConsolas") {
+        // Paredes de lona en tres lados; el abierto mira a la tarima.
+        ctx.setLineDash([]); ctx.lineWidth = 2.4;
+        raya(-w, -h, -w, h); raya(-w, h, w, h); raya(w, h, w, -h);
+        ctx.setLineDash([7, 5]); ctx.lineWidth = 1;
+      }
+      if (elemento.tipo === "carpa" || elemento.tipo === "carpaCerrada" || elemento.tipo === "casaConsolas") { raya(-w, -h, w, h); raya(w, -h, -w, h); }
+      else if (elemento.tipo === "techoInclinado") raya(-w, h - 4, w, h - 4);
+      else raya(0, -h, 0, h);
+      ctx.setLineDash([]);
+      const lado = Math.max(4, Math.min(9, r * .12));
+      for (const x of [-w, w - lado]) for (const y of [-h, h - lado]) ctx.fillRect(x, y, lado, lado);
+      break;
+    }
+    case "torre": {
+      ctx.strokeStyle = impreso ? "#515c62" : "#aeb9c2";
+      caja(-w, -h, ancho, alto, 1, impreso ? "#b0b8bd26" : "#75828b1f");
+      ctx.lineWidth = 1.2;
+      if (elemento.tipo === "torreSonido") { raya(0, -h, 0, h); raya(-w, h * .6, w, h * .6); circulo(0, -h * .6, Math.min(w, h) * .2, "#8796a0"); }
+      else { raya(0, 0, -w, h); raya(0, 0, w, h); raya(0, 0, 0, -h); raya(-w, 0, w, 0); }
       break;
     }
     case "energia":

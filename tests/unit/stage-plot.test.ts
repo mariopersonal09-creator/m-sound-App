@@ -42,7 +42,7 @@ describe("capas y backline real", () => {
   it("mantiene cualquier combinación de capas al reabrir el archivo y conserva el inventario completo", () => {
     const plano = planoNuevo();
     const grupos = Object.keys(gruposEquipo) as GrupoEquipo[];
-    for (const tipo of ["teclado", "voz", "beam", "pa", "truss"] as const) plano.elementos.push(elementoNuevo(tipo, 2, 2));
+    for (const tipo of ["teclado", "voz", "beam", "criojet", "pa", "truss"] as const) plano.elementos.push(elementoNuevo(tipo, 2, 2));
     for (let combinacion = 0; combinacion < 2 ** grupos.length; combinacion++) {
       plano.capas = grupos.filter((_, i) => combinacion & (1 << i));
       const abierto = leerPlano(JSON.stringify(plano));

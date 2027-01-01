@@ -24,6 +24,18 @@ function montaje(tiposColgados: Tipo[] = ["beam"], alturaLibre = 4) {
 const relativa = (soporte: Elemento, e: Elemento) => [...enEjesDe(soporte, e.x, e.y), e.z - soporte.z, ((e.giro - soporte.giro) % 360 + 360) % 360].map(v => Math.round(v * 1e4) / 1e4 + 0);
 const controles = (plano: Plano) => revisarPlano(plano).map(h => h.control).filter(c => c.startsWith("colgado"));
 
+describe("line array en su torre", () => {
+  it("recién colgado no aparece como separado", () => {
+    const plano: Plano = { ...planoNuevo(), ancho: 12, fondo: 8 };
+    const torre = elementoNuevo("torreSonido", 3, 2), linea = elementoNuevo("lineArray", 3, 2);
+    plano.elementos = [torre, linea];
+    expect(colgar(plano, linea, torre)).toBeUndefined();
+    expect(revisarPlano(plano).filter(h => h.control === "colgado-separado")).toEqual([]);
+    linea.z -= .5;
+    expect(revisarPlano(plano).filter(h => h.control === "colgado-separado")).toHaveLength(1);
+  });
+});
+
 describe("equipos colgados", () => {
   it.each(["lineArray", "beam", "wash", "parLed", "blinder", "luz", "barraLed"] as Tipo[])("%s queda pegado bajo el travesaño, sin cruzarse", tipo => {
     const { plano, portico, colgados: [e] } = montaje([tipo], 6);

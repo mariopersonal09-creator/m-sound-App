@@ -21,6 +21,7 @@ import { contiene, crearCamara, cruz, detrasDeTarima, escalar, giroZ, producto, 
 import { fotoEnRotulo, iluminarCara, luzPrincipal, rotuloVisible, ubicarRotulo, type CajaRotulo } from "./stage-plot-acabado-3d.ts";
 import { pintarSombras, texturaTarima } from "./stage-plot-sombras.ts";
 import { acabadoTablero, vestirTarima } from "./stage-plot-faldon.ts";
+import { esEstructura } from "./stage-plot-planta.ts";
 import { sePisa, esPrincipal, tieneMusico, musicoVisible, etiquetaElemento, limitesEncuadre, pisoEn, enEscenario, tieneZonas, tipos, type Elemento, type Plano } from "./stage-plot-modelo.ts";
 import { dibujarGente, genteDelPlano } from "./stage-plot-gente.ts";
 import { dibujarZonas3d, rotularPublico } from "./stage-plot-zonas-3d.ts";
@@ -92,6 +93,7 @@ interface Opciones {
 const hacesPorTipo = {
   luz: { apertura: 0.25, color: "#c1c6ff" }, parLed: { apertura: 0.31, color: "#6edaff" }, beam: { apertura: 0.085, color: "#aee5ff" },
   wash: { apertura: 0.42, color: "#bb99ff" }, blinder: { apertura: 0.48, color: "#ffd191" }, barraLed: { apertura: 0.27, color: "#86bdff" },
+  leko: { apertura: 0.17, color: "#ffe3b0" }, seguidor: { apertura: 0.06, color: "#fff4dc" },
 };
 
 interface Foco {
@@ -110,7 +112,7 @@ export function focosDelPlano(plano: Plano): Foco[] {
   for (const equipo of plano.elementos) {
     if (!Object.hasOwn(hacesPorTipo, equipo.tipo)) continue;
     const { apertura, color } = hacesPorTipo[equipo.tipo as keyof typeof hacesPorTipo];
-    const origen = sumar([equipo.x, equipo.y, equipo.z + equipo.alto * (equipo.colgadoDe && ["beam", "wash", "parLed"].includes(equipo.tipo) ? .41 : .59)], giroZ([0, -equipo.fondo / 2, 0], equipo.giro));
+    const origen = sumar([equipo.x, equipo.y, equipo.z + equipo.alto * (equipo.colgadoDe && ["beam", "wash", "parLed", "leko"].includes(equipo.tipo) ? .41 : .59)], giroZ([0, -equipo.fondo / 2, 0], equipo.giro));
     const frente = giroZ([0, -1, 0], equipo.giro);
     const lateral = giroZ([1, 0, 0], equipo.giro);
     const avance = Math.max(1.2, origen[2] * .88);
@@ -868,7 +870,7 @@ function superficie(camara: Camara, piezas: Pieza[], elemento?: Elemento, ctx?: 
         }
       }
       if(ctx && pieza.pintura) cara.tejido=pintura??=tramaAltavoz(ctx,"pintura",camara,elemento);
-      if(pieza.herraje && indices[0]===0 && indices[1]===1){
+      if(pieza.herraje && pieza.herraje!=="puenteMadera" && indices[0]===0 && indices[1]===1){
         cara.herraje=pieza.herraje;
         cara.profundidad-=.001;
       }
@@ -1141,7 +1143,7 @@ function etiquetas(ctx: CanvasRenderingContext2D, camara: Camara, objetos: {elem
     if (marca[0] < 0 || marca[0] > ancho || marca[1] < 0 || marca[1] > alto) continue;
     const compacto = titulo === undefined && !activo && !frente;
     const base = compacto ? elemento.etiqueta.trim() || tipos[elemento.tipo].nombre
-      : titulo === undefined ? etiquetaElemento(elemento) : etiquetaDocumento(elemento, true, opciones.musicos);
+      : titulo === undefined ? etiquetaElemento(elemento) : etiquetaDocumento(elemento, true);
     const nombre = resumido && !activo ? base.length <= 24 ? base : tipos[elemento.tipo].nombre : elemento.grupo ? `${base} · ${elemento.grupo}` : base;
     const inicioTexto = foto ? 47 : 12;
     const cota = frente ? `${conUnidad(elemento.z + altura)} ${texto("sobreTarima", titulo !== undefined)}` : "";
@@ -1205,7 +1207,7 @@ function etiquetas(ctx: CanvasRenderingContext2D, camara: Camara, objetos: {elem
 
 function zonaDeObjeto(caras: readonly Pick<Cara, "elemento" | "contorno">[]): CajaRotulo[] {
   const tipo = caras[0]?.elemento?.tipo;
-  if (!tipo || tipo === "tarima" || sePisa(tipo) || tipo === "led" || tipo === "truss") return [];
+  if (!tipo || sePisa(tipo) || tipo === "led" || esEstructura(tipo)) return [];
   let izq = Infinity, arriba = Infinity, der = -Infinity, abajo = -Infinity;
   for (const cara of caras) for (let i = 0; i < cara.contorno.length; i++) {
     const x = cara.contorno[i][0], y = cara.contorno[i][1];
@@ -1245,7 +1247,7 @@ interface EscenaPreparada {
 let preparada:EscenaPreparada|undefined;
 /** Los cables y conectores solo se recalculan cuando cambia el montaje, no al girar la cámara. */
 function prepararEscena(plano:Plano,musicos:boolean):EscenaPreparada {
-  const clave=JSON.stringify([musicos,{...plano,nombre:"",notas:"",rider:undefined,riderPropio:undefined,canalesVacios:undefined,hoja:undefined}]);
+  const clave=JSON.stringify([musicos,{...plano,nombre:"",notas:"",rider:undefined,riderPropio:undefined,canalesVacios:undefined,hoja:undefined,logo:undefined,recinto:undefined,textos:undefined}]);
   if(preparada?.clave===clave) return preparada;
   const objetos=plano.elementos.map(e=>montajeEnEscena(e,musicos));
   const propias=objetos.map(o=>o.piezas.length);

@@ -56,7 +56,7 @@ export function acabadoReferencia(nombre:string,piezas:Pieza[]){
     case "Yamaha TRBX304":
     case "Yamaha Pacifica PAC112V":
       for(const p of piezas){
-        if(p.ejeVeta){p.material="laca";p.color=nombre.endsWith("304")?"#a32235":"#83bbce";p.brillo=.13;}
+        if(p.ejeVeta){p.material="laca";p.color=nombre.endsWith("304")?"#a32235":"#4f93ad";p.brillo=.13;}
         if(p.color==="#dbd2b7")p.color="#eee7d7";
         if(p.color==="#dacdaf")p.material="cromo";
       }

@@ -10,7 +10,7 @@ import { doc, etiquetaDocumento, idiomaActual, traducirNombre } from "./stage-pl
 import { laminasPlanta } from "./stage-plot-lamina.ts";
 import { conNumerosDelDocumento, conUnidad } from "./stage-plot-lienzo.ts";
 import { repartoDeCajas } from "./stage-plot-line-array.ts";
-import { inventarioPlano, leerPlano, listaCanales, NOMBRE_MODULO_LED, tipos, type Elemento, type GrupoEquipo, type Plano } from "./stage-plot-modelo.ts";
+import { esCubierta, inventarioPlano, leerPlano, listaCanales, NOMBRE_MODULO_LED, tipos, type Elemento, type GrupoEquipo, type Plano } from "./stage-plot-modelo.ts";
 import { repartoDeModulos } from "./stage-plot-modulos.ts";
 import { identificarOpcion, type Opcion } from "./stage-plot-presentacion.ts";
 import { paresEncimados, revisarPlano } from "./stage-plot-revision.ts";
@@ -23,7 +23,7 @@ export type GrupoCargue = GrupoEquipo | "canales" | "cables" | "respaldo";
 export interface FilaCargue { grupo: GrupoCargue; cantidad: number; nombre: string; detalle: string; referencias: string }
 
 const nombresGrupo = (): Record<GrupoCargue, string> => ({
-  backline: traducirNombre("Instrumentos"), microfonia: traducirNombre("Micrófonos"), iluminacion: traducirNombre("Iluminación"),
+  backline: traducirNombre("Instrumentos"), microfonia: traducirNombre("Micrófonos"), iluminacion: traducirNombre("Iluminación"), efectos: traducirNombre("Efectos especiales"),
   audio: traducirNombre("Audio y monitoreo"), montaje: traducirNombre("Montaje y video"),
   canales: t("Micrófonos y cajas directas de la lista de canales", "Microphones and DIs from the input list"),
   cables: t("Cables de señal del patch", "Signal cables from the patch"), respaldo: t("Respaldo que pide el rider", "Spares required by the rider"),
@@ -39,7 +39,7 @@ function detalleDe({ tipo, elementos, arreglos, pantallas }: ReturnType<typeof i
   if (arreglos.length) return repartoDeCajas(arreglos, idiomaActual());
   if (pantallas.length) return repartoDeModulos(pantallas, idiomaActual());
   if (tipo === "truss") return porMedida(elementos, e => conUnidad(Math.max(e.ancho, e.fondo, e.alto)));
-  if (tipo === "tarima" || tipo === "alfombra" || tipo === "pistaBaile") return porMedida(elementos, e => `${conUnidad(e.ancho)} × ${conUnidad(e.fondo)}`);
+  if (tipo === "tarima" || tipo === "alfombra" || tipo === "pistaBaile" || esCubierta(tipo) || tipo === "rampa" || tipo === "vallaPublico" || tipo === "vallaPeatonal") return porMedida(elementos, e => `${conUnidad(e.ancho)} × ${conUnidad(e.fondo)}`);
   if (tipo === "led") return porMedida(elementos, e => `${conUnidad(e.ancho)} × ${conUnidad(e.alto)}`);
   const modelo = elementos[0].modeloComercial, nombres = [...new Set(elementos.map(e => e.etiqueta.trim()).filter(n => n && n !== modelo && n !== tipos[tipo].nombre))];
   return nombres.join(" · ");
@@ -101,7 +101,7 @@ const sinModeloImporta = (e: Elemento) => !e.modeloComercial && (["pa", "lineArr
 
 /** Lo que falta confirmar. Solo señala datos ausentes o avisos del plano; no los completa. */
 export function pendientesDeGuia(plano: Plano): Pendiente[] {
-  const lista: Pendiente[] = [], nombre = (e: Elemento) => etiquetaDocumento(e, false, false);
+  const lista: Pendiente[] = [], nombre = (e: Elemento) => etiquetaDocumento(e);
   const agrega = (tema: TemaPendiente, texto: string) => lista.push({ tema, texto });
   const nombrar = (elementos: readonly Elemento[]) => {
     const cuenta = new Map<string, number>();
@@ -246,8 +246,8 @@ function construirGuiaSinFormato(opcion: Opcion, anterior?: Version): { paginas:
   };
   // Dos estructuras pueden tener piezas con el mismo nombre: el grupo dice de cuál se trata.
   const nombre = (e: Elemento) => {
-    const propio = etiquetaDocumento(e, false, false);
-    return e.grupo && plano.elementos.some(o => o.grupo !== e.grupo && etiquetaDocumento(o, false, false) === propio) ? `${propio} (${e.grupo})` : propio;
+    const propio = etiquetaDocumento(e);
+    return e.grupo && plano.elementos.some(o => o.grupo !== e.grupo && etiquetaDocumento(o) === propio) ? `${propio} (${e.grupo})` : propio;
   };
   ubicacion.append(tabla(t("Ubicación de equipos", "Equipment positions"),
     ["Ref.", doc("equipo"), "X", "Y", t("Base", "Bottom"), t("Arriba", "Top"), t("Giro", "Rotation"), t("Ancho × fondo", "Width × depth")],

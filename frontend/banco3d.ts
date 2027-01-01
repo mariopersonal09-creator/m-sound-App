@@ -1,3 +1,7 @@
+import { cargarPersonas } from "./stage-plot-personas.ts";
+import { rehacerMallas } from "./stage-plot-gl.ts";
+import { bancoMusicos, clavePerfiles, medidasPerfil, opcionesBanco, planoPerfil } from "./stage-plot-banco-musicos.ts";
+import { leerPerfiles, type PerfilMusico } from "./stage-plot-biblioteca-musicos.ts";
 import { detectarAcentos, type DestinoAudio, type Pista } from "./banco3d-audio.ts";
 import { leerEnsayo, comparar, errores, fuerzas, rodillas, simultaneos, picosApoyo, repartoPies, tiemposDeApoyo, cambiosDeApoyo, type Ensayo } from "./banco3d-ensayo.ts";
 import { bajoDePie, masaAveiro, patronesBajo, enMovimiento, escalaFlexion, oslo, referencias, limitesMedidas, type Ajustes, type Medidas, type TipoDinamico } from "./stage-plot-dinamica.ts";
@@ -681,7 +685,7 @@ function usarPlano(nuevo: Plano, origen: string, respetarEnlace = false) {
   limpiarComparacion();
   plano = nuevo;
   informeDe = "";
-  try { sessionStorage.setItem(CLAVE_BANCO, JSON.stringify(nuevo)); } catch { /* Sin almacenamiento la vista sigue funcionando. */ }
+  try { if (!document.body.dataset.interprete) sessionStorage.setItem(CLAVE_BANCO, JSON.stringify(nuevo)); } catch { /* Sin almacenamiento la vista sigue funcionando. */ }
   const ocultos = nuevo.mostrarMusicos === false;
   estadoTexto.textContent = `${origen}: «${nuevo.nombre}», ${nuevo.elementos.length} elementos, ${numero(nuevo.ancho)} × ${numero(nuevo.fondo)} m${ocultos ? ", músicos ocultos en el plano" : ""}.`;
   if (!respetarEnlace && estado.capas.musicos !== !ocultos) {
@@ -705,6 +709,16 @@ $("b-borrador").addEventListener("click", () => {
   if (texto) cargarTexto(texto, "Borrador del Stage Plot");
   else estadoTexto.textContent = "No hay borrador del Stage Plot en este navegador.";
 });
+const selectorMusico = $<HTMLSelectElement>("b-musico");
+let personales:PerfilMusico[]=[];
+try { personales=leerPerfiles(localStorage.getItem(clavePerfiles) ?? "[]"); }
+catch { $("b-ayuda-musico").textContent="Tus perfiles locales no están disponibles. Puedes probar las plantillas."; }
+const elegidoBanco=opcionesBanco(selectorMusico,personales,"Probar un intérprete…");
+selectorMusico.onchange=()=>{
+  const perfil=elegidoBanco();
+  if (perfil) usarPlano(planoPerfil(perfil),medidasPerfil(perfil));
+  selectorMusico.value="";
+};
 $("b-ejemplo").addEventListener("click", () => usarPlano(planoDemostracion3d(), "Ejemplo"));
 
 // ─── Dibujo ───────────────────────────────────────────────────────────
@@ -995,8 +1009,15 @@ escribirHash();
 mostrarControles();
 const guardado = sessionStorage.getItem(CLAVE_BANCO);
 const borrador = localStorage.getItem(CLAVE_PLANO);
-if (guardado) cargarTexto(guardado, "Último plano del banco", enlaceConCapas);
+const plantillaInicial=[...bancoMusicos().values()].flat().find(p=>p.instrumento===document.body.dataset.interprete);
+if (plantillaInicial) usarPlano(planoPerfil(plantillaInicial),medidasPerfil(plantillaInicial),enlaceConCapas);
+else if (guardado) cargarTexto(guardado, "Último plano del banco", enlaceConCapas);
 else if (borrador) cargarTexto(borrador, "Borrador del Stage Plot", enlaceConCapas);
 else usarPlano(planoDemostracion3d(), "Ejemplo", enlaceConCapas);
 // El dibujo usa DM Sans: se repinta cuando la letra ya está lista.
 void Promise.all(["400", "600", "700"].map(peso => document.fonts.load(`${peso} 12px 'DM Sans'`))).then(dibujar);
+
+void cargarPersonas().then(listas=>{
+  if (listas) { rehacerMallas(); dibujar(); }
+  else $("b-ayuda-musico").textContent="No se pudieron cargar los modelos detallados. Se mantiene la vista simplificada.";
+});

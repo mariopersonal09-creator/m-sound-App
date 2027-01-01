@@ -1,0 +1,21 @@
+# Lo que no hace falta subir para compilar la interfaz (despliegues con la CLI).
+node_modules
+.venv
+.git
+.claude
+.impeccable
+.contrato
+.env
+.env.*
+datos
+respaldos
+portatil
+publico
+app
+backend
+motor_acustico
+perfiles
+docs
+tests
+frontend/dist
+*.log

@@ -291,7 +291,7 @@ export function analizarPlano(plano: Plano, musicos = plano.mostrarMusicos ?? tr
         const apoyoBajos=carga.apoyoBajos ? cargaVertical(carga)-tiras.reduce((s,t)=>s+t.vertical,0) : 0;
         const brazo=carga.apoyoBajos ? carga.apoyoBajos[0]-carga.centro[0] : 0;
         const {centro,margen,pieIzquierdo}=balance;
-        const puente=montaje.instrumento?.find(p=>p.herraje==="puenteBajo" || p.herraje==="puente");
+        const puente=montaje.instrumento?.find(p=>p.herraje?.startsWith("puente"));
         const cabeza=montaje.instrumento?.find(p=>p.clavijero);
         const eje=puente && cabeza && resta(centroide(cabeza.vertices.slice(0,8)),centroide(puente.vertices));
         informe.elementos.at(-1)!.equilibrio={flexionCodos:montaje.flexionCodos,descenso:movimiento(e)?.descenso,

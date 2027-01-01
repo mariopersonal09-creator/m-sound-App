@@ -20,12 +20,27 @@ export interface PosturaEscena {
    * En cada par va primero la pierna de carga y después la libre. */
   apoyo?:{ pelvis:number; pies:[number,number]; rodillas:[number,number] };
   bocaFija?:boolean;
+  complexion?:number;
 }
 
-export function posturaEscena(tipo:Tipo,sentado=false):PosturaEscena {
+export function posturaEscena(tipo:Tipo,sentado=false, ajuste?: import("./stage-plot-modelo.ts").Interpretacion):PosturaEscena {
+  const pose = posturaBase(tipo,sentado);
+  if (ajuste?.avance) pose.avance += ajuste.avance / 100;
+  if (ajuste?.complexion) pose.complexion = ajuste.complexion;
+  return pose;
+}
+
+/** Modifica el contorno del tronco en reposo. Se desvanece hacia cintura,
+ * cuello y brazos para mantener los puntos de articulación. */
+export function volumenTorso(x: number, z: number, porcentaje: number) {
+  const peso = Math.min(1, (z - .84) / .18, (1.49 - z) / .20, (.25 - Math.abs(x)) / .08);
+  return Math.max(0, peso) * porcentaje / 100;
+}
+
+function posturaBase(tipo:Tipo,sentado=false):PosturaEscena {
   if(tipo==="violonchelo") return {cadera:0,separacion:0,paso:0,pecho:.004,avance:.040,hombros:0,giro:-4,mirada:-14,descenso:14,ladeo:-7};
   if(tipo==="guitarraClasica") return {cadera:0,separacion:0,paso:0,pecho:.006,avance:.070,hombros:2,giro:5,mirada:24,descenso:20,ladeo:3};
-  if(tipo==="teclado" && sentado) return {cadera:0,separacion:0,paso:0,pecho:0,avance:.072,hombros:0,giro:3,mirada:-17,descenso:20,ladeo:1};
+  if((tipo==="teclado" || tipo==="pianoCola") && sentado) return {cadera:0,separacion:0,paso:0,pecho:0,avance:.072,hombros:0,giro:3,mirada:-17,descenso:20,ladeo:1};
   if(sentado){
     const cajon=tipo==="cajon", bateria=tipo.startsWith("bateria");
     return {cadera:0,separacion:0,paso:0,pecho:bateria ? 0 : .013,
@@ -54,7 +69,7 @@ export function posturaEscena(tipo:Tipo,sentado=false):PosturaEscena {
     // Todo el cuerpo gira hacia el contrabajo, con el pecho encima de la cadera.
     case "contrabajo": return {cadera:-.035,separacion:.050,paso:.050,pecho:-.059,avance:.040,
       apoyo:{pelvis:16,pies:[10,22],rodillas:[.018,.045]},hombros:0,giro:36,mirada:14,descenso:7,ladeo:-6};
-    case "clarinete": case "flauta": return {cadera:tipo==="flauta" ? .046 : -.046,separacion:.022,paso:.060,
+    case "clarinete": case "flauta": case "bombardino": return {cadera:tipo==="flauta" ? .046 : -.046,separacion:.022,paso:.060,
       apoyo:{pelvis:4,pies:[10,20],rodillas:[.018,.052]},pecho:0,avance:0,hombros:tipo==="flauta" ? 3 : 0,giro:tipo==="flauta" ? 6 : 2,
       mirada:tipo==="flauta" ? 8 : 0,descenso:tipo==="flauta" ? 4 : 6,ladeo:tipo==="flauta" ? -4 : 0,bocaFija:true};
     // Erguido, con el pecho hacia el saxo: el instrumento cae junto al cuerpo.

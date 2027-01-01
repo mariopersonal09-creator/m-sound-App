@@ -1,12 +1,12 @@
-import { aparienciaCompleta, disenosMusico, posturaDeMusico, tieneMusico, type Apariencia, type Elemento, type Tipo } from "./stage-plot-modelo.ts";
+import { acusticaDePie, aparienciaCompleta, disenosMusico, posturaDeMusico, tieneMusico, type Apariencia, type Elemento, type Tipo } from "./stage-plot-modelo.ts";
 
 /** Diseños que mejor le quedan a cada instrumento; los demás siguen detrás. */
 const gusto: Partial<Record<Tipo, string>> = {
   acordeon: "Vallenato", guacharaca: "Vallenato", cajaVallenata: "Vallenato", tamborAlegre: "Vallenato",
   congas: "Salsa", congasTres: "Salsa", bongo: "Salsa", timbales: "Salsa", campana: "Salsa", percusion: "Salsa", trombon: "Salsa",
   violin: "Gala", viola: "Gala", violonchelo: "Vallenato", contrabajo: "Jazz", guitarraClasica: "Gala", clarinete: "Gala", flauta: "Gala",
-  trompeta: "Gala", saxofon: "Jazz", saxofonista: "Jazz", teclado: "Jazz", voz: "Gala",
-  guitarra: "Rock", bajo: "Rock", bateria: "Rock", bateriaMalla: "Rock", bateriaCompacta: "Rock",
+  trompeta: "Gala", bombardino: "Vallenato", saxofon: "Jazz", saxofonista: "Jazz", teclado: "Jazz", voz: "Gala",
+  guitarra: "Rock", bajo: "Rock", vihuela: "Gala", requinto: "Gala", banjo: "Rock", bateria: "Rock", bateriaMalla: "Rock", bateriaCompacta: "Rock",
 };
 /** Vestuarios cuya camisa queda a menos de 1,6 a 1 del instrumento, medido en la escena el 2026-12-25: van de últimos. */
 const evita: Partial<Record<Tipo, readonly string[]>> = {
@@ -25,6 +25,8 @@ const evita: Partial<Record<Tipo, readonly string[]>> = {
   viola: ["Salsa", "Jazz (mujer)"],
   congas: ["Salsa", "Jazz (mujer)"],
   clarinete: ["Salsa"],
+  vihuela: ["Vallenato", "Jazz", "Rock", "Gala", "Vallenato (mujer)", "Casual (mujer)"],
+  requinto: ["Vallenato", "Jazz", "Gala", "Vallenato (mujer)"],
 };
 const rasgos = ["silueta", "piel", "cabello", "colorCabello", "gorro", "corte", "camisa", "camisa"] as const;
 const parecido = (a: Required<Apariencia>, b: Required<Apariencia>) => rasgos.filter(r => a[r] === b[r]).length / rasgos.length;
@@ -43,8 +45,9 @@ export function repartirPersonas(presentes: readonly Elemento[], nuevos: readonl
     vestidos.push(e);
     const propia = e.musico?.apariencia;
     if (propia && !(cambiarRepetidos && otros.some(o => iguales(o.a, aparienciaCompleta(propia))))) continue;
+    const preferido = acusticaDePie(e) ? "Acústico" : gusto[e.tipo];
     const costo = (a: Required<Apariencia>, nombre: string, orden: number) =>
-      otros.reduce((s, o) => s + parecido(a, o.a) ** 3 * (o.cerca ? 4 : 2) + (iguales(a, o.a) ? 12 : 0), 0) + (gusto[e.tipo] && nombre.startsWith(gusto[e.tipo]!) ? 0 : .5) + (evita[e.tipo]?.includes(nombre) ? 6 : 0) + orden * .01;
+      otros.reduce((s, o) => s + parecido(a, o.a) ** 3 * (o.cerca ? 4 : 2) + (iguales(a, o.a) ? 12 : 0), 0) + (preferido && nombre.startsWith(preferido) ? 0 : .5) + (evita[e.tipo]?.includes(nombre) ? 6 : 0) + orden * .01;
     const mejor = disenosMusico.map((d, i) => ({ a: d.apariencia, c: costo(d.apariencia, d.nombre, i) })).reduce((x, y) => y.c < x.c ? y : x);
     e.musico = { ...e.musico, visible: true, apariencia: { ...mejor.a } };
   }

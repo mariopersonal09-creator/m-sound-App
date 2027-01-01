@@ -3,10 +3,7 @@
 > **Documento interno. Borrador.** No forma parte de la app ni del documento que recibe el técnico.
 > Sirve para entender qué hace el Stage Plot, en qué orden y con qué reglas, antes de decidir cambios.
 
-**Fecha:** 17 de diciembre de 2026
-**Versión revisada:** rama `motor-python-independiente`, commit `21fe9d6`, más los cambios de esta fecha.
-**Fuentes:** código de `frontend/stage-plot*.ts` y `stage-plot.html`, ejecución en el navegador en `localhost:5180` y `docs/CAMBIOS_STAGE_PLOT.md`.
-**Estado general:** en levantamiento. Ninguna ficha se da por cerrada hasta que Mario la confirme.
+**Actualizado el 29 de diciembre de 2026.** Rama `motor-python-independiente`, base `18426c7` y archivos locales en desarrollo, incluidos Simple y estructuras. Las observaciones de navegador corresponden a la revisión del 17 de diciembre (`21fe9d6`). Los cambios del 29 se contrastaron con el código y las pruebas. El alcance funcional sigue abierto a revisión.
 
 Convenciones del documento:
 
@@ -18,26 +15,50 @@ Convenciones del documento:
 
 ## 0. Diagrama de secuencia general
 
-Actores: el **Técnico** (quien arma el montaje), el **Plano** (el editor y su borrador), la **Revisión** (los controles automáticos) y el **Rider** (el documento que se entrega).
+**Flujo actual del editor.** Se lee de arriba abajo. El ejemplo usa FastAPI para el guardado opcional. La descarga y la presentación local funcionan también sin cuenta. Ver [plan técnico y secuencias objetivo](plan-msound.md) y [versión visual](MSound-secuencias.pdf).
 
-```
-Técnico                    Plano                     Revisión                  Rider
-   │                         │                          │                        │
-   │── Define el montaje ───▶│  (nombre, ancho, fondo,  │                        │
-   │                         │   altura de tarima)      │                        │
-   │── Ubica equipos ───────▶│  (biblioteca, asistente, │                        │
-   │                         │   conjuntos, ficha)      │                        │
-   │── Asigna canales ──────▶│                          │                        │
-   │                         │── cada cambio ──────────▶│ recalcula hallazgos    │
-   │◀──────────── hallazgos (alta / media / baja) ──────│                        │
-   │── Ajusta en escenario ─▶│  («Ir al equipo»)        │                        │
-   │                         │── borrador local en cada cambio                   │
-   │── Prepara el documento ──────────────────────────────────────────────────▶│
-   │                         │                          │   imprimir / PDF / PNG │
-   │◀──────────────────────────────────────────── documento para el montaje ─────│
+```mermaid
+sequenceDiagram
+    participant T as Técnico
+    participant E as Editor
+    participant L as Navegador
+    participant A as FastAPI
+    participant D as PostgreSQL
+    E->>L: Leer modo, borrador y vínculo
+    L-->>E: Plano recuperado o inicio con ejemplo
+    opt Abrir desde la cuenta
+        E->>A: GET /api/planos/{id} con sesión
+        A->>D: Consultar por titular e ID
+        D-->>A: Plano y revisión
+        A-->>E: Contenido para leerPlano
+    end
+    T->>E: Elegir Simple o Avanzado
+    loop Cada edición confirmada
+        T->>E: Ajustar sitio, equipos, canales y mezclas
+        E->>E: Recalcular inventario y hallazgos
+        E->>L: Guardar borrador y vínculo local
+        E-->>T: Actualizar vistas y avisar si falla el guardado
+    end
+    opt Guardar en mi cuenta
+        E->>A: POST con UUID o PUT con revisión
+        A->>D: Verificar acceso y escribir sin duplicar
+        D-->>A: Resultado de la operación
+        alt Guardado confirmado
+            A-->>E: ID y revisión del servidor
+            E->>L: Actualizar vínculo
+        else Conflicto o plano ausente
+            A-->>E: 409 o 404
+            E-->>T: Conservar borrador y ofrecer opciones
+        end
+    end
+    T->>E: Guardar versión o preparar entrega
+    E->>L: Versiones locales, archivo, PDF, PNG o CSV
+    L-->>T: Vista previa o descarga según la salida
 ```
 
-El borrador se guarda en el navegador en **cada** cambio (RN-001). Guardar en archivo o en la cuenta es una acción aparte.
+El guardado en cuenta es manual. Si se pierde la respuesta, el editor reconcilia el envío pendiente antes de reintentar. Ante 409 se debe distinguir conflicto de revisión, ID existente y cupo. Ante 404 al actualizar, pregunta antes de crear otra copia. Una sesión vencida o falta de red no debe borrar el borrador. Ver [reglas y casos de reintento](../integracion.md).
+
+**Hay tres números diferentes.** El formato del archivo es v3. La revisión de PostgreSQL controla cambios concurrentes. El número visible de una versión identifica una copia local y se puede repetir si se elimina la última. «Aprobada» es una etiqueta manual hasta implementar el portal.
 
 ---
 
@@ -68,8 +89,8 @@ Cabecera / Montaje
 |---|---|---|
 | RN-002 | Solo se pide confirmación si hay cambios que no se guardaron en un archivo. | Observado |
 | RN-003 | Un archivo de más de 5 MB se rechaza antes de leerlo. | En código |
-| RN-004 | Solo se aceptan planos `msound-stage-plot` de versión 1 o 2; la 1 se migra. | En código |
-| RN-005 | Cada campo del archivo se valida (tipos, rangos, IDs únicos, máximo 100 elementos). Un error impide abrirlo y el plano actual no cambia. | En código |
+| RN-004 | El importador acepta `msound-stage-plot` v1, v2 y v3 y devuelve v3. FastAPI aún verifica solo la envoltura del plano y el nombre. | En código |
+| RN-005 | Cada campo del archivo se valida (tipos, rangos, IDs únicos, máximo 250 elementos). Un error impide abrirlo y el plano actual no cambia. | En código |
 
 ### AF-003 — Guardar
 
@@ -90,6 +111,10 @@ Cabecera / Montaje
 ---
 
 ## 2. Armar: ubicar equipos
+
+### AF-009 — Simple y Avanzado
+
+En código local. Simple se abre por defecto sin preferencia previa. Es una sola página sin pasos ni pestañas, en orden de secuencia: datos del montaje, plano, canales, mezclas, notas y PDF. Los accesos rápidos buscan espacio, insertan conjuntos y crean mezclas para las cuñas nuevas. El lienzo simplificado prioriza el nombre y los canales del músico o instrumento principal. La fecha y el contacto pertenecen a la hoja. Avanzado ofrece el resto de herramientas. El modo se recuerda en el navegador y ambos editan el mismo plano.
 
 ### AF-010 — Medidas del montaje
 
@@ -118,7 +143,7 @@ Agregar al plano
 | RN-012 | Lo que se agrega sobre una tarima queda apoyado en su cima (Z). | En código |
 | RN-013 | Altavoces en serie rechaza lo que no cabe en el escenario. | En código |
 | RN-014 | La ficha de músico nunca agrega directo: primero muestra una propuesta. | En código |
-| RN-015 | Máximo 100 elementos por plano. | En código |
+| RN-015 | Máximo 250 elementos por plano. | En código |
 
 ### AF-012 — Editar un elemento (inspector «Elemento»)
 
@@ -138,7 +163,7 @@ Posición y giro, dimensiones, grupo, con o sin músico, apariencia del músico,
 | 3D / Frente / Planta 2D | Cambia la vista | — | Observado |
 | ↶ ↷ | Deshacer y rehacer, hasta 60 pasos (no sobrevive a la recarga) | Todas | En código |
 | − + Encuadrar | Zoom y encuadre | Todas | Observado |
-| Seleccionar varios | Selección múltiple, alinear y distribuir | Planta 2D | En código |
+| Seleccionar varios | Marcar equipos en ambas vistas, buscar sin perder marcas y agrupar. Alinear y distribuir desde la planta | Planta 2D y 3D | En código |
 | **Rótulos** | Muestra u oculta los nombres. El seleccionado conserva el suyo. | **Todas** (nuevo en Planta 2D) | Observado |
 | **Rejilla** | Muestra u oculta las líneas de medida; el contorno, el frente y las medidas totales quedan. | **Todas** (nuevo en Planta 2D) | Observado |
 | **Fotos** | Fotos de catálogo o símbolos. En Planta 2D afecta al seleccionado y a las fotos propias. | Todas | Observado |
@@ -149,6 +174,20 @@ Posición y giro, dimensiones, grupo, con o sin músico, apariencia del músico,
 | RN-020 | Rótulos, Rejilla y Fotos se recuerdan en este navegador y no van dentro del archivo del plano. | Observado |
 | RN-021 | La impresión de la Planta 2D siempre rotula todo y lleva rejilla: el documento de montaje no depende de cómo se ve la pantalla. | En código. **Por confirmar con Mario.** |
 | RN-022 | Con capas ocultas, la planta lo dice y los anexos se titulan «del montaje completo». | En código |
+
+---
+
+### AF-014 a AF-018 — Ampliaciones del montaje
+
+| ID | Recorrido actual en código | Control que debe conservarse |
+|---|---|---|
+| AF-014 | Definir espacios alrededor, zona de público, forma, lado, densidad, pasillo, preferencial, pista y escucha. | Distinguir altura sobre piso de altura sobre tarima. El aforo es estimado. |
+| AF-015 | Previsualizar pórticos y otras estructuras. Configurar torres, techos, rampas, barandas, escaleras o vallas. Colgar equipos compatibles. | La previsualización no modifica el historial. Revisar apoyos y elementos que pierden soporte al editar. |
+| AF-016 | Agregar PA, emparejar los dos lados, ajustar cajas de line array, pantalla LED por módulos y reparto de luces. | Distinguir cajas de marcos y módulos de pantallas. Poder deshacer el cambio. |
+| AF-017 | Agregar la parte reconocida de un pedido, revisar lo pendiente y aceptar genéricos o corregir. Editar canales en tabla. | Conservar los fragmentos pendientes y no duplicar al corregir. |
+| AF-018 | Explorar músicos, posturas, vestuario, detalle y cámaras. Usar atajos, arrastre, pellizco y selección compartida. | El segundo dedo cancela el arrastre accidental. Comprobar en teléfono físico. |
+
+Las estructuras se dibujan para planear el montaje. La app no verifica cargas ni anclajes. Las reglas de revisión de diciembre son una referencia parcial. Consultar también `stage-plot-revision.ts`, `stage-plot-colgado.ts` y `stage-plot-apoyos.ts`.
 
 ---
 
@@ -227,7 +266,17 @@ Sacar el documento
 
 ### AF-041 — Notas de montaje y rider
 
-Notas libres y rider de backline incluidos en la impresión.
+Notas libres y rider de backline incluidos en la impresión. Se puede crear un rider en blanco o desde el plano, organizarlo por secciones, reservar canales vacíos y revisar el inventario asociado.
+
+---
+
+### AF-042 — Presentación para el cliente
+
+En Guardar e imprimir, elegir una o dos opciones y vistas Público, Lateral o Detalle. Comparar A y B con encuadre común. Las cámaras viajan con el plano. La presentación en PDF o PNG omite la información técnica interna. Compartir por enlace y recibir una decisión siguen pendientes.
+
+### AF-043 — Guía técnica y cargue
+
+Elegir plano o versión. La guía reúne planta acotada, frente, lateral, posiciones, pendientes, diferencias de cantidades y cargue de salida y regreso. Incluye también equipos ocultos. Permite exportar la lista a CSV. Las cantidades dibujadas no implican existencias ni reservas por fecha.
 
 ---
 
@@ -238,7 +287,7 @@ Notas libres y rider de backline incluidos en la impresión.
 | Ejemplo intacto | Recién cargado. Reemplazarlo no pide confirmación. |
 | Borrador local | Con cambios, guardado solo en este navegador. |
 | Guardado en archivo | Coincide con el último «Guardar plano» (no pide confirmación al reemplazar). |
-| Vinculado a la cuenta | Tiene id y revisión del servidor; «Guardar en mi cuenta» lo actualiza. |
+| Vinculado a la cuenta | Tiene ID y, en FastAPI, revisión del servidor. «Guardar en mi cuenta» lo actualiza. |
 | Versión | Copia con nombre y estado (Borrador / Enviada / Aprobada) en este navegador. |
 
 Son estados funcionales para el análisis; en el código no existen como una sola variable.
@@ -249,7 +298,7 @@ Son estados funcionales para el análisis; en el código no existen como una sol
 
 - **RN-021**: ¿la impresión debe seguir los interruptores Rótulos y Rejilla de la pantalla, o mantenerse siempre completa? Hoy se mantiene completa.
 - **RN-040**: ¿la revisión debería impedir imprimir con hallazgos de gravedad alta?
-- Probar el guardado en la cuenta con una sesión real (hoy solo con el servidor simulado).
+- Completar el recorrido desde navegador contra FastAPI en HTTPS y comprobar que otro dispositivo recupera cada cambio.
 - Probar con mouse real, en papel y en un teléfono real (pendientes de `CAMBIOS_STAGE_PLOT.md`).
 - Confirmar con equipos reales los símbolos de percusión menor, vientos y soportes.
 
@@ -258,9 +307,9 @@ Son estados funcionales para el análisis; en el código no existen como una sol
 | Identificador | Funcionalidad | Estado |
 |---|---|---|
 | AF-001 a AF-003 | Inicio, cambiar de plano y guardar | Observado en parte; en código el resto |
-| AF-010 a AF-013 | Armar | Interruptores de vista observados; el resto en código |
+| AF-009 a AF-018 | Armar | Interruptores de vista observados; el resto en código |
 | AF-020 a AF-024 | Conectar | En código |
 | AF-030 | Revisar | En código |
-| AF-040 a AF-041 | Entregar | En código |
+| AF-040 a AF-043 | Entregar | En código |
 
 Este levantamiento no cambia el comportamiento de la app. Las fichas siguen abiertas hasta que Mario las confirme o corrija.

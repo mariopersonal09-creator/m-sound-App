@@ -2,7 +2,7 @@ import { movimiento } from "./stage-plot-dinamica.ts";
 import type { Pieza } from "./stage-plot-equipo.ts";
 import { cargaInstrumento, fraccionCorreas, traccion, type Carga } from "./stage-plot-equilibrio.ts";
 import { inclinarTorso, posturaEscena } from "./stage-plot-postura.ts";
-import { estaturaInicial, type Elemento } from "./stage-plot-modelo.ts";
+import { acusticaDePie, estaturaInicial, type Elemento } from "./stage-plot-modelo.ts";
 import { cruz, escalar, producto, restar, sumar, unidad, type Vector } from "./stage-plot-espacio.ts";
 
 const entre=(a:Vector,b:Vector,t:number)=>sumar(a,escalar(restar(b,a),t));
@@ -174,9 +174,11 @@ export function correaCuello(ojal:Vector,s:number,busto:Busto):Pieza[]{
 
 /** Las coordenadas del instrumento ya incluyen su inclinación y la talla. */
 export function correasMusico(e:Elemento,instrumento:Pieza[],figura:Pieza[],busto?:Busto):Pieza[]{
+  // La acústica de pie cuelga igual que la eléctrica.
+  if(acusticaDePie(e)) e={...e,tipo:"guitarra"};
   if(e.tipo!=="bajo" && e.tipo!=="guitarra" && e.tipo!=="acordeon") return [];
   const s=(e.musico?.estatura??estaturaInicial)/estaturaInicial;
-  const postura=posturaEscena(e.tipo);
+  const postura=posturaEscena(e.tipo,false,e.musico?.interpretacion);
   const punto=busto?.punto ?? ((x:number,y:number,z:number)=>escalar(inclinarTorso([x,y,z],postura),s));
   const camisa=busto?.ropa ?? figura.find(p=>p.prenda==="camisa");
   const carga=cargaInstrumento(e.tipo,instrumento,movimiento(e));

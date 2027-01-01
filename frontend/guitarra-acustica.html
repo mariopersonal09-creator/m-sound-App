@@ -1,0 +1,35 @@
+<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>M Sound · Acústica de guitarra</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:1360px;background:#0b141e;color:#edf4fa;font:16px/1.46 system-ui;padding:3vw}
+main{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:18px}section,aside,details{background:#132130;border:1px solid #304158;border-radius:16px;padding:20px}
+h1{font-size:clamp(1.8rem,4vw,3rem);line-height:1.1;margin:10px 0}h2{font-size:18px;margin:0 0 12px}p,small,label{color:#b7cadb}header,output,a{color:#83e8d3}header{font-weight:700;letter-spacing:.13em;font-size:12px}
+input,button,select{background:#1c3044;border:1px solid #425770;color:#fff;border-radius:7px;font:inherit;padding:7px;max-width:100%}input[type=number]{width:90px}label{display:flex;align-items:center;justify-content:space-between;gap:5px;margin:6px 0;font-size:.9rem}button,select,summary{cursor:pointer}button:hover{border-color:#83e8d3}input[type=range]{width:100%;accent-color:#87e7d3;padding:0}svg{width:100%;display:block}table{width:100%;border-collapse:collapse;font-size:.92rem;font-variant-numeric:tabular-nums}td,th{padding:8px 3px;border-bottom:1px solid #334257;text-align:right}th:first-child,td:first-child{text-align:left}details{margin-top:14px}aside details{padding:11px 0;border:0;border-top:1px solid #415367;border-radius:0}#bad{color:#ffbb95}#modes{font-size:clamp(1.4rem,3vw,2.1rem);font-weight:650}#export{background:#83e8d3;color:#102436;font-weight:bold;margin-right:8px}
+@media(max-width:850px){main{grid-template-columns:1fr}section,aside{padding:14px}td,th{font-size:13px}}
+</style>
+<header>M SOUND　 /　 ACÚSTICA EXPERIMENTAL</header><h1>Guitarra clásica y micrófono</h1>
+<p>Comparación en graves · 60–300 Hz · Campo libre. Los valores iniciales son hipótesis de trabajo. El resultado no modifica la mezcla ni la cobertura de la tarima.</p>
+<main><section>
+<h2>Modos acoplados de aire, tapa y fondo</h2><output id="modes"></output><p id="vol"></p>
+<h2>Nivel relativo (dB) por frecuencia (Hz)</h2>
+<small>Referencia fija de 0 dB en el máximo del traste 12 con la configuración inicial, a 25 cm al frente, 5 cm lateral y 2 cm arriba, cardioide ideal.</small>
+<div style="display:flex;gap:20px;margin-top:10px;flex-wrap:wrap"><span style="color:#72ebcf">● Traste 12</span><span style="color:#ffbf76">● Boca</span><span style="color:#b7a0ff">● Puente</span></div><p id="bad" role="alert"></p>
+<svg id="chart" viewBox="0 0 720 310" aria-label="Nivel relativo según la frecuencia para las tres posiciones"></svg>
+<label for="freq">Frecuencia de comparación <output id="hz"></output></label><input id="freq" type="range" min="60" max="300" value="110">
+<table><thead><tr><th>Objetivo</th><th>A la boca</th><th>Relativo</th><th>Δ vs. traste 12</th></tr></thead><tbody id="readout"></tbody></table>
+<p id="note"></p><button id="export">Exportar CSV</button><button id="restore">Restablecer</button>
+</section>
+<aside><h2>Posición del micrófono</h2><div id="mic"></div>
+<label>Patrón<select id="polar"><option>Cardioide</option><option>Omni</option></select></label>
+<small>Se aplica el mismo desplazamiento a cada objetivo, en ejes del puesto. La cápsula apunta al objetivo.</small>
+<details open><summary>Tapa · pícea de referencia</summary><div id="top"></div></details>
+<details><summary>Fondo · madera hipotética</summary><div id="back"></div></details>
+<details><summary>Caja y pérdidas</summary><div id="body"></div><small>Volumen cero usa la geometría. Un Q alto representa menos amortiguamiento.</small></details>
+</aside></main>
+<details><summary>Cómo leer los resultados y calibrar el modelo</summary>
+<p>La excitación es una fuerza armónica unitaria sobre el puente. Tres osciladores representan el aire de la boca, la tapa y el fondo. La compresión del aire interior los acopla. Los modos son frecuencias naturales sin pérdidas. Los máximos de cada curva pueden diferir por la interferencia y el amortiguamiento.</p>
+<p>La rigidez efectiva de cada placa varía con el módulo de flexión y el cubo del espesor. La frecuencia libre nominal representa la placa con sus refuerzos antes del acoplamiento al aire, a los espesores y materiales iniciales. No introduzcas ahí los picos de la guitarra terminada. El módulo efectivo simplifica las direcciones de la veta. Las masas añadidas y áreas radiantes son supuestos. El espesor modifica el cálculo, no la malla.</p>
+<p>La radiación suma tres fuentes puntuales con fase, retardo por distancia y atenuación inversa a la distancia. Se omiten el apantallamiento del cuerpo, los modos superiores, la sala, el efecto de proximidad y la respuesta de un micrófono real. A corta distancia la aproximación puntual pierde precisión. Evita usar estas curvas como ecualización automática o como nivel SPL.</p>
+<p>Para contrastar las curvas, registra las tres posiciones con el mismo micrófono, ganancia y orientación hacia cada objetivo. Mantén fija la guitarra y usa una excitación repetible en el puente. Repite varias veces y compara las diferencias entre posiciones antes de ajustar las pérdidas. Conserva una toma aparte para verificar el ajuste.</p>
+<a href="https://newt.phys.unsw.edu.au/music/guitaracoustics/measurement.html">UNSW · Medición</a> · <a href="https://www.speech.kth.se/music/acviguit4/part5.pdf">KTH · Materiales</a> · <a href="https://www.ioa.org.uk/system/files/proceedings/howard_wright_and_bernard_richardson_on_the_relationships_between_the_response_of_the_guitar_body_and_the_inst.pdf">Wright y Richardson · Radiación</a></details>
+<script type="module" src="./dist/frontend/guitarra-acustica.js"></script></html>

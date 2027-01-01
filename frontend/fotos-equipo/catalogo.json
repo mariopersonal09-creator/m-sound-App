@@ -4,7 +4,7 @@
     "autor": "Nicolas Esposito from France",
     "licencia": "CC BY 2.0",
     "fuente": "https://commons.wikimedia.org/wiki/File:Micro_Shure_SM58.jpg",
-    "archivo": "voz.png",
+    "archivo": "voz.webp",
     "enlaceLicencia": "//creativecommons.org/licenses/by/2.0/deed.en"
   },
   "bateria": {
@@ -12,7 +12,7 @@
     "autor": "http://muzyczny.pl",
     "licencia": "CC BY-SA 4.0",
     "fuente": "https://commons.wikimedia.org/wiki/File:Zestaw_perkusyjny_Element_Power_Fusion_firmy_Ludwig.jpg",
-    "archivo": "bateria.png",
+    "archivo": "bateria.webp",
     "enlaceLicencia": "https://creativecommons.org/licenses/by-sa/4.0"
   },
   "guitarra": {
@@ -20,7 +20,7 @@
     "autor": "Hendrix's_guitar_@_blues_bar,_Chicago.jpg: Fernando García derivative work: Guitarpop (talk)",
     "licencia": "CC BY 2.0",
     "fuente": "https://commons.wikimedia.org/wiki/File:Gibson_Les_Paul_54_Custom.jpg",
-    "archivo": "guitarra.png",
+    "archivo": "guitarra.webp",
     "enlaceLicencia": "//creativecommons.org/licenses/by/2.0/deed.en"
   },
   "bajo": {
@@ -28,7 +28,7 @@
     "autor": "Quelle: Elmschrat / Freisteller, Bildbearbeitung & Retusche von Auge=mit",
     "licencia": "CC BY-SA 4.0",
     "fuente": "https://commons.wikimedia.org/wiki/File:Cort_Curbow_bass_guitar_body_Luthite_02_noBG.jpg",
-    "archivo": "bajo.png",
+    "archivo": "bajo.webp",
     "enlaceLicencia": "https://creativecommons.org/licenses/by-sa/4.0"
   },
   "teclado": {
@@ -36,14 +36,14 @@
     "autor": "Llanga",
     "licencia": "CC BY-SA 4.0",
     "fuente": "https://commons.wikimedia.org/wiki/File:Yamaha_CP300.jpg",
-    "archivo": "teclado.png",
+    "archivo": "teclado.webp",
     "enlaceLicencia": "//creativecommons.org/licenses/by-sa/4.0/deed.en",
     "planta": {
       "titulo": "Roland Fantom X6 · foto cenital recortada",
       "autor": "Soundscapemusic88",
       "licencia": "CC BY 3.0",
       "fuente": "https://commons.wikimedia.org/wiki/File:Roland_Fantom_X6_TopView.jpg",
-      "archivo": "teclado-planta.png",
+      "archivo": "teclado-planta.webp",
       "enlaceLicencia": "https://creativecommons.org/licenses/by/3.0/"
     },
     "modelos": {
@@ -52,7 +52,7 @@
         "autor": "Pete Brown",
         "licencia": "CC BY 2.0",
         "fuente": "https://commons.wikimedia.org/wiki/File:Yamaha_Montage_music_synthesizer_-_2016_NAMM_Show_(2016-01-24_18.49.41_by_Pete_Brown).jpg",
-        "archivo": "yamaha-montage.png",
+        "archivo": "yamaha-montage.webp",
         "enlaceLicencia": "https://creativecommons.org/licenses/by/2.0/"
       }
     }
@@ -62,7 +62,7 @@
     "autor": "Edwin1971 at Dutch Wikipedia",
     "licencia": "CC BY-SA 3.0",
     "fuente": "https://commons.wikimedia.org/wiki/File:Conga%27s_01.jpg",
-    "archivo": "percusion.png",
+    "archivo": "percusion.webp",
     "enlaceLicencia": "//creativecommons.org/licenses/by-sa/3.0/deed.en"
   },
   "bateriaCompacta": {
@@ -70,7 +70,7 @@
     "autor": "Ziongarage",
     "licencia": "CC0",
     "fuente": "https://commons.wikimedia.org/wiki/File:Electronic_drum.jpg",
-    "archivo": "bateriacompacta.png",
+    "archivo": "bateriacompacta.webp",
     "enlaceLicencia": "https://creativecommons.org/publicdomain/zero/1.0/"
   },
   "bateriaMalla": {
@@ -78,7 +78,7 @@
     "autor": "Rob DiCaterino",
     "licencia": "CC BY-SA 2.5",
     "fuente": "https://commons.wikimedia.org/wiki/File:Electronic_drum_kit_Roland.jpg",
-    "archivo": "bateriamalla.png",
+    "archivo": "bateriamalla.webp",
     "enlaceLicencia": "//creativecommons.org/licenses/by-sa/2.5/deed.en"
   },
   "pad": {
@@ -86,7 +86,7 @@
     "autor": "mirwav",
     "licencia": "CC BY-SA 2.0",
     "fuente": "https://commons.wikimedia.org/wiki/File:Roland_Octapad_II_Pad-80.jpg",
-    "archivo": "pad.png",
+    "archivo": "pad.webp",
     "enlaceLicencia": "//creativecommons.org/licenses/by-sa/2.0/deed.en"
   },
   "congas": {
@@ -94,7 +94,7 @@
     "autor": "Edwin1971 at Dutch Wikipedia",
     "licencia": "CC BY-SA 3.0",
     "fuente": "https://commons.wikimedia.org/wiki/File:Conga%27s_01.jpg",
-    "archivo": "percusion.png",
+    "archivo": "percusion.webp",
     "enlaceLicencia": "//creativecommons.org/licenses/by-sa/3.0/deed.en"
   },
   "congasTres": {
@@ -102,7 +102,7 @@
     "autor": "vxla from Chicago, US",
     "licencia": "CC BY 2.0",
     "fuente": "https://commons.wikimedia.org/wiki/File:LP_Classic_Congas_(6322121867).jpg",
-    "archivo": "congastres.png",
+    "archivo": "congastres.webp",
     "enlaceLicencia": "//creativecommons.org/licenses/by/2.0/deed.en"
   },
   "timbales": {
@@ -110,7 +110,7 @@
     "autor": "http://muzyczny.pl",
     "licencia": "CC BY-SA 4.0",
     "fuente": "https://commons.wikimedia.org/wiki/File:Timbalesy_HLTBR-1011_firmy_Hayman.jpg",
-    "archivo": "timbales.png",
+    "archivo": "timbales.webp",
     "enlaceLicencia": "//creativecommons.org/licenses/by-sa/4.0/deed.en"
   },
   "bongo": {
@@ -118,7 +118,7 @@
     "autor": "http://muzyczny.pl",
     "licencia": "CC BY-SA 4.0",
     "fuente": "https://commons.wikimedia.org/wiki/File:Bongos_Meinl_HB100-NT.jpg",
-    "archivo": "bongo.png",
+    "archivo": "bongo.webp",
     "enlaceLicencia": "//creativecommons.org/licenses/by-sa/4.0/deed.en"
   },
   "campana": {
@@ -126,7 +126,7 @@
     "autor": "Michael Malak",
     "licencia": "Public domain",
     "fuente": "https://commons.wikimedia.org/wiki/File:Cowbell-1.jpg",
-    "archivo": "campana.png",
+    "archivo": "campana.webp",
     "enlaceLicencia": "https://creativecommons.org/publicdomain/mark/1.0/"
   },
   "cajaVallenata": {
@@ -134,7 +134,7 @@
     "autor": "Jdvillalobos",
     "licencia": "Public domain",
     "fuente": "https://commons.wikimedia.org/wiki/File:CajaVallenata.jpg",
-    "archivo": "cajavallenata.png",
+    "archivo": "cajavallenata.webp",
     "enlaceLicencia": "https://creativecommons.org/publicdomain/mark/1.0/"
   },
   "acordeon": {
@@ -142,7 +142,7 @@
     "autor": "Otoño Luján",
     "licencia": "Public domain",
     "fuente": "https://commons.wikimedia.org/wiki/File:3row_button_accordion.jpg",
-    "archivo": "acordeon.png",
+    "archivo": "acordeon.webp",
     "enlaceLicencia": "https://creativecommons.org/publicdomain/mark/1.0/"
   },
   "trompeta": {
@@ -150,7 +150,7 @@
     "autor": "Yamaha Corporation",
     "licencia": "CC BY-SA 4.0",
     "fuente": "https://commons.wikimedia.org/wiki/File:Yamaha_Trumpet_YTR-8335LA_crop.jpg",
-    "archivo": "trompeta.png",
+    "archivo": "trompeta.webp",
     "enlaceLicencia": "//creativecommons.org/licenses/by-sa/4.0/deed.en"
   },
   "trombon": {
@@ -158,7 +158,7 @@
     "autor": "Yamaha Corporation",
     "licencia": "CC BY-SA 4.0",
     "fuente": "https://commons.wikimedia.org/wiki/File:Yamaha_Tenor_trombone_YSL-891Z_(re-crop).jpg",
-    "archivo": "trombon.png",
+    "archivo": "trombon.webp",
     "enlaceLicencia": "//creativecommons.org/licenses/by-sa/4.0/deed.en"
   },
   "saxofon": {
@@ -166,7 +166,7 @@
     "autor": "Amati Kraslice",
     "licencia": "CC BY-SA 4.0",
     "fuente": "https://commons.wikimedia.org/wiki/File:4_Saxophone_Amati_white_background.jpg",
-    "archivo": "saxofon.png",
+    "archivo": "saxofon.webp",
     "enlaceLicencia": "//creativecommons.org/licenses/by-sa/4.0/deed.en"
   },
   "monitor": {
@@ -174,7 +174,7 @@
     "autor": "Robert.Harker at English Wikipedia",
     "licencia": "CC BY-SA 2.5",
     "fuente": "https://commons.wikimedia.org/wiki/File:12andbullet.jpg",
-    "archivo": "monitor.png",
+    "archivo": "monitor.webp",
     "enlaceLicencia": "//creativecommons.org/licenses/by-sa/2.5/deed.en"
   },
   "pa": {
@@ -182,7 +182,7 @@
     "autor": "Silly Little Man",
     "licencia": "CC BY-SA 2.0",
     "fuente": "https://commons.wikimedia.org/wiki/File:Dan-Sound_AV-60_PA_speaker_stack_with_built-in_cassette_recorder_(Denmark,_around_1990).jpg",
-    "archivo": "pa.png",
+    "archivo": "pa.webp",
     "enlaceLicencia": "//creativecommons.org/licenses/by-sa/2.0/deed.en"
   },
   "di": {
@@ -190,7 +190,7 @@
     "autor": "Ashley Pomeroy",
     "licencia": "CC BY-SA 3.0",
     "fuente": "https://commons.wikimedia.org/wiki/File:DI_Box_8121.jpg",
-    "archivo": "di.png",
+    "archivo": "di.webp",
     "enlaceLicencia": "//creativecommons.org/licenses/by-sa/3.0/deed.en"
   },
   "caja": {
@@ -198,7 +198,7 @@
     "autor": "VK1LW",
     "licencia": "CC BY-SA 3.0",
     "fuente": "https://commons.wikimedia.org/wiki/File:Audio_multicore_cable_with_XLR_connectors_and_stage_box.JPG",
-    "archivo": "caja.png",
+    "archivo": "caja.webp",
     "enlaceLicencia": "//creativecommons.org/licenses/by-sa/3.0/deed.en"
   },
   "inEar": {
@@ -206,7 +206,7 @@
     "autor": "BDaniel",
     "licencia": "CC BY-SA 4.0",
     "fuente": "https://commons.wikimedia.org/wiki/File:2_In-ear_monitors_(cropped).jpg",
-    "archivo": "inear.png",
+    "archivo": "inear.webp",
     "enlaceLicencia": "//creativecommons.org/licenses/by-sa/4.0/deed.en"
   },
   "energia": {
@@ -214,7 +214,7 @@
     "autor": "SurgeIntern",
     "licencia": "CC BY-SA 4.0",
     "fuente": "https://commons.wikimedia.org/wiki/File:Tricklestar_Plug_Strip.jpg",
-    "archivo": "energia.png",
+    "archivo": "energia.webp",
     "enlaceLicencia": "//creativecommons.org/licenses/by-sa/4.0/deed.en"
   },
   "sub": {
@@ -222,7 +222,7 @@
     "autor": "Christian Herzog",
     "licencia": "CC BY 2.0",
     "fuente": "https://commons.wikimedia.org/wiki/File:Velodyne_subwoofers_at_HighEnd-2009_(3557086404).jpg",
-    "archivo": "sub.png",
+    "archivo": "sub.webp",
     "enlaceLicencia": "//creativecommons.org/licenses/by/2.0/deed.en"
   },
   "led": {
@@ -230,7 +230,7 @@
     "autor": "Crusier",
     "licencia": "CC BY-SA 3.0",
     "fuente": "https://commons.wikimedia.org/wiki/File:LED_screen_Marki.JPG",
-    "archivo": "led.png",
+    "archivo": "led.webp",
     "enlaceLicencia": "//creativecommons.org/licenses/by-sa/3.0/deed.en"
   },
   "truss": {
@@ -238,7 +238,7 @@
     "autor": "Acabashi",
     "licencia": "CC BY-SA 4.0",
     "fuente": "https://commons.wikimedia.org/wiki/File:Aluminium_box_trussing_at_Hatfield_Broad_Oak,_Essex,_England_1.jpg",
-    "archivo": "truss.png",
+    "archivo": "truss.webp",
     "enlaceLicencia": "//creativecommons.org/licenses/by-sa/4.0/deed.en"
   },
   "micInstrumento": {
@@ -246,7 +246,7 @@
     "autor": "Shure_SM57.jpg: *SM57&Beta57.JPG: Iain Fergusson - Iainf 06:20, 24 June 2006 (UTC) derivative work: Binksternet (talk) derivative work: Mattgirling (talk)",
     "licencia": "CC BY 3.0",
     "fuente": "https://commons.wikimedia.org/wiki/File:Shure_SM57.png",
-    "archivo": "micinstrumento.png",
+    "archivo": "micinstrumento.webp",
     "enlaceLicencia": "//creativecommons.org/licenses/by/3.0/deed.en"
   },
   "micJirafaCorta": {
@@ -254,7 +254,7 @@
     "autor": "Bubba73 (Jud McCranie)",
     "licencia": "CC BY-SA 3.0",
     "fuente": "https://commons.wikimedia.org/wiki/File:Shure_desktop_microphone_stand.jpg",
-    "archivo": "micjirafacorta.png",
+    "archivo": "micjirafacorta.webp",
     "enlaceLicencia": "//creativecommons.org/licenses/by-sa/3.0/deed.en"
   },
   "micAereo": {
@@ -262,7 +262,7 @@
     "autor": "Shixart1985",
     "licencia": "CC BY 2.0",
     "fuente": "https://commons.wikimedia.org/wiki/File:Close_up_view_of_a_microphone_set_up_in_a_recording_studio.jpg",
-    "archivo": "micaereo.png",
+    "archivo": "micaereo.webp",
     "enlaceLicencia": "//creativecommons.org/licenses/by/2.0/deed.en"
   },
   "micInalambrico": {
@@ -270,7 +270,7 @@
     "autor": "BCampbell (WMF)",
     "licencia": "CC BY-SA 4.0",
     "fuente": "https://commons.wikimedia.org/wiki/File:ATHandheld.png",
-    "archivo": "micinalambrico.png",
+    "archivo": "micinalambrico.webp",
     "enlaceLicencia": "//creativecommons.org/licenses/by-sa/4.0/deed.en"
   },
   "luz": {
@@ -278,7 +278,7 @@
     "autor": "User:KeepOnTruckin",
     "licencia": "CC BY-SA 3.0",
     "fuente": "https://commons.wikimedia.org/wiki/File:Fresnel2.JPG",
-    "archivo": "luz.png",
+    "archivo": "luz.webp",
     "enlaceLicencia": "//creativecommons.org/licenses/by-sa/3.0/deed.en"
   },
   "parLed": {
@@ -286,7 +286,7 @@
     "autor": "vampshow",
     "licencia": "Public domain",
     "fuente": "https://commons.wikimedia.org/wiki/File:LED_par.JPG",
-    "archivo": "parled.png",
+    "archivo": "parled.webp",
     "enlaceLicencia": "https://creativecommons.org/publicdomain/mark/1.0/"
   },
   "beam": {
@@ -294,7 +294,7 @@
     "autor": "Photo: Andreas Praefcke",
     "licencia": "CC BY 3.0",
     "fuente": "https://commons.wikimedia.org/wiki/File:Ravensburg_Konzerthaus_Scheinwerfer_Moving_head.jpg",
-    "archivo": "beam.png",
+    "archivo": "beam.webp",
     "enlaceLicencia": "//creativecommons.org/licenses/by/3.0/deed.en"
   },
   "wash": {
@@ -302,7 +302,7 @@
     "autor": "Photo: Andreas Praefcke",
     "licencia": "CC BY 3.0",
     "fuente": "https://commons.wikimedia.org/wiki/File:Ravensburg_Konzerthaus_Scheinwerfer_Moving_head.jpg",
-    "archivo": "beam.png",
+    "archivo": "beam.webp",
     "enlaceLicencia": "//creativecommons.org/licenses/by/3.0/deed.en"
   },
   "barraLed": {
@@ -310,7 +310,7 @@
     "autor": "KeepOnTruckin",
     "licencia": "CC BY-SA 3.0",
     "fuente": "https://commons.wikimedia.org/wiki/File:Theater_electric_batten.jpg",
-    "archivo": "barraled.png",
+    "archivo": "barraled.webp",
     "enlaceLicencia": "//creativecommons.org/licenses/by-sa/3.0/deed.en"
   },
   "bombo": {
@@ -318,7 +318,7 @@
     "autor": "Žiga",
     "licencia": "CC0",
     "fuente": "https://commons.wikimedia.org/wiki/File:Gran_cassa.jpg",
-    "archivo": "bombo.png",
+    "archivo": "bombo.webp",
     "enlaceLicencia": "https://creativecommons.org/publicdomain/zero/1.0/"
   },
   "bomboAlto": {
@@ -326,7 +326,7 @@
     "autor": "Yooperz",
     "licencia": "CC BY-SA 4.0",
     "fuente": "https://commons.wikimedia.org/wiki/File:Mounted_concert_bass_drum.jpg",
-    "archivo": "bomboalto.png",
+    "archivo": "bomboalto.webp",
     "enlaceLicencia": "//creativecommons.org/licenses/by-sa/4.0/deed.en"
   },
   "tom": {
@@ -334,7 +334,7 @@
     "autor": "Marco van den Hout",
     "licencia": "CC BY-SA 3.0",
     "fuente": "https://commons.wikimedia.org/wiki/File:Tom-tom_12x8.jpg",
-    "archivo": "tom.png",
+    "archivo": "tom.webp",
     "enlaceLicencia": "//creativecommons.org/licenses/by-sa/3.0/deed.en"
   },
   "tomPiso": {
@@ -342,7 +342,7 @@
     "autor": "Stephan Czuratis (Jazz-face)",
     "licencia": "CC BY-SA 2.5",
     "fuente": "https://commons.wikimedia.org/wiki/File:2006-07-06_tom.jpg",
-    "archivo": "tompiso.png",
+    "archivo": "tompiso.webp",
     "enlaceLicencia": "//creativecommons.org/licenses/by-sa/2.5/deed.en"
   },
   "redoblante": {
@@ -350,7 +350,7 @@
     "autor": "Unnecessary user",
     "licencia": "CC BY-SA 4.0",
     "fuente": "https://commons.wikimedia.org/wiki/File:Curly_maple_snare_drum_with_legacy_%22S%22_style_lugs.jpg",
-    "archivo": "redoblante.png",
+    "archivo": "redoblante.webp",
     "enlaceLicencia": "//creativecommons.org/licenses/by-sa/4.0/deed.en"
   },
   "redoblanteAlto": {
@@ -358,7 +358,7 @@
     "autor": "Unnecessary user",
     "licencia": "CC BY-SA 4.0",
     "fuente": "https://commons.wikimedia.org/wiki/File:Curly_maple_snare_drum_with_legacy_%22S%22_style_lugs.jpg",
-    "archivo": "redoblante.png",
+    "archivo": "redoblante.webp",
     "enlaceLicencia": "//creativecommons.org/licenses/by-sa/4.0/deed.en"
   },
   "timbalSolo": {
@@ -366,7 +366,7 @@
     "autor": "http://muzyczny.pl",
     "licencia": "CC BY-SA 4.0",
     "fuente": "https://commons.wikimedia.org/wiki/File:Timbalesy_HLTBR-1011_firmy_Hayman.jpg",
-    "archivo": "timbales.png",
+    "archivo": "timbales.webp",
     "enlaceLicencia": "//creativecommons.org/licenses/by-sa/4.0/deed.en"
   },
   "platillo": {
@@ -374,7 +374,7 @@
     "autor": "Jdpaschal",
     "licencia": "CC BY-SA 3.0",
     "fuente": "https://commons.wikimedia.org/wiki/File:ZildjianCustomRide.jpg",
-    "archivo": "platillo.png",
+    "archivo": "platillo.webp",
     "enlaceLicencia": "//creativecommons.org/licenses/by-sa/3.0/deed.en"
   },
   "hiHat": {
@@ -382,7 +382,7 @@
     "autor": "Wyglif",
     "licencia": "Public domain",
     "fuente": "https://commons.wikimedia.org/wiki/File:Hi-hat.jpg",
-    "archivo": "hihat.png",
+    "archivo": "hihat.webp",
     "enlaceLicencia": "https://creativecommons.org/publicdomain/mark/1.0/"
   },
   "cajon": {
@@ -390,7 +390,7 @@
     "autor": "Luislema",
     "licencia": "CC BY-SA 4.0",
     "fuente": "https://commons.wikimedia.org/wiki/File:Homemade_caj%C3%B3n.jpg",
-    "archivo": "cajon.png",
+    "archivo": "cajon.webp",
     "enlaceLicencia": "//creativecommons.org/licenses/by-sa/4.0/deed.en"
   },
   "toys": {
@@ -398,7 +398,7 @@
     "autor": "Drumsontheweb at English Wikipedia",
     "licencia": "CC BY-SA 3.0",
     "fuente": "https://commons.wikimedia.org/wiki/File:Rhythm_Tech_tambourine.jpg",
-    "archivo": "toys.png",
+    "archivo": "toys.webp",
     "enlaceLicencia": "//creativecommons.org/licenses/by-sa/3.0/deed.en"
   },
   "cabezoteBajo": {
@@ -406,7 +406,7 @@
     "autor": "Steen Elm",
     "licencia": "CC BY 2.0",
     "fuente": "https://commons.wikimedia.org/wiki/File:Ampeg_SVT_Classic.jpg",
-    "archivo": "cabezotebajo.png",
+    "archivo": "cabezotebajo.webp",
     "enlaceLicencia": "//creativecommons.org/licenses/by/2.0/deed.en"
   },
   "gabineteBajo": {
@@ -414,7 +414,7 @@
     "autor": "Steen Elm",
     "licencia": "CC BY 2.0",
     "fuente": "https://commons.wikimedia.org/wiki/File:Ampeg_SVT_Classic.jpg",
-    "archivo": "cabezotebajo.png",
+    "archivo": "cabezotebajo.webp",
     "enlaceLicencia": "//creativecommons.org/licenses/by/2.0/deed.en"
   },
   "ampliGuitarra": {
@@ -422,7 +422,7 @@
     "autor": "Nick carson at English Wikipedia",
     "licencia": "Public domain",
     "fuente": "https://commons.wikimedia.org/wiki/File:Fender_Hot_Rod_Deville_410_Speakercab.JPG",
-    "archivo": "ampliguitarra.png",
+    "archivo": "ampliguitarra.webp",
     "enlaceLicencia": "https://creativecommons.org/publicdomain/mark/1.0/"
   },
   "basePlatillo": {
@@ -430,7 +430,7 @@
     "autor": "Andrewa",
     "licencia": "CC BY-SA 3.0",
     "fuente": "https://commons.wikimedia.org/wiki/File:Cymbal_stands_straight.JPG",
-    "archivo": "baseplatillo.png",
+    "archivo": "baseplatillo.webp",
     "enlaceLicencia": "//creativecommons.org/licenses/by-sa/3.0/deed.en"
   },
   "baseRedoblante": {
@@ -438,7 +438,7 @@
     "autor": "Andrewa",
     "licencia": "CC BY-SA 3.0",
     "fuente": "https://commons.wikimedia.org/wiki/File:Snare_drum_stand_traditional.JPG",
-    "archivo": "baseredoblante.png",
+    "archivo": "baseredoblante.webp",
     "enlaceLicencia": "//creativecommons.org/licenses/by-sa/3.0/deed.en"
   },
   "pataTom": {
@@ -446,7 +446,7 @@
     "autor": "Stephan Czuratis (Jazz-face)",
     "licencia": "CC BY-SA 2.5",
     "fuente": "https://commons.wikimedia.org/wiki/File:2006-07-06_tom.jpg",
-    "archivo": "tompiso.png",
+    "archivo": "tompiso.webp",
     "enlaceLicencia": "//creativecommons.org/licenses/by-sa/2.5/deed.en"
   },
   "baseHiHat": {
@@ -454,7 +454,7 @@
     "autor": "Wyglif",
     "licencia": "Public domain",
     "fuente": "https://commons.wikimedia.org/wiki/File:Hi-hat.jpg",
-    "archivo": "hihat.png",
+    "archivo": "hihat.webp",
     "enlaceLicencia": "https://creativecommons.org/publicdomain/mark/1.0/"
   },
   "soporteTom": {
@@ -462,7 +462,7 @@
     "autor": "Marco van den Hout",
     "licencia": "CC BY-SA 3.0",
     "fuente": "https://commons.wikimedia.org/wiki/File:Tom-tom_12x8.jpg",
-    "archivo": "tom.png",
+    "archivo": "tom.webp",
     "enlaceLicencia": "//creativecommons.org/licenses/by-sa/3.0/deed.en"
   },
   "tamborAlegre": {
@@ -470,7 +470,7 @@
     "autor": "Deww4",
     "licencia": "CC BY-SA 3.0",
     "fuente": "https://commons.wikimedia.org/wiki/File:Tamboracumbia.JPG",
-    "archivo": "tamboralegre.png",
+    "archivo": "tamboralegre.webp",
     "enlaceLicencia": "//creativecommons.org/licenses/by-sa/3.0/deed.en"
   },
   "pedalSustain": {
@@ -478,7 +478,7 @@
     "autor": "ligia diniz",
     "licencia": "CC BY 2.0",
     "fuente": "https://commons.wikimedia.org/wiki/File:Yamaha_FC4_Piano-Style_Sustain_Pedal.jpg",
-    "archivo": "pedalsustain.png",
+    "archivo": "pedalsustain.webp",
     "enlaceLicencia": "//creativecommons.org/licenses/by/2.0/deed.en"
   },
   "mesaPercusion": {
@@ -486,7 +486,7 @@
     "autor": "sheila miguez from Chicago, IL",
     "licencia": "CC BY-SA 2.0",
     "fuente": "https://commons.wikimedia.org/wiki/File:Percussion_table_P5210012_(510027062).jpg",
-    "archivo": "mesapercusion.png",
+    "archivo": "mesapercusion.webp",
     "enlaceLicencia": "//creativecommons.org/licenses/by-sa/2.0/deed.en"
   },
   "sillaBateria": {
@@ -494,7 +494,7 @@
     "autor": "Stephan Czuratis (Jazz-face)",
     "licencia": "CC BY-SA 2.5",
     "fuente": "https://commons.wikimedia.org/wiki/File:2006-07-06_drum-seat.jpg",
-    "archivo": "sillabateria.png",
+    "archivo": "sillabateria.webp",
     "enlaceLicencia": "//creativecommons.org/licenses/by-sa/2.5/deed.en"
   },
   "pedalBombo": {
@@ -502,7 +502,7 @@
     "autor": "Drums600",
     "licencia": "CC BY-SA 4.0",
     "fuente": "https://commons.wikimedia.org/wiki/File:A_set_of_DW_pedals.JPG",
-    "archivo": "pedalbombo.png",
+    "archivo": "pedalbombo.webp",
     "enlaceLicencia": "//creativecommons.org/licenses/by-sa/4.0/deed.en"
   },
   "alfombra": {
@@ -510,7 +510,7 @@
     "autor": "Ryj",
     "licencia": "Public domain",
     "fuente": "https://commons.wikimedia.org/wiki/File:Wollteppich_1.jpg",
-    "archivo": "alfombra.png",
+    "archivo": "alfombra.webp",
     "enlaceLicencia": "https://creativecommons.org/publicdomain/mark/1.0/"
   },
   "baseTeclado": {
@@ -518,7 +518,7 @@
     "autor": "Ozone Ferd",
     "licencia": "CC BY 2.0",
     "fuente": "https://commons.wikimedia.org/wiki/File:Korg_Triton_Le_on_stand.jpg",
-    "archivo": "baseteclado.png",
+    "archivo": "baseteclado.webp",
     "enlaceLicencia": "//creativecommons.org/licenses/by/2.0/deed.en"
   },
   "baseGuitarra": {
@@ -526,7 +526,7 @@
     "autor": "sbaimo from United States",
     "licencia": "CC BY 2.0",
     "fuente": "https://commons.wikimedia.org/wiki/File:Guitar_stands_(2015-02-14_00.20.10_by_sbaimo).jpg",
-    "archivo": "baseguitarra.png",
+    "archivo": "baseguitarra.webp",
     "enlaceLicencia": "//creativecommons.org/licenses/by/2.0/deed.en"
   },
   "atril": {
@@ -534,7 +534,7 @@
     "autor": "juantiagues",
     "licencia": "CC BY-SA 2.0",
     "fuente": "https://commons.wikimedia.org/wiki/File:Atril_solitario_(5285154552).jpg",
-    "archivo": "atril.png",
+    "archivo": "atril.webp",
     "enlaceLicencia": "//creativecommons.org/licenses/by-sa/2.0/deed.en"
   },
   "baseCongas": {
@@ -542,7 +542,7 @@
     "autor": "Edwin1971 at Dutch Wikipedia",
     "licencia": "CC BY-SA 3.0",
     "fuente": "https://commons.wikimedia.org/wiki/File:Conga%27s_01.jpg",
-    "archivo": "percusion.png",
+    "archivo": "percusion.webp",
     "enlaceLicencia": "//creativecommons.org/licenses/by-sa/3.0/deed.en"
   }
 }

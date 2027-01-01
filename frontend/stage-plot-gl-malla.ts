@@ -405,7 +405,8 @@ export function construirMalla(todas: Pieza[], detalle = 90): Malla {
   if (figura && armada) {
     todas = todas.filter(p => !p.figura);
     // La correa se tiende otra vez sobre la ropa nueva.
-    if (figura.correas) todas = [...todas.filter(p => !p.correaMusico), ...figura.correas(armada.busto)];
+    if (armada.completa) todas = armada.completa === "guitarra" ? [] : todas.filter(p => !p.correaMusico);
+    else if (figura.correas) todas = [...todas.filter(p => !p.correaMusico), ...figura.correas(armada.busto)];
   }
   const conCabeza = todas.find(p => p.cabeza);
   const ropa = vestirMusico(todas, detalle);

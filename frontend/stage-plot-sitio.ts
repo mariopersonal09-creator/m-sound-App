@@ -3,7 +3,7 @@
 
 import { uuid } from "./huella.ts";
 import { analizarPlano } from "./banco3d-analisis.ts";
-import { altoColgado, colgadosDe, colgar, enEjesDe, medioAncho, medioTramo } from "./stage-plot-colgado.ts";
+import { altoColgado, colgadosDe, colgar, esSoporte, enEjesDe, medioAncho, medioTramo } from "./stage-plot-colgado.ts";
 import { aplicarPantalla, errorDePantalla, medidasPantalla, type PantallaLed } from "./stage-plot-modulos.ts";
 import { puntoGirado } from "./stage-plot-portico.ts";
 import { sePisa, etiquetaElemento, limitesPlano, MAX_ELEMENTOS, tieneZonas, tipos, type Elemento, type Plano } from "./stage-plot-modelo.ts";
@@ -64,7 +64,7 @@ export function cambiarPantalla(plano: Plano, e: Elemento, pantalla: PantallaLed
   if (error) throw new Error(error);
   const nueva: Elemento = { ...e, pantalla };
   aplicarPantalla(nueva);
-  const soporte = plano.elementos.find(o => o.id === e.colgadoDe && o.tipo === "truss");
+  const soporte = plano.elementos.find(o => o.id === e.colgadoDe && esSoporte(o));
   if (soporte) {
     const sobra = 2 * (medioAncho(soporte, nueva) - medioTramo(plano, soporte));
     if (sobra > 1e-6) throw new Error(`Faltan ${falta(sobra)} de ancho ${deTramo(plano, soporte)}: hay ${enMetros(2 * medioTramo(plano, soporte))} y la pantalla mediría ${enMetros(nueva.ancho)}.`);

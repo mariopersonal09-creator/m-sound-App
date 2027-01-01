@@ -6,9 +6,11 @@ import { cajaDeElementos } from "./stage-plot-camaras.ts";
 import type { Caja3d, ModoCamara } from "./stage-plot-espacio.ts";
 import { doc, idiomaActual, traducirNombre } from "./stage-plot-idioma.ts";
 import { conNumerosDelDocumento, conUnidad, rotuloFrente } from "./stage-plot-lienzo.ts";
-import { alturaMontada, enEscenario, esPrincipal, musicoVisible, planoVisible, sePisa, tieneMusico, tipos, type Elemento, type Plano } from "./stage-plot-modelo.ts";
+import { sinLoQueTapaDeFrente, alturaMontada, enEscenario, esPrincipal, musicoVisible, planoVisible, sePisa, tieneMusico, tipos, type Elemento, type Plano } from "./stage-plot-modelo.ts";
 import { dibujarSimbolo, esEstructura, tamanoDeSimbolo } from "./stage-plot-planta.ts";
 import { colorDePlano } from "./stage-plot-simbolos.ts";
+import { canalesDeHoja } from "./stage-plot-hoja.ts";
+import { dibujarLogo, dibujarRecinto, imagenLista } from "./stage-plot-imagenes.ts";
 
 const t = (es: string, en: string) => idiomaActual() === "en" ? en : es;
 
@@ -111,7 +113,8 @@ function escena(plano: Plano, equipos: Elemento[] | undefined, enfoque: Caja3d |
   const [lienzo, ctx] = lienzoDe(ancho, alto);
   lienzo.className = "escena-cerca";
   const { cableado: _cableado, retardos: _retardos, publico: _publico, ...resto } = plano;
-  const visible: Plano = { ...resto, elementos: equipos ? soloLaZona(plano, equipos) : plano.elementos };
+  const completo: Plano = { ...resto, elementos: equipos ? soloLaZona(plano, equipos) : plano.elementos };
+  const visible = modo === "frente" ? sinLoQueTapaDeFrente(completo) : completo;
   const { camara } = dibujar3d(ctx, visible, { modo, azimut, elevacion, zoom: modo === "frente" ? 1 : 1.15, ...(enfoque ? { enfoque } : {}) },
     { ancho, alto, etiquetas: false, guias: false, haces: false, fotos: false, documento: true, limpia: true });
   const ocupadas: CajaRotulo[] = [];
@@ -165,6 +168,7 @@ function plantaConNombres(plano: Plano, ancho: number, alto: number) {
   const px = (x: number) => izq + w / 2 + (x - (min[0] + max[0]) / 2) * escala, py = (y: number) => 26 + h / 2 - (y - (min[1] + max[1]) / 2) * escala;
   ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, ancho, alto);
   ctx.fillStyle = "#f1f5f9"; ctx.fillRect(px(0), py(plano.fondo), plano.ancho * escala, plano.fondo * escala);
+  dibujarRecinto(ctx, plano, px, py, escala);
   ctx.strokeStyle = "#d5dee7"; ctx.lineWidth = 1;
   const linea = (x0: number, y0: number, x1: number, y1: number) => { ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke(); };
   for (let n = 1; n < plano.fondo; n++) linea(px(0), py(n), px(plano.ancho), py(n));
@@ -189,13 +193,32 @@ function plantaConNombres(plano: Plano, ancho: number, alto: number) {
 
   // Las piezas agrupadas (torres, subgraves) llevan un solo rótulo con el nombre del grupo.
   const rotulos: { nombre: string; x: number; y: number }[] = [], grupos = new Set<string>();
+  const lista = puestos(plano), dePuesto = new Set(lista.flatMap(p => p.piezas));
+  for (const p of lista) if (Number.isFinite(p.x)) rotulos.push({ nombre: `${p.numero}  ${traducirNombre(p.nombre)}`, x: p.x, y: p.y });
+  const conCanales = (nombre: string, equipos: Elemento[]) => [nombre, canalesDeHoja(equipos.flatMap(e => e.entradas))].filter(Boolean).join(" · ");
+  // Las mezclas y la corriente van primero: si falta sitio, son lo último que se puede perder.
   for (const e of dibujados) {
+    if (e.tipo === "monitor") {
+      const mezclas = (plano.salidas ?? []).flatMap((s, i) => s.elementoId === e.id ? [`M${i + 1}`] : []);
+      rotulos.push({ nombre: mezclas.join(" · ") || nombreCorto(e), x: e.x, y: e.y });
+    } else if (e.tipo === "energia") rotulos.push({ nombre: t("Corriente", "Power") + (e.circuito ? ` ${e.circuito}` : ""), x: e.x, y: e.y });
+  }
+  // El PA se rotula en cada torre: un solo nombre para el par quedaría en medio de la tarima. De arriba abajo, una vez por sitio.
+  const torres = new Set<string>(), esPA = (e: Elemento) => e.tipo === "pa" || e.tipo === "sub" || e.tipo === "lineArray";
+  for (const e of [...dibujados].reverse()) {
+    const sitio = `${Math.round(e.x * 2)}:${Math.round(e.y * 2)}`;
+    if (!esPA(e) || torres.has(sitio)) continue;
+    torres.add(sitio);
+    rotulos.push({ nombre: e.tipo === "sub" ? "Sub" : "PA", x: e.x, y: e.y });
+  }
+  for (const e of dibujados) {
+    if (e.tipo === "monitor" || e.tipo === "energia" || esPA(e) || dePuesto.has(e.id)) continue;
     if (e.grupo) {
       if (grupos.has(e.grupo)) continue;
       grupos.add(e.grupo);
-      const suyos = dibujados.filter(o => o.grupo === e.grupo);
-      rotulos.push({ nombre: traducirNombre(e.grupo), x: suyos.reduce((s, o) => s + o.x, 0) / suyos.length, y: suyos.reduce((s, o) => s + o.y, 0) / suyos.length });
-    } else if (conNombre(e)) rotulos.push({ nombre: nombreCorto(e), x: e.x, y: e.y });
+      const suyos = dibujados.filter(o => o.grupo === e.grupo && o.tipo !== "monitor" && o.tipo !== "energia");
+      rotulos.push({ nombre: conCanales(traducirNombre(e.grupo), suyos), x: suyos.reduce((s, o) => s + o.x, 0) / suyos.length, y: suyos.reduce((s, o) => s + o.y, 0) / suyos.length });
+    } else if (conNombre(e)) rotulos.push({ nombre: conCanales(nombreCorto(e), [e]), x: e.x, y: e.y });
   }
   ctx.font = `700 13px ${LETRA}`;
   const placas: (() => void)[] = [];
@@ -243,7 +266,69 @@ function figura(lienzo: HTMLCanvasElement, pie: string) {
   return f;
 }
 /** Páginas del documento: el escenario completo y una por zona. La tabla con todas las medidas está en la guía técnica. */
-/** Vista general, vista de frente, planta con nombres y la banda desde cuatro lados. Con `deCerca` se suma una página por grupo de músicos. */
+/** Un renglón del documento: un músico (o lo que quedó sin músico) con sus canales y sus mezclas. */
+export interface Puesto { numero: number; nombre: string; x: number; y: number; canales: number[]; mezclas: string[]; piezas: string[] }
+/** El mismo número identifica al músico en la planta y en la tabla. Se numera por el primer canal. */
+export function puestos(plano: Plano): Puesto[] {
+  const porClave = new Map<string, Omit<Puesto, "numero">>();
+  const claveDe = (e: Elemento) => e.grupo ?? e.id;
+  const puesto = (e: Elemento) => {
+    const titulares = plano.elementos.filter(o => claveDe(o) === claveDe(e) && tieneMusico(o));
+    const titular = titulares.sort((a, b) => Math.hypot(a.x - e.x, a.y - e.y) - Math.hypot(b.x - e.x, b.y - e.y))[0];
+    const clave = titular?.id ?? claveDe(e);
+    let p = porClave.get(clave);
+    if (!p) {
+      const base = titular ?? e;
+      const nombre = titular ? nombreCorto(titular) : e.entradas[0]?.senal || nombreCorto(e);
+      porClave.set(clave, p = { nombre, x: base.x, y: base.y, canales: [], mezclas: [], piezas: [] });
+    }
+    return p;
+  };
+  for (const e of plano.elementos) if (tieneMusico(e)) puesto(e);
+  for (const e of plano.elementos) if (e.entradas.length) puesto(e).canales.push(...e.entradas.map(c => c.canal));
+  (plano.salidas ?? []).forEach((salida, i) => {
+    const e = plano.elementos.find(o => o.id === salida.elementoId);
+    if (e) puesto(e).mezclas.push(`M${i + 1}`);
+    else porClave.set(`mezcla-${i}`, { nombre: salida.nombre || `M${i + 1}`, x: NaN, y: NaN, canales: [], mezclas: [`M${i + 1}`], piezas: [] });
+  });
+  for (const e of plano.elementos) {
+    // Amplificadores, cajas directas y soportes del grupo no llevan rótulo aparte.
+    if (e.tipo === "monitor" || e.tipo === "energia") continue;
+    for (const [clave, p] of porClave) {
+      const titular = plano.elementos.find(o => o.id === clave);
+      if (clave === claveDe(e) || (titular && claveDe(titular) === claveDe(e))) { p.piezas.push(e.id); break; }
+    }
+  }
+  const lista = [...porClave.values()].sort((a, b) => Math.min(...a.canales, 999) - Math.min(...b.canales, 999) || b.y - a.y || a.x - b.x);
+  const veces = new Map<string, number>(), puestas = new Map<string, number>();
+  for (const p of lista) veces.set(p.nombre, (veces.get(p.nombre) ?? 0) + 1);
+  return lista.map((p, i) => {
+    if (veces.get(p.nombre)! < 2) return { ...p, numero: i + 1 };
+    const n = (puestas.get(p.nombre) ?? 0) + 1;
+    puestas.set(p.nombre, n);
+    return { ...p, numero: i + 1, nombre: `${p.nombre} ${n}` };
+  });
+}
+
+/** La hoja que se entrega: datos del evento y la planta desde arriba, legible en blanco y negro. */
+function paginaDePlano(plano: Plano): HTMLElement {
+  const p = nodo("section", "", "pagina-cerca pagina-plano"), { fecha, contacto, revision } = plano.hoja ?? {};
+  p.append(nodo("h2", `${plano.nombre.trim() || doc("montaje")} · ${t("Plano de escenario", "Stage plot")}`));
+  // Sin dato queda la raya, para llenarla a mano.
+  const datos = [`${doc("fecha")}: ${fecha || "__________"}`, `${doc("contacto")}: ${contacto || "______________________"}`,
+    `${t("Tarima", "Stage")}: ${conUnidad(plano.ancho)} × ${conUnidad(plano.fondo)} × ${conUnidad(plano.alturaEscenario)} ${t("de alto", "high")}`];
+  if (revision) datos.push(`${doc("revision")}: ${revision}`);
+  if (imagenLista(plano.logo)) {
+    const [logo, ctx] = lienzoDe(360, 120);
+    logo.className = "logo-documento";
+    logo.setAttribute("aria-label", "Logo");
+    dibujarLogo(ctx, plano, 360, 0, 360, 120);
+    p.append(logo);
+  }
+  p.append(nodo("p", datos.join("   ·   ")), figura(plantaConNombres(plano, 1385, 860), ""));
+  return p;
+}
+/** El PDF corto es solo la hoja del plano. Con `deCerca` se suman las vistas 3D y una página por grupo de músicos. */
 export function paginasDeCerca(completo: Plano, deCerca: boolean): HTMLElement[] {
   return conNumerosDelDocumento(() => paginasDeCercaSinFormato(completo, deCerca));
 }
@@ -257,18 +342,18 @@ function paginasDeCercaSinFormato(completo: Plano, deCerca: boolean): HTMLElemen
     paginas.push(p);
     return p;
   };
+  paginas.push(paginaDePlano(plano));
+  if (!deCerca) return paginas;
   const todos = plano.elementos.filter(e => vaDeCerca(plano, e)), caja = cajaDeElementos(todos, conMusicos)!;
   const montaje = plano.nombre.trim() || doc("montaje"), general = pagina(`${montaje} · ${t("Vista general", "General view")}`);
   general.append(nodo("p", `${t("Tarima", "Stage")}: ${conUnidad(plano.ancho)} ${t("de ancho", "wide")} × ${conUnidad(plano.fondo)} ${t("de fondo", "deep")} × ${conUnidad(plano.alturaEscenario)} ${t("de alto", "high")}`), figura(escena(plano, undefined, cajaDelMontaje(plano), .16, .34, plano.elementos.filter(tieneMusico), 1385, 810), ""));
   pagina(`${montaje} · ${t("Vista de frente", "Front view")}`).append(figura(escena(plano, undefined, cajaDelMontaje(plano), 0, 0, plano.elementos.filter(tieneMusico), 1385, 830, "frente"), ""));
-  pagina(`${montaje} · ${t("Planta 2D", "Plan view")}`).append(figura(plantaConNombres(plano, 1385, 860), ""));
   const generales = pagina(t("La banda desde cuatro lados", "The band from four sides")), rejilla = nodo("div", "", "cerca-vistas");
   for (const [azimut, elevacion, pie] of [
     [0, .42, t("Desde el público", "From the audience")], [Math.PI, .5, t("Desde atrás", "From behind")],
     [-.85, .42, t("Desde la izquierda del público", "From audience left")], [.85, .42, t("Desde la derecha del público", "From audience right")],
   ] as const) rejilla.append(figura(escena(plano, todos, caja, azimut, elevacion, [], 690, 400), pie));
   generales.append(rejilla);
-  if (!deCerca) return paginas;
 
   for (const zona of zonas) {
     const p = pagina(tituloDeZona(zona)), propia = cajaDeElementos(zona.equipos, conMusicos)!;

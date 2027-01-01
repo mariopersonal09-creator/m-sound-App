@@ -2,6 +2,8 @@
 
 Consulta la [guía de integración y pruebas](integracion.md) para comparar los dos modos de servidor, el [motor acústico en Python](motor_acustico.md) y el [contraste con la arquitectura propuesta](contraste_arquitectura.md).
 
+**Plan de evolución del 29 de diciembre de 2026** · [Flujo actual](interno/levantamiento-stage-plot.md) · [Arquitectura objetivo, pruebas y tareas](interno/plan-msound.md) · [Diagramas en PDF](interno/MSound-secuencias.pdf)
+
 ## Abrir en campo
 
 - **Portátil.** Extrae el ZIP completo y abre `portatil/index.html`. Conserva juntos los archivos. Puedes copiar la carpeta a una memoria USB. Los ejemplos están incluidos y la captura depende de los permisos y capacidades del navegador.

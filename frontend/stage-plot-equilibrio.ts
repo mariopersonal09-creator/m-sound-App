@@ -25,7 +25,7 @@ export function cargaInstrumento(tipo:string,piezas:Pieza[],paso?:Carga["paso"])
     : [centroide(caja.vertices),centroide(medio.vertices.slice(0,8)),centroide(extremo.vertices.slice(0,8))];
   const centro=centros.map((v,i)=>escalar(v,pesos[i])).reduce(sumar);
   let par=0;
-  const puente=paso?.giro && piezas.find(p=>p.herraje==="puente" || p.herraje==="puenteBajo");
+  const puente=paso?.giro && piezas.find(p=>p.herraje?.startsWith("puente"));
   if(puente && paso?.giro){
     const {a,v}=paso.giro;
     const [x,,z]=restar(centro,centroide(puente.vertices));

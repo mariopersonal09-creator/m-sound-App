@@ -15,6 +15,11 @@
       <h1>Stage Plot Designer</h1>
     </div>
     <div class="plot-acciones">
+      <div class="plot-modo" role="group" aria-label="Modo de trabajo">
+        <button id="modo-simple" type="button" aria-pressed="false">Simple</button>
+        <button id="modo-avanzado" type="button" aria-pressed="true">Avanzado</button>
+      </div>
+      <button id="simple-pdf" class="plot-primario solo-simple" type="button">PDF para imprimir</button>
       <button id="ir-entrega" class="plot-primario" type="button">Guardar e imprimir</button>
       <button id="abrir-atajos" type="button" aria-haspopup="dialog">Atajos</button>
       <button id="abrir-plano" type="button">Abrir plano</button>
@@ -27,8 +32,8 @@
     <div id="ajustes-plano" class="plot-ajustes tarjeta">
       <label class="plot-nombre">Nombre del montaje<input id="nombre-plano" maxlength="120" placeholder="Artista o evento"></label>
       <button id="ver-ajustes" class="plot-solo-celular" type="button" aria-expanded="false" aria-controls="ajustes-plano">Ajustes</button>
-      <label>Ancho (m)<input id="ancho-plano" type="number" min="1" max="100" step="0.01" required></label>
-      <label>Fondo (m)<input id="fondo-plano" type="number" min="1" max="100" step="0.01" required></label>
+      <label class="en-simple">Ancho (m)<input id="ancho-plano" type="number" min="1" max="100" step="0.01" required></label>
+      <label class="en-simple">Fondo (m)<input id="fondo-plano" type="number" min="1" max="100" step="0.01" required></label>
       <label>Altura tarima (m)<input id="altura-plano" type="number" min="0" max="3" step="0.01" required></label>
       <label class="casilla plot-interruptor" title="Espacio delante de la tarima para refuerzos y punto de escucha. Ahí Y es negativa."><input id="publico-activo" type="checkbox" role="switch" aria-checked="false"> Público</label>
       <details id="medidas-publico" class="campo-publico plot-medidas-zona" hidden>
@@ -55,8 +60,10 @@
           <label class="campo-alrededor" hidden>Espacio adelante (m)<input id="adelante-plano" type="number" min="0" max="50" step="0.01" value="3" required></label>
         </div>
       </details>
+      <label class="solo-simple en-simple">Fecha<input id="simple-fecha" type="date" max="9999-12-31"></label>
+      <label class="solo-simple en-simple">Contacto<input id="simple-contacto" maxlength="120" placeholder="Nombre y teléfono"></label>
       <label class="casilla"><input id="ajustar-rejilla" type="checkbox"> Ajustar a 0,25 m</label>
-      <div class="plot-acciones plot-reemplazar">
+      <div class="plot-acciones plot-reemplazar en-simple">
         <button id="nuevo-plano" type="button">Nuevo plano</button>
         <button id="ejemplo-plano" type="button">Cargar ejemplo</button>
       </div>
@@ -64,7 +71,9 @@
 
     <p id="estado-plano" class="plot-estado sub" role="status" aria-live="polite"></p>
 
+
     <div class="plot-editor">
+      <div id="simple-equipos" class="tarjeta solo-simple" role="group" aria-label="Agregar al escenario"></div>
       <div class="plot-escena-columna">
         <section class="tarjeta plot-lienzo" aria-labelledby="titulo-escenario">
           <div class="plot-encabezado-panel">
@@ -138,7 +147,7 @@
             </div>
           </details>
           <div class="plot-superficie">
-            <p id="pista-vacia" class="plot-pista" hidden><span>El escenario está vacío. Elige un equipo en «Agregar equipos» o abre «Escribir un pedido» y anota lo que necesitas.</span></p>
+            <p id="pista-vacia" class="plot-pista" hidden><span class="pista-avanzada">El escenario está vacío. Elige un equipo en «Agregar equipos» o abre «Escribir un pedido» y anota lo que necesitas.</span><span class="pista-simple">El escenario está vacío. Abra «Instrumentos» y toque uno.</span></p>
             <p id="aviso-respaldo" class="plot-respaldo" role="status" hidden><span id="texto-respaldo"></span> <button id="activar-realista" type="button">Activar dibujo realista</button></p>
             <canvas id="lienzo-3d" class="plot-canvas" tabindex="0" aria-label="Vista 3D del escenario. Las flechas mueven el equipo elegido; sin equipo elegido, giran la cámara." aria-describedby="ayuda-3d ayuda-teclado"></canvas>
             <canvas id="lienzo-plano" class="plot-canvas" tabindex="0" aria-label="Plano del escenario. Usa las flechas para mover la selección." aria-describedby="ayuda-plano ayuda-teclado" hidden></canvas>
@@ -235,6 +244,18 @@
           <p class="sub plot-ayuda-tarjetas">Reemplaza el plano por un montaje listo para ajustar. Guarda antes tu plano si lo quieres conservar.</p>
           <div id="lista-escenarios" class="plot-tarjetas"></div>
         </div>
+        <details class="plot-agregar" id="biblioteca-musicos">
+          <summary>Biblioteca de músicos</summary>
+          <button type="button" id="abrir-referencias">Estudio 3D · 5 intérpretes</button>
+          <div class="ms-perfiles">
+            <label>Perfil<select id="perfil-musico"></select></label>
+            <label>Instrumento o voz<select id="instrumento-perfil"></select></label>
+            <small class="sub" id="ayuda-perfil"></small>
+            <button type="button" class="plot-primario" id="agregar-perfil">Agregar músico a la tarima</button>
+            <button type="button" id="borrar-perfil" hidden>Eliminar perfil guardado</button>
+            <small class="sub">Selecciona al músico en la tarima para editarlo y guardar su perfil en este navegador.</small>
+          </div>
+        </details>
         <details class="plot-agregar plot-asistente">
           <summary>Escribir un pedido</summary>
           <form id="asistente-plano">
@@ -257,7 +278,7 @@
         <details class="plot-agregar" id="panel-portico">
           <summary>Estructura por medidas</summary>
           <form id="formulario-portico" novalidate>
-            <label>Tipo<select id="forma-portico"><option value="portico">De frente (2 torres)</option><option value="cubo">Con techo (4 torres)</option></select></label>
+            <label>Tipo<select id="forma-portico"><option value="portico">De frente (2 torres)</option><option value="porticoRefuerzo">De frente (3 torres)</option><option value="cubo">Con techo (4 torres)</option><option value="cuboRefuerzo">Con techo y viga central</option></select></label>
             <div id="campos-portico" class="plot-coordenadas"></div>
             <p id="aviso-portico" class="sub plot-aviso-portico" role="status"></p>
             <button id="ver-portico" class="plot-anadir" type="button">Ver vista previa</button>
@@ -302,8 +323,8 @@
         <p id="elemento-vacio" class="sub">Selecciona un elemento para editarlo.</p>
         <div id="propiedades-elemento" hidden>
           <label>Etiqueta<input id="etiqueta-elemento" maxlength="70"></label>
-          <label>Grupo <small class="sub">(se mueven juntos)</small><select id="grupo-elemento"></select></label>
-          <div>
+          <label class="no-simple">Grupo <small class="sub">(se mueven juntos)</small><select id="grupo-elemento"></select></label>
+          <div class="no-simple">
           <figure id="vista-foto-elemento" class="plot-foto-elemento" hidden>
             <img id="foto-elemento" alt="">
             <figcaption id="tipo-foto-elemento">Foto de referencia</figcaption>
@@ -344,6 +365,42 @@
             </div>
             <button id="apariencia-a-todos" type="button">Aplicar a todos los músicos</button>
             <p class="sub">Pulsa <strong>U</strong> para recorrer los diseños listos.</p>
+          </details>
+          <details class="plot-dimensiones" id="panel-interpretacion" hidden>
+            <summary>Interpretación y espacio</summary>
+            <div class="ms-perfiles">
+              <button type="button" id="editar-gesto" hidden>Ensayar gesto en 3D</button>
+              <div id="controles-torso"></div>
+              <div class="ms-medidas">
+                <strong id="area-puesto"></strong>
+                <small id="orientacion-puesto"></small>
+                <small id="altura-capsula"></small>
+              </div>
+              <details>
+                <summary>Manos y dedos</summary>
+                <label>Mano del músico<select id="lado-mano"><option value="izquierda">Izquierda</option><option value="derecha">Derecha</option></select></label>
+                <small class="sub">Desplazamiento desde el agarre original. El signo positivo mueve a la derecha del público, hacia el fondo o hacia arriba, con giro de 0°.</small>
+                <div id="controles-manos"></div>
+                <small class="sub">Altura de cada yema. Revisa el contacto en 3D.</small>
+                <div id="controles-dedos"></div>
+                <button type="button" id="restaurar-mano">Restaurar esta mano</button>
+              </details>
+              <details>
+                <summary>Micrófono del puesto</summary>
+                <label>Referencia<select id="ancla-micro"></select></label>
+                <div id="controles-micro"></div>
+                <small class="sub">La guía sigue al músico y ocupa espacio. No añade canales ni modifica el cálculo acústico.</small>
+              </details>
+              <button type="button" id="restaurar-pose">Restaurar interpretación</button>
+            </div>
+          </details>
+          <details class="plot-dimensiones" id="panel-guardar-perfil" hidden>
+            <summary>Guardar perfil de músico</summary>
+            <div class="ms-perfiles">
+              <label>Nombre del perfil<input type="text" maxlength="50" id="nombre-perfil" placeholder="Ej. Mario · Guitarra clásica"></label>
+              <button type="button" id="guardar-perfil">Guardar en mi biblioteca</button>
+              <small class="sub">Incluye aspecto, estatura, instrumento, postura, giro y ajustes del puesto. Los canales se quedan en el plano.</small>
+            </div>
           </details>
           <p id="detalle-modelo-comercial" class="sub plot-origen" hidden></p>
           <div id="campo-sistema-pa" class="plot-sistema-pa" hidden>
@@ -405,7 +462,7 @@
             <label>Giro (°)<input id="giro-elemento" type="number" min="-360" max="360" step="1" required></label>
           </div>
           <fieldset id="rotacion-objeto" class="plot-rotacion" disabled>
-            <legend>Giro del objeto</legend>
+            <legend>Giro del objeto · 0° hacia el público</legend>
             <button type="button" id="giro-menos" title="Restar 15° (Mayús + R en el escenario)" aria-label="Restar 15 grados">−15°</button>
             <input type="range" id="giro-deslizador" min="0" max="360" step="1" value="0" aria-label="Giro del objeto en grados">
             <output id="giro-lectura" for="giro-deslizador"></output>
@@ -434,12 +491,13 @@
           </div>
           </details>
           </div>
-          <label>Notas del elemento<textarea id="notas-elemento" rows="2" maxlength="240"></textarea></label>
-          <div class="plot-coordenadas">
+          <label class="no-simple">Notas del elemento<textarea id="notas-elemento" rows="2" maxlength="240"></textarea></label>
+          <div class="plot-coordenadas no-simple">
             <label>Consumo (W)<input id="vatios-elemento" type="number" min="0" max="20000" step="1" placeholder="Sin dato"></label>
             <label>Circuito<input id="circuito-elemento" maxlength="20" placeholder="C1" list="circuitos-usados"></label>
           </div>
           <datalist id="circuitos-usados"></datalist>
+          <p id="simple-monitor" class="sub solo-simple"></p>
           <div>
           <h3 id="titulo-canales-elemento">Canales</h3>
           <div id="entradas-elemento"></div>
@@ -461,12 +519,23 @@
         <h2 id="titulo-canales">Lista de canales</h2>
         <span id="conteo-canales" class="plot-medidas"></span>
         <button id="editar-canales-vacios" type="button" aria-haspopup="dialog">Canales vacíos…</button>
+        <button id="csv-consola" type="button" title="Archivo CSV con el número, el nombre corto y el nombre completo de cada canal">Nombres para la consola</button>
       </div>
+      <details class="plot-agregar">
+        <summary>Escribir o pegar la lista del rider</summary>
+        <form id="lista-rider">
+          <label for="texto-lista">Lista de canales</label>
+          <textarea id="texto-lista" rows="8" maxlength="4000" aria-describedby="ayuda-lista" placeholder="1 Bombo Beta 52 jirafa corta&#10;2 Piano DI 48V"></textarea>
+          <button class="plot-primario" type="submit">Cargar la lista</button>
+          <small id="ayuda-lista">Una línea por canal: número, señal, micrófono, pie y «48V» si lo necesita. Los canales que ya existen se actualizan y los demás se crean junto a su instrumento.</small>
+          <p id="respuesta-lista" role="status" aria-live="polite" hidden></p>
+        </form>
+      </details>
       <p id="canales-vacio" class="sub">Añade entradas a los elementos para armar la lista de canales.</p>
       <p id="canales-repetidos" class="aviso" role="status" hidden></p>
       <div id="tabla-canales" class="tabla-desplazable" hidden>
         <table>
-          <thead><tr><th scope="col">Canal</th><th scope="col">Señal</th><th scope="col">Elemento</th><th scope="col">Micrófono</th><th scope="col">Notas</th></tr></thead>
+          <thead><tr><th scope="col">Canal</th><th scope="col">Señal</th><th scope="col">Elemento</th><th scope="col">Micrófono</th><th scope="col">Pie</th><th scope="col">48 V</th><th scope="col">Notas</th></tr></thead>
           <tbody id="filas-canales"></tbody>
         </table>
       </div>
@@ -485,7 +554,7 @@
       <p id="salidas-vacio" class="sub">Añade las mezclas de monitoreo: cuñas, in-ear o sidefills, y a quién va cada una.</p>
       <div id="tabla-salidas" class="tabla-desplazable" hidden>
         <table>
-          <thead><tr><th scope="col">Mezcla</th><th scope="col">Nombre</th><th scope="col">Tipo</th><th scope="col">Equipo</th><th scope="col">Destino</th><th scope="col">Notas</th><th scope="col"><span class="plot-solo-lector">Quitar</span></th></tr></thead>
+          <thead><tr><th scope="col">Mezcla</th><th scope="col">Nombre</th><th scope="col">Tipo</th><th scope="col">Modo</th><th scope="col">Equipo</th><th scope="col">Destino</th><th scope="col">Canales que lleva</th><th scope="col">Notas</th><th scope="col"><span class="plot-solo-lector">Quitar</span></th></tr></thead>
           <tbody id="filas-salidas"></tbody>
         </table>
       </div>
@@ -521,10 +590,40 @@
       <p class="sub" id="ret-aviso">Estimación geométrica entre cajas. Verifica el ajuste con medición acústica en el sitio.</p>
       <div id="ret-tabla"></div>
     </details>
+    <details class="tarjeta plot-lista plot-patch plot-documento plot-textos">
+      <summary>Logo, horarios, repertorio y hospitalidad</summary>
+      <p class="sub">Salen en el PDF solo si los llenas.</p>
+      <div class="plot-imagen-documento">
+        <img id="vista-logo" alt="Logo del documento" hidden>
+        <button id="poner-logo" type="button">Poner logo</button>
+        <button id="quitar-logo" type="button" hidden>Quitar logo</button>
+        <input id="archivo-logo" type="file" accept="image/jpeg,image/png,image/webp" hidden>
+      </div>
+      <label>Horarios<textarea id="texto-horarios" rows="4" maxlength="2500" placeholder="14:00 Montaje&#10;16:00 Prueba de sonido&#10;20:00 Show"></textarea></label>
+      <label>Repertorio<textarea id="texto-repertorio" rows="4" maxlength="2500" placeholder="Una canción por línea"></textarea></label>
+      <label>Hospitalidad<textarea id="texto-hospitalidad" rows="4" maxlength="2500" placeholder="Camerino, comida, agua en tarima, transporte"></textarea></label>
+    </details>
+    <details class="tarjeta plot-lista plot-patch plot-documento">
+      <summary>Plano o foto del recinto</summary>
+      <p class="sub">Se ve debajo de la planta 2D y en el PDF. Ajusta el ancho hasta que una medida conocida coincida.</p>
+      <div class="plot-imagen-documento">
+        <button id="poner-recinto" type="button">Poner imagen</button>
+        <button id="quitar-recinto" type="button" hidden>Quitar imagen</button>
+        <input id="archivo-recinto" type="file" accept="image/jpeg,image/png,image/webp" hidden>
+      </div>
+      <div id="ajustes-recinto" class="plot-ajustes" hidden>
+        <label>Ancho de la imagen (m)<input id="recinto-ancho" type="number" min="1" max="500" step="any" required></label>
+        <label>Centro X (m)<input id="recinto-x" type="number" min="-500" max="500" step="any" required></label>
+        <label>Centro Y (m)<input id="recinto-y" type="number" min="-500" max="500" step="any" required></label>
+        <label>Giro (°)<input id="recinto-giro" type="number" min="-360" max="360" step="any" required></label>
+        <label>Opacidad (%)<input id="recinto-opacidad" type="number" min="10" max="100" step="5" required></label>
+      </div>
+    </details>
     <section class="tarjeta plot-panel plot-entrega" aria-label="Revisar, guardar y entregar el plano">
       <section class="plot-notas" aria-labelledby="titulo-notas">
         <h2 id="titulo-notas">Notas de montaje</h2>
         <textarea id="notas-plano" aria-labelledby="titulo-notas" rows="3" maxlength="2500" placeholder="Monitoreo, energía, tarimas o instrucciones para el equipo técnico"></textarea>
+        <button id="simple-pdf-final" class="plot-primario solo-simple" type="button">PDF para imprimir</button>
       </section>
       <section class="plot-revision" aria-labelledby="titulo-revision">
         <h2 id="titulo-revision">Revisar el plano</h2>
@@ -590,6 +689,48 @@
       </section>
     </section>
   </main>
+  <dialog id="estudio-musicos" aria-labelledby="titulo-estudio">
+    <header class="em-cabecera">
+      <div><small>M SOUND &nbsp; / &nbsp; BIBLIOTECA</small><h2 id="titulo-estudio">Estudio de intérpretes</h2></div>
+      <button type="button" id="em-cerrar" aria-label="Cerrar estudio">Cerrar ×</button>
+    </header>
+    <div id="em-tipos" role="group" aria-label="Intérprete"></div>
+    <div class="em-cuerpo">
+      <section class="em-visor" aria-label="Vista previa">
+        <canvas id="em-lienzo" tabindex="0" aria-label="Intérprete 3D. Arrastra o usa las flechas para girar y las teclas más y menos para acercar o alejar."></canvas>
+        <div id="em-vistas" role="group" aria-label="Ángulo de cámara">
+          <button type="button" data-grados="-35">−35°</button>
+          <button type="button" data-grados="0">Frente</button>
+          <button type="button" data-grados="35">+35°</button>
+          <button type="button" data-grados="90">Perfil</button>
+          <button type="button" data-grados="arriba">Superior</button>
+          <button type="button" data-grados="mastil" id="em-mastil">Mano izquierda</button>
+          <button type="button" data-grados="detalle">Detalle</button>
+        </div>
+      </section>
+      <div class="em-ficha">
+        <small id="em-talla"></small>
+        <h3 id="em-nombre"></h3>
+        <p id="em-pista"></p>
+        <div id="em-guitarra" hidden>
+          <label>Posición izquierda<select id="em-posicion">
+            <option value="1">I</option><option value="2">II</option><option value="3">III</option><option value="4">IV</option><option value="5">V</option><option value="6">VI</option><option value="7">VII</option>
+          </select></label>
+          <label>Mano derecha<select id="em-dedo">
+            <option value="0">P · 5.ª cuerda</option><option value="1">I · 3.ª cuerda</option><option value="2">M · 2.ª cuerda</option><option value="3">A · 1.ª cuerda</option>
+          </select></label>
+        </div>
+        <div class="em-fase"><label for="em-fase" id="em-gesto"></label><output for="em-fase" id="em-valor"></output></div>
+        <input type="range" min="0" max="100" step="1" id="em-fase">
+        <div class="em-fase"><small id="em-primero"></small><small id="em-ultimo"></small></div>
+        <button type="button" id="em-play">Reproducir gesto</button>
+        <dl id="em-medidas"></dl>
+        <small class="em-nota" id="em-estado" role="status"></small>
+        <button type="button" id="em-usar" class="plot-primario">Agregar al plano</button>
+      </div>
+    </div>
+  </dialog>
+
   <dialog id="dialogo-atajos" aria-labelledby="titulo-atajos">
     <header><h2 id="titulo-atajos">Atajos</h2><form method="dialog"><button type="submit">Cerrar</button></form></header>
     <p id="ayuda-teclado">Para usar las letras, enfoca el escenario o el panel del elemento. Para mover un equipo, selecciónalo en el plano.</p>
@@ -603,6 +744,7 @@
       <dt>Supr / Retroceso</dt><dd>Quitar la selección del plano.</dd>
       <dt>Esc</dt><dd>Soltar la selección o cerrar un diálogo.</dd>
       <dt>M / I / U</dt><dd>Mostrar u ocultar todos los músicos, alternar el del instrumento o cambiar su apariencia.</dd>
+      <dt>P</dt><dd>Abrir o cerrar el público (lo enciende si está apagado).</dd>
       <dt>Ctrl + Z</dt><dd>Deshacer.</dd>
       <dt>Ctrl + Y / Ctrl + Mayús + Z</dt><dd>Rehacer.</dd>
       <dt>Ctrl + Enter</dt><dd>Agregar el pedido escrito.</dd>
@@ -671,7 +813,7 @@
     <div class="rider-cuerpo">
       <p id="estado-rider" role="status"></p>
       <div class="rider-datos">
-        <label>Nombre del artista o del rider<input id="nombre-rider" maxlength="120" placeholder="La Charanga del Sur"></label>
+        <label>Nombre del artista o del rider<input id="nombre-rider" maxlength="120" placeholder="Orquesta tropical"></label>
         <label>Canales vacíos<input id="canales-vacios-rider" inputmode="text" maxlength="400" placeholder="6-8, 21, 22" aria-describedby="ayuda-canales-vacios"></label>
         <label>Empezar con<select id="base-rider"><option value="">Elegir…</option><option value="plano">Lo que ya está en el plano</option><option value="vacio">Rider en blanco</option></select></label>
       </div>

@@ -1,3 +1,4 @@
+import { ajustarManos, microDeReferencia } from "./stage-plot-interpretacion.ts";
 import { percusionMenor } from "./stage-plot-menor.ts";
 import { cortinillaConBase, djembeConBase, MEDIDAS_CORTINILLA, MEDIDAS_DJEMBE } from "./stage-plot-percusion-mano.ts";
 import { figuraDeOrquesta, instrumentoEnParal } from "./stage-plot-orquesta.ts";
@@ -8,9 +9,10 @@ import { pielDeAnillos, tramo } from "./stage-plot-humano.ts";
 import { correaCuello, correasMusico, type Busto } from "./stage-plot-correas.ts";
 import { metalDeViento, TUBOS_JUNTOS, saxofon3d, torno, vestirMicrofono } from "./stage-plot-metales.ts";
 import type { DetallePanel } from "./stage-plot-paneles.ts";
+import { guitarrasElectricas } from "./stage-plot-guitarras.ts";
 import { acabadoReferencia } from "./stage-plot-acabados-comerciales.ts";
 import { vestirGabinete } from "./stage-plot-gabinetes.ts";
-import { aparienciaCompleta, esDeOrquesta, esBateria, estaturaInicial, medidasIniciales, musicoVisible, type Elemento } from "./stage-plot-modelo.ts";
+import { acusticaDePie, comoGuitarra, aparienciaCompleta, esDeOrquesta, esBateria, estaturaInicial, medidasIniciales, musicoVisible, type Elemento } from "./stage-plot-modelo.ts";
 import { capsulaDeVoz, limitesPiezas, montarMusico } from "./stage-plot-poses.ts";
 import { alFrenteDelTubo, figuraSaxofonista, giroDelPabellon } from "./stage-plot-saxofonista.ts";
 import { esDBR12, piesParal } from "./stage-plot-marcas.ts";
@@ -18,8 +20,12 @@ import { cruz, escalar, giroZ, restar, sumar, unidad, type Vector } from "./stag
 import { cascosBateria, medidasKit, referenciaDeEquipo } from "./stage-plot-backline.ts";
 import { zonaDeImagen } from "./stage-plot-modulos.ts";
 import { piezasLineArray } from "./stage-plot-line-array-3d.ts";
+import { piezasDeEstructura } from "./stage-plot-estructuras.ts";
+import { piezasDeEfecto } from "./stage-plot-efectos.ts";
+import { piezasDeVideo } from "./stage-plot-video.ts";
 
 export interface Pieza {
+  parteGuitarra?: "fondo" | "aros" | "tapa" | "varetaje";
   /** Pieza del cuerpo de respaldo: el visor realista la cambia por la persona modelada. */
   figura?: { juntas: import("./stage-plot-figura.ts").Juntas; instrumento: Pieza[]; correas?: (b: import("./stage-plot-correas.ts").Busto) => Pieza[] };
   detalleArreglo?: "marco" | "costado" | "puente";
@@ -54,6 +60,8 @@ export interface Pieza {
   traste?: number;
   diapason?: boolean;
   incrustacion?: boolean;
+  /** Fondo que sobresale de la caja y también se apoya en el cuerpo del músico. */
+  fondoApoyado?: boolean;
   apoyoTraste?: number;
   respaldo?: "dorso del mástil" | "borde de bajos" | "borde de agudos";
   boton?: string;
@@ -71,11 +79,12 @@ export interface Pieza {
   campanaPlato?: boolean;
   salidasModulo?: readonly number[];
   pedalBombo?: boolean;
+  pisadera?: "charles" | "bombo";
   tensor?: boolean;
   aroConga?: boolean;
   radioInterior?: number;
-  tapa?: { bajo:boolean; anclas:Vector[] };
-  herraje?: "simple"|"doble"|"pastillaBajo"|"puenteBajo"|"puente";
+  tapa?: { bajo:boolean; anclas:Vector[]; modelo?:string };
+  herraje?: "simple"|"doble"|"dobleMetal"|"dobleNegra"|"pastillaBajo"|"puenteBajo"|"puente"|"puenteMadera";
   mandoInstrumento?: boolean;
   ejeVeta?: [number,number];
   material?: "madera" | "laca" | "goma" | "bronce" | "cromo" | "parche" | "malla" | "cuerda";
@@ -447,8 +456,10 @@ function setAcustico(detalle: boolean, conBanco: boolean, kit: KitAcustico): Pie
   // Pedal del bombo, bajo el pie derecho. La maza queda junto al parche.
   const pisadera = (x: number, desde: number, largo: number, maza: boolean) => {
     const tabla = caja(x, desde + largo / 2, .008, .088, largo, .020, metal);
+    const pisadera = maza ? "bombo" : "charles";
+    tabla.pisadera = pisadera;
     piezas.push(maza ? { ...tabla, pedalBombo: true } : tabla);
-    if (detalle) for (let j = 0; j < 5; j++) piezas.push(caja(x, desde + .05 + j * .042, .0275, .064, .010, .002, goma));
+    if (detalle) for (let j = 0; j < 5; j++) piezas.push({ ...caja(x, desde + .05 + j * .042, .0275, .064, .010, .002, goma), pisadera });
   };
   pisadera(bx - .025, -.180, .305, true);
   for (const lado of [-1, 1]) piezas.push(barra([bx + lado * .062, -.214, .01], [bx + lado * .062, -.214, .175], .012, metal));
@@ -520,10 +531,10 @@ function setAcustico(detalle: boolean, conBanco: boolean, kit: KitAcustico): Pie
 
 // Poste, arandela, eje y palomilla. Los perfiles están en coordenadas
 // locales del clavijero y siguen el giro del instrumento al tocar.
-function afinador(inicio:Vector, i:number, bajo:boolean, calibre:number):Pieza[] {
-  const lado = bajo && i>=2 ? 1 : -1;
-  const z = bajo ? .888 + (i===1 || i===2 ? .065 : 0) : .876+i*.019;
-  const x = bajo ? lado*.021+.003 : -.014-i*.003;
+function afinador(inicio:Vector, i:number, bajo:boolean, calibre:number, tres=false):Pieza[] {
+  const lado = tres ? (i<3 ? -1 : 1) : bajo && i>=2 ? 1 : -1;
+  const z = tres ? .882+(i<3 ? i : 5-i)*.038 : bajo ? .888 + (i===1 || i===2 ? .065 : 0) : .876+i*.019;
+  const x = tres ? lado*.020 : bajo ? lado*.021+.003 : -.014-i*.003;
   const r = bajo ? .006 : .004;
   const piezas:Pieza[] = [];
   const perfil = (filas:number[][],horizontal=false)=>{
@@ -562,8 +573,84 @@ function afinador(inicio:Vector, i:number, bajo:boolean, calibre:number):Pieza[]
   return piezas;
 }
 
-function guitarra(bajo: boolean, conSoporte = true, detalle = false): Pieza[] {
-  const contorno = [[-0.17, 0.107], [-0.105, 0.080], [-0.02, 0.073], [0.089, 0.080], [0.172, 0.108],
+/** Caja de la vihuela mexicana: sin recortes, corta y redondeada. Tantos puntos como la de guitarra, para los anclajes de la correa. */
+const CONTORNO_VIHUELA = [[-.150, .112], [-.095, .082], [-.01, .073], [.085, .082], [.148, .112], [.180, .155], [.180, .200], [.160, .245],
+  [.128, .285], [.122, .315], [.135, .345], [.148, .380], [.140, .420], [.112, .448], [.075, .464], [.040, .470], [0, .472], [-.040, .470],
+  [-.075, .464], [-.112, .448], [-.140, .420], [-.148, .380], [-.135, .345], [-.122, .315], [-.128, .285], [-.160, .245], [-.182, .190], [-.178, .145]];
+/** El requinto: la misma caja pequeña con el recorte del lado de los agudos. */
+const CONTORNO_REQUINTO = CONTORNO_VIHUELA.map((p, i) => [[.118, .392], [.080, .385], [.056, .412], [.040, .465]][i - 12] ?? p);
+
+/** Lo que distingue a cada cuerda pequeña, según las fotos de referencia. El mástil se recoge por encima de donde pisa la mano. */
+// La guitarra se estrecha al ponerla en las manos: la caja se dibuja más ancha para que el resonador quede redondo.
+const CENTRO_BANJO = [0, .223] as const, ANCHO_BANJO = 1.31;
+const pequenas = {
+  banjo: { contorno: Array.from({ length: 28 }, (_, i) => { const a = (222 + i * 360 / 28) * Math.PI / 180; return [Math.cos(a) * .176 * ANCHO_BANJO, CENTRO_BANJO[1] + Math.sin(a) * .176]; }),
+    cuerdas: 5, recoge: .92, tapa: "#6a3a22", puente: "#b98a55", mango: "#6a3a22", clavijas: "#d3d6d8", hondura: 1.1, aros: [[.94, -.032], [.80, -.026], [.4, -.022], [.02, -.021]], boca: [], estrella: 1, filete: [] },
+  vihuela: { contorno: CONTORNO_VIHUELA, cuerdas: 5, recoge: .34, tapa: "#e8cd95", puente: "#6b3f1f", mango: "#9a5a30", clavijas: "#6a3c1f",
+    hondura: 1.75, aros: [[.94, .02], [.82, .06], [.5, .11], [.04, .135]], boca: [[.082, "#3b2416"], [.072, "#e9d9ac"], [.066, "#4a2d18"], [.052, "#1d130c"]] as const,
+    estrella: 1, filete: ["#5a3820", "#8a6238"] },
+  requinto: { contorno: CONTORNO_REQUINTO, cuerdas: 6, recoge: .54, tapa: "#ead9ae", puente: "#5a2f18", mango: "#6e3620", clavijas: "#efe6cf",
+    hondura: 2.4, aros: [[.94, .072], [.82, .076], [.5, .079], [.04, .08]], boca: [[.125, "#241a14"], [.108, "#a8842e"], [.08, "#241a14"], [.064, "#1d130c"]] as const,
+    estrella: .7, filete: ["#1f160f", "#3f5a48"] },
+};
+type Pequena = keyof typeof pequenas;
+const esPequena = (tipo: string): tipo is Pequena => tipo in pequenas;
+
+/** Banjo de cinco cuerdas: aro de 11 pulgadas y resonador de 35 cm. Parche, aro tensor con ganchos, tapa de atrás y clavija de la quinta. */
+function adornosDeBanjo(contorno: number[][], detalle: boolean): Pieza[] {
+  const [, cz] = CENTRO_BANJO, n = contorno.length, lados = detalle ? 40 : 20;
+  const circulo = (r: number, y: number) => Array.from({ length: lados }, (_, i): Vector => { const a = i * 2 * Math.PI / lados; return [Math.cos(a) * r * ANCHO_BANJO, y, cz + Math.sin(a) * r]; });
+  const disco = (r: number, y: number, color: string): Pieza => ({ color, vertices: [[0, y, cz], ...circulo(r, y)], caras: Array.from({ length: lados }, (_, i) => [0, 1 + i, 1 + (i + 1) % lados]) });
+  const fondo: Pieza = { material: "madera", color: pequenas.banjo.mango, brillo: .12, vertices: [], caras: [] };
+  for (const [escala, y] of pequenas.banjo.aros) for (const [x, z] of contorno) fondo.vertices.push([x * escala, y, cz + (z - cz) * escala]);
+  for (let k = 0; k + 1 < pequenas.banjo.aros.length; k++) for (let i = 0; i < n; i++) {
+    const a = k * n + i, b = k * n + (i + 1) % n;
+    fondo.caras.push([a, a + n, b + n, b]);
+  }
+  const aro = circulo(.1435, -.1255), piezas = [fondo, disco(.160, -.1212, "#96999a"), disco(.1425, -.1224, "#e2d2aa"),
+    ...aro.map((p, i) => barra(p, aro[(i + 1) % lados], .0065, "#b4b7b8"))];
+  const ganchos = detalle ? 24 : 12;
+  for (let i = 0; i < ganchos; i++) {
+    const a = (i + .5) * 2 * Math.PI / ganchos, p = (r: number, y: number): Vector => [Math.cos(a) * r * ANCHO_BANJO, y, cz + Math.sin(a) * r];
+    piezas.push(barra(p(.146, -.127), p(.155, -.1215), .0055, "#d3d6d8"));
+  }
+  // La quinta cuerda nace a mitad del mástil, en su propia clavija.
+  piezas.push(caja(-.040, -.128, .690, .020, .010, .010, metal), caja(-.052, -.128, .686, .010, .012, .018, "#efe6cf"));
+  // Cordal: de la culata al puente.
+  piezas.push(caja(0, -.130, cz - .140, .030, .008, .050, "#b4b7b8"));
+  return piezas;
+}
+
+/** Fondo (abombado en quilla en la vihuela), boca en estrella y filete. */
+function adornosDeCaja(contorno: number[][], { aros, boca, estrella, filete, mango }: typeof pequenas[Pequena], detalle: boolean): Pieza[] {
+  const n = contorno.length;
+  const fondo: Pieza = { material: "madera", color: mango, brillo: .12, fondoApoyado: true, vertices: [], caras: [] };
+  for (const [escala, y] of aros) for (const [x, z] of contorno) fondo.vertices.push([x * escala, y, .26 + (z - .26) * (escala * .35 + .61)]);
+  for (let k = 0; k + 1 < aros.length; k++) for (let i = 0; i < n; i++) {
+    const a = k * n + i, b = k * n + (i + 1) % n;
+    fondo.caras.push([a, a + n, b + n, b]);
+  }
+  const disco = (radios: readonly number[], y: number, color: string): Pieza => {
+    const puntos = 16, vertices: Vector[] = [[0, y, .30]];
+    for (let i = 0; i < puntos; i++) {
+      const t = i * 2 * Math.PI / puntos, r = radios[i % radios.length];
+      vertices.push([Math.cos(t) * r, y, .30 + Math.sin(t) * r * .8]);
+    }
+    return { color, vertices, caras: Array.from({ length: puntos }, (_, i) => [0, 1 + i, 1 + (i + 1) % puntos]) };
+  };
+  // Anillos de la boca, de afuera hacia adentro; con estrella < 1 salen las ocho puntas.
+  const piezas = [fondo, ...boca.map(([radio, color], i) => disco(i === boca.length - 1 ? [radio] : [radio, radio * estrella], -.1215 - i * .001, color))];
+  if (detalle) for (let i = 0; i < n; i++) {
+    const [a, b] = [contorno[i], contorno[(i + 1) % n]].map(([x, z]): Vector => [x * .935, -.1188, .26 + (z - .26) * .935]);
+    piezas.push(barra(a, b, .005, filete[i % 2]));
+  }
+  return piezas;
+}
+
+function guitarra(bajo: boolean, conSoporte = true, detalle = false, pequena?: Pequena, modelo = ""): Pieza[] {
+  const propia = pequena && pequenas[pequena];
+  const marca = bajo || propia || guitarrasElectricas[modelo]?.base3d ? undefined : guitarrasElectricas[modelo];
+  const contorno = propia || marca ? (propia ?? marca)!.contorno.map(p => [...p]) : [[-0.17, 0.107], [-0.105, 0.080], [-0.02, 0.073], [0.089, 0.080], [0.172, 0.108],
     [0.204, 0.153], [0.198, 0.20], [0.16, 0.25], [0.152, 0.28], [0.17, 0.315],
     [0.173, 0.365], [0.15, 0.397], [0.131, 0.39], [0.115, 0.35], [0.08, 0.332],
     [0.045, 0.35], [-0.046, 0.38], [-0.081, 0.398], [-0.112, bajo ? 0.505 : 0.46],
@@ -582,18 +669,18 @@ function guitarra(bajo: boolean, conSoporte = true, detalle = false): Pieza[] {
       }
     });
   }
-  const n = contorno.length;
-  const cuerpo: Pieza = { material: "madera", ejeVeta: detalle ? [10,66] : [2,13], color: bajo ? "#a85e33" : "#31748a", vertices: [], caras: [], brillo: 0.07 };
+  const n = contorno.length, banjo = pequena === "banjo", centroZ = banjo ? CENTRO_BANJO[1] : .26, enTres = banjo || marca?.clavijas === "tres";
+  const cuerpo: Pieza = { material: marca?.laca ? "laca" : "madera", ejeVeta: detalle ? [10,66] : [2,13], color: propia ? propia.tapa : marca ? marca.color : bajo ? "#a85e33" : "#31748a", vertices: [], caras: [], brillo: 0.07 };
   // En el canto trasero, entre el cuerno superior y el botón de la culata.
   if(detalle) cuerpo.anclajesCorrea=[2*n+19*4,2*n+2*4];
   for (const [y, escala] of [[-0.12, 0.94], [-0.104, 1], [-0.056, 1], [-0.04, 0.94]]) {
-    for (const [x, z] of contorno) cuerpo.vertices.push([x * escala, y, 0.26 + (z - 0.26) * escala]);
+    for (const [x, z] of contorno) cuerpo.vertices.push([x * escala, propia ? -.12 + (y + .12) * propia.hondura : y, centroZ + (z - centroZ) * escala]);
   }
   const cara = contorno.map((_, i) => i);
   cuerpo.caras.push(cara.map(i => i + 3 * n).reverse());
   // Dividir la tapa en bandas mantiene visibles puente, cuerdas y pastillas sobre los recortes del cuerpo.
   const borde = cuerpo.vertices.slice(0, n);
-  if(detalle) cuerpo.tapa={bajo,anclas:[0,24,72].map((i):Vector=>[i,(borde[i][0]+.25)*1536,(.55-borde[i][2])*1536])};
+  if(detalle && !propia) cuerpo.tapa={bajo,...(marca ? { modelo } : {}),anclas:[0,24,72].map((i):Vector=>[i,(borde[i][0]+.25)*1536,(.55-borde[i][2])*1536])};
   const niveles = [...new Set(borde.map(v => v[2]))].sort((a, b) => a - b);
   for (let k = 1; k < niveles.length; k++) {
     const z0 = niveles[k - 1], z1 = niveles[k], mitad = (z0 + z1) / 2;
@@ -616,13 +703,13 @@ function guitarra(bajo: boolean, conSoporte = true, detalle = false): Pieza[] {
     const a = nivel * n + i, b = nivel * n + (i + 1) % n;
     cuerpo.caras.push([a, a + n, b + n, b]);
   }
-  const clavijero = caja(0.007, -0.0925, 0.854, bajo ? 0.09 : 0.074, 0.027, 0.139, "#bf9464");
-  for (const v of clavijero.vertices.slice(4)) { v[0] = v[0] * 0.76 + (bajo ? 0.005 : -0.025); v[2] -= v[0] * 0.22; }
+  const clavijero = caja(0.007, -0.0925, 0.854, bajo ? 0.09 : 0.074, 0.027, 0.139, marca?.cabeza ?? "#bf9464");
+  if (!enTres) for (const v of clavijero.vertices.slice(4)) { v[0] = v[0] * 0.76 + (bajo ? 0.005 : -0.025); v[2] -= v[0] * 0.22; }
   const piezas = [visibleEnPlanta(cuerpo), dividirFrente(caja(0, -0.0985, 0.34, 0.064, 0.029, 0.53, "#b78856"), 12),
-    dividirFrente(caja(0, -0.124, 0.355, 0.062, 0.026, 0.507, "#4b332d"), 24), clavijero,
-    caja(0, -0.128, 0.17, 0.098, 0.018, 0.022, metal)];
+    dividirFrente(caja(0, -0.124, 0.355, 0.062, 0.026, 0.507, marca?.diapason ?? "#4b332d"), 24), clavijero,
+    caja(0, -0.128, 0.17, 0.098, 0.018, 0.022, propia ? propia.puente : metal)];
   if(detalle) {
-    piezas[4].herraje=bajo?"puenteBajo":"puente";
+    piezas[4].herraje=propia?"puenteMadera":bajo?"puenteBajo":"puente";
     piezas[1].respaldo="dorso del mástil";
     piezas[2].diapason=true;
     clavijero.clavijero=true;
@@ -630,7 +717,7 @@ function guitarra(bajo: boolean, conSoporte = true, detalle = false): Pieza[] {
     dividirFrente(clavijero,10);
     piezas.push(caja(0,-.136,.857,.064,.019,.005,"#e7dcc8"));
   }
-  const cuerdas = bajo ? 4 : 6;
+  const cuerdas = propia ? propia.cuerdas : bajo ? 4 : 6;
   const posicionTraste = (n:number) => .86 - .678 * (1 - 2 ** (-n / 12));
   const frenteTraste = -.141;
   for (let i = 0; i < cuerdas; i++) {
@@ -639,7 +726,7 @@ function guitarra(bajo: boolean, conSoporte = true, detalle = false): Pieza[] {
     const divisiones = detalle ? 24 : 6;
     const calibre = (bajo ? .0032 : .0025) - t*.00125;
     // Con músico, la cuerda cambia de pendiente en la corona del traste.
-    const traste = detalle && !conSoporte ? (i===cuerdas/2-1 ? 6 : i===cuerdas/2 ? 8 : 0) : 0;
+    const traste = detalle && !conSoporte ? (i===Math.floor(cuerdas/2)-1 ? 6 : i===Math.ceil(cuerdas/2) ? 8 : 0) : 0;
     const fraccion = (posicionTraste(traste)+.0015-inicio[2])/(fin[2]-inicio[2]);
     const corte = Math.round(fraccion*divisiones);
     const corona = sumar(inicio,escalar(restar(fin,inicio),fraccion));
@@ -648,6 +735,7 @@ function guitarra(bajo: boolean, conSoporte = true, detalle = false): Pieza[] {
       : j<=corte ? sumar(inicio,escalar(restar(corona,inicio),j/corte))
       : sumar(corona,escalar(restar(fin,corona),(j-corte)/(divisiones-corte)));
     for (let j = 0; j < divisiones; j++) {
+      if (banjo && i === 0 && punto(j + 1)[2] > .70) break;
       const parte = barra(punto(j),punto(j+1),calibre,"#cfcbc1");
       if (traste && j===corte) parte.apoyoTraste=traste;
       if (detalle) {
@@ -656,31 +744,45 @@ function guitarra(bajo: boolean, conSoporte = true, detalle = false): Pieza[] {
       }
       piezas.push(parte);
     }
+    if (banjo && i === 0) continue;
     if (detalle) {
-      piezas.push(...afinador(fin,i,bajo,(bajo ? .0032 : .0025)-t*.00125));
+      piezas.push(...afinador(fin,i,bajo,(bajo ? .0032 : .0025)-t*.00125, enTres));
       continue;
     }
-    const lado = bajo && i >= 2 ? 1 : -1;
-    const z = 0.875 + (bajo ? i % 2 * 0.075 : i * 0.020);
-    const clavija = lado * 0.042 - (bajo ? 0 : i * 0.003);
+    const tres = enTres, lado = (bajo && i >= 2) || (tres && i >= 3) ? 1 : -1;
+    const z = 0.875 + (bajo ? i % 2 * 0.075 : tres ? (i < 3 ? i : 5 - i) * .038 : i * 0.020);
+    const clavija = lado * 0.042 - (bajo || tres ? 0 : i * 0.003);
     piezas.push(caja(clavija, -0.081, z, 0.038, 0.014, 0.008, metal),
       caja(clavija + lado * 0.018, -0.081, z - 0.004, 0.015, 0.028, 0.015, metal));
   }
   for (let traste = 1; traste <= (bajo ? 24 : 22); traste++) {
     const z = posicionTraste(traste);
     piezas.push({...caja(0, frenteTraste+.002, z, 0.061, 0.004, 0.003, "#a49b8c"),traste});
-    if(detalle && [3,5,7,9,12,15,17,19,21,24].includes(traste)){
+    if(detalle && !propia && [3,5,7,9,12,15,17,19,21,24].includes(traste)){
       const centro=posicionTraste(traste-.5);
       for(const x of traste%12?[0]:[-.013,.013])
         piezas.push({...cilindro([x,-.137,centro],.0045,.0033,.001,"#e7dcc8",true),incrustacion:true});
     }
   }
-  for (const z of bajo ? [0.225, 0.305] : [0.218, 0.279, 0.328]) {
+  for (const [z, clase] of marca?.pastillas ?? []) {
+    piezas.push(caja(0, -.133, z, .111, .019, clase === "simple" ? .014 : .033, clase === "dobleMetal" ? "#c9cdd0" : clase === "dobleNegra" ? negro : "#eee7d7"));
+    if (detalle) piezas.at(-1)!.herraje = clase;
+  }
+  for (const z of propia || marca ? [] : bajo ? [0.225, 0.305] : [0.218, 0.279, 0.328]) {
     piezas.push(caja(0, -0.133, z, 0.111, 0.019, bajo || z === 0.218 ? 0.033 : 0.014, bajo ? negro : "#dbd2b7"));
     if(detalle) piezas.at(-1)!.herraje=bajo?"pastillaBajo":z===.218?"doble":"simple";
   }
-  for (const z of bajo ? [0.17, 0.22, 0.27] : [0.205, 0.26])
-    piezas.push({...cilindro([0.112, -0.12, z], 0.015, 0.011, 0.025, bajo ? metal : "#dacdaf", true),mandoInstrumento:detalle});
+  for (const [x, z] of marca?.mandos ?? (propia ? [] : bajo ? [0.17, 0.22, 0.27] : [0.205, 0.26]).map(z => [.112, z]))
+    piezas.push({...cilindro([x, -0.12, z], 0.015, 0.011, 0.025, bajo ? metal : "#dacdaf", true),mandoInstrumento:detalle});
+  if (propia) {
+    const costados: Pieza = { material: "madera", color: propia.mango, vertices: cuerpo.vertices.map(v => [...v] as Vector), caras: cuerpo.caras.splice(-3 * n), brillo: .1 };
+    for (const p of piezas) if (p.color === metal && p.vertices.every(v => v[2] > .8)) p.color = propia.clavijas;
+    for (const p of piezas.slice(1)) for (const v of p.vertices) if (v[2] > .68) v[2] = .68 + (v[2] - .68) * propia.recoge;
+    for (const p of [piezas[1], piezas[3]]) p.color = propia.mango;
+    piezas.push(costados, ...(banjo ? adornosDeBanjo(contorno, detalle) : adornosDeCaja(contorno, propia, detalle)));
+    // El requinto lleva el clavijero calado.
+    if (pequena === "requinto") for (const x of [-.015, .015]) piezas.push(caja(x - .015, -.108, .68 + (.885 - .68) * propia.recoge, .011, .004, .06, "#1d130c"));
+  }
   if (!conSoporte) return piezas;
   for (const lado of [-1, 1]) {
     const pie = lado * 0.235, cuna = lado * 0.112;
@@ -788,6 +890,90 @@ function marcoPanel(base: Pieza, xs: number[], ys: number[]) {
     const k = base.vertices.push([x,y,z])-1;
     if (i && j && !(i%2===0 && j%2===0)) base.caras.push([k-xs.length-1,k-xs.length,k,k-1]);
   }
+}
+
+/** Piano de cola de salón. Metros, graves a +X, teclado a +Y.
+ * La altura de catálogo incluye la tapa abierta en esta representación. */
+function pianoCola(detalle=false): Pieza[] {
+  const laca="#191c23", borde="#30343c", oro="#c69b51", laton="#e4bd75";
+  const piezas:Pieza[]=[];
+  const bloque=(x:number,y:number,z:number,a:number,f:number,h:number,c=laca)=>{
+    const p=caja(x,y,z,a,f,h,c,.28); piezas.push(p); return p;
+  };
+  // Secciones transversales de la cola, con cintura en el lado de los agudos.
+  const perfil=[
+    [-.93,.37,.418],[-.918,.255,.514],[-.88,.13,.612],[-.8,.006,.697],
+    [-.70,-.079,.735],[-.58,-.145,.745],[-.43,-.202,.745],[-.30,-.235,.745],
+    [-.15,-.266,.745],[0,-.317,.745],[.13,-.405,.745],[.25,-.551,.745],
+    [.33,-.659,.745],[.408,-.725,.745],[.49,-.745,.745],[.676,-.745,.745],
+  ];
+  const tapa=(x:number,y:number):Vector=>[.745+(x-.745)*.9,y,1.0+(.745-x)*.42];
+  for(let i=1;i<perfil.length;i++){
+    const [y,a,b]=perfil[i-1], [Y,A,B]=perfil[i];
+    const tramo=(z:number,h:number,color:string,abierta=false)=>{
+      const p=bloque(0,0,0,1,1,1,color);
+      p.vertices=p.vertices.map(([x,t,v]):Vector=>{
+        const X=t<0 ? (x<0?a:b) : (x<0?A:B), py=t<0?y:Y;
+        if(!abierta) return [X,py,z+v*h];
+        const [xx,yy,zz]=tapa(X,py); return [xx,yy,zz+v*h];
+      });
+    };
+    tramo(.624,.216,laca); tramo(.84,.016,"#bd8440"); tramo(0,.024,laca,true);
+    for (const [x,X] of [[a,A],[b,B]]) {
+      const p=bloque(0,0,.84,1,1,.157,laca);
+      p.vertices=p.vertices.map(([u,t,z]):Vector=>{
+        const left=x===a;
+        return [(t<0?x:X)+(left?(u<0?0:.03):(u<0?-.03:0)),t<0?y:Y,z];
+      });
+      if(detalle) piezas.push(barra([x,y,.995],[X,Y,.995],.007,oro));
+    }
+  }
+  piezas.push(barra([-.50,.39,.877],tapa(-.58,.36),.021,borde));
+  for (const [x,y] of [[-.631,.644],[.631,.644],[.37,-.752]]) {
+    bloque(x,y,0,.077,.066,.047,oro);
+    bloque(x,y,.047,.06,.06,.045,laton);
+    const pata=bloque(x,y,.092,.103,.103,.499);
+    for (const v of pata.vertices.slice(0,4)) {v[0]=x+(v[0]-x)*.59;v[1]=y+(v[1]-y)*.59;}
+    bloque(x,y,.591,.144,.144,.045,borde);
+  }
+  bloque(0,.802,.632,1.49,.256,.065);
+  bloque(0,.691,.697,1.435,.052,.255);
+  bloque(0,.721,.753,1.28,.008,.008,"#9f3335");
+  for(const s of [-1,1]){
+    bloque(s*.682,.806,.696,.126,.248,.086);
+    bloque(s*.093,.659,.111,.037,.059,.52);
+    piezas.push(barra([s*.093,.64,.15],[s*.13,.425,.64],.014,borde));
+  }
+  bloque(0,.664,.074,.264,.102,.063);
+  for(const x of [-.076,0,.076]){
+    bloque(x,.773,.021,.041,.206,.015,laton);
+    bloque(x,.683,.036,.017,.017,.037,oro);
+    bloque(x,.666,.136,.008,.008,.489,oro);
+  }
+  const paso=1.226/52;
+  for(let i=0;i<52;i++){
+    const x=(25.5-i)*paso;
+    bloque(x,.822,.697,paso*.964,.193,.048,"#f3f0e5").superficie="marfil";
+    if(i<51 && ![1,4].includes(i%7)) bloque(x-paso/2,.784,.745,.013,.113,.014,"#101216").superficie="ebano";
+  }
+  // Atril inclinado, travesaños, cuerdas y bisagras.
+  bloque(0,.588,.974,1.34,.081,.028);
+  bloque(0,.621,1,.68,.04,.018,borde);
+  const atril=bloque(0,.585,1,.644,.02,.198);
+  for(const v of atril.vertices.slice(4)) v[1]-=.072;
+  if(detalle){
+    for(let i=0;i<53;i++){
+      const x=.595-i*.0225;
+      const fin=perfil.find(([,a,b])=>x>a+.045 && x<b-.045);
+      if(fin) piezas.push(barra([x,.56,.868],[x,fin[0]+.045,.868],.0026,i<17?"#e2ae6a":"#dbd2b8"));
+    }
+    for(const x of [.6,.25,-.12,-.49]){
+      const fin=perfil.find(([,a,b])=>x>a+.05 && x<b-.05)!;
+      piezas.push(barra([x,.597,.887],[x,fin[0]+.045,.887],.034,oro));
+    }
+    for(const y of [-.41,.02,.454]) bloque(.727,y,.993,.027,.102,.023,laton);
+  }
+  return piezas.map(p=>({...p,vertices:p.vertices.map(([x,y,z]):Vector=>[x/1.49,y/1.86,z/1.65])}));
 }
 
 function teclado(detalle=false): Pieza[] {
@@ -1697,6 +1883,7 @@ function formas(elemento: Elemento): Pieza[] {
     case "bateriaCompacta": case "bateriaMalla": return bateriaElectronica(elemento.tipo === "bateriaMalla", elemento.modeloComercial === "Roland TD-17KVX2");
     case "pad": return multipad();
     case "guitarra": case "bajo": return guitarra(elemento.tipo === "bajo");
+    case "pianoCola": return pianoCola();
     case "teclado": return teclado();
     case "voz": return elemento.modeloComercial ? microfono("voz", elemento.modeloComercial) : [barra([0, 0, 0.04], [0, 0, 0.70], 0.040),
       ...haciaElCantante([barra([0, 0, 0.70], [-0.06, -0.28, 0.94], 0.043), barra([-0.06, -0.29, 0.933], [-0.067, -0.46, 0.961], 0.102, "#a3c9d8")]),
@@ -1711,6 +1898,23 @@ function formas(elemento: Elemento): Pieza[] {
     case "saxofon": return saxofon();
     case "micInstrumento": case "micJirafaCorta": case "micAereo": case "micPinza": case "micInalambrico": return microfono(elemento.tipo, elemento.modeloComercial);
     case "parLed": case "beam": case "wash": case "blinder": case "barraLed": return luminaria(elemento.tipo);
+    // Elipsoidal: lámpara atrás, tubo angosto, portalente delantero y horquilla.
+    case "leko": return [caja(0, 0.08, 0, 0.6, 0.3, 0.1, negro),
+      ...[-0.36, 0.36].map(x => barra([x, 0.08, 0.08], [x, 0.08, 0.64], 0.07, chasis)),
+      cilindro([0, 0.5, 0.62], 0.34, 0.30, 0.30, negro, true, 0.8), cilindro([0, 0.2, 0.62], 0.24, 0.20, 0.34, chasis, true),
+      cilindro([0, -0.17, 0.62], 0.36, 0.30, 0.30, negro, true), cilindro([0, -0.48, 0.62], 0.28, 0.23, 0.02, "#e8d9a8", true, 0.96, 0.5)];
+    // Seguidor: cañón largo sobre un pie con trípode.
+    case "seguidor": return [...[[-0.46, -0.3], [0.46, -0.3], [0, 0.34]].map(([x, y]) => barra([x, y, 0.03], [0, 0, 0.22], 0.05, chasis)),
+      barra([0, 0, 0.18], [0, 0, 0.74], 0.07, chasis),
+      cilindro([0, 0.38, 0.84], 0.30, 0.11, 0.78, "#252e41", true), cilindro([0, 0.5, 0.84], 0.36, 0.13, 0.12, negro, true),
+      cilindro([0, -0.40, 0.84], 0.34, 0.12, 0.08, negro, true), cilindro([0, -0.48, 0.84], 0.26, 0.09, 0.02, "#e8d9a8", true, 0.96, 0.5)];
+    case "maquinaHumo": return [caja(0, 0.04, 0, 0.94, 0.9, 0.74, chasis), caja(0, 0.04, 0.74, 0.5, 0.1, 0.26, negro),
+      cilindro([0, -0.40, 0.4], 0.2, 0.2, 0.1, metal, true, 0.8), cilindro([0, -0.49, 0.4], 0.1, 0.1, 0.01, negro, true)];
+    // Consola sobre su mesa: tablero, faders y dos pantallas al fondo.
+    case "consolaLuces": return [...[-0.46, 0.46].flatMap(x => [-0.42, 0.42].map(y => barra([x, y, 0], [x, y, 0.66], 0.04, chasis))),
+      caja(0, 0, 0.66, 1, 1, 0.05, chasis), caja(0, -0.06, 0.71, 0.86, 0.76, 0.1, negro),
+      ...[-0.3, -0.18, -0.06, 0.06, 0.18, 0.3].map(x => caja(x, -0.22, 0.81, 0.05, 0.16, 0.02, "#b4a6ff")),
+      ...[-0.22, 0.22].map(x => caja(x, 0.28, 0.81, 0.38, 0.06, 0.19, "#3f8fb4"))];
     case "inEar": return [caja(0, 0, 0, 0.82, 0.76, 0.4, negro), caja(0, -0.385, 0.13, 0.49, 0.03, 0.14, "#578291"),
       caja(0, -0.402, 0.166, 0.32, 0.017, 0.058, "#75d2b1", 0.28),
       ...[-0.33, 0.33].map(x => barra([x, 0.25, 0.36], [x * 1.3, 0.32, 0.98], 0.037, chasis))];
@@ -1896,7 +2100,7 @@ const plantaDeHerrajes = new Set<Elemento["tipo"]>(["basePlatillo", "baseHiHat",
   "baseGuitarra", "pedalBombo", "pedalSustain", "mesaPercusion", "voz", "micAereo", "micInstrumento", "micJirafaCorta"]);
 
 /** Una cabeza móvil o un PAR colgado queda con su base arriba, contra la estructura. */
-const invertida = (e: Elemento) => Boolean(e.colgadoDe) && (e.tipo === "beam" || e.tipo === "wash" || e.tipo === "parLed");
+const invertida = (e: Elemento) => Boolean(e.colgadoDe) && (e.tipo === "beam" || e.tipo === "wash" || e.tipo === "parLed" || e.tipo === "leko");
 
 /** Altura del equipo cuando se toca sentado. El atril del bongó baja a su mínimo usual; las congas van sin
  *  soporte, en el piso; a su altura de pie taparían la cara y el codo quedaría por encima del hombro. */
@@ -1934,23 +2138,39 @@ function marcarFigura(montaje?: { cuerpo: Pieza[]; manos: Pieza[]; instrumento: 
 
 function modeloLocal(original: Elemento, mostrarMusicos = true, detalle = false): ModeloLocal {
   const cache = detalle ? cacheCurvas : cacheBase, visible = musicoVisible(original, mostrarMusicos);
-  const elemento = visible ? alturaDeUso(original) : original;
+  let elemento = visible ? alturaDeUso(comoGuitarra(original)) : comoGuitarra(original);
+  if (visible && elemento.tipo === "saxofonista" && elemento.musico?.estatura) {
+    const k = elemento.musico.estatura / elemento.alto;
+    elemento = { ...elemento, alto: elemento.musico.estatura, ancho: elemento.ancho*k, fondo: elemento.fondo*k };
+  }
   const { ancho, fondo, alto, alturaSoporte, referencia } = elemento;
-  const clave = [ancho, fondo, alto, alturaSoporte, elemento.tipo, referencia, elemento.modeloComercial, elemento.saxo, JSON.stringify(elemento.musico), JSON.stringify(elemento.arreglo), JSON.stringify(elemento.pantalla), visible, invertida(elemento)].join("|");
+  const clave = [acusticaDePie(elemento), ancho, fondo, alto, alturaSoporte, original.tipo, elemento.tipo, referencia, elemento.modeloComercial, elemento.saxo, JSON.stringify(elemento.musico), JSON.stringify(elemento.arreglo), JSON.stringify(elemento.pantalla), visible, invertida(elemento)].join("|");
+  const personalizar = (modelo: ModeloLocal) => {
+    const ajuste = elemento.musico?.interpretacion, m = modelo.musico;
+    if (!m || !ajuste) return;
+    if (ajuste.fase !== undefined) m.juntas.fase = ajuste.fase;
+    if (ajuste.complexion || ajuste.avance || (elemento.tipo === "trompeta" && ajuste.fase !== undefined))
+      m.juntas.torsoPersonalizado = true;
+    ajustarManos(m.juntas, ajuste);
+    if (ajuste.micro && elemento.tipo !== "voz") modelo.piezas.push(...microDeReferencia(m.juntas,ajuste,m.instrumento));
+  };
   let registro = cache.get(original);
   if (!registro || clave !== registro.clave) {
     const { tipo, musico } = elemento;
     if (esDeOrquesta(tipo)) {
       const montaje = visible ? figuraDeOrquesta(elemento, detalle) : undefined;
       const instrumento = montaje?.instrumento ?? instrumentoEnParal(elemento, detalle);
-      registro = { clave, piezas: montaje ? [...instrumento, ...montaje.asiento, ...montaje.cuerpo, ...montaje.manos] : instrumento, musico: montaje };
-      marcarFigura(montaje);
+      const correas = detalle && montaje && acusticaDePie(elemento) ? correasMusico(elemento, montaje.instrumento, montaje.cuerpo) : [];
+      registro = { clave, piezas: montaje ? [...instrumento, ...montaje.asiento, ...montaje.cuerpo, ...montaje.manos, ...correas] : instrumento, musico: montaje };
+      personalizar(registro);
+      marcarFigura(montaje, correas.length && montaje ? b => correasMusico(elemento, montaje.instrumento, montaje.cuerpo, b) : undefined);
       cache.set(original, registro);
       return registro;
     }
     if (tipo === "saxofonista" && visible) {
       const montaje = figuraSaxofonista(elemento, saxofon(true, detalle),detalle);
       registro = { clave, piezas: [...montaje.cuerpo, ...montaje.manos, ...montaje.correa, ...montaje.instrumento], musico: montaje };
+      personalizar(registro);
       marcarFigura(montaje, b => correaCuello(montaje.ojal, montaje.juntas.s, b));
       cache.set(original, registro);
       return registro;
@@ -1960,12 +2180,15 @@ function modeloLocal(original: Elemento, mostrarMusicos = true, detalle = false)
       const base = medidasIniciales("saxofonista"), talla = (musico?.estatura ?? estaturaInicial) / estaturaInicial;
       const montaje = figuraSaxofonista({ ...elemento, ancho: base.ancho * talla, fondo: base.fondo * talla, alto: base.alto * talla }, saxofon(true, detalle),detalle);
       registro = { clave, piezas: [...montaje.cuerpo, ...montaje.manos, ...montaje.correa, ...montaje.instrumento], musico: montaje };
+      personalizar(registro);
       marcarFigura(montaje, b => correaCuello(montaje.ojal, montaje.juntas.s, b));
       cache.set(original, registro);
       return registro;
     }
     const medido = detalle && tipo === "lineArray" && elemento.arreglo ? piezasLineArray(elemento.arreglo, true)
       : tipo === "saxofonista" ? saxofonEnParal(elemento.saxo === "tenor", detalle) : modeloMedido(elemento, detalle);
+    // Ya vienen en metros, como el truss: no se escalan.
+    const estructura = piezasDeEstructura(elemento, medidas => truss(medidas, detalle)) ?? piezasDeEfecto(elemento) ?? piezasDeVideo(elemento);
     let formasBase = () => formas(elemento);
     if (detalle && tipo === "truss") formasBase = () => truss(elemento, true);
     if (detalle && tipo === "saxofon") formasBase = () => saxofon(false, true);
@@ -1976,10 +2199,11 @@ function modeloLocal(original: Elemento, mostrarMusicos = true, detalle = false)
     if(detalle && tipo==="campana") formasBase=campana3d;
     if(detalle && tipo==="inEar") formasBase=monitoreo3d;
     if(detalle && tipo==="monitor") formasBase=()=>monitorDetallado(ancho,alto);
+    if(detalle && tipo==="pianoCola") formasBase=()=>pianoCola(true);
     if(detalle && tipo==="teclado" && !medido) formasBase=()=>teclado(true);
     if(detalle && tipo==="acordeon") formasBase=()=>acordeonCorona(true);
     if (tipo==="congas" || tipo==="congasTres" || tipo==="percusion") formasBase=()=>tipo==="congas" && musico?.postura!=="sentado" ? congasEnParal(alto,detalle) : congas(tipo==="congasTres",detalle);
-    if (tipo === "guitarra" || tipo === "bajo") formasBase = () => guitarra(tipo === "bajo", !visible, detalle);
+    if (tipo === "guitarra" || tipo === "bajo") formasBase = () => guitarra(tipo === "bajo", !visible, detalle, esPequena(original.tipo) ? original.tipo : undefined, elemento.modeloComercial);
     if (visible && tipo === "trompeta") formasBase = () => detalle ? metalDeViento(false) : viento(false,false).map(p => {
       // La versión sencilla junta los tubos igual que la detallada.
       const xs = p.vertices.map(v => v[0]), min = Math.min(...xs), max = Math.max(...xs), corre = (x: number) => Math.abs(x) > .1 ? x * (TUBOS_JUNTOS - 1) : 0;
@@ -1990,7 +2214,7 @@ function modeloLocal(original: Elemento, mostrarMusicos = true, detalle = false)
     if (tipo === "bateria" && !medido) formasBase = () => bateria(detalle, !musico);
     if ((musico || detalle) && (tipo === "bateriaMalla" || tipo === "bateriaCompacta") && !medido)
       formasBase = () => bateriaElectronica(tipo === "bateriaMalla", elemento.modeloComercial === "Roland TD-17KVX2", !musico, detalle);
-    let instrumento = medido ?? formasBase().map(pieza => tipo === "truss" ? pieza : {
+    let instrumento = medido ?? estructura ?? formasBase().map(pieza => tipo === "truss" ? pieza : {
       ...pieza, vertices: pieza.vertices.map(([x, y, z]): Vector => [x * ancho, y * fondo, z * alto]),
     });
     // Media vuelta sobre el eje que mira al público: la lente sigue al frente y las caras conservan su orientación.
@@ -2040,8 +2264,9 @@ function modeloLocal(original: Elemento, mostrarMusicos = true, detalle = false)
       ...(visible ? [...montaje.cuerpo, ...montaje.manos, ...baquetas,...correas] : [])] : instrumento;
     const paso=detalle && visible && movimiento(elemento);
     if(paso && montaje) balancear(paso,piezas,montaje.cuerpo,[...montaje.manosCentro,...montaje.contactos,...vectoresDe(montaje.juntas)]);
-    if(visible) marcarFigura(montaje,correas.length && montaje ? b=>correasMusico(elemento,montaje.instrumento,montaje.cuerpo,b) : undefined);
     registro = { clave, piezas, musico: visible ? montaje : undefined };
+    personalizar(registro);
+    if(visible) marcarFigura(montaje,correas.length && montaje ? b=>correasMusico(elemento,montaje.instrumento,montaje.cuerpo,b) : undefined);
     cache.set(original, registro);
   }
   return registro;
@@ -2070,8 +2295,9 @@ export function limitesMontaje(elemento: Elemento, giro = 0, mostrarMusicos = tr
 }
 
 export function usaProyeccionMusico(e: Elemento, mostrarMusicos = true) {
+  if (e.tipo === "pianoCola") return true;
   if (e.tipo === "saxofonista") return !musicoVisible(e, mostrarMusicos);
-  return musicoVisible(e, mostrarMusicos) || Boolean(e.musico && (esBateria(e.tipo) || ["guitarra","bajo","trompeta"].includes(e.tipo)));
+  return musicoVisible(e, mostrarMusicos) || Boolean(e.musico && (esBateria(e.tipo) || ["guitarra","vihuela","requinto","banjo","bajo","trompeta"].includes(e.tipo)));
 }
 
 export function proyeccionesDelMontaje(elemento: Elemento, mostrarMusicos = true) {
@@ -2091,7 +2317,7 @@ export function huellasDeEquipo(elemento: Elemento, mostrarMusicos = true): Huel
 }
 
 export function piezasLocales(elemento: Elemento, mostrarMusicos = true, vista3d = true): Pieza[] {
-  const curvas = vista3d && (esDeOrquesta(elemento.tipo) || ["timbales","campana","guacharaca","inEar","trompeta","trombon","saxofon","saxofonista","voz","micInalambrico","micInstrumento","micAereo","cajaVallenata","tamborAlegre","bongo","monitor","guitarra","bajo","congas","congasTres","percusion","bateria","teclado","acordeon","bateriaMalla","bateriaCompacta","pad"].includes(elemento.tipo));
+  const curvas = vista3d && (esDeOrquesta(elemento.tipo) || ["timbales","campana","guacharaca","inEar","trompeta","trombon","saxofon","saxofonista","voz","micInalambrico","micInstrumento","micAereo","cajaVallenata","tamborAlegre","bongo","monitor","guitarra","bajo","congas","congasTres","percusion","bateria","teclado","pianoCola","acordeon","bateriaMalla","bateriaCompacta","pad"].includes(elemento.tipo));
   const estructura = elemento.tipo === "truss" || elemento.tipo === "lineArray";
   const base = modeloLocal(elemento, mostrarMusicos, curvas || (vista3d && (estructura || musicoVisible(elemento,mostrarMusicos)))).piezas;
   const gabinete = vista3d && !esDBR12(elemento) && ["pa","sub","ampliGuitarra","gabineteBajo","cabezoteBajo"].includes(elemento.tipo);

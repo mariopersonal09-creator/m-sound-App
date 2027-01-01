@@ -1,3 +1,4 @@
+import { volumenTorso } from "./stage-plot-postura.ts";
 import type { Juntas } from "./stage-plot-figura.ts";
 import { cruz, escalar, producto, restar, sumar, unidad, type Vector } from "./stage-plot-espacio.ts";
 import type { Pieza } from "./stage-plot-equipo.ts";
@@ -25,7 +26,7 @@ type Brazo = {
   digitos?: { puntas:[Vector,Vector,Vector,Vector,Vector]; eje:Vector; normal:Vector };
 };
 /** Pierna de alguien sentado, en la talla base: rodilla, pie sobre el piso o el apoyapié, y giro del pie en grados. */
-export interface PiernaSentada { rodilla:Vector; pie:Vector; giro?:number }
+export interface PiernaSentada { rodilla:Vector; pie:Vector; giro?:number; inclinacion?:number }
 /**
  * Huesos del brazo para 1,75 m, entre centros de articulación. El brazo gira 3,5 cm por debajo del punto alto del hombro
  * (143 cm). Colgando, el codo cae a 111 cm y la muñeca a 87: la mano mide 10 % más que la real y el antebrazo cede ese centímetro. Si girara desde arriba, al levantarlo se vería largo.
@@ -43,7 +44,7 @@ export interface PoseHumana {
   conBoquilla?: boolean;
   gesto?: Gesto;
   /** Músico con cuerpo modelado aparte. */
-  modelo?: "violin";
+  modelo?: "violin" | "guitarrista" | "guitarrista con su guitarra";
   /** Metros (en la talla base) que baja la cadera bajo el cojín de 0,549 m, p. ej. al sentarse en un cajón. */
   bajada?: number;
   /** Metros que los pies avanzan hacia el frente cuando está sentado. */
@@ -1073,9 +1074,19 @@ export function prepararFigura(pose: Omit<PoseHumana,"brazos">) {
     if (propia) {
       const cadera: Vector = [lado*.092,.084,.648 - bajada], a=(propia.giro ?? 0)*lado*Math.PI/180, [px,py,pz]=propia.pie;
       piezas[basePie].vertices = piezas[basePie].vertices.map(([x,y,z]): Vector => {
-        const u=x-pie, v=y-paso; return [px+u*Math.cos(a)-v*Math.sin(a),py+u*Math.sin(a)+v*Math.cos(a),pz+z];
+        const u=x-pie, v=y-paso;
+        if (propia.inclinacion) {
+          const c = Math.cos(propia.inclinacion), n = Math.sin(propia.inclinacion);
+          return [px+u,py+v*c+z*n,pz-v*n+z*c];
+        }
+        return [px+u*Math.cos(a)-v*Math.sin(a),py+u*Math.sin(a)+v*Math.cos(a),pz+z];
       });
       const tobillo:Vector=[px-.034*Math.sin(a),py+.034*Math.cos(a),pz+.085];
+      if (propia.inclinacion) {
+        const c = Math.cos(propia.inclinacion), n = Math.sin(propia.inclinacion);
+        tobillo[1] = py+.034*c+.085*n;
+        tobillo[2] = pz-.034*n+.085*c;
+      }
       piernas.push({cadera,rodilla:propia.rodilla,tobillo});
       if(pose.detallePiernas) piezas.push(...piernaSentada(cadera,propia.rodilla,tobillo,conFalda,mujer,tela,pantalon));
       else piezas.push(tramo(cadera,propia.rodilla,conFalda ? .099 : .095,conFalda ? .077 : .072,conFalda ? tela : pantalon),
@@ -1231,6 +1242,12 @@ export function prepararFigura(pose: Omit<PoseHumana,"brazos">) {
   piezas.push(rostro,...accesorios);
 
   const postura=pose.postura;
+  if(postura?.complexion) {
+    piezas[inicioTorso].vertices = piezas[inicioTorso].vertices.map(([x,y,z]) => {
+      const d = volumenTorso(x,z,postura.complexion!);
+      return [x*(1+d), y+(y-.06)*d*.75, z];
+    });
+  }
   if(postura){
     if(!pose.sentado) for(let i=0;i<inicioTorso;i++){
       const pierna=piezas[i];

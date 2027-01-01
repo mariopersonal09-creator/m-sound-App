@@ -2,15 +2,26 @@
 // siendo absoluta. Abrir un plano nunca crea estas uniones: las decide quien edita.
 // Comprueba posiciones y espacio. No calcula cargas ni puntos de anclaje.
 
+import { ganchoDe } from "./stage-plot-estructuras.ts";
 import { altoDelMarco } from "./stage-plot-line-array.ts";
 import { porticoDe, puntoGirado, tramoLibre } from "./stage-plot-portico.ts";
 import { limitesPlano, MAX_Z, pisoEn, type Elemento, type Plano, type Tipo } from "./stage-plot-modelo.ts";
 
-const colgables = new Set<Tipo>(["lineArray", "beam", "wash", "parLed", "blinder", "luz", "barraLed", "led"]);
+const colgables = new Set<Tipo>(["lineArray", "beam", "wash", "parLed", "blinder", "luz", "barraLed", "leko", "led"]);
 /** Un line array apilado va sobre el piso o los subgraves, así que no cuelga. */
 export const puedeColgar = (e: Elemento) => colgables.has(e.tipo) && e.arreglo?.montaje !== "apilado";
 /** Un truss tendido: el de pie es una torre y no recibe equipos colgados. */
-export const esSoporte = (e: Elemento) => e.tipo === "truss" && e.alto <= e.ancho;
+export const esSoporte = (e: Elemento) => (e.tipo === "truss" && e.alto <= e.ancho) || Boolean(ganchoDe(e));
+/** Altura de donde se enganchan los equipos: la cara de abajo del truss o de la viga de la torre. */
+const zDeGancho = (s: Elemento) => s.z + (ganchoDe(s)?.bajo ?? 0);
+/** El enganche a `largo` metros del centro, a lo largo de la estructura. La torre los lleva en el extremo de su brazo. */
+const puntoDeGancho = (s: Elemento, largo: number) => puntoGirado(s, largo, -(ganchoDe(s)?.adelante ?? 0));
+
+/** Cuánto quedó el equipo de su enganche, en alto o de costado. En una torre el gancho está arriba y adelante de su base. */
+export function separacionDeGancho(soporte: Elemento, e: Elemento): number {
+  const costado = enEjesDe(soporte, e.x, e.y)[1] + (ganchoDe(soporte)?.adelante ?? 0);
+  return Math.max(Math.abs(zDeGancho(soporte) - e.z - altoColgado(e)), Math.abs(costado));
+}
 
 /** Desde la base del equipo hasta donde toca la estructura. Un line array suma su marco de colgar. */
 export const altoColgado = (e: Elemento) => e.alto + (e.arreglo ? altoDelMarco(e.arreglo.caja) : 0);
@@ -46,6 +57,12 @@ export function medioTramo(plano: Plano, soporte: Elemento): number {
   return (portico ? tramoLibre(portico, soporte) : soporte.ancho) / 2;
 }
 
+/** Mitad de lo que tapa la torre central bajo el travesaño de un pórtico de tres torres: ahí no se cuelga. */
+function medioCentral(plano: Plano, soporte: Elemento): number {
+  const portico = porticoDe(plano, soporte);
+  return portico?.centro && soporte === portico.travesano ? portico.centro.ancho / 2 : 0;
+}
+
 /** Mitad de lo que ocupa el equipo a lo largo de la estructura. */
 export function medioAncho(soporte: Elemento, e: Elemento): number {
   const a = (e.giro - soporte.giro) * Math.PI / 180;
@@ -62,13 +79,19 @@ export const excesoDelTramo = (plano: Plano, soporte: Elemento, e: Elemento) =>
  */
 export function colgar(plano: Plano, e: Elemento, soporte: Elemento, largo = enEjesDe(soporte, e.x, e.y)[0]): string | undefined {
   if (!puedeColgar(e)) return "Este equipo no se cuelga de una estructura.";
-  if (!esSoporte(soporte)) return "Solo se puede colgar de un truss tendido o del travesaño de una estructura.";
+  if (!esSoporte(soporte)) return "Solo se puede colgar de un truss tendido, del travesaño de una estructura, de una torre para line array o de un marco de pantalla.";
   const libre = medioTramo(plano, soporte) - medioAncho(soporte, e);
   if (libre < -1e-6) return "El equipo es más ancho que el tramo libre de la estructura.";
-  const [x, y] = puntoGirado(soporte, Math.max(-libre, Math.min(libre, largo)), 0);
+  let destino = Math.max(-libre, Math.min(libre, largo));
+  const central = medioCentral(plano, soporte), junto = central ? central + medioAncho(soporte, e) : 0;
+  if (junto && Math.abs(destino) < junto - 1e-6) {
+    if (junto > libre + 1e-6) return "El equipo no cabe entre la torre central y la de un lado.";
+    destino = destino < 0 ? -junto : junto;
+  }
+  const [x, y] = puntoDeGancho(soporte, destino);
   const { x0, x1, y0, y1 } = limitesPlano(plano);
   if (x < x0 || x > x1 || y < y0 || y > y1) return "Ese punto de la estructura queda fuera del espacio del plano.";
-  const z = redondear(soporte.z - altoColgado(e)), piso = pisoEn(plano, x, y);
+  const z = redondear(zDeGancho(soporte) - altoColgado(e)), piso = pisoEn(plano, x, y);
   if (z < piso - 1e-6) return `No cabe colgado: le faltan ${(piso - z).toLocaleString("es-CO", { maximumFractionDigits: 2 })} m de altura.`;
   Object.assign(e, { x: redondear(x), y: redondear(y), z, colgadoDe: soporte.id });
   return undefined;
@@ -79,10 +102,10 @@ export function soporteCercano(plano: Plano, e: Elemento): Elemento | undefined 
   if (!puedeColgar(e)) return undefined;
   const cima = e.z + altoColgado(e);
   return plano.elementos.filter(s => {
-    if (!esSoporte(s) || Math.abs(s.z - cima) > IMAN_COLGADO) return false;
+    if (!esSoporte(s) || Math.abs(zDeGancho(s) - cima) > IMAN_COLGADO) return false;
     const [largo, costado] = enEjesDe(s, e.x, e.y);
-    return Math.abs(largo) <= s.ancho / 2 && Math.abs(costado) <= s.fondo / 2 + MARGEN_LATERAL;
-  }).sort((a, b) => Math.abs(a.z - cima) - Math.abs(b.z - cima))[0];
+    return Math.abs(largo) <= s.ancho / 2 && Math.abs(costado + (ganchoDe(s)?.adelante ?? 0)) <= (ganchoDe(s) ? 0 : s.fondo / 2) + MARGEN_LATERAL;
+  }).sort((a, b) => Math.abs(zDeGancho(a) - cima) - Math.abs(zDeGancho(b) - cima))[0];
 }
 
 /** Al soltar un equipo que se movió solo: se engancha a la estructura que tenga encima o se suelta de la que dejó atrás. */
@@ -132,12 +155,13 @@ export function repartirColgados(plano: Plano, soporte: Elemento): string | unde
   const equipos = colgadosDe(plano, soporte).map(e => ({ e, largo: enEjesDe(soporte, e.x, e.y)[0], medio: medioAncho(soporte, e) }))
     .sort((a, b) => a.largo - b.largo);
   if (equipos.length < 2) return "Cuelga al menos dos equipos para repartirlos.";
+  if (medioCentral(plano, soporte)) return "Con una torre al centro no se reparte solo: acomoda los equipos a mano.";
   const medio = medioTramo(plano, soporte);
   const hueco = (2 * medio - equipos.reduce((suma, { medio }) => suma + 2 * medio, 0)) / (equipos.length + 1);
   if (hueco < 0) return "Los equipos colgados no caben uno al lado del otro en este tramo.";
   let borde = -medio;
   const destinos = equipos.map(({ e, medio }) => {
-    const [x, y] = puntoGirado(soporte, borde + hueco + medio, 0);
+    const [x, y] = puntoDeGancho(soporte, borde + hueco + medio);
     borde += hueco + 2 * medio;
     return { e, x: redondear(x), y: redondear(y) };
   });
@@ -151,6 +175,8 @@ export function repartirColgados(plano: Plano, soporte: Elemento): string | unde
 export function huecoLibre(plano: Plano, soporte: Elemento, e: Elemento): number | undefined {
   const medio = medioAncho(soporte, e), libre = medioTramo(plano, soporte) - medio;
   const ocupados = colgadosDe(plano, soporte).map(o => [enEjesDe(soporte, o.x, o.y)[0], medioAncho(soporte, o)] as const);
+  const central = medioCentral(plano, soporte);
+  if (central) ocupados.push([0, central]);
   const origen = enEjesDe(soporte, e.x, e.y)[0];
   const candidatos = [origen, 0, ...ocupados.flatMap(([largo, otro]) => [largo + otro + medio + 0.05, largo - otro - medio - 0.05])];
   return candidatos.filter(c => Math.abs(c) <= libre + 1e-6 && ocupados.every(([largo, otro]) => Math.abs(c - largo) >= otro + medio + 0.05 - 1e-6))
